@@ -75,7 +75,8 @@ function Frame:SetText(t) self._text = t end
 function Frame:GetText() return self._text end
 function Frame:SetFormattedText(fmt, ...) self._text = string.format(fmt, ...) end
 function Frame:GetFont() return "Fonts\\FRIZQT__.TTF", 12, "" end
-function Frame:GetTextColor() return 1, 1, 1, 1 end
+function Frame:SetTextColor(r, g, b, a) self._tc = { r, g, b, a or 1 } end
+function Frame:GetTextColor() local c = self._tc if c then return c[1], c[2], c[3], c[4] end return 1, 1, 1, 1 end
 function Frame:SetVertexColor(r, g, b, a) self._vc = { r, g, b, a or 1 } end
 function Frame:GetVertexColor() local c = self._vc if c then return c[1], c[2], c[3], c[4] end return 1, 1, 1, 1 end
 function Frame:SetAlpha(a) self._alpha = a end

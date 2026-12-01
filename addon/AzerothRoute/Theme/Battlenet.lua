@@ -97,6 +97,16 @@ local function hideLines(frame)
 	end
 end
 
+-- Hide a W.Color region under the Battle.net layout so theme repaints keep it hidden: in the
+-- client, SetTextColor/SetVertexColor's alpha is the region's alpha (Widgets.lua, W.Color's psVeiled).
+local function veil(region, keepShown)
+	if not region then return end
+	region.psVeiled = true
+	region:SetAlpha(0)
+	if W.Recolor then W.Recolor(region) end
+	if not keepShown and region.Hide then region:Hide() end
+end
+
 -- The theme's band (sky and contour lines) across a top bar, cropped to it, as the header had it.
 local function barBand(f, bar)
 	if not Theme.Band then return end
@@ -194,7 +204,7 @@ local function topBar(f)
 	f.Wordmark:SetParent(bar)
 	f.Wordmark:ClearAllPoints()
 	f.Wordmark:SetPoint("LEFT", f.Emblem, "RIGHT", 4, -1)
-	if rawget(f, "Tagline") then f.Tagline:SetAlpha(0) end
+	veil(rawget(f, "Tagline"))
 	if W.LayoutRim then W.LayoutRim(f) end
 	if W.ShellLayout then W.ShellLayout(f) end
 end
@@ -393,7 +403,7 @@ local function groupBar(f)
 	f.Wordmark:SetParent(bar)
 	f.Wordmark:ClearAllPoints()
 	f.Wordmark:SetPoint("LEFT", f.Emblem, "RIGHT", 4, -1)
-	if rawget(f, "Tagline") then f.Tagline:SetAlpha(0) end
+	veil(rawget(f, "Tagline"))
 	-- The window's tools go over everything, at the bar's right: each time the shell places them in the
 	-- header (W.HeaderScale's Place), they move to the bar, right to left from the close button.
 	local tools = rawget(f, "HeaderTools")
@@ -551,7 +561,7 @@ function W.Shell(name, opts)
 		c:SetPoint("BOTTOMRIGHT", f.Sidebar, "BOTTOMRIGHT", -SH.side, 12)
 		f.Continue = c
 		-- The version and stage chip give it the room.
-		if rawget(f, "Status") then f.Status:SetAlpha(0) end
+		veil(rawget(f, "Status"))
 		if rawget(f, "Stage") then f.Stage:SetAlpha(0) end
 	end
 	return f
@@ -594,7 +604,7 @@ local function block(b)
 		t:SetVertexColor(Theme.Wash("selected"))
 	end)
 	W.Painter(b, paintHoverShape)
-	if b.Bar then b.Bar:SetAlpha(0) end
+	veil(b.Bar, true)
 	paintHoverShape(b)
 end
 
