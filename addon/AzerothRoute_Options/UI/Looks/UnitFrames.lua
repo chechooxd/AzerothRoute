@@ -1,0 +1,328 @@
+-- AzerothRoute Unit Frames settings page: live Player/Target/Cast preview,
+-- 3 visual frame-style cards, Look options, and categorized colour picker (GPL-3.0-only).
+local ns = AzerothRoute
+local Theme, W, L = ns.Theme, ns.Widgets, ns.L
+local UFS, UF, Compat = ns.UnitFrameSkin, ns.UnitFrames, ns.Compat
+if not (UFS and UF and ns.RegisterOptions) then return end
+
+local floor, max, min = math.floor, math.max, math.min
+local PAGE = L["Unit frames"]
+local KEY = "unitframes"
+
+local function className(c)
+	return (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c[1]]) or L[c[2]]
+end
+
+local function samplePlayerIdentity()
+	local name = "Garrus Solliden"
+	local class = "PALADIN"
+	if Compat and Compat.UnitFullName then
+		local full, first = Compat.UnitFullName("player")
+		if type(full) == "string" and full ~= "" then
+			name = ns.Get("unitFrames.fullNames") and full or (first or full)
+		end
+	elseif UnitName and Compat and Compat.Readable then
+		local n = Compat.Readable(UnitName("player"))
+		if type(n) == "string" and n ~= "" then name = n end
+	end
+	if UnitClass and Compat and Compat.Readable then
+		local _, c = UnitClass("player")
+		c = Compat.Readable(c)
+		if type(c) == "string" and UFS.CLASS_SET[c] then class = c end
+	end
+	return name, class
+end
+
+local function buildPreview(host)
+	local panel = CreateFrame("Frame", nil, host)
+	Theme.Skin(panel, "panel")
+
+	local pHolder = CreateFrame("Frame", nil, panel)
+	local pView = UFS.BuildUnitFrame(pHolder, { kind = "player", mirrored = false })
+
+	local tHolder = CreateFrame("Frame", nil, panel)
+	local tView = UFS.BuildUnitFrame(tHolder, { kind = "target", mirrored = true })
+
+	local chHolder = CreateFrame("Frame", nil, panel)
+	local chView = UFS.BuildCastBar(chHolder, { width = 200, height = 22 })
+
+	local caHolder = CreateFrame("Frame", nil, panel)
+	local caView = UFS.BuildCastBar(caHolder, { width = 200, height = 22 })
+
+	local function paint()
+		local style = UFS.NormalizeStyle(ns.Get("unitFrames.style"))
+		local playerName, playerClass = samplePlayerIdentity()
+		local targetName = ns.Get("unitFrames.fullNames") and L["Target"] or L["Target"]
+		UFS.ApplyStyle(pView, style, { mirrored = false })
+		UFS.ApplyStyle(tView, style, { mirrored = true })
+		UFS.ApplySample(pView, {
+			style = style,
+			name = playerName,
+			level = 60,
+			hpPct = 75,
+			pwPct = 70,
+			powerText = "1800",
+			healthKey = playerClass,
+			powerKey = "mana",
+			classToken = playerClass,
+		})
+		UFS.ApplySample(tView, {
+			style = style,
+			name = targetName,
+			level = 60,
+			hpPct = 75,
+			pwPct = 70,
+			powerText = "1800",
+			healthKey = "neutral",
+			powerKey = "mana",
+			classToken = playerClass,
+		})
+		UFS.ApplyCastSample(chView, {
+			kind = "channel",
+			pct = 62,
+			label = L["Sample Channel"],
+			timeText = "0.3",
+			icon = "Interface\\Icons\\Spell_Frost_FrostBolt02",
+		})
+		UFS.ApplyCastSample(caView, {
+			kind = "cast",
+			pct = 48,
+			label = L["Sample Cast"],
+			timeText = "0.3",
+			icon = "Interface\\Icons\\Spell_Fire_FireBolt02",
+		})
+	end
+
+	W.Painter(panel, paint)
+	paint()
+
+	function panel:Layout(width)
+		local style = UFS.NormalizeStyle(ns.Get("unitFrames.style"))
+		local sz = UFS.SizeFor("player", style)
+		local pw, ph = sz.w, sz.h
+		local pad = 14
+		local gap = 12
+		local cw, ch = 200, 22
+		local height
+
+		pHolder:ClearAllPoints()
+		tHolder:ClearAllPoints()
+		chHolder:ClearAllPoints()
+		caHolder:ClearAllPoints()
+
+		if width >= 540 then
+			local scale = min(1, max(0.70, (width - pad * 2 - gap) / (pw * 2)))
+			pHolder:SetScale(scale)
+			tHolder:SetScale(scale)
+			chHolder:SetScale(scale)
+			caHolder:SetScale(scale)
+			pHolder:SetPoint("TOPLEFT", self, "TOPLEFT", pad / scale, -pad / scale)
+			tHolder:SetPoint("TOPRIGHT", self, "TOPRIGHT", -pad / scale, -pad / scale)
+			chHolder:SetPoint("TOPLEFT", pHolder, "BOTTOMLEFT", 0, -gap / scale)
+			caHolder:SetPoint("TOPRIGHT", tHolder, "BOTTOMRIGHT", 0, -gap / scale)
+			height = floor((pad * 2 + ph + gap + ch) * scale + 0.5)
+		else
+			local scale = min(1, max(0.68, (width - pad * 2) / pw))
+			pHolder:SetScale(scale)
+			tHolder:SetScale(scale)
+			chHolder:SetScale(scale)
+			caHolder:SetScale(scale)
+			pHolder:SetPoint("TOP", self, "TOP", 0, -pad / scale)
+			tHolder:SetPoint("TOP", pHolder, "BOTTOM", 0, -gap / scale)
+			chHolder:SetPoint("TOP", tHolder, "BOTTOM", 0, -(gap + 4) / scale)
+			caHolder:SetPoint("TOP", chHolder, "BOTTOM", 0, -8 / scale)
+			height = floor(pad * 2 + (ph * 2 + gap * 2 + 4 + ch * 2 + 8) * scale + 0.5)
+		end
+		-- Reserve actual frame height so the options shell never renders an empty band.
+		self:SetHeight(height)
+		return height
+	end
+
+	ns.On("SETTING_CHANGED", function(path)
+		if type(path) == "string" and (path == "" or path == "unitFrames" or path:match("^unitFrames%.")) then
+			paint()
+		end
+	end)
+
+	panel.pView, panel.tView, panel.chView, panel.caView = pView, tView, chView, caView
+	return panel
+end
+
+local function styleCardDrawer(styleId)
+	return function(art)
+		local bg = art:CreateTexture(nil, "BACKGROUND", nil, 0)
+		bg:SetTexture(Theme.Media and Theme.Media("white") or "Interface\\Buttons\\WHITE8x8")
+		bg:SetAllPoints(art)
+
+		local holder = CreateFrame("Frame", nil, art)
+		local view = UFS.BuildUnitFrame(holder, { kind = "player", style = styleId })
+		holder:SetScale(0.60)
+		holder:SetPoint("CENTER", art, "CENTER", 0, 0)
+
+		local function paintCard()
+			local r, g, b = Theme.Color("bg")
+			bg:SetVertexColor(r * 0.7, g * 0.7, b * 0.7, 1)
+			UFS.ApplyStyle(view, styleId, { mirrored = false })
+			UFS.ApplySample(view, {
+				style = styleId,
+				name = "Garrus",
+				level = 1,
+				hpPct = 75,
+				pwPct = 70,
+				powerText = "1800",
+				healthKey = "PALADIN",
+				powerKey = "mana",
+				classToken = "PALADIN",
+			})
+		end
+		W.Painter(art, paintCard)
+		paintCard()
+	end
+end
+
+local function mainOff()
+	return not ns.Get("unitFrames.mainEnabled")
+end
+
+local function resetAllColours()
+	local keys = {}
+	for k in pairs(UFS.DEFAULT_COLORS) do keys[#keys + 1] = "unitFrames.colors." .. k end
+	for _, c in ipairs(UFS.CLASSES) do keys[#keys + 1] = "unitFrames.colors." .. c[1] end
+	if ns.Batch then
+		ns.Batch(function()
+			for _, k in ipairs(keys) do ns.Set(k, nil) end
+		end)
+	else
+		for _, k in ipairs(keys) do ns.Set(k, nil) end
+	end
+end
+
+local function colourControl(key, labelText, searchTags)
+	return {
+		kind = "color",
+		key = "unitFrames.colors." .. key,
+		label = labelText,
+		search = searchTags,
+		help = L["Right-click to reset this colour to its default."],
+		shown = function() return UFS.Color(key) end,
+	}
+end
+
+local framesTab = L["Frames"]
+local coloursTab = L["Colours"]
+
+local classControls = {}
+for _, c in ipairs(UFS.CLASSES) do
+	classControls[#classControls + 1] = colourControl(c[1], className(c), "unit frames class color colour health")
+end
+
+local specs = {
+	-- Tab 1: Frames
+	{
+		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		tab = framesTab, lead = true, section = L["Enable frames"], move = "uf_player",
+		preview = buildPreview, previewBeside = true,
+		controls = {
+			{ kind = "toggle", key = "unitFrames.mainEnabled", label = L["Main frames"],
+				search = "unit frames player target pet focus enable",
+				help = L["Your player, target, pet, target of target and focus frames."] },
+			{ kind = "toggle", key = "unitFrames.partyEnabled", label = L["Party frames"],
+				search = "party frames group allies unit frames",
+				help = L["Custom frames for your party members."] },
+			{ kind = "toggle", key = "unitFrames.castBarEnabled", label = L["Player cast bar"],
+				search = "cast bar channel spell timer player",
+				help = L["Replaces the default player spell cast and channel bar."] },
+			{ kind = "toggle", key = "unitFrames.petEnabled", label = L["Pet frame"], disabled = mainOff,
+				search = "pet frame companion hunter warlock",
+				help = L["Show the custom pet frame when Main frames is enabled."] },
+			{ kind = "toggle", key = "unitFrames.targetOfTargetEnabled", label = L["Target of Target"], disabled = mainOff,
+				search = "target of target tot unit frames",
+				help = L["Show the Target of Target frame when Main frames is enabled."] },
+			{ kind = "toggle", key = "unitFrames.focusEnabled", label = L["Focus frame"], disabled = mainOff,
+				search = "focus frame unit frames",
+				help = L["Show the custom focus frame when Main frames is enabled."] },
+		},
+	},
+	{
+		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		tab = framesTab, section = L["Frame style"],
+		controls = {
+			{ kind = "cards", key = "unitFrames.style", label = L["Frame style"],
+				grid = true, art = { 164, 58 },
+				search = "frame style forever flareui addon portrait layout",
+				choices = {
+					{ value = "forever", label = L["Forever"], draw = styleCardDrawer("forever"),
+						tip = L["Clean circular portrait with level badge, dark nameplate and satin health bar."] },
+					{ value = "flare", label = L["FlareUI"], draw = styleCardDrawer("flare"),
+						tip = L["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] },
+					{ value = "addon", label = L["Addon"], draw = styleCardDrawer("addon"),
+						tip = L["Compact flat bars without a portrait for maximum clarity."] },
+				} },
+		},
+	},
+	{
+		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		tab = framesTab, section = L["Look"],
+		controls = {
+			{ kind = "toggle", key = "unitFrames.fullNames", label = L["Full player names"],
+				search = "full player names surname unit frames",
+				help = L["Show surnames alongside character names on unit frames."] },
+			{ kind = "toggle", key = "unitFrames.simplePet", label = L["Simple pet frame"],
+				search = "simple pet frame compact portrait",
+				help = L["Use a compact portrait-less bar for your pet."] },
+			{ kind = "toggle", key = "unitFrames.simpleToT", label = L["Simple Target of Target"],
+				search = "simple target of target compact portrait",
+				help = L["Use a compact portrait-less bar for Target of Target."] },
+			{ kind = "slider", key = "unitFrames.scale", label = L["Frame scale"],
+				min = 0.7, max = 1.4, step = 0.05, format = "%.2f",
+				search = "unit frames scale size",
+				help = L["Scale of the custom unit frames."] },
+		},
+	},
+
+	-- Tab 2: Colours
+	{
+		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		tab = coloursTab, section = L["Health"],
+		preview = buildPreview, previewBeside = true,
+		controls = {
+			colourControl("defaultHealth", L["Default health"], "default health bar color colour"),
+			colourControl("tappedOffline", L["Tapped / Offline"], "tapped offline dead ghost color colour"),
+		},
+	},
+	{
+		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		tab = coloursTab, section = L["Class colours"],
+		controls = classControls,
+	},
+	{
+		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		tab = coloursTab, section = L["Reaction"],
+		controls = {
+			colourControl("hostile", L["Hostile"], "hostile enemy reaction red color colour"),
+			colourControl("neutral", L["Neutral"], "neutral reaction yellow color colour"),
+			colourControl("friendly", L["Friendly"], "friendly ally reaction green color colour"),
+		},
+	},
+	{
+		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		tab = coloursTab, section = L["Power"],
+		controls = {
+			colourControl("mana", L["Mana"], "mana power bar color colour"),
+			colourControl("rage", L["Rage"], "rage power bar color colour"),
+			colourControl("energy", L["Energy"], "energy power bar color colour"),
+			colourControl("focus", L["Focus"], "focus power bar color colour"),
+			colourControl("cast", L["Cast bar"], "cast bar spell color colour"),
+			colourControl("channel", L["Channel bar"], "channel bar spell color colour"),
+			{ kind = "button", label = L["Reset all colours"], button = L["Reset all colours"], icon = "reset",
+				search = "reset all colours colors unit frames default palette",
+				help = L["Reset every unit frame colour back to the default palette."],
+				onClick = resetAllColours },
+		},
+	},
+}
+
+for _, spec in ipairs(specs) do
+	local ok, err = ns.RegisterOptions(spec)
+	if not ok and geterrorhandler then geterrorhandler()(err) end
+end

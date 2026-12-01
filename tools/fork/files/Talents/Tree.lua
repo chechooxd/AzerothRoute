@@ -1,11 +1,10 @@
 -- AzerothRoute: the talent plan drawn as the class's three talent trees, the way talent calculators
--- (Icy Veins and the like) show a build. The layout is the game's own tree when the client has it
--- loaded (C_Traits: each talent's position, icon, learned ranks and arrows), so it matches the
--- talent frame whatever Forever changes; before that, the plan's snapshot of the tree. On each
--- talent: the ranks the plan puts there, and the learned ones on the character's own plan.
+-- (Icy Veins and the like) show a build. Use the game's layout (C_Traits positions, learned ranks
+-- and arrows) when it places the plan on a valid grid in the right branches. Otherwise use the
+-- plan's snapshot. Each talent shows the planned ranks and, on the followed plan, learned ranks.
 -- Hovering a talent shows its tooltip. Original AzerothRoute code (GPL-3.0-only).
 --
---   TV.TreeLayout(build, c)                          -> layout (see below), "live" | "snapshot"
+--   TV.TreeLayout(build, c, mine)                    -> layout (see below), "live" | "snapshot"
 --   TV.DrawTree(parent, x, y, width, build, c, mine) -> height     draws under (x, y) in `parent`
 --   TV.HideTree()
 --
@@ -23,6 +22,7 @@ local floor, max, min, format, abs = math.floor, math.max, math.min, string.form
 local GAP_TREE = 18   -- between trees
 local HEAD = 26       -- a tree's name line
 local MAX_NODE = 34   -- the largest talent square
+local MAX_COLS = 4    -- talent slots per branch row
 
 local root
 local cells, lines, heads = {}, {}, {}
@@ -48,6 +48,10 @@ local function planOf(build)
 		first[p.node] = first[p.node] or p.order
 	end
 	return plan, first
+end
+
+local function slotKey(tree, row, col)
+	return tree .. ":" .. row .. ":" .. col
 end
 
 -- Index of each distinct value in sorted order (values within `tol` count as one).
@@ -122,18 +126,30 @@ local function liveLayout(build, c, mine)
 		list[#list + 1] = n.x
 	end
 	local colOf = {}
-	for t = 1, 3 do colOf[t] = ranks(byTree[t], 200) end
+	for t = 1, 3 do
+		local cols, count = ranks(byTree[t], 200)
+		if count == 0 or count > MAX_COLS then return nil end
+		colOf[t] = cols
+	end
 
 	local out = { trees = {}, nodes = {}, edges = {}, rows = 1 }
 	for t = 1, 3 do out.trees[t] = { name = data.specs and data.specs[t] and L[data.specs[t]] or "", points = 0 } end
+	local occupied, placed = {}, {}
 	for _, n in ipairs(raw) do
 		local planId = back[n.id]
+		local known = planId and data.nodes[planId]
+		-- Position gaps are only a hint; a matched talent knows its actual specialization.
+		if known and known.spec ~= n.tree then return nil end
 		local planned = planId and plan[planId] or 0
 		local node = {
 			key = n.id, tree = n.tree, row = rowOf[n.y], col = colOf[n.tree][n.x],
 			spell = n.spell, name = n.name, max = n.max,
 			planned = planned, first = planId and first[planId] or nil, have = mine and n.have or nil,
 		}
+		local slot = slotKey(node.tree, node.row, node.col)
+		if occupied[slot] then return nil end
+		occupied[slot] = true
+		if planned > 0 then placed[planId] = true end
 		out.rows = max(out.rows, node.row)
 		out.trees[n.tree].points = out.trees[n.tree].points + planned
 		out.nodes[#out.nodes + 1] = node
@@ -141,6 +157,9 @@ local function liveLayout(build, c, mine)
 			local to = readable(e.targetNode)
 			if to then out.edges[#out.edges + 1] = { n.id, to } end
 		end
+	end
+	for planId in pairs(plan) do
+		if not placed[planId] then return nil end
 	end
 	return out
 end
@@ -158,13 +177,32 @@ local function snapshotLayout(build, c, mine)
 	end
 	local out = { trees = {}, nodes = {}, edges = {}, rows = 1 }
 	for t = 1, 3 do out.trees[t] = { name = data.specs and data.specs[t] and L[data.specs[t]] or "", points = 0 } end
-	for id, n in pairs(data.nodes) do
+	local ids, heights, occupied, offsets = {}, {}, {}, {}
+	for id in pairs(data.nodes) do ids[#ids + 1] = id end
+	table.sort(ids)
+	-- New talents can share a snapshot slot with old ones. Give them distinct display rows
+	-- within that tier, keeping the same columns and the next tier aligned across branches.
+	for _, id in ipairs(ids) do
+		local n = data.nodes[id]
 		local planned = plan[id] or 0
+		local slot = slotKey(n.spec, n.row, n.col)
+		local offset = occupied[slot] or 0
+		occupied[slot] = offset + 1
+		offsets[id] = offset
+		heights[n.row] = max(heights[n.row] or 1, offset + 1)
 		out.nodes[#out.nodes + 1] = { key = id, tree = n.spec, row = n.row, col = n.col, spell = n.spell, name = n.name,
 			max = n.max, planned = planned, first = first[id], have = have and have[id] or nil }
 		out.rows = max(out.rows, n.row or 1)
 		out.trees[n.spec].points = out.trees[n.spec].points + planned
 	end
+	local starts, row = {}, 1
+	for tier = 1, out.rows do
+		starts[tier], row = row, row + (heights[tier] or 1)
+	end
+	for _, node in ipairs(out.nodes) do
+		node.row = starts[node.row] + offsets[node.key]
+	end
+	out.rows = row - 1
 	for _, e in ipairs(data.edges or {}) do out.edges[#out.edges + 1] = { e[1], e[2] } end
 	return out
 end

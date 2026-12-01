@@ -49,6 +49,9 @@ UI\SearchDropdown.lua
 UI\Presets.lua
 UI\Profiles.lua
 UI\Looks\Theme.lua
+UI\Looks\UnitFrames.lua
+UI\Looks\Chat.lua
+UI\Looks\Meters.lua
 UI\Looks\GuideWindow.lua
 Nav\ArrowOptions.lua
 Nav\PinsOptions.lua

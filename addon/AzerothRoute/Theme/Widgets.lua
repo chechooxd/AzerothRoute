@@ -406,15 +406,8 @@ local function tipFrame()
 	tip:SetClampedToScreen(true)
 	tip:EnableMouse(false)
 	tip:Hide()
-	tip.Ground = tip:CreateTexture(nil, "BACKGROUND")
-	tip.Ground:SetTexture(WHITE)
-	tip.Ground:SetAllPoints(tip)
-	-- Over other frames, as a menu: never see-through (Theme's menuBg).
-	W.Painter(tip.Ground, function(t) t:SetVertexColor(Theme.Color("menuBg")) end)
-	W.Painter(tip, function(f)
-		local r, g, b = Theme.Color("text")
-		Theme.Border(f, r, g, b, 0.15)
-	end)
+	tip.psMenu = true
+	Theme.Skin(tip, "panel")
 	tip.Title = W.Text(tip, "label", "text")
 	tip.Title:SetJustifyH("LEFT")
 	tip.Lines = {}
@@ -637,7 +630,9 @@ local FRAMES = {
 }
 local function iconFrame(b)
 	-- The game's looks draw their own plates, page arrows and close button.
-	Theme.KitIconButton(b)
+	if not (Theme.PaintChrome and Theme.PaintChrome("iconButton", b)) then
+		if not (Theme.PaintClassicIcon and Theme.PaintClassicIcon(b)) then Theme.KitIconButton(b) end
+	end
 	local spec = FRAMES[rawget(b, "psFramed") or ""]
 	local bliz = Theme.SkinKey() == "hearth" and spec ~= nil
 	local f = rawget(b, "psFrame")
@@ -666,7 +661,7 @@ function W.IconButton(parent, icon, size, tip, onClick, glyphSize)
 	local b = CreateFrame("Button", nil, parent)
 	size = size or 22
 	b:SetSize(size, size)
-	hoverTexture(b)
+	b.psIconHover = hoverTexture(b)
 	local g = b:CreateTexture(nil, "ARTWORK")
 	b.psIconName = icon
 	g:SetTexture(Theme.Media(Theme.Icon(icon)))
@@ -701,6 +696,9 @@ end
 function W.SetIcon(b, icon)
 	b.psIconName = icon
 	b.Icon:SetTexture(Theme.Media(Theme.Icon(icon)))
+	if not (Theme.PaintChrome and Theme.PaintChrome("iconButton", b)) and Theme.PaintClassicIcon then
+		Theme.PaintClassicIcon(b)
+	end
 end
 
 -- Ask for Blizzard's framed square on an icon button ("icon" or "red").
@@ -805,8 +803,19 @@ function W.Button(parent, text, onClick, opts)
 		end
 		Theme.SetShadow(self.Label, not self.psPrimary)
 	end)
-	b:SetScript("OnMouseDown", function(self) if self:IsEnabled() then self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, -1) end end)
-	b:SetScript("OnMouseUp", function(self) self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, 0) end)
+	b:SetScript("OnMouseDown", function(self)
+		if self:IsEnabled() then
+			self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, -1)
+			if not self.psGhost then self.psPressed = true; Theme.Repaint(self) end
+		end
+	end)
+	b:SetScript("OnMouseUp", function(self)
+		self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, 0)
+		if self.psPressed then self.psPressed = nil; Theme.Repaint(self) end
+	end)
+	b:HookScript("OnHide", function(self)
+		if self.psPressed then self.psPressed = nil; Theme.Repaint(self) end
+	end)
 	b:SetScript("OnEnter", simpleTip)
 	b:SetScript("OnLeave", hideTip)
 	if onClick then b:SetScript("OnClick", onClick) end
@@ -1040,10 +1049,18 @@ function W.Chip(parent)
 	c.Bg:SetAllPoints(c)
 	c.Text = W.Text(c, "caption", "textDim")
 	c.Text:SetPoint("CENTER", c, "CENTER", 0, 0)
+	W.Painter(c, function(self)
+		if Theme.PaintChrome and Theme.PaintChrome("chip", self, self.psChipKind) then
+			self.Bg:Hide()
+		else
+			self.Bg:Show()
+		end
+	end)
 	return c
 end
 
 function W.SetChip(c, text, kind)
+	c.psChipKind = kind
 	c.Text:SetText(text)
 	local w = floor(c.Text:GetStringWidth() + 18 + 0.5)
 	c:SetWidth(w)
@@ -1059,6 +1076,11 @@ function W.SetChip(c, text, kind)
 	else
 		c.Bg:SetColor(Theme.Wash("chip"))
 		W.Color(c.Text, "textDim")
+	end
+	if Theme.PaintChrome and Theme.PaintChrome("chip", c, kind) then
+		c.Bg:Hide()
+	else
+		c.Bg:Show()
 	end
 	c:Show()
 	return w
@@ -1079,6 +1101,9 @@ function W.ProgressLine(parent, height)
 	f.Fill:SetWidth(0.01)
 	W.Color(f.Fill, "accent")
 	f.psFrac = 0
+	W.Painter(f, function(bar)
+		if Theme.PaintChrome then Theme.PaintChrome("progress", bar) end
+	end, true)
 	return f
 end
 
@@ -1115,9 +1140,13 @@ end
 function W.Bind(control, path, depends)
 	control.psPath = path
 	control.psDepends = depends
-	if path then track(bound, path, control) end
+	if path then
+		track(bound, path, control)
+		control:Refresh()
+	else
+		W.Painter(control, function(c) if c.Refresh then c:Refresh() end end, true)
+	end
 	if depends then track(dependents, depends, control) end
-	control:Refresh()
 	return control
 end
 
@@ -1364,7 +1393,7 @@ local function markRow(row)
 	-- the button is no stop of its own. Newness is the section's New pill.
 	local mod = W.Modified(row.psPath)
 	row.psModified = mod
-	W.Color(row.Label, row.psOff and "textMuted" or mod and "text" or "textDim")
+	W.Color(row.Label, row.psOff and "textMuted" or mod and "text" or (Theme.ChromeRowLabel and Theme.ChromeRowLabel() or "textDim"))
 	local b = rawget(row, "ResetB")
 	if mod and not b then
 		b = W.IconButton(row, "reset", 16, L["Reset to default"], function(self) W.ResetSetting(self:GetParent().psPath) end, 11)
@@ -1577,23 +1606,25 @@ do
 	end
 
 	-- The game's looks' check box in place of the switch (their kit's art,
-	-- Theme.KitCheck): true when one was drawn.
-	local function gameCheck(self, on)
+	-- Theme.KitCheck) or a registered skin's toggle chrome: true when one was drawn.
+	local function gameCheck(self, on, enabled, hover)
+		local chrome = Theme.PaintChrome and Theme.PaintChrome("toggle", self, on, enabled, hover) or false
 		local game, kit = Theme.GameSkin(), Theme.Kit()
+		local custom = chrome or game
 		local t = self.Track
-		t.Fill:SetShown(not game)
-		t.Edge:SetShown(not game)
-		t.Shadow:SetShown(not game)
-		self.Knob:SetShown(not game)
-		local ring = rawget(t, "Focus") or (not game and self.psPadFocus and SwitchOn.ring(t))
-		if ring then ring:SetShown(not game and self.psPadFocus or false) end
-		if kit then
+		t.Fill:SetShown(not custom)
+		t.Edge:SetShown(not custom)
+		t.Shadow:SetShown(not custom)
+		self.Knob:SetShown(not custom)
+		local ring = rawget(t, "Focus") or (not custom and self.psPadFocus and SwitchOn.ring(t))
+		if ring then ring:SetShown(not custom and self.psPadFocus or false) end
+		if kit and not chrome then
 			Theme.KitCheck(self, t:GetParent(), t, on)
 		else
 			Theme.KitHide(self, "toggle")
 			Theme.KitHide(self, "toggleCheck")
 		end
-		return game
+		return custom
 	end
 
 	local function toggleRefresh(self)
@@ -1601,12 +1632,12 @@ do
 		local enabled = W.Enabled(self)
 		if self.SetHeight and self.psRow then self:SetHeight(keptHeight(self)) end
 		dimRow(self, enabled)
-		if gameCheck(self, on) then
+		local hover = (self.psSwitchHover or self.psPadFocus) and enabled or false
+		if gameCheck(self, on, enabled, hover) then
 			self.psOn = on
 			self.checked = on
 			return
 		end
-		local hover = (self.psSwitchHover or self.psPadFocus) and enabled or false
 		self.psToneOff, self.psToneOn = Theme.SwitchColors(false, hover, enabled), Theme.SwitchColors(true, hover, enabled)
 		local t, ar, ag, ab = self.Track, Theme.Accent()
 		SwitchOn.art(t.Edge, "switch-edge", TOGGLE_H)
@@ -1634,9 +1665,10 @@ do
 	local function switchHover(self, on)
 		self.psSwitchHover = on or nil
 		if not on and self.psPress and self.psPress > 0 then Anim.To(self.psSquish, "value", self.psPress, 0, PRESS, "out") end
-		if not self.psToneOn or Theme.GameSkin() then return end
 		local enabled = W.Enabled(self)
 		local hover = (on or self.psPadFocus) and enabled or false
+		if Theme.PaintChrome and Theme.PaintChrome("toggle", self, self.psOn, enabled, hover) then return end
+		if not self.psToneOn or Theme.GameSkin() then return end
 		self.psToneOff, self.psToneOn = Theme.SwitchColors(false, hover, enabled), Theme.SwitchColors(true, hover, enabled)
 		W.SwitchPaint(self)
 	end
@@ -1646,7 +1678,7 @@ do
 	end
 	local function switchFocus(self, on)
 		self.psPadFocus = on or nil
-		if self.psToneOn then toggleRefresh(self) end
+		if self.psToneOn or (Theme.PaintChrome and self.psOn ~= nil) then toggleRefresh(self) end
 	end
 
 	function SwitchOn.enter(self) self.psEnter(self); switchHover(self, true) end
@@ -1758,6 +1790,7 @@ local function sliderPaint(self, value)
 	local w = self.psTrackW or Theme.Metric("sliderW", SLIDER_W)
 	local frac = hi > lo and (v - lo) / (hi - lo) or 0
 	self.Fill:SetWidth(max(0.01, w * frac))
+	if rawget(self, "psChromeFill") then self.psChromeFill(self, frac) end
 	self.Value:SetText(sliderText(self, v))
 end
 
@@ -1809,15 +1842,31 @@ function W.SkinSlider(self)
 		self.Value:SetWidth(self.psValueW or Theme.Metric("valueW", VALUE_W))
 	end
 	self.Thumb:SetTexCoord(0, 1, 0, 1)
-	-- A row's label ends short of the slider: further in the game's looks,
-	-- where the back stepper stands left of the track.
-	local kitDrawn, back, forward = Theme.KitSlider(self, s, self.Thumb)
+	-- A registered skin's slider chrome, else the game look's kit, else the house slider.
+	local chromeDrawn, cBack, cForward = false, 0, 0
+	if Theme.PaintChrome then
+		chromeDrawn, cBack, cForward = Theme.PaintChrome("slider", self, s, self.Thumb, rawget(self, "ValueHit"))
+	end
+	local kitDrawn, back, forward
+	if chromeDrawn then
+		kitDrawn, back, forward = true, cBack or 0, cForward or 0
+	else
+		self.psChromeFill = nil
+		if rawget(self, "ValueHit") then Theme.Repaint(self.ValueHit) end
+		kitDrawn, back, forward = Theme.KitSlider(self, s, self.Thumb)
+	end
 	self.psKitGap = kitDrawn and 10 or 0
 	if self.psRow then
 		self.psStepBack, self.psStepForward = kitDrawn and back or 0, kitDrawn and forward or 0
 		placeTrack(self)
 	end
 	if self.psRow and self.Label and not self.psDetails then self.Label:SetPoint("RIGHT", s, "LEFT", kitDrawn and -20 or -10, 0) end
+	if chromeDrawn then
+		self.Track:Hide()
+		self.Fill:Hide()
+		if s.psBorder then for i = 1, 4 do s.psBorder[i]:Hide() end end
+		return
+	end
 	if kitDrawn then
 		-- The game's looks: their own track and thumb, the value in gold.
 		self.Track:Hide()
@@ -2504,20 +2553,32 @@ local function dropdownRefresh(self)
 	self.Button.Label:SetText(choiceText(choicesOf(self), valueOf(self)))
 	self:SetHeight(keptHeight(self))
 	local b = self.Button
-	b:SetSize(self.psBoxW or Theme.Metric("dropdownW", DROPDOWN_W), Theme.Metric("dropdownH", 28))
-	local bliz = Theme.GameSkin()
-	local size = bliz and 22 or Theme.Metric("chevron", 12)
-	b.Arrow:SetTexture(bliz and DROPDOWN_ARROW or Theme.Media("chevron-down"))
-	b.Arrow:SetTexCoord(0, 1, 0, 1)
-	b.Arrow:SetAlpha(1)
-	-- The Settings panel's dropdown centres its value.
-	b.Label:SetJustifyH((Theme.Kit() and Theme.Kit().dropdown) and "CENTER" or "LEFT")
-	b.Arrow:SetSize(size, size)
-	-- The game's looks: their own arrow button.
-	Theme.KitDropArrow(b.Arrow)
-	b.Arrow:ClearAllPoints()
-	b.Arrow:SetPoint("RIGHT", b, "RIGHT", bliz and (Theme.Kit() and -3 or 0) or -Theme.Metric("chevronInset", 9), 0)
-	if bliz then W.Uncolor(b.Arrow); b.Arrow:SetVertexColor(1, 1, 1, 1) else W.Color(b.Arrow, "textDim") end
+	if Theme.PaintChrome and Theme.PaintChrome("dropdown", self, b, b.Arrow) then
+		b.Arrow:SetAlpha(1)
+	else
+		b.psSteppedPad = nil
+		b:ClearAllPoints()
+		b:SetPoint("RIGHT", self, "RIGHT", self.psCompact and -16 or -12, 0)
+		b:SetSize(self.psBoxW or Theme.Metric("dropdownW", DROPDOWN_W), Theme.Metric("dropdownH", 28))
+		b.Label:ClearAllPoints()
+		b.Label:SetPoint("LEFT", b, "LEFT", 10, 0)
+		b.Label:SetPoint("RIGHT", b, "RIGHT", -26, 0)
+		b.Arrow:Show()
+		W.Color(b.Label, "text")
+		local bliz = Theme.GameSkin()
+		local size = bliz and 22 or Theme.Metric("chevron", 12)
+		b.Arrow:SetTexture(bliz and DROPDOWN_ARROW or Theme.Media("chevron-down"))
+		b.Arrow:SetTexCoord(0, 1, 0, 1)
+		b.Arrow:SetAlpha(1)
+		-- The Settings panel's dropdown centres its value.
+		b.Label:SetJustifyH((Theme.Kit() and Theme.Kit().dropdown) and "CENTER" or "LEFT")
+		b.Arrow:SetSize(size, size)
+		-- The game's looks: their own arrow button.
+		Theme.KitDropArrow(b.Arrow)
+		b.Arrow:ClearAllPoints()
+		b.Arrow:SetPoint("RIGHT", b, "RIGHT", bliz and (Theme.Kit() and -3 or 0) or -Theme.Metric("chevronInset", 9), 0)
+		if bliz then W.Uncolor(b.Arrow); b.Arrow:SetVertexColor(1, 1, 1, 1) else W.Color(b.Arrow, "textDim") end
+	end
 	-- A font list (opts.faces) shows the choice in its own face.
 	if self.psFaces then
 		local cur, list = valueOf(self), choicesOf(self)
@@ -2583,7 +2644,7 @@ local function dropdownSpan(row, width)
 	local desired = max(DROPDOWN_W, math.ceil(need) + 36)
 	local room = width - 12 - 10 - 12 - math.ceil(widestWord(row))
 	local bw = max(DROPDOWN_MIN, min(desired, room))
-	b:SetWidth(bw)
+	b:SetWidth(bw - (rawget(b, "psSteppedPad") or 0))
 	row.psBoxW = bw
 	return 12 + bw + 10
 end
@@ -3121,9 +3182,9 @@ function W.Scroll(parent)
 	bar:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
 	-- Escape can hide the window mid-drag, before any mouse-up arrives.
 	bar:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
-	-- The house thumb widens under the cursor; a game look's keeps its art.
-	bar:SetScript("OnEnter", function(self) if not Theme.Kit() then self.Thumb:SetWidth(4) end end)
-	bar:SetScript("OnLeave", function(self) if not Theme.Kit() then self.Thumb:SetWidth(2) end end)
+	-- The house thumb widens under the cursor; a game look's or custom skin's keeps its art.
+	bar:SetScript("OnEnter", function(self) if not Theme.Kit() and not rawget(self, "psCustomThumb") then self.Thumb:SetWidth(4) end end)
+	bar:SetScript("OnLeave", function(self) if not Theme.Kit() and not rawget(self, "psCustomThumb") then self.Thumb:SetWidth(2) end end)
 	bar:Hide()
 	sf.Bar = bar
 	Theme.Skin(bar, "scrollbar")
@@ -3657,6 +3718,14 @@ local function navButton(f, i)
 	b.Changed:Hide()
 	b:SetScript("OnClick", function(self) if f.psOnNav and not self.psHeading then f.psOnNav(self.psKey) end end)
 	b.psShell = f
+	W.Painter(b.Label, function()
+		if b:IsShown() and b.psItem then
+			if not (Theme.PaintChrome and Theme.PaintChrome("navRow", b, b.psItem, b.psOn)) then
+				b.Selected:SetShown(b.psOn and not Theme.KitRowLit(b, b.psOn, "navLit", 10))
+				W.Color(b.Label, (b.psItem.heading or b.psItem.group) and "textMuted" or (b.psOn and "text" or (b.psItem.count == 0 and "textMuted" or "navRest")))
+			end
+		end
+	end, true)
 	f.navButtons[i] = b
 	return b
 end
@@ -3757,6 +3826,7 @@ local function navRow(b, item, on)
 		b.Label:SetPoint("RIGHT", b, "RIGHT", -(pad + reserve), 0)
 		b:Enable()
 	end
+	if Theme.PaintChrome then Theme.PaintChrome("navRow", b, item, on) end
 end
 
 -- The tree's group headers are shorter than the rows.
@@ -3866,13 +3936,21 @@ local function layoutBody(f)
 	local slot = rawget(f, "PreviewSlot")
 	if slot then
 		slot:ClearAllPoints()
-		slot:SetPoint("TOPLEFT", f.Content, "TOPLEFT", 0, 0)
-		slot:SetPoint("TOPRIGHT", f.Content, "TOPRIGHT", 0, 0)
-		slot:SetHeight(max(1, ph))
-		slot:SetShown(ph > 0)
+		local side = rawget(f, "psPreviewSide") or 0
+		if side > 0 then
+			slot:SetPoint("TOPRIGHT", f.Content, "TOPRIGHT", 0, 0)
+			slot:SetPoint("BOTTOMRIGHT", f.Content, "BOTTOMRIGHT", 0, 0)
+			slot:SetWidth(side)
+		else
+			slot:SetPoint("TOPLEFT", f.Content, "TOPLEFT", 0, 0)
+			slot:SetPoint("TOPRIGHT", f.Content, "TOPRIGHT", 0, 0)
+			slot:SetHeight(max(1, ph))
+		end
+		slot.Rule:SetShown(side == 0)
+		slot:SetShown(ph > 0 or side > 0)
 		f.Scroll:ClearAllPoints()
 		f.Scroll:SetPoint("TOPLEFT", f.Content, "TOPLEFT", 0, -(4 + ph))
-		f.Scroll:SetPoint("BOTTOMRIGHT", f.Content, "BOTTOMRIGHT", -4, 4)
+		f.Scroll:SetPoint("BOTTOMRIGHT", f.Content, "BOTTOMRIGHT", -4 - side, 4)
 	end
 	f.psViewH = f:GetHeight() - (rawget(f, "psTopBar") or 0) - SHELL.header - (tabs and SHELL.tabs or 0) - (foot and SHELL.footer or 0) - ph
 end
@@ -3896,8 +3974,9 @@ end
 -- none) shown `height` tall across the main column, a hairline under it;
 -- the body lays out under it and scrolls under it, not it. Called again
 -- with another height (the preview grew), the body re-anchors and keeps the
--- rows the player scrolled to on screen.
-function W.ShellPreview(f, host, height)
+-- rows the player scrolled to on screen. A positive side width instead keeps
+-- the preview beside the rows and leaves their full vertical scroll space.
+function W.ShellPreview(f, host, height, side)
 	if not host and not rawget(f, "PreviewSlot") then return end
 	local slot = W.ShellPreviewSlot(f)
 	local old = rawget(slot, "psHost")
@@ -3905,7 +3984,9 @@ function W.ShellPreview(f, host, height)
 	slot.psHost = host
 	local h = host and max(0, floor((height or 0) + 0.5)) or 0
 	local was = f.psPreviewH or 0
-	f.psPreviewH = h
+	side = host and side or 0
+	f.psPreviewSide = side > 0 and side or nil
+	f.psPreviewH = side > 0 and 0 or h
 	if host then
 		host:ClearAllPoints()
 		host:SetPoint("TOPLEFT", slot, "TOPLEFT", 0, 0)
@@ -3914,9 +3995,10 @@ function W.ShellPreview(f, host, height)
 		host:Show()
 	end
 	layoutBody(f)
-	if h ~= was and old == host then
+	local delta = f.psPreviewH - was
+	if delta ~= 0 and old == host then
 		local cur = f.Scroll:GetVerticalScroll()
-		if cur > 0 then f.Scroll:SetVerticalScroll(max(0, cur + h - was)) end
+		if cur > 0 then f.Scroll:SetVerticalScroll(max(0, cur + delta)) end
 	end
 	W.SetScrollContent(f.Scroll, f.Scroll.psContent or 0, f.psViewH)
 end
@@ -3943,6 +4025,7 @@ function W.ShellTabs(f, tabs, active, onSelect)
 		end
 		Theme.Font(t.Label, kit and "small" or "label")
 		W.Color(t.Label, on and "text" or (kit and "tabRest" or "textDim"))
+		if Theme.PaintChrome then Theme.PaintChrome("tab", t, on, false) end
 		labels = labels + t.Label:GetStringWidth()
 	end
 	-- The game's looks: MinimalTabTemplate, its small label on the art, the
@@ -4034,7 +4117,7 @@ end
 function W.RepaintButton(b)
 	local fn = painters[b]
 	if fn then
-		if not b.psPrimary then W.Color(b.Label, b.psDanger and "danger" or (b.psGhost and "textDim" or "text")) end
+		if not b.psPrimary then W.Color(b.Label, b.psDanger and "danger" or (b.psGhost and "textDim" or "buttonText")) end
 		fn(b)
 	end
 end
@@ -4157,9 +4240,18 @@ function W.HeaderScale(f, path)
 			f.Title:SetPoint("TOPRIGHT", head, "TOPRIGHT", -(12 + 28 + 12), -32)
 		end
 	end
-	W.Painter(t.Track, function(tex) tex:SetHeight(3); tex:SetVertexColor(Theme.Wash("track")) end)
-	W.Painter(t.Fill, function(tex) tex:SetHeight(3); tex:SetVertexColor(Theme.Accent()) end)
-	W.Painter(t.Thumb, function(tex) tex:SetVertexColor(Theme.Color("text")) end)
+	W.Painter(t, function(sc)
+		if not (Theme.PaintChrome and Theme.PaintChrome("headerScale", sc)) then
+			sc.Thumb:SetTexture(Theme.SharpMedia("disc", s, 9))
+			sc.Thumb:SetSize(9, 9)
+			sc.Thumb:SetVertexColor(Theme.Color("text"))
+			sc.Track:SetHeight(3)
+			sc.Track:SetVertexColor(Theme.Wash("track"))
+			sc.Fill:SetHeight(3)
+			sc.Fill:SetVertexColor(Theme.Accent())
+			W.Color(sc.Value, "textDim")
+		end
+	end, true)
 	s:SetScript("OnValueChanged", function(_, v, userInput)
 		v = roundTo(v, SCALE_STEP)
 		paint(v)
@@ -4366,8 +4458,12 @@ function W.Shell(name, opts)
 	f.Subtitle:SetJustifyV("TOP")
 	f.Subtitle:SetSpacing(2)
 	f.Close = W.IconButton(head, "close", 28, L["Close"], function() f:Hide() end, 14)
+	f.Close.psWindowClose = true
 	f.Close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -12)
 	W.FrameClose(f, f.Close)
+	W.Painter(f, function(win)
+		if Theme.PaintChrome then Theme.PaintChrome("shell", win) end
+	end, true)
 	Theme.OnChanged(function()
 		navWidth(f)
 		if rawget(f, "HeaderTools") then f.HeaderTools:Place() end
@@ -4640,7 +4736,7 @@ end
 
 -- Lay the body out for `height` px of content (the scroll range).
 function W.ShellBody(f, height)
-	f.Body:SetWidth(f.BodyWidth + SHELL.pad * 2)
+	f.Body:SetWidth(f.BodyWidth + SHELL.pad * 2 - (rawget(f, "psPreviewSide") or 0))
 	W.SetScrollContent(f.Scroll, height, f.psViewH)
 end
 

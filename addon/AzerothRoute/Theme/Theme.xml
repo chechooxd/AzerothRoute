@@ -6,6 +6,7 @@
 	<Script file="Anim.lua"/>
 	<Script file="Widgets.lua"/>
 	<Script file="Battlenet.lua"/>
+	<Script file="SkinChrome.lua"/>
 	<Script file="SkinClassic.lua"/>
 	<Script file="SkinMarble.lua"/>
 	<Script file="SkinTerminal.lua"/>

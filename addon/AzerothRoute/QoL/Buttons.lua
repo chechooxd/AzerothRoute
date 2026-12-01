@@ -144,6 +144,7 @@ local TL = { MAX = 8, W = 208, H = 30, GAP = 2, FACE = 26, ANCHOR = 22, NEAR = 0
 -- of stacked.
 TL.STYLES = {
 	full = { W = TL.W, H = TL.H, FACE = TL.FACE },
+	card = { W = 242, H = 48, FACE = 34, card = true },
 	slim = { W = 150, H = 20, FACE = 18, slim = true },
 	column = { W = 32, H = 32, FACE = 30, tile = true },
 	strip = { W = 32, H = 32, FACE = 30, tile = true, across = true },
@@ -2072,7 +2073,10 @@ function paintTarget(b)
 		color(b.Label, "textDim")
 		outlineLabel(b, false)
 	else
+		local T = Theme()
+		local marble = T and T.SkinId and T.SkinId() == "marble"
 		local glyph, tone, face = Buttons.TargetLook(b.aVerbs[cycle], name, b.aIds[cycle], b.aMarks[cycle])
+		local showTone = (marble and tone == "success") and "accent" or tone
 		local tex = face and b.psLive and portraits[name]
 		if tex then
 			tex:ClearAllPoints()
@@ -2080,25 +2084,26 @@ function paintTarget(b)
 			tex:Show()
 			b.Icon:Hide()
 			b.Badge:SetTexture(media(glyph))
-			color(b.Badge, tone)
+			color(b.Badge, showTone)
 			b.Badge:Show()
 		else
 			b.Icon:SetTexture(media(glyph))
-			color(b.Icon, tone)
+			color(b.Icon, showTone)
 			b.Icon:Show()
 			b.Badge:Hide()
 		end
 		-- On the game world: the label size, outlined like the transparent window.
 		font(b.Label, "label")
-		color(b.Label, tone)
+		color(b.Label, showTone)
 		outlineLabel(b, true)
 		for k = 1, math.min(n - 1, #b.Minis) do
 			local j = (cycle - 1 + k) % n + 1
 			local m = b.Minis[k]
 			local g2, t2, face2 = Buttons.TargetLook(b.aVerbs[j], list[j], b.aIds[j], b.aMarks[j])
+			local showT2 = (marble and t2 == "success") and "accent" or t2
 			local tex2 = face2 and b.psLive and portraits[list[j]]
 			m:SetTexture(media(g2))
-			color(m, t2)
+			color(m, showT2)
 			if tex2 then
 				tex2:ClearAllPoints()
 				tex2:SetAllPoints(m)
@@ -2151,11 +2156,17 @@ do
 	-- else danger for a mob and textDim for an NPC, who is not hostile; the
 	-- count in success once complete.
 	local function paintTones(r)
+		local T = Theme()
+		local skinId = T and T.SkinId and T.SkinId()
+		local classic = skinId == "classicwow"
+		local marble = skinId == "marble"
 		local look = r.looks and r.applied and r.looks[r.applied]
 		local tone = look and select(2, Buttons.TargetLook(look[1], r.applied, look[2], look[3])) or "accent"
-		color(r.Name, tone)
+		local rowTone = (marble and tone == "success") and "accent" or tone
+		local idleMark = classic and "title" or (tone == "success" and (marble and "accent" or "textDim") or "accent")
+		color(r.Name, classic and "title" or rowTone)
 		color(r.Note, "textDim")
-		color(r.Mark, (r.closeUnit or r.psNear) and "success" or (tone == "success" and "textDim" or "accent"))
+		color(r.Mark, (r.closeUnit or r.psNear) and "success" or idleMark)
 		local p = r.info and r.info.progress
 		local cur, max = p and tonumber(p.cur), p and tonumber(p.max)
 		local done = cur and max and max > 0 and cur >= max or false
@@ -2186,11 +2197,22 @@ do
 		-- No crosshair with names only or behind a 2D portrait's icon (the
 		-- icon takes the crosshair's colours: green while close).
 		local st = r.psStyle
+		local card = st and st.card or false
+		r.PortraitRing:SetShown(card)
+		r.CardProgress:SetShown(card and cur ~= nil and cur > 0 and max ~= nil and max > 0)
+		if card then
+			color(r.PortraitRing, near and "success" or "accent")
+			if r.CardProgress:IsShown() then
+				r.CardProgress:SetWidth((st.W - st.FACE - 30) * math.min(1, cur / max))
+				color(r.CardProgress, done and "success" or "accent")
+			end
+		end
 		r.Mark:SetShown(not ((st and st.noFace) or r.face == "icon"))
 		if r.face == "icon" then
 			local look2 = r.looks and r.applied and r.looks[r.applied]
 			local _, t2 = Buttons.TargetLook(look2 and look2[1], r.applied, look2 and look2[2], look2 and look2[3])
-			color(r.Face, near and not grey and "success" or t2)
+			local faceTone = (marble and t2 == "success") and "accent" or t2
+			color(r.Face, near and not grey and "success" or (classic and "title" or faceTone))
 		end
 		r.Mark:SetAlpha(grey and 0.45 or 1)
 		if r.Face.SetDesaturated then r.Face:SetDesaturated(grey) end
@@ -2308,7 +2330,7 @@ do
 		-- Names only (no face) and 2D portraits (qol.targetPortraits "flat")
 		-- draw no model.
 		local st = r.psStyle or TL.STYLES.full
-		local flat = ns.Get("qol.targetPortraits") == "flat"
+		local flat = st.card or ns.Get("qol.targetPortraits") == "flat"
 		-- 2D: the game's flat portrait of one seen close (the target or a
 		-- nameplate), learned while the row names it, in any style, drawn once
 		-- per name (not again on every health change); a new name forgets it.
@@ -2480,9 +2502,21 @@ do
 		local face, mark, name, note, count = r.Face, r.Mark, r.Name, r.Note, r.Count
 		local noFace = st.noFace or false
 		face:SetShown(not noFace)
-		-- Into or out of names only: the faces again (the model, or none).
-		if r.psNoFace ~= noFace then
-			r.psNoFace = noFace
+		local card = st.card or false
+		-- Repaint the portrait when its display mode changes. The mask belongs
+		-- only to the card, so the other layouts keep their original portraits.
+		if r.psNoFace ~= noFace or r.psCard ~= card then
+			local mask = rawget(r, "PortraitMask")
+			if mask and r.psCard ~= card then
+				if card then
+					face:AddMaskTexture(mask)
+					r.Flat:AddMaskTexture(mask)
+				elseif r.psCard then
+					face:RemoveMaskTexture(mask)
+					r.Flat:RemoveMaskTexture(mask)
+				end
+			end
+			r.psNoFace, r.psCard = noFace, card
 			if TL.paintFacesSoon and r.psLive then TL.paintFacesSoon() end
 		end
 		face:SetSize(st.FACE, st.FACE)
@@ -2528,7 +2562,7 @@ do
 				name:SetPoint("LEFT", r, "RIGHT", 8, 0)
 			end
 		else
-			local gap, pad = st.slim and 4 or 6, st.slim and 1 or 2
+			local gap, pad = st.slim and 4 or card and 9 or 6, st.slim and 1 or card and 7 or 2
 			face:SetPoint("LEFT", r, "LEFT", pad, 0)
 			mark:SetPoint("LEFT", r, "LEFT", pad, 0)
 			role(name, st.slim and "small" or "body")
@@ -2740,6 +2774,21 @@ do
 		flat:Hide()
 		r.Flat = flat
 
+		local ring = r:CreateTexture(nil, "ARTWORK", nil, 2)
+		ring:SetTexture(media("circle"))
+		ring:SetPoint("TOPLEFT", face, "TOPLEFT", -2, 2)
+		ring:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", 2, -2)
+		ring:SetDrawLayer("BACKGROUND", 3)
+		ring:Hide()
+		r.PortraitRing = ring
+		if r.CreateMaskTexture and face.AddMaskTexture and face.RemoveMaskTexture
+			and flat.AddMaskTexture and flat.RemoveMaskTexture then
+			local mask = r:CreateMaskTexture()
+			mask:SetTexture(media("circle"), "CLAMPTOBLACKADDITIONAL", "CLAMPTOBLACKADDITIONAL")
+			mask:SetAllPoints(face)
+			r.PortraitMask = mask
+		end
+
 		-- Over the crosshair: a creature whose model is not drawn leaves it seen.
 		-- Kept while hidden (the list, UIParent): a hidden model drops what it
 		-- drew otherwise, and the row would not draw it again.
@@ -2759,6 +2808,13 @@ do
 		over:SetAllPoints(r)
 		over:SetFrameLevel(r:GetFrameLevel() + 2)
 		r.Over = over
+
+		local progress = over:CreateTexture(nil, "ARTWORK")
+		progress:SetTexture(media("white"))
+		progress:SetHeight(2)
+		progress:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 50, 5)
+		progress:Hide()
+		r.CardProgress = progress
 
 		local hl = r:CreateTexture(nil, "HIGHLIGHT")
 		hl:SetTexture(media("white"))
@@ -3001,6 +3057,9 @@ do
 				r.looks = { [e.name] = { e.verb, e.id, e.elite } }
 				r.info = { item = e.item, progress = e.max and { cur = e.cur or 0, max = e.max } or nil }
 				r.psNear = e.near and true or nil
+				-- Previews can switch immediately; live rows take the new style
+				-- when the existing secure placement path updates their size.
+				r.psStyle = TL.style()
 				paintText(r)
 				paintCount(r)
 				-- The creature's face by its id, as the live row (no unit near: a preview).

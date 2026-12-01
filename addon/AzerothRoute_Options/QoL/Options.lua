@@ -172,12 +172,16 @@ register(QUESTING, L["Buttons"], L["Targeting"], {
 		help = L["How many of the step's mobs the target list shows, in guide order."], search = "target list, rows, names, count" },
 	{ kind = "dropdown", key = "qol.targetListStyle", label = L["Target list style"], child = true,
 		disabled = function() return targetOff() or QoL.On("targetSimple") end,
-		help = L["Full rows show each name, what it drops and the goal's count. Slim rows are shorter, with a small face, the name and the count; names only leaves the face out. Portraits show the faces alone, in a column or a row, each with how many are left; hover one for its name."],
-		search = "compact, smaller, slim, portraits, faces, strip, column, target list look",
-		choices = { { value = "full", label = L["Full"] }, { value = "slim", label = L["Slim"] }, { value = "names", label = L["Names only"] },
+		help = L["Full rows show each name, what it drops and the goal's count. Cards show a larger round 2D portrait and guide progress. Slim rows are shorter; names only leaves the face out. Portraits show the faces alone, in a column or a row, each with how many are left."],
+		search = "compact, smaller, slim, portraits, faces, strip, column, target list look, target card, guide progress",
+		choices = { { value = "full", label = L["Full"] }, { value = "card", label = L["Target cards"] },
+			{ value = "slim", label = L["Slim"] }, { value = "names", label = L["Names only"] },
 			{ value = "column", label = L["Portraits in a column"] }, { value = "strip", label = L["Portraits in a row"] } } },
 	{ kind = "dropdown", key = "qol.targetPortraits", label = L["Portraits"], child = true,
-		disabled = function() return targetOff() or QoL.On("targetSimple") or ns.Get("qol.targetListStyle") == "names" end,
+		disabled = function()
+			local style = ns.Get("qol.targetListStyle")
+			return targetOff() or QoL.On("targetSimple") or style == "names" or style == "card"
+		end,
 		help = L["3D draws each creature's model. 2D shows the game's flat portrait once you have seen that one (your target, or its nameplate up), and an icon for what you do with it until then."],
 		search = "3d, 2d, model, flat, portrait, face, icon, no model",
 		choices = { { value = "model", label = L["3D models"] }, { value = "flat", label = L["2D portraits"] } } },

@@ -26,6 +26,28 @@ both: turn one off in the AddOns list on the character screen.
 In game: `/ar` (or `/azerothroute`). AzerothRoute 1's auto-accept, auto-turn-in, target button and
 minimap button settings carry over on the first login.
 
+## Appearance
+
+- **Settings > Look > Unit frames:** opt-in custom unit frames (player, target, pet, target of
+  target, focus, party, and player cast bar) with three selectable visual styles (Forever,
+  FlareUI, Addon) that adapt to the active skin, categorized colour customization (health, class,
+  reaction, power, cast/channel), live preview, and `Move frames` integration. Each group starts
+  off. Use `/ar options unitframes` to open the page directly.
+- **Settings > Look > Chat:** opt-in dark framed chat window with flat tabs, mousewheel scroll,
+  timestamps, short channel tags, class icons & colours, hover link tooltips, whisper markers,
+  copy-chat dialog, and live preview (`/ar options chat`).
+- **Settings > Look > Meters:** opt-in non-destructive skinning for Blizzard's built-in
+  `DamageMeterSessionWindow` frames (dark backdrop, clean header, satin bars, bar borders, and
+  active skin accents) with live preview (`/ar options meters`).
+- **Settings > Theme > Colour:** edit colors beside the live preview. In a narrow window, the
+  preview stays above the settings.
+- **Settings > Questing > Buttons > Targeting > Target list style > Target cards:** show larger
+  round portraits and guide-goal progress for the existing target list. This does not replace
+  World of Warcraft's unit frames.
+
+Both use the active AzerothRoute skin. The target card uses a 2D portrait when the game has
+shown the creature, or the existing action icon otherwise.
+
 ## How the repository is built
 
 `addon/` is generated; do not edit it by hand.
@@ -77,6 +99,9 @@ luajit Tests/load_check.lua
 
 ```bash
 luajit Tests/load_check.lua
+luajit Tests/appearance_check.lua
+luajit Tests/unit_frames_check.lua
+luajit Tests/chat_meters_check.lua
 ```
 
 Compiles every Lua file, checks every file a `.toc` or `.xml` names, loads the main addon in `.toc`

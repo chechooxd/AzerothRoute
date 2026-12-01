@@ -45,6 +45,7 @@ local swatches = setmetatable({}, { __mode = "k" })
 -- A colour chip's edge: a light hairline, so a dark colour still reads as a
 -- chip on the dark row ground.
 local function chipEdge(f)
+	if Theme.PaintChrome and Theme.PaintChrome("swatch", f) then return end
 	local r, g, b = Theme.Color("textDim")
 	Theme.Border(f, r, g, b, 0.45)
 end
@@ -484,6 +485,11 @@ end
 local function paintCard(card)
 	local row = card.psRow
 	local on = valueOf(row) == card.psValue
+	if Theme.PaintChrome and Theme.PaintChrome("card", card, on, card.psHover) then
+		card.Check:SetShown(on)
+		card:SetAlpha(card.psOff and 0.45 or 1)
+		return
+	end
 	if on then
 		local r, g, b = Theme.Accent()
 		Theme.Border(card, r, g, b, 1, nil, 2)
@@ -804,6 +810,11 @@ function W.SectionCard(parent)
 	card.Rule:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -W.CARD_HEADER)
 	card.Rule:SetPoint("TOPRIGHT", card, "TOPRIGHT", -1, -W.CARD_HEADER)
 	card.RowsTop = W.CARD_HEADER + 1
+	W.Painter(card, function(c)
+		if not (Theme.PaintChrome and Theme.PaintChrome("sectionCard", c)) then
+			W.Color(c.Title, "text")
+		end
+	end, true)
 	function card:SetTitle(text) self.Title:SetText(text or "") end
 	function card:Place(x, y, width, rowsHeight)
 		self:ClearAllPoints()

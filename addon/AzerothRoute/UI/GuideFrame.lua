@@ -2919,6 +2919,7 @@ GF.Part(function(GF)
 		strip.Add = W.IconButton(strip, "plus", 24, L["Open a guide in a new tab"], function()
 			UI.ShowPicker({ newTab = true })
 		end, 12)
+		strip.Add.psToolbar = true
 		hoverable(strip.Add)
 		chrome[#chrome + 1] = strip
 		-- The Forever skin positions its border below the tab strip; expose the strip.
@@ -2972,6 +2973,7 @@ GF.Part(function(GF)
 			local E = Engine()
 			if E and E.Prev then E.Prev() end
 		end)
+		nav.Prev.psToolbar = true
 		nav.Prev.psTipLines = { L["A look back: nothing changes."] }
 		nav.Prev:SetPoint("LEFT", nav.Steps, "LEFT", 0, 0)
 		nav.Steps.Count = GF.SizeAs(T(nav.Steps, "number", "text"), "bar")
@@ -2981,23 +2983,28 @@ GF.Part(function(GF)
 			local E = Engine()
 			if E and E.Next then E.Next() end
 		end)
+		nav.Next.psToolbar = true
 		nav.Next.psTipLines = { L["A look ahead: nothing is skipped. Skip moves on for good."] }
 		nav.Next:SetPoint("LEFT", nav.Steps.Count, "RIGHT", 0, 0)
 		nav.Menu = W.IconButton(nav, "menu", 24, L["Menu"], GF.OpenMenu)
+		nav.Menu.psToolbar = true
 		nav.Menu:SetPoint("RIGHT", nav, "RIGHT", -8, 0)
 		GF.menuButton = nav.Menu
 		-- Lookup opens the existing search section without changing the guide.
 		nav.Lookup = W.IconButton(nav, "search", 24, L["Lookup"], function() UI.ShowLookup() end)
+		nav.Lookup.psToolbar = true
 		nav.Lookup.psTipLines = { L["Search quests, NPCs, items, mounts and guides."] }
 		nav.Lookup:SetPoint("RIGHT", nav.Menu, "LEFT", 0, 0)
 		-- Report a problem with the step on screen (UI/Report.lua): the bug, left
 		-- of Lookup.
 		nav.Report = W.IconButton(nav, "bug", 24, L["Report a problem"], function() UI.ShowReport() end)
+		nav.Report.psToolbar = true
 		nav.Report.psTipLines = { L["Write what went wrong and copy the report for the AzerothRoute developer."] }
 		nav.Report:SetPoint("RIGHT", nav.Lookup, "LEFT", 0, 0)
 		nav.Report:Hide()
 		-- Nearby services: left of the bug, right of Skip.
 		nav.Nearby = W.IconButton(nav, "icon-goto", 24, L["Nearby services"], GF.OpenNearby)
+		nav.Nearby.psToolbar = true
 		nav.Nearby.psTipLines = { L["Points the arrow at the nearest vendor, repair, inn, flight master or trainer."] }
 		nav.Nearby:SetPoint("RIGHT", nav.Report, "LEFT", 0, 0)
 		nav.Nearby:SetShown(ns.Get("nav.nearbyButton") ~= false)

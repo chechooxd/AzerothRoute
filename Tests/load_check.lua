@@ -394,7 +394,11 @@ do
     local T = ns.Talents
     local data = T and T.Data("PALADIN")
     if TV and TV.TreeLayout and data then
-        local build = data.builds[1]
+        local pick
+        for _, candidate in ipairs(data.builds[1].picks) do
+            if data.nodes[candidate.node].spec == 1 then pick = candidate break end
+        end
+        local build = { data = data, picks = { assert(pick) } }
         -- A live tree: the plan's first pick node, one talent the plan never names, in three
         -- trees 3000 apart; rows by posY, an arrow from the first to the second.
         local p1 = data.nodes[build.picks[1].node]
@@ -434,6 +438,70 @@ do
     if not (read(ROOT .. "/AzerothRoute/UI/Thanks.lua") or ""):find("function T.HeaderLink(f)\n\tdo return end", 1, true) then
         fail("the special-thanks line is still on")
     end
+end
+
+-- The three headings must agree with every supported class's plan even when the game's
+-- X positions put multiple specializations in the same band (as in the Hunter preview).
+do
+    local TV = ns.UI.TalentsSection
+    local traits, unitClass = rawget(_G, "C_Traits"), rawget(_G, "UnitClass")
+    local function noop() end
+    local fixture = { L = ns.L, RegisterDefaults = noop, OnLogin = noop, RegisterCommand = noop }
+    -- The real registry keeps only the player's class when UnitClass can identify it.
+    rawset(_G, "UnitClass", noop)
+    for _, file in ipairs({ "Talents.lua", "Builds.lua", "Sources.lua", "IcyVeins.lua" }) do
+        assert(loadfile(ROOT .. "/AzerothRoute/Talents/" .. file))("AzerothRoute", fixture)
+    end
+    rawset(_G, "UnitClass", unitClass)
+    for _, class in ipairs({ "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }) do
+        local data = assert(fixture.Talents.Data(class), class)
+        local ids, map, nodes = {}, {}, {}
+        for id in pairs(data.nodes) do
+            ids[#ids + 1], map[id], nodes[id] = id, id, { active = 1 }
+        end
+        rawset(_G, "C_Traits", {
+            GetTreeNodes = function() return ids end,
+            GetNodeInfo = function(_, id)
+                local n = data.nodes[id]
+                -- Overlap two branches, and let the third's internal gaps define both cuts.
+                local x = n.spec == 3 and 10000 + n.col * 900 or n.col * 300
+                return { ID = id, posX = x, posY = n.row * 600, maxRanks = n.max, activeRank = 1 }
+            end,
+        })
+        local context = { valid = { map = map }, live = { nodes = nodes } }
+        for _, build in ipairs(data.builds) do
+            local mine = build == data.builds[1]
+            local layout, source = TV.TreeLayout(build, context, mine)
+            local points = {}
+            for i = 1, 3 do points[i] = layout.trees[i].points end
+            local split = table.concat(points, "/")
+            if source ~= "snapshot" or split ~= build.split then
+                fail(class .. " " .. build.key .. " tree: " .. split .. " from " .. source .. ", expected " .. build.split .. " from snapshot")
+            end
+            local ranks, seen = {}, {}
+            for _, pick in ipairs(build.picks) do ranks[pick.node] = pick.rank end
+            for _, tile in ipairs(layout.nodes) do
+                local n = data.nodes[tile.key]
+                if n and tile.tree == n.spec and tile.col == n.col
+                    and tile.planned == (ranks[tile.key] or 0) and tile.have == (mine and 1 or nil) then
+                    seen[tile.key] = true
+                end
+            end
+            for _, id in ipairs(ids) do
+                if not seen[id] then fail(class .. " " .. build.key .. " misplaced talent or lost learned rank: " .. id) break end
+            end
+        end
+        rawset(_G, "C_Traits", nil)
+        local layout = TV.TreeLayout(data.builds[1], context, true)
+        local slots = {}
+        for _, tile in ipairs(layout.nodes) do
+            local slot = string.format("%d/%d/%d", tile.tree, tile.row, tile.col)
+            if slots[slot] then fail(class .. " snapshot has overlapping talents at " .. slot) break end
+            slots[slot] = true
+        end
+    end
+    rawset(_G, "C_Traits", traits)
+    print("tree: branch layout checked for all nine classes")
 end
 
 -- 12. Talent plans imported from an Icy Veins calculator link pasted in the game: the link's exact
@@ -1264,6 +1332,67 @@ do
     local saved = ns.Get("ui.skin")
     local white, round = Theme.Media("white"), Theme.Media("round-8")
     local function own(f) return f.psSkin and f.psSkin.kit and f.psSkin.kit.api and f.psSkin.kit.api[Theme.SkinId()] or {} end
+    local W = ns.Widgets
+    local selected, nTabs = 1, 2
+    local closed
+    local copy = ns.UI.GuideFrame.Copy(UIParent, { GetTabs = function()
+        local tabs = {}
+        for i = 1, nTabs do tabs[i] = { guideId = "classic-test-" .. i, title = "Guide " .. i } end
+        return tabs, selected
+    end, CloseTab = function(index) closed = index end })
+    copy.RenderTabs()
+    copy.frame:Show()
+    copy.parts.strip:Show()
+    local guideTab, add = copy.tabs[1], copy.parts.strip.Add
+    local close = guideTab.Close
+    local nav = copy.parts.nav
+    nav.Report:Show()
+    local iconButtons = { close, add, nav.Prev, nav.Next, nav.Nearby, nav.Report, nav.Lookup, nav.Menu }
+    local enabled = true
+    add.Enable = function() enabled = true end
+    add.Disable = function() enabled = false end
+    add.IsEnabled = function() return enabled end
+    local buttonStates = { "Normal", "Pushed", "Disabled", "Highlight" }
+    for _, button in ipairs(iconButtons) do
+        local states = {}
+        for _, state in ipairs(buttonStates) do
+            button["Get" .. state .. "Texture"] = function() return states[state] end
+            button["Set" .. state .. "Texture"] = function(_, tex)
+                assert(tex, "Usage: self:Set" .. state .. "Texture(asset)")
+                states[state] = tex
+            end
+        end
+    end
+    local priorAdd = add:CreateTexture()
+    priorAdd:SetTexture("prior-add-art")
+    add:SetNormalTexture(priorAdd)
+    local hub = W.Shell("AzerothRouteClassicChromeProbe", { rail = true, title = "Hub" })
+    hub:Show()
+    local sections = { { key = "Guides", label = "Guides" }, { key = "Talents", label = "Talents" } }
+    local function paintHub() W.ShellRail(hub, sections, nil, "Guides", function() end) end
+    paintHub()
+    local function art(tex, suffix)
+        local name = tex and tex:GetTexture()
+        return type(name) == "string" and name:sub(-#suffix) == suffix
+    end
+    local function gold(tex)
+        if not tex then return false end
+        local r, g, b = tex:GetVertexColor()
+        return r > 0.99 and math.abs(g - 0.82) < 0.01 and b < 0.01
+    end
+    local buttons = ns.QoL.Buttons
+    local target = CreateFrame("Button", nil, UIParent)
+    target:SetSize(24, 24)
+    local list = buttons.NewListFaces(UIParent, 2, true)
+    for _, row in ipairs(list.rows) do row.Name.SetTextColor = row.Name.SetVertexColor end
+    local savedPortraits = ns.Get("qol.targetPortraits")
+    ns.Set("qol.targetPortraits", "flat")
+    local entries = { { name = "Innkeeper", verb = "turnin" }, { name = "Trainer", verb = "talk", near = true } }
+    local function paintTargets() buttons.PaintListFaces(list, target, entries, "right") end
+    local function ruby(bg)
+        local r, g, b = bg:GetVertexColor()
+        return bg:IsShown() and r > 0.28 and g < 0.15 and b < 0.11
+    end
 
     ns.Set("ui.skin", "classicwow")
     if Theme.SkinId() ~= "classicwow" then fail("Classic is not drawn when chosen: " .. tostring(Theme.SkinId())) end
@@ -1276,9 +1405,94 @@ do
     local pr, pg, pb = Theme.PrimaryText()
     if not (pr == 1 and pb == 0) then fail("Classic: primary buttons' words are not gold") end
     if Theme.SkinInfo("classicwow").failed then fail("Classic failed painting: " .. tostring(Theme.SkinInfo("classicwow").failed)) end
+    copy.ApplySkin()
+    copy.RenderTabs()
+    local guideArt = guideTab.psClassicTab
+    local railTab = hub.railButtons[1]
+    if not (guideArt and art(guideArt[2], "HelpFrameTab-Active") and not guideTab.Bar:IsShown()) then
+        fail("Classic: active guide tab does not use native tab art")
+    end
+    local picked, showPicker = nil, ns.UI.ShowPicker
+    ns.UI.ShowPicker = function(opts) picked = opts.newTab end
+    add:Click()
+    ns.UI.ShowPicker = showPicker
+    close:Click()
+    if not picked or closed ~= 1 then fail("Classic: add or close changed the tab action") end
+    local addArt = add:GetNormalTexture()
+    W.SetIcon(add, "search")
+    if add:GetNormalTexture() ~= addArt or not gold(add.Icon) then fail("Classic: changing the icon lost the red and gold button") end
+    W.SetIcon(add, "plus")
+    if add:GetNormalTexture() ~= addArt then fail("Classic: changing back to add did not reuse the square plate") end
+    selected, nTabs = 2, 6
+    copy.RenderTabs()
+    if not (guideArt and art(guideArt[2], "HelpFrameTab-Inactive")) then fail("Classic: inactive guide tab art not shown") end
+    for _, button in ipairs(iconButtons) do
+        if not (art(button:GetNormalTexture(), "UI-Panel-Button-Up") and art(button:GetPushedTexture(), "UI-Panel-Button-Down")
+            and art(button:GetDisabledTexture(), "UI-Panel-Button-Disabled") and button.Icon:IsShown()
+            and gold(button.Icon)) then
+            fail("Classic: missing red panel art or gold glyph for " .. button.psIconName)
+        end
+        if button.psClassicIcon and button.psClassicIcon.border then fail("Classic: an extra yellow border remained on " .. button.psIconName) end
+    end
+    if add:IsEnabled() then fail("Classic: the add tab button is enabled at the tab limit") end
+    if not (railTab.psClassicTab and art(railTab.psClassicTab[2], "HelpFrameTab-Active") and not railTab.Under:IsShown()) then
+        fail("Classic: the hub tab still looks modern")
+    end
+    if hub.Rail.Band:IsShown() then fail("Classic: the modern top-bar band is visible") end
+    if not own(frames.tab).classicTab then fail("Classic: shared tabs have no native tab art") end
+    paintTargets()
+    if not (ruby(list.mark.Bg) and ruby(list.rows[1].Bg) and ruby(list.rows[2].Bg)) then
+        fail("Classic: the floating target list and its marker do not have the red backing")
+    end
+    if not (gold(list.rows[1].Name) and gold(list.rows[2].Name) and gold(list.rows[1].Face)) then
+        fail("Classic: target list labels and the idle target glyph are not gold")
+    end
+    local nr, ng, nb = list.rows[2].Face:GetVertexColor()
+    local sr, sg, sb = Theme.Color("success")
+    if nr ~= sr or ng ~= sg or nb ~= sb then fail("Classic: proximity no longer keeps the green target glyph") end
+    local savedBackingColor = ns.Get("buttons.backingColor")
+    ns.Set("buttons.backingColor", { 0.12, 0.34, 0.56, 0.7 })
+    paintTargets()
+    for _, bg in ipairs({ list.mark.Bg, list.rows[1].Bg, list.rows[2].Bg }) do
+        local r, g, b, a = bg:GetVertexColor()
+        if r ~= 0.12 or g ~= 0.34 or b ~= 0.56 or a ~= 0.7 then fail("Classic: the custom target background was overridden") end
+    end
+    ns.Set("buttons.backingColor", savedBackingColor)
+    local savedBacking = ns.Get("buttons.backing")
+    ns.Set("buttons.backing", "none")
+    paintTargets()
+    if list.mark.Bg:IsShown() or list.rows[1].Bg:IsShown() then fail("Classic: the no-backing setting did not hide the target background") end
+    ns.Set("buttons.backing", savedBacking)
 
     ns.Set("ui.skin", "marble")
     if Theme.SkinId() ~= "marble" then fail("Marble is not drawn when chosen: " .. tostring(Theme.SkinId())) end
+    selected, nTabs = 1, 2
+    copy.ApplySkin()
+    copy.RenderTabs()
+    if not guideTab.Bar:IsShown() or (guideArt and guideArt[2]:IsShown()) then fail("Marble: the ordinary guide tab did not return") end
+    if not (railTab.Under:IsShown() and hub.Rail.Band:IsShown()) then fail("Marble: the ordinary hub tab bar did not return") end
+    if not close.Icon:IsShown() then fail("Marble: the ordinary close glyph did not return") end
+    if not add:IsEnabled() then fail("Marble: the add button remained disabled") end
+    if add:GetNormalTexture() ~= priorAdd then fail("Marble: the previous add button texture did not return") end
+    local empty = {}
+    for i, state in ipairs(buttonStates) do
+        local texture = close["Get" .. state .. "Texture"](close)
+        if not texture or texture:GetTexture() or close.psClassicIcon[i]:IsShown() then
+            fail("Marble: no blank replacement for the unused " .. state .. " texture")
+        end
+        empty[i] = texture
+    end
+    ns.Set("ui.skin", "classicwow")
+    ns.Set("ui.skin", "marble")
+    for i, state in ipairs(buttonStates) do
+        if close["Get" .. state .. "Texture"](close) ~= empty[i] then fail("Marble: repeated theme switch replaced an empty texture") end
+    end
+    if add:GetNormalTexture() ~= priorAdd then fail("Marble: repeated theme switch lost the previous add button texture") end
+    paintTargets()
+    if ruby(list.mark.Bg) or ruby(list.rows[1].Bg) or gold(list.rows[1].Name) then fail("Marble: Classic target list styling remained") end
+    ns.Set("qol.targetPortraits", savedPortraits)
+    hub:Hide()
+    copy.frame:Hide()
     if btn.psSkin.red and btn.psSkin.red[2]:IsShown() then fail("Marble: Classic's red buttons stayed") end
     local stone = own(win).stone
     if not (stone and stone:IsShown() and tostring(stone:GetTexture()):find("marble", 1, true)) then fail("Marble: the window is not marble") end

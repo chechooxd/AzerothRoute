@@ -1679,7 +1679,7 @@ local SCRIPT_FONTS = {
 	han = { path = "Fonts\\ARKai_T.ttf", locales = { zhCN = true, zhTW = true } },
 }
 function Theme.ScriptFont(text)
-	if type(text) ~= "string" then return nil end
+	if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return nil end
 	local at = text:find("[\227-\237]")
 	if not at then return nil end
 	local b = text:byte(at)
@@ -1875,6 +1875,7 @@ end
 local function textAgain(fs)
 	if fs.HasFocus and fs:HasFocus() then return end
 	local text = fs.GetText and fs:GetText()
+	if issecretvalue and issecretvalue(text) then return end
 	if text and text ~= "" then
 		fs:SetText(text .. " ")
 		fs:SetText(text)
@@ -2835,6 +2836,7 @@ local function paint(frame, kind)
 	local look = id == base and id or (id .. "/" .. base)
 	if frame.psSkin.skin ~= look then
 		if frame.psSkin.skin then clearSkin(frame) end
+		if Theme.HideChrome then Theme.HideChrome(frame, kind) end
 		frame.psSkin.skin = look
 	end
 	if not SKIN_PAINT[base] then loadLooks(base) end

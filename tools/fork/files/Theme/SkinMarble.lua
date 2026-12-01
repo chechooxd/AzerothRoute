@@ -2,9 +2,10 @@
 -- and the short header of Theme/Battlenet.lua stay). Grounds are a warm white marble with beige veins
 -- and gold threads (Media/UI/marble, drawn by tools/fork/make_skin_art.lua), tinted by the palette so
 -- the player's ground colour and opacity still apply; windows have a gold rule with a fine gold line
--- inside it, buttons and fields a gold edge, the accent is an antique gold, text a dark ink, corners
--- square, the font the game's. Registered through the Skin API (Theme/SkinApi.lua, Theme/SkinCheck.lua)
--- from the core. Original AzerothRoute code and art (GPL-3.0-only).
+-- inside it, buttons, stepped selectors, sliders, checkboxes, scrollbars, section cards and nav rows carry
+-- carved alabaster surfaces with antique-gold trim, dark ink text, square corners, and the game font.
+-- Registered through the Skin API (Theme/SkinApi.lua, Theme/SkinCheck.lua) and Theme/SkinChrome.lua.
+-- Original AzerothRoute code and art (GPL-3.0-only).
 
 local ADDON, ns = ...
 local Theme, L = ns.Theme, ns.L
@@ -13,12 +14,14 @@ if not (Theme and Theme.RegisterSkin and Theme.Battlenet and L) then return end
 local ID = "marble"
 Theme.Battlenet.SQUARE[ID] = true
 
+local C = Theme.Chrome
 local MARBLE = "Interface\\AddOns\\" .. ADDON .. "\\Media\\UI\\marble"
 -- The marble's mean brightness (tools/fork/make_skin_art.lua prints it): the colours are lifted by it,
 -- so the stone averages the palette's ground, the colour the legibility checks read against.
 local GRAIN = 0.917
 local TILE = 512
 local GOLD = { 0.72, 0.55, 0.24 }
+local GOLD_DARK = { 0.48, 0.35, 0.12 }
 
 local INK = "#2a241d"
 local TOKENS = {
@@ -118,51 +121,321 @@ local PAINT = {
 			noRule(frame, kit)
 		end
 	end,
-	-- Menus and popups: a lighter stone under a gold edge.
+	-- Menus and popups: a lighter stone under a double antique-gold trim.
 	panel = function(frame, base, kit)
 		base(frame)
 		if frame.psBare then return kit.bare(frame) end
 		local r, g, b, a = Theme.Color(frame.psMenu and "menuBg" or "panel")
 		stone(frame, kit, r, g, b, a)
-		if frame.psMenu then goldEdge(frame, kit, 0.9) end
+		if frame.psMenu then
+			goldEdge(frame, kit, 0.95)
+			rule(frame, kit, 3, 0.45)
+		else
+			goldEdge(frame, kit, 0.6)
+			noRule(frame, kit)
+		end
 	end,
 	sidebar = function(frame, base, kit)
 		base(frame)
 		local r, g, b, a = Theme.Color("sidebar")
 		stone(frame, kit, r, g, b, a)
 	end,
-	-- Wells: the stone a shade darker, no edge.
+	-- Wells: the stone a shade darker, faint gold hairline.
 	inset = function(frame, base, kit)
 		base(frame)
 		local r, g, b = Theme.Color("shade")
 		kit.fill(frame):SetVertexColor(r, g, b, 0.08)
+		goldEdge(frame, kit, 0.35)
 	end,
-	-- Buttons and lists of choices: a gold edge (a primary button is gold through and through).
+	-- Buttons: carved alabaster gradient under antique-gold trim (primary stays solid antique gold).
 	button = function(frame, base, kit)
 		base(frame)
 		if frame.psBare or frame.psGhost or frame.psPrimary then return end
-		goldEdge(frame, kit, 0.85)
+		if C then
+			if frame.psPressed then
+				C.Gradient(kit.fill(frame), { 0.82, 0.76, 0.66, 0.98 }, { 0.93, 0.89, 0.82, 0.98 })
+			else
+				C.Gradient(kit.fill(frame), { 0.97, 0.95, 0.90, 0.98 }, { 0.85, 0.80, 0.71, 0.98 })
+			end
+		end
+		goldEdge(frame, kit, 0.9)
+		rule(frame, kit, 2, 0.35)
 	end,
 	dropdown = function(frame, base, kit)
 		base(frame)
+		if C then
+			C.Gradient(kit.fill(frame), { 0.96, 0.94, 0.89, 0.98 }, { 0.86, 0.81, 0.72, 0.98 })
+		end
+		goldEdge(frame, kit, 0.9)
+	end,
+	tile = function(frame, base, kit)
+		base(frame)
+		local r, g, b, a = Theme.Color("panel")
+		stone(frame, kit, r, g, b, a)
 		goldEdge(frame, kit, 0.85)
+		rule(frame, kit, 3, 0.35)
 	end,
 	-- Fields: a lighter sheet under a gold edge (the accent while the field has the cursor).
 	editbox = function(frame, base, kit)
 		base(frame)
 		kit.fill(frame):SetVertexColor(Theme.Color("scrim"))
-		if not frame.psFocused then goldEdge(frame, kit, 0.8) end
+		if not frame.psFocused then goldEdge(frame, kit, 0.85) end
 	end,
-	-- Check boxes ruled in ink on the stone, their inside clear (the tick is the accent).
+	-- Check boxes: carved ivory well with antique gold bevel and dark gold checkmark.
 	checkbox = function(frame, base, kit)
 		base(frame)
-		local box = frame.psSkin and frame.psSkin.box
+		local d = frame.psSkin
+		local box = d and d.box
 		if not box or frame.psOnWorld then return end
-		kit.fill(box):SetVertexColor(0, 0, 0, 0)
-		local r, g, b = Theme.Color("ink")
-		kit.border(box, r, g, b, 0.85)
+		box:SetSize(16, 16)
+		if C then
+			C.Gradient(kit.fill(box), { 0.97, 0.95, 0.9, 0.95 }, { 0.86, 0.81, 0.72, 0.95 })
+		else
+			kit.fill(box):SetVertexColor(0.94, 0.91, 0.84, 0.95)
+		end
+		kit.border(box, GOLD[1], GOLD[2], GOLD[3], 0.95)
+		if d.check then
+			d.check:SetTexture(Theme.Media("classic-check-mark"))
+			d.check:SetSize(13, 13)
+			d.check:SetVertexColor(GOLD_DARK[1], GOLD_DARK[2], GOLD_DARK[3], 1)
+		end
+	end,
+	scrollbar = function(bar)
+		if C then
+			C.Scrollbar(bar, {
+				width = 14, arrowSize = 12, thumbW = 8,
+				trackBg = { 0.82, 0.77, 0.68, 0.7 },
+				trackEdge = { GOLD[1], GOLD[2], GOLD[3], 0.75 },
+				arrowBgTop = { 0.96, 0.93, 0.87, 0.98 },
+				arrowBgBottom = { 0.84, 0.79, 0.69, 0.98 },
+				arrow = GOLD_DARK,
+				thumb = { 0.78, 0.62, 0.3, 0.95 },
+				thumbEdge = { 0.56, 0.41, 0.14, 0.95 },
+			})
+		end
 	end,
 }
+
+if Theme.RegisterChrome and C then
+	Theme.RegisterChrome(ID, {
+		toggle = function(owner, on, enabled, hover)
+			return C.BoxToggle(owner, on, enabled, hover, {
+				size = 20,
+				bgTop = { 0.97, 0.95, 0.9, 0.98 },
+				bgBottom = { 0.85, 0.80, 0.71, 0.98 },
+				edge = { GOLD[1], GOLD[2], GOLD[3], 0.95 },
+				innerEdge = { 1, 0.98, 0.94, 0.6 },
+				markTexture = "classic-check-mark",
+				markTint = { GOLD_DARK[1], GOLD_DARK[2], GOLD_DARK[3], 1 },
+				hover = { GOLD[1], GOLD[2], GOLD[3], 0.18 },
+			})
+		end,
+
+		slider = function(owner, slider, thumb, valueHit)
+			return C.SliderSteppers(owner, slider, thumb, valueHit, {
+				trackH = 7,
+				trackBg = { 0.82, 0.77, 0.68, 0.92 },
+				trackEdge = { GOLD[1], GOLD[2], GOLD[3], 0.9 },
+				fill = { 0.58, 0.42, 0.13, 0.92 },
+				thumbTex = "classic-diamond",
+				thumbSize = 14,
+				thumbTint = { 1, 0.94, 0.78, 1 },
+				arrow = GOLD_DARK,
+				stepBox = true,
+				stepTop = { 0.97, 0.95, 0.9, 0.98 },
+				stepBottom = { 0.85, 0.80, 0.71, 0.98 },
+				stepRimTint = { GOLD[1], GOLD[2], GOLD[3], 0.95 },
+				hideValueBox = false,
+				valueToken = "title",
+			})
+		end,
+
+		headerScale = function(sc)
+			local st = Theme.ChromeStore(sc, "headerScale")
+			sc.Track:SetHeight(4)
+			sc.Track:SetVertexColor(0.8, 0.75, 0.66, 0.9)
+			C.BorderLines(st, "edge", sc.Track, GOLD[1], GOLD[2], GOLD[3], 0.85, 1, 0, "BORDER")
+			sc.Fill:SetHeight(4)
+			sc.Fill:SetVertexColor(0.55, 0.4, 0.12, 0.95)
+			sc.Thumb:SetTexture(Theme.Media("classic-diamond"))
+			sc.Thumb:SetSize(11, 11)
+			sc.Thumb:SetVertexColor(1, 0.92, 0.72, 1)
+			local W = ns.Widgets
+			if W and W.Color then W.Color(sc.Value, "title") end
+			return true
+		end,
+
+		dropdown = function(row, button, arrow)
+			return C.SteppedDropdown(row, button, arrow, {
+				stepSize = 22,
+				stepBox = true,
+				stepTop = { 0.97, 0.95, 0.9, 0.98 },
+				stepBottom = { 0.85, 0.80, 0.71, 0.98 },
+				stepRimTint = { GOLD[1], GOLD[2], GOLD[3], 0.95 },
+				arrow = GOLD_DARK,
+				labelToken = "text",
+			})
+		end,
+
+		shell = function(win)
+			local st = Theme.ChromeStore(win, "shell")
+			local bar = rawget(win, "GroupBar") or rawget(win, "Rail")
+			if bar and rawget(win, "psTopBar") then
+				local ruleLine = st.barRule
+				if not ruleLine then
+					ruleLine = bar:CreateTexture(nil, "BORDER", nil, 4)
+					ruleLine:SetTexture(Theme.Media("white"))
+					ruleLine:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
+					ruleLine:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+					st.barRule = ruleLine
+				end
+				ruleLine:SetHeight(1)
+				ruleLine:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.75)
+				ruleLine:Show()
+			end
+			if rawget(win, "Sidebar") then
+				local sideRule = st.sideRule
+				if not sideRule then
+					sideRule = win.Sidebar:CreateTexture(nil, "BORDER", nil, 4)
+					sideRule:SetTexture(Theme.Media("white"))
+					sideRule:SetPoint("TOPRIGHT", win.Sidebar, "TOPRIGHT", 0, 0)
+					sideRule:SetPoint("BOTTOMRIGHT", win.Sidebar, "BOTTOMRIGHT", 0, 0)
+					st.sideRule = sideRule
+				end
+				sideRule:SetWidth(1)
+				sideRule:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.6)
+				sideRule:Show()
+			end
+			return true
+		end,
+
+		navRow = function(b, item, on)
+			local st = Theme.ChromeStore(b, "navRow")
+			local W = ns.Widgets
+			if item.heading or item.group then
+				local hdr = st.hdr
+				if not hdr then
+					hdr = b:CreateTexture(nil, "BACKGROUND", nil, -4)
+					hdr:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -3)
+					hdr:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -10, 3)
+					st.hdr = hdr
+				end
+				C.Gradient(hdr, { 0.89, 0.85, 0.77, 0.9 }, { 0.83, 0.78, 0.69, 0.9 })
+				hdr:Show()
+				C.BorderLines(st, "hdrEdge", hdr, GOLD[1], GOLD[2], GOLD[3], 0.65, 1, 0, "BORDER")
+				if st.sel then st.sel:Hide() end
+				if st.rail then st.rail:Hide() end
+			else
+				if st.hdr then st.hdr:Hide() end
+				if st.hdrEdge then for i = 1, 4 do st.hdrEdge[i]:Hide() end end
+				b.Selected:Hide()
+				local sel = st.sel
+				local rail = st.rail
+				if on then
+					if not sel then
+						sel = b:CreateTexture(nil, "BACKGROUND", nil, -4)
+						sel:SetAllPoints(b)
+						st.sel = sel
+					end
+					C.Gradient(sel, { 0.76, 0.58, 0.22, 0.24 }, { 0.86, 0.74, 0.5, 0.08 }, "HORIZONTAL")
+					sel:Show()
+					if not rail then
+						rail = b:CreateTexture(nil, "ARTWORK", nil, 3)
+						rail:SetTexture(Theme.Media("white"))
+						rail:SetWidth(2)
+						rail:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -1)
+						rail:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 1)
+						st.rail = rail
+					end
+					rail:SetVertexColor(GOLD_DARK[1], GOLD_DARK[2], GOLD_DARK[3], 0.95)
+					rail:Show()
+				else
+					if sel then sel:Hide() end
+					if rail then rail:Hide() end
+				end
+				if W and W.Color then
+					W.Color(b.Label, on and "title" or (item.count == 0 and "textMuted" or "navRest"))
+				end
+			end
+			return true
+		end,
+
+		sectionCard = function(card)
+			local st = Theme.ChromeStore(card, "sectionCard")
+			local hdr = st.hdr
+			if not hdr then
+				hdr = card.Header:CreateTexture(nil, "BACKGROUND", nil, -5)
+				hdr:SetPoint("TOPLEFT", card.Header, "TOPLEFT", 1, -1)
+				hdr:SetPoint("BOTTOMRIGHT", card.Header, "BOTTOMRIGHT", -1, 0)
+				st.hdr = hdr
+			end
+			C.Gradient(hdr, { 0.92, 0.88, 0.8, 0.95 }, { 0.86, 0.81, 0.72, 0.95 })
+			hdr:Show()
+			local ruleLine = st.rule
+			if not ruleLine then
+				ruleLine = card:CreateTexture(nil, "BORDER", nil, 3)
+				ruleLine:SetTexture(Theme.Media("white"))
+				ruleLine:SetPoint("TOPLEFT", card, "TOPLEFT", 2, -ns.Widgets.CARD_HEADER)
+				ruleLine:SetPoint("TOPRIGHT", card, "TOPRIGHT", -2, -ns.Widgets.CARD_HEADER)
+				st.rule = ruleLine
+			end
+			ruleLine:SetHeight(1)
+			ruleLine:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.8)
+			ruleLine:Show()
+			local W = ns.Widgets
+			if W and W.Color then W.Color(card.Title, "title") end
+			return true
+		end,
+
+		card = function(card, on, hover)
+			local st = Theme.ChromeStore(card, "card")
+			Theme.Paint.hideBorder(card)
+			if on then
+				C.BorderLines(st, "outer", card, GOLD_DARK[1], GOLD_DARK[2], GOLD_DARK[3], 1, 2, 0, "OVERLAY")
+				C.BorderLines(st, "inner", card, GOLD[1], GOLD[2], GOLD[3], 0.75, 1, 3, "OVERLAY")
+			else
+				local a = hover and 0.95 or 0.65
+				C.BorderLines(st, "outer", card, GOLD[1], GOLD[2], GOLD[3], a, 1, 0, "OVERLAY")
+				if st.inner then for i = 1, 4 do st.inner[i]:Hide() end end
+			end
+			local W = ns.Widgets
+			if W and W.Color then W.Color(card.Name, (on or hover) and "title" or "textDim") end
+			return true
+		end,
+
+		chip = function(c, kind)
+			local st = Theme.ChromeStore(c, "chip")
+			local bg = st.bg
+			if not bg then
+				bg = c:CreateTexture(nil, "BACKGROUND", nil, -5)
+				bg:SetAllPoints(c)
+				st.bg = bg
+			end
+			bg:SetTexture(Theme.Media("white"))
+			bg:SetVertexColor(0.88, 0.84, 0.75, 0.92)
+			bg:Show()
+			C.BorderLines(st, "rim", c, GOLD[1], GOLD[2], GOLD[3], 0.85, 1, 0, "BORDER")
+			return true
+		end,
+
+		progress = function(bar)
+			local st = Theme.ChromeStore(bar, "progress")
+			bar:SetHeight(math.max(5, bar:GetHeight() or 5))
+			bar.Track:SetTexture(Theme.Media("white"))
+			bar.Track:SetVertexColor(0.82, 0.77, 0.68, 0.9)
+			bar.Fill:SetTexture(Theme.Media("white"))
+			bar.Fill:SetVertexColor(GOLD_DARK[1], GOLD_DARK[2], GOLD_DARK[3], 0.95)
+			C.BorderLines(st, "rim", bar, GOLD[1], GOLD[2], GOLD[3], 0.9, 1, 0, "OVERLAY")
+			return true
+		end,
+
+		swatch = function(f)
+			local st = Theme.ChromeStore(f, "swatch")
+			C.BorderLines(st, "rim", f, GOLD[1], GOLD[2], GOLD[3], 0.95, 1, 0, "OVERLAY")
+			return true
+		end,
+	})
+end
 
 -- The layout that reads as stone, offered on the Theme page, never applied behind the player's back.
 local PRESET = {

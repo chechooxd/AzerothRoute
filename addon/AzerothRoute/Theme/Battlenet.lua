@@ -104,6 +104,7 @@ local function barBand(f, bar)
 	band:SetAllPoints(bar)
 	if Theme.BandCoords then band:SetTexCoord(Theme.BandCoords(f:GetWidth(), B.TOP)) end
 	bar.Band = band
+	W.Painter(band, function(t) t:SetShown(Theme.SkinId() ~= "classicwow") end)
 end
 B.Flatten = flatten
 
@@ -171,6 +172,7 @@ local function topBar(f)
 	-- The window's tools at the bar's right, as in the settings: a close button there (the hub's own one
 	-- moves over the details' art, where it was hard to find), the menu scale and the search.
 	local close = W.IconButton(bar, "close", 28, L["Close"], function() f:Hide() end, 14)
+	close.psWindowClose = true
 	close:SetPoint("RIGHT", bar, "RIGHT", -12, 0)
 	f.BarClose = close
 	f.Close:SetAlpha(0)
@@ -232,6 +234,25 @@ function B.HubTools(f)
 	if rawget(f, "Title") then f.Title:SetPoint("TOPRIGHT", f.Header, "TOPRIGHT", -W.SHELL.pad, -18) end
 end
 
+local function paintTopTab(b)
+	local selected = b.psTopSelected
+	local handled, hideUnder = false, false
+	if Theme.PaintChrome then
+		handled, hideUnder = Theme.PaintChrome("tab", b, selected, false)
+	end
+	if not handled and Theme.PaintClassicTab then
+		handled = Theme.PaintClassicTab(b, selected)
+		hideUnder = handled
+	end
+	b.Under:SetShown(selected and not hideUnder)
+	b.psTopHover:SetShown(not hideUnder)
+	if hideUnder then
+		W.Color(b.Label, selected and "title" or "tabRest")
+	else
+		W.Color(b.Label, selected and "text" or "textDim")
+	end
+end
+
 local function tab(f, i)
 	local b = f.railButtons[i]
 	if b and b.psTop then return b end
@@ -248,9 +269,11 @@ local function tab(f, i)
 	b.Under:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -6, 0)
 	W.Color(b.Under, "accent")
 	local hl = b:CreateTexture(nil, "HIGHLIGHT")
+	b.psTopHover = hl
 	slice(hl, FILL, MARGIN)
 	hl:SetAllPoints(b)
 	hl:SetVertexColor(Theme.Wash("hover"))
+	W.Painter(b, paintTopTab)
 	b:SetScript("OnClick", function(self) if self.psOnClick then self.psOnClick(self.psKey) end end)
 	f.railButtons[i] = b
 	return b
@@ -288,8 +311,8 @@ local function topRail(f, items, bottom, active, onSelect)
 		b.Label:ClearAllPoints()
 		local on = item.key == active
 		W.Color(b.Icon, on and "text" or "textDim")
-		W.Color(b.Label, on and "text" or "textDim")
-		b.Under:SetShown(on)
+		b.psTopSelected = on
+		paintTopTab(b)
 		local w
 		if labelled then
 			b.Icon:SetPoint("LEFT", b, "LEFT", TAB_PAD, 0)
@@ -489,8 +512,8 @@ local function groupNav(f, items, active, onSelect)
 		b.Label:ClearAllPoints()
 		b.Label:SetPoint("CENTER", b, "CENTER", 0, 0)
 		local on = g == open
-		W.Color(b.Label, on and "text" or "textDim")
-		b.Under:SetShown(on)
+		b.psTopSelected = on
+		paintTopTab(b)
 		local w = TAB_PAD * 2 + math.ceil(b.Label:GetStringWidth() or 0)
 		b:SetWidth(w)
 		b:ClearAllPoints()
@@ -535,15 +558,22 @@ function W.Shell(name, opts)
 end
 
 -- Selection as Battle.net draws it: a rounded block inset in the row, no accent bar at the edge,
--- and a rounded hover.
-local function roundHover(b)
+-- and a rounded hover; square skins revert to a clean full-width square highlight.
+local function paintHoverShape(b)
 	if not b.GetRegions then return end
+	local sq = B.SQUARE[Theme.SkinId()]
 	for _, r in ipairs({ b:GetRegions() }) do
-		if r.GetDrawLayer and r:GetDrawLayer() == "HIGHLIGHT" and r.GetTexture and r:GetTexture() ~= Theme.Media(FILL) then
-			slice(r, FILL, MARGIN)
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", b, "TOPLEFT", 8, -2)
-			r:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 2)
+		if r.GetDrawLayer and r:GetDrawLayer() == "HIGHLIGHT" then
+			if sq then
+				unslice(r)
+				r:ClearAllPoints()
+				r:SetAllPoints(b)
+			else
+				if r.GetTexture and r:GetTexture() ~= Theme.Media(FILL) then slice(r, FILL, MARGIN) end
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", b, "TOPLEFT", 8, -2)
+				r:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 2)
+			end
 		end
 	end
 end
@@ -551,15 +581,21 @@ end
 local function block(b)
 	if b.psBnet then return end
 	b.psBnet = true
-	slice(b.Selected, FILL, MARGIN)
 	W.Painter(b.Selected, function(t)
 		t:ClearAllPoints()
-		t:SetPoint("TOPLEFT", b, "TOPLEFT", 8, -2)
-		t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 2)
+		if B.SQUARE[Theme.SkinId()] then
+			unslice(t)
+			t:SetAllPoints(b)
+		else
+			if t:GetTexture() ~= Theme.Media(FILL) then slice(t, FILL, MARGIN) end
+			t:SetPoint("TOPLEFT", b, "TOPLEFT", 8, -2)
+			t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 2)
+		end
 		t:SetVertexColor(Theme.Wash("selected"))
 	end)
+	W.Painter(b, paintHoverShape)
 	if b.Bar then b.Bar:SetAlpha(0) end
-	roundHover(b)
+	paintHoverShape(b)
 end
 
 local nav = W.ShellNav

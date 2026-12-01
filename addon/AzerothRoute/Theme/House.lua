@@ -388,8 +388,8 @@ local HOUSE_PAINT = {
 		-- Back from a game look's scroll bar (Polestar_Looks/GameSkins.lua): the slim
 		-- white thumb over the whole bar.
 		local thumb = f.thumb or f.psThumb
-		if f.psInset then
-			f.psInset, f.psReach = nil, nil
+		if f.psInset or f.psCustomThumb then
+			f.psInset, f.psReach, f.psCustomThumb = nil, nil, nil
 			f:SetWidth(6)
 			if thumb and thumb.SetTexture then
 				thumb:SetTexture(Theme.Media("white"))

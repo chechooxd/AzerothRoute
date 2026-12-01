@@ -160,6 +160,8 @@ local function add(spec, builtin)
 	-- preview(host) -> frame with :Layout(width) -> height: the tab's live
 	-- preview, pinned over its rows (W.ShellPreview).
 	if spec.preview then tab.preview = spec.preview end
+	-- Opt in to a fixed preview beside the settings when the column is wide.
+	if spec.previewBeside then tab.previewBeside = true end
 	local s = sectionOf(tab, spec.section)
 	s.psOff = nil
 	-- jump = { tab, section }: a More link in the section's header that opens
@@ -1773,7 +1775,7 @@ local function layoutSections(view, groups, y, opts)
 	for _, sw in pairs(view.extras) do if rawget(sw, "psHeaderSwitch") then sw:Hide() end end
 	for _, m in ipairs(view.mids) do m:Hide() end
 	view.psMid = 0
-	local width = win.BodyWidth
+	local width = opts and opts.width or win.BodyWidth
 	local n = 0
 	for _, g in ipairs(groups) do
 		n = n + 1
@@ -2023,7 +2025,7 @@ end
 -- The first open's one line under the header: how the rows work (hover,
 -- right-click), until its close button dismisses it for good
 -- (PolestarDB.optionsIntro). -> the room it takes at the view's top
-local function introRoom(view)
+local function introRoom(view, width)
 	local INTRO_H = 28
 	if ns.DB().optionsIntro then
 		if rawget(view, "Intro") then view.Intro:Hide() end
@@ -2050,7 +2052,7 @@ local function introRoom(view)
 	end
 	bar:ClearAllPoints()
 	bar:SetPoint("TOPLEFT", view, "TOPLEFT", SH.pad, -12)
-	bar:SetWidth(win.BodyWidth)
+	bar:SetWidth(width)
 	bar:Show()
 	return INTRO_H + 4
 end
@@ -2066,7 +2068,9 @@ local function buildView(p, t)
 		p.custom(view)
 	else
 		view.Refresh = function()
-			local y = 16 + introRoom(view)
+			local previewSide = UI.Preview.SideWidth(t, win.psMainW or (win.BodyWidth + SH.pad * 2))
+			local width = win.BodyWidth - previewSide
+			local y = 16 + introRoom(view, width)
 			local groups = {}
 			view.psShownSig = shownSig(t)
 			for _, s in ipairs(t.sections) do
@@ -2093,7 +2097,7 @@ local function buildView(p, t)
 			end
 			view.empty = false
 			if rawget(view, "Empty") then view.Empty:Hide() end
-			y = layoutSections(view, groups, y)
+			y = layoutSections(view, groups, y, previewSide > 0 and { width = width } or nil)
 			return y + 24
 		end
 	end

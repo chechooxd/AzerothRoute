@@ -501,7 +501,7 @@ local SPECS = {
 	-- Colour
 	-- general: the settings of every Polestar window, before a module's of the same label in a search.
 	{ page = PAGE, key = "theme", icon = "palette", order = 20, group = "look", general = true, tab = L["Colour"], section = L["Skin & accent"],
-		preview = buildPreview,
+		preview = buildPreview, previewBeside = true,
 		subtitle = L["The look every AzerothRoute window shares: skin, colours, type, frames and motion."],
 		controls = {
 		{ kind = skinCards and "cards" or "dropdown", key = "ui.skin", label = L["Skin"], wide = true, art = CARD_ART, grid = true,

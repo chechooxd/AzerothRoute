@@ -199,7 +199,7 @@ ns.UI.GuideFrame.Part(function(GF)
 		F.psNoBorder = not GF.On("border") or nil
 		GF.ApplyGround()
 		local skin = Theme.SkinKey()
-		band:SetShown(not clear and skin == "polestar")
+		band:SetShown(not clear and Theme.SkinId() == "polestar")
 		local backing = GF.Backing() and true or false
 		GF.veil:SetShown(backing)
 		band.Veil:SetShown(backing)
@@ -307,6 +307,14 @@ ns.UI.GuideFrame.Part(function(GF)
 		b.Close:ClearAllPoints()
 		b.Close:SetPoint("RIGHT", b, "RIGHT", -3 - Theme.Metric("guideTabInset", 0), 0)
 		local kit, mid = Theme.KitTab(b, b.psActive, nil, true, b.Close)
+		local classic, hideClassicBar
+		if Theme.PaintChrome then
+			classic, hideClassicBar = Theme.PaintChrome("tab", b, b.psActive, GF.BarsBottom())
+		end
+		if not classic and Theme.PaintClassicTab then
+			classic = Theme.PaintClassicTab(b, b.psActive, GF.BarsBottom())
+			hideClassicBar = classic
+		end
 		-- The close at the skin's rest strength (a skin change while it rests).
 		if not b:IsMouseOver() then b.Close:SetAlpha(GF.TabCloseRest()) end
 		b.Icon:SetPoint("LEFT", b, "LEFT", 9, kit and mid or 0)
@@ -332,10 +340,14 @@ ns.UI.GuideFrame.Part(function(GF)
 			b.Selected:Hide()
 			b.Bar:SetShown(b.psActive)
 			W.Color(b.Label, b.psActive and "title" or "tabRest")
-		elseif kit then
+		elseif kit or hideClassicBar then
 			b.Selected:Hide()
 			b.Bar:Hide()
 			W.Color(b.Label, b.psActive and "title" or "tabRest")
+		elseif b.psClassicTab or classic then
+			b.Selected:SetShown(b.psActive)
+			b.Bar:SetShown(b.psActive)
+			W.Color(b.Label, b.psActive and "text" or "textMuted")
 		end
 		-- A skin's own tab (Skin API 2, hooks.guideTab(button, parts, active)):
 		-- after the house painted it, on every render of the strip and repaint.
@@ -481,8 +493,8 @@ ns.UI.GuideFrame.Part(function(GF)
 			placeCheck(r)
 			Theme.Repaint(r.Check)
 		end
-		-- The progress bar: the game's status bar in Hearth and the game's looks.
-		local bliz = Theme.GameSkin()
+		-- The progress bar: the game's status bar in Hearth, Classic, and the game's looks.
+		local bliz = Theme.GameSkin() or Theme.SkinId() == "classicwow"
 		foot.Line:SetHeight(GF.Num("progressHeight"))
 		foot.Line:SetPoint("LEFT", foot, "LEFT", PAD, 0)
 		foot.Pct:SetPoint("RIGHT", foot, "RIGHT", -PAD, 0)

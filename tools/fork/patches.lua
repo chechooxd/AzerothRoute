@@ -3,15 +3,16 @@
 -- create = true with the whole file in replace; why says what it is for.
 -- A patch that no longer finds its text is reported and fails the run.
 
+local root = debug.getinfo(1, "S").source:match("^@(.*)[/\\]tools[/\\]fork[/\\]patches%.lua$") or "."
+
 local function read(rel)
-    local root = (debug.getinfo(1, "S").source:match("^@(.*)[/\\]tools[/\\]fork[/\\]patches%.lua$")) or "."
     local f = assert(io.open(root .. "/tools/fork/files/" .. rel, "rb"))
     local s = f:read("*a")
     f:close()
     return s
 end
 
-return {
+local patches = {
     -- Flight games (odd/tasks/flight-games.md): AzerothRoute's own games on long flights, in place of
     -- Polestar's Freedoom Arcade (user, 2026-11-22: "se pueda jugar algo ligero ... menos Doom").
     { file = "AzerothRoute/Games/Games.xml", create = true, replace = read("Games/Games.xml"), why = "flight games: load list" },
@@ -261,17 +262,81 @@ end
     {
         file = "AzerothRoute/Theme/Theme.xml",
         find = '\t<Script file="Widgets.lua"/>\n',
-        replace = '\t<Script file="Widgets.lua"/>\n\t<Script file="Battlenet.lua"/>\n\t<Script file="SkinClassic.lua"/>\n\t<Script file="SkinMarble.lua"/>\n\t<Script file="SkinTerminal.lua"/>\n',
-        why = "loads the Battle.net look after the widgets it wraps, then AzerothRoute's skins over it",
+        replace = '\t<Script file="Widgets.lua"/>\n\t<Script file="Battlenet.lua"/>\n\t<Script file="SkinChrome.lua"/>\n\t<Script file="SkinClassic.lua"/>\n\t<Script file="SkinMarble.lua"/>\n\t<Script file="SkinTerminal.lua"/>\n',
+        why = "loads the Battle.net look after the widgets it wraps, then SkinChrome and AzerothRoute's skins over it",
     },
     -- AzerothRoute's own skins (user, 2026-11-22: "crea 2 nuevas skin para esta nueva ui"): Classic (the game's
     -- buttons and frames) and Marble (white marble and gold), registered through the Skin API's checks,
     -- which now load with the core (tools/fork_polestar.lua MOVE) instead of a folder of their own.
     {
+        file = "AzerothRoute/Theme/Widgets.lua",
+        find = [=[local function iconFrame(b)
+	-- The game's looks draw their own plates, page arrows and close button.
+	Theme.KitIconButton(b)]=],
+        replace = [=[local function iconFrame(b)
+	-- The game's looks draw their own plates, page arrows and close button.
+	if not (Theme.PaintClassicIcon and Theme.PaintClassicIcon(b)) then Theme.KitIconButton(b) end]=],
+        why = "give Classic first paint of the shared icon buttons",
+    },
+    {
+        file = "AzerothRoute/Theme/Widgets.lua",
+        find = [=[	b:SetSize(size, size)
+	hoverTexture(b)
+	local g = b:CreateTexture(nil, "ARTWORK")]=],
+        replace = [=[	b:SetSize(size, size)
+	b.psIconHover = hoverTexture(b)
+	local g = b:CreateTexture(nil, "ARTWORK")]=],
+        why = "let Classic temporarily hide the ordinary icon hover",
+    },
+    {
+        file = "AzerothRoute/Theme/Widgets.lua",
+        find = [=[function W.SetIcon(b, icon)
+	b.psIconName = icon
+	b.Icon:SetTexture(Theme.Media(Theme.Icon(icon)))
+end]=],
+        replace = [=[function W.SetIcon(b, icon)
+	b.psIconName = icon
+	b.Icon:SetTexture(Theme.Media(Theme.Icon(icon)))
+	if Theme.PaintClassicIcon then Theme.PaintClassicIcon(b) end
+end]=],
+        why = "repaint Classic icon art when a control changes glyph",
+    },
+    {
+        file = "AzerothRoute/UI/GuideFrameLook.lua",
+        find = [=[		local kit, mid = Theme.KitTab(b, b.psActive, nil, true, b.Close)
+]=],
+        replace = [=[		local kit, mid = Theme.KitTab(b, b.psActive, nil, true, b.Close)
+		local classic = Theme.PaintClassicTab and Theme.PaintClassicTab(b, b.psActive, GF.BarsBottom())
+]=],
+        why = "paint guide tabs with the Classic chrome",
+    },
+    {
+        file = "AzerothRoute/UI/GuideFrameLook.lua",
+        find = [=[		elseif kit then
+			b.Selected:Hide()
+			b.Bar:Hide()
+			W.Color(b.Label, b.psActive and "title" or "tabRest")
+		end]=],
+        replace = [=[		elseif kit or classic then
+			b.Selected:Hide()
+			b.Bar:Hide()
+			W.Color(b.Label, b.psActive and "title" or "tabRest")
+		elseif b.psClassicTab then
+			b.Selected:SetShown(b.psActive)
+			b.Bar:SetShown(b.psActive)
+			W.Color(b.Label, b.psActive and "text" or "textMuted")
+		end]=],
+        why = "replace and restore the guide strip's selection wash and underline as the skin changes",
+    },
+    {
         file = "AzerothRoute/Theme/Theme.xml",
         find = '\t<Script file="SkinApi.lua"/>\n',
         replace = '\t<Script file="SkinApi.lua"/>\n\t<Script file="SkinCheck.lua"/>\n',
         why = "loads the Skin API's checks with the core",
+    },
+    {
+        file = "AzerothRoute/Theme/SkinChrome.lua", create = true, replace = read("Theme/SkinChrome.lua"),
+        why = "shared widget chrome registry and builders for full-UI skins",
     },
     {
         file = "AzerothRoute/Theme/SkinClassic.lua", create = true, replace = read("Theme/SkinClassic.lua"),
@@ -280,6 +345,46 @@ end
     {
         file = "AzerothRoute/Theme/SkinMarble.lua", create = true, replace = read("Theme/SkinMarble.lua"),
         why = "the Marble skin",
+    },
+    {
+        file = "AzerothRoute/UI/UnitFrameSkin.lua", create = true, replace = read("UI/UnitFrameSkin.lua"),
+        why = "adds the shared unit-frame and cast-bar visual engine",
+    },
+    {
+        file = "AzerothRoute/UI/UnitFrames.lua", create = true, replace = read("UI/UnitFrames.lua"),
+        why = "adds the opt-in custom secure unit frames and player cast bar",
+    },
+    {
+        file = "AzerothRoute/UI/Chat.lua", create = true, replace = read("UI/Chat.lua"),
+        why = "adds the opt-in cleaner chat styling, formatting, and copy dialog",
+    },
+    {
+        file = "AzerothRoute/UI/Meters.lua", create = true, replace = read("UI/Meters.lua"),
+        why = "adds the opt-in native combat and threat meter",
+    },
+    {
+        file = "AzerothRoute/UI/UI.xml",
+        find = '\t<Script file="NameTargets.lua"/>\n',
+        replace = '\t<Script file="NameTargets.lua"/>\n\t<Script file="UnitFrameSkin.lua"/>\n\t<Script file="UnitFrames.lua"/>\n\t<Script file="Chat.lua"/>\n\t<Script file="Meters.lua"/>\n',
+        why = "loads unit frames, cleaner chat, and combat meters",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Looks/UnitFrames.lua", create = true, replace = read("UI/UnitFrameOptions.lua"),
+        why = "adds unit-frame style, toggle, and colour settings with live preview",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Looks/Chat.lua", create = true, replace = read("UI/ChatOptions.lua"),
+        why = "adds cleaner chat settings and live preview",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Looks/Meters.lua", create = true, replace = read("UI/MetersOptions.lua"),
+        why = "adds combat and threat meter settings and live preview",
+    },
+    {
+        file = "AzerothRoute_Options/AzerothRoute_Options.toc",
+        find = "UI\\Looks\\Theme.lua\r\n",
+        replace = "UI\\Looks\\Theme.lua\r\nUI\\Looks\\UnitFrames.lua\r\nUI\\Looks\\Chat.lua\r\nUI\\Looks\\Meters.lua\r\n",
+        why = "loads unit-frame, chat, and meter settings pages",
     },
     -- World objects that glow (user, 2026-11-22: "cuando se trate de misiones de interactuar con cosas del
     -- mundo ... estos objetos brillen como en wow retail y que esa opcion se pueda activar o no"): the object
@@ -432,15 +537,26 @@ function Mark.Fill(bar) return type(bar.StatusBar) == "table" and bar.StatusBar 
     },
     {
         file = "AzerothRoute/QoL/Buttons.lua",
-        find = [=[		local tone = look and select(2, Buttons.TargetLook(look[1], r.applied, look[2], look[3])) or "danger"
+        find = [=[		local look = r.looks and r.applied and r.looks[r.applied]
+		local tone = look and select(2, Buttons.TargetLook(look[1], r.applied, look[2], look[3])) or "danger"
 		color(r.Name, tone)
 		color(r.Note, "textDim")
 		color(r.Mark, (r.closeUnit or r.psNear) and "success" or (tone == "success" and "textDim" or "danger"))]=],
-        replace = [=[		local tone = look and select(2, Buttons.TargetLook(look[1], r.applied, look[2], look[3])) or "accent"
-		color(r.Name, tone)
+        replace = [=[		local T = Theme()
+		local classic = T and T.SkinId and T.SkinId() == "classicwow"
+		local look = r.looks and r.applied and r.looks[r.applied]
+		local tone = look and select(2, Buttons.TargetLook(look[1], r.applied, look[2], look[3])) or "accent"
+		local idleMark = classic and "title" or (tone == "success" and "textDim" or "accent")
+		color(r.Name, classic and "title" or tone)
 		color(r.Note, "textDim")
-		color(r.Mark, (r.closeUnit or r.psNear) and "success" or (tone == "success" and "textDim" or "accent"))]=],
-        why = "the target list's mob rows in the accent gold",
+		color(r.Mark, (r.closeUnit or r.psNear) and "success" or idleMark)]=],
+        why = "Classic target rows use gold and other skins keep the target's tone",
+    },
+    {
+        file = "AzerothRoute/QoL/Buttons.lua",
+        find = [=[			color(r.Face, near and not grey and "success" or t2)]=],
+        replace = [=[			color(r.Face, near and not grey and "success" or (classic and "title" or t2))]=],
+        why = "Classic's target glyph stays gold unless the target is close",
     },
     {
         file = "AzerothRoute/QoL/Buttons.lua",
@@ -470,6 +586,27 @@ function Mark.Fill(bar) return type(bar.StatusBar) == "table" and bar.StatusBar 
 		if s and (id == "polestar" or (not s.builtin and s.addon == ADDON)) and (Theme._testShowHidden or not HIDDEN_SKINS[id]) then
 			if s.builtin then]=],
         why = "only AzerothRoute's designs are offered",
+    },
+    {
+        file = "AzerothRoute/Theme/Theme.lua",
+        find = [=[function Theme.ScriptFont(text)
+	if type(text) ~= "string" then return nil end]=],
+        replace = [=[function Theme.ScriptFont(text)
+	if type(text) ~= "string" or (issecretvalue and issecretvalue(text)) then return nil end]=],
+        why = "ignore secret strings when checking CJK script font",
+    },
+    {
+        file = "AzerothRoute/Theme/Theme.lua",
+        find = [=[local function textAgain(fs)
+	if fs.HasFocus and fs:HasFocus() then return end
+	local text = fs.GetText and fs:GetText()
+	if text and text ~= "" then]=],
+        replace = [=[local function textAgain(fs)
+	if fs.HasFocus and fs:HasFocus() then return end
+	local text = fs.GetText and fs:GetText()
+	if issecretvalue and issecretvalue(text) then return end
+	if text and text ~= "" then]=],
+        why = "skip font-refresh text re-application on secret strings",
     },
     -- Gathering routes (Core/Routes.lua, UI/Routes.lua): every spot of a zone from the gather data.
     {
@@ -1352,3 +1489,10 @@ ns.RegisterCommand("perf", function(rest)
         why = "the instance tracker's wait takes its own line where it does not fit beside the count",
     },
 }
+
+for _, file in ipairs({ "colour_workspace.lua", "target_card.lua" }) do
+    for _, patch in ipairs(dofile(root .. "/tools/fork/" .. file)) do
+        patches[#patches + 1] = patch
+    end
+end
+return patches

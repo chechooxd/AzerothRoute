@@ -1,0 +1,92 @@
+-- AzerothRoute Blizzard Damage Meter skinning settings page with live preview (GPL-3.0-only).
+local ns = AzerothRoute
+local Theme, W, L = ns.Theme, ns.Widgets, ns.L
+local MT = ns.Meters
+if not (MT and ns.RegisterOptions) then return end
+
+local floor = math.floor
+local PAGE = L["Meters"]
+local KEY = "meters"
+
+local function buildPreview(host)
+	local panel = CreateFrame("Frame", nil, host)
+	Theme.Skin(panel, "panel")
+
+	local box = CreateFrame("Frame", nil, panel)
+	local preview = MT.BuildPreviewPanel(box)
+
+	local function paint()
+		preview.Paint()
+	end
+
+	W.Painter(panel, paint)
+	paint()
+
+	function panel:Layout(width)
+		local pad = 12
+		local boxW = math.max(220, width - pad * 2)
+		local boxH = 38 + 5 * 25
+		box:ClearAllPoints()
+		box:SetPoint("TOPLEFT", self, "TOPLEFT", pad, -pad)
+		box:SetSize(boxW, boxH)
+		paint()
+		local height = pad * 2 + boxH
+		self:SetHeight(height)
+		return height
+	end
+
+	ns.On("SETTING_CHANGED", function(path)
+		if type(path) == "string" and (path == "" or path == "meters" or path:match("^meters%.") or path:match("^unitFrames%.colors%.")) then
+			paint()
+		end
+	end)
+
+	panel.preview = preview
+	return panel
+end
+
+local function percent(v) return floor(v * 100 + 0.5) .. "%" end
+
+local specs = {
+	{
+		key = KEY, page = PAGE, group = "look", order = 26, icon = "bolt",
+		tab = PAGE, section = L["Combat & threat meter"],
+		preview = buildPreview, previewBeside = true,
+		controls = {
+			{ kind = "toggle", key = "meters.enabled", label = L["Style Blizzard damage meter"],
+				search = "meters blizzard damage meter skin healing threat enable",
+				help = L["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] },
+			{ kind = "slider", key = "meters.bgAlpha", label = L["Backdrop opacity"],
+				min = 0.2, max = 1.0, step = 0.05, format = percent,
+				search = "meters backdrop opacity alpha background",
+				help = L["Opacity of the dark panel behind the window."] },
+			{ kind = "toggle", key = "meters.cleanHeader", label = L["Clean header backdrop"],
+				search = "meters clean header backdrop flat dark",
+				help = L["Replace Blizzard's default header art with a flat dark header matching your active skin."] },
+			{ kind = "toggle", key = "meters.headerRule", label = L["Header divider"],
+				search = "meters header divider separator line",
+				help = L["Show a crisp accent line separating the header from the bars."] },
+		},
+	},
+	{
+		key = KEY, page = PAGE, group = "look", order = 26, icon = "bolt",
+		tab = PAGE, section = L["Layout & bars"],
+		controls = {
+			{ kind = "toggle", key = "meters.satinBars", label = L["Satin flat bars"],
+				search = "meters satin flat bars texture",
+				help = L["Replace Blizzard's default bar texture with a crisp satin bar finish."] },
+			{ kind = "toggle", key = "meters.showBorders", label = L["Bar borders"],
+				search = "meters bar borders frame edge",
+				help = L["Draw a subtle skin-accent border around each meter bar."] },
+			{ kind = "slider", key = "meters.fontScale", label = L["Text size"],
+				min = 0.8, max = 1.3, step = 0.05, format = percent,
+				search = "meters text size font scale",
+				help = L["Scale of the text inside the damage meter."] },
+		},
+	},
+}
+
+for _, spec in ipairs(specs) do
+	local ok, err = ns.RegisterOptions(spec)
+	if not ok and geterrorhandler then geterrorhandler()(err) end
+end

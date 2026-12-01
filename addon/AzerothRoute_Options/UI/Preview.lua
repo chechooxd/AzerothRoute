@@ -931,6 +931,11 @@ end
 -- fresh: after a setting's change, a band on screen that has laid itself out
 -- for this width and room since (its watch, the theme's refresh) is placed
 -- as it stands, not laid out once more.
+function P.SideWidth(t, width)
+	if not (t and t.preview and t.previewBeside) or width < 720 then return 0 end
+	return min(460, max(300, floor(width * 0.4)))
+end
+
 function P.Place(win, view, t, width, room, fresh)
 	if not (t and t.preview) or view.empty then
 		W.ShellPreview(win, nil)
@@ -942,7 +947,12 @@ function P.Place(win, view, t, width, room, fresh)
 		W.ShellPreview(win, nil)
 		return
 	end
-	local maxH = max(1, floor(room * MAX))
+	local side = P.SideWidth(t, width)
+	if side > 0 then
+		width = side
+		room = room - (rawget(win, "psTopBar") or 0)
+	end
+	local maxH = max(1, floor(room * (side > 0 and 1 or MAX)))
 	f:SetScale(1)
 	if bands[f] then
 		host.Line:Hide()
@@ -959,7 +969,7 @@ function P.Place(win, view, t, width, room, fresh)
 		f:ClearAllPoints()
 		f:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
 		f:Show()
-		W.ShellPreview(win, host, P.Snap(host, tonumber(h) or 0))
+		W.ShellPreview(win, host, P.Snap(host, tonumber(h) or 0), side)
 		return
 	end
 	local function layout(w)
@@ -1003,7 +1013,7 @@ function P.Place(win, view, t, width, room, fresh)
 		host.Line:ClearAllPoints()
 		host.Line:SetPoint("TOP", host, "TOPLEFT", P.Snap(host, width / 2), -P.Snap(host, shown + LINE_GAP))
 	end
-	W.ShellPreview(win, host, P.Snap(host, shown + (text and LINE_ROOM or 0)))
+	W.ShellPreview(win, host, P.Snap(host, shown + (text and LINE_ROOM or 0)), side)
 end
 
 -- The pointer on a row (key), or off it (nil): the preview on screen lights
