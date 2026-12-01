@@ -1014,6 +1014,32 @@ do
             local n = 0
             for _, b in ipairs(opt.navButtons) do if b:IsShown() then n = n + 1 end end
             if n ~= 2 then fail("search results were filtered: " .. n) end
+            -- Hidden shell regions (tagline, hub status, nav bar) stay veiled across theme repaints.
+            local savedSkin = ns.Get("ui.skin")
+            local hubWasShown, optWasShown = hub:IsShown(), opt:IsShown()
+            hub:Show()
+            opt:Show()
+            ns.Set("ui.skin", "classicwow")
+            ns.Set("ui.skin", savedSkin)
+            if not hubWasShown then hub:Hide() end
+            if not optWasShown then opt:Hide() end
+            if opt.Tagline:IsShown() or not opt.Tagline.psVeiled or opt.Tagline:GetAlpha() ~= 0 or select(4, opt.Tagline:GetTextColor()) ~= 0 then
+                fail("settings tagline leaked back after a theme repaint")
+            end
+            if hub.Tagline:IsShown() or not hub.Tagline.psVeiled or select(4, hub.Tagline:GetTextColor()) ~= 0 then
+                fail("hub tagline leaked back after a theme repaint")
+            end
+            if hub.Status:IsShown() or not hub.Status.psVeiled or select(4, hub.Status:GetTextColor()) ~= 0 then
+                fail("hub status leaked back after a theme repaint")
+            end
+            if not opt.Status:IsShown() then
+                fail("settings lost its status line")
+            end
+            local firstNav
+            for _, b in ipairs(opt.navButtons) do if b:IsShown() then firstNav = b break end end
+            if not (firstNav and firstNav.Bar and firstNav.Bar.psVeiled and select(4, firstNav.Bar:GetVertexColor()) == 0) then
+                fail("nav button accent bar leaked back after a theme repaint")
+            end
         end
     end
 end
