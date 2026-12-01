@@ -48,7 +48,19 @@ local origCreateFrame = CreateFrame
 CreateFrame = function(...)
 	local f = origCreateFrame(...)
 	f.SetHeight = function(self, h) self._height = h end
-	f.GetHeight = function(self) return self._height or 20 end
+	f.GetHeight = function(self) return self._height or self._h or 20 end
+	f.SetSize = function(self, w, h) self._w = w; self._h = h; self._height = h end
+	f.GetWidth = function(self) return self._w or 20 end
+	f.ClearAllPoints = function(self) self._points = {} end
+	f.SetPoint = function(self, ...)
+		self._points = self._points or {}
+		self._points[#self._points + 1] = { ... }
+	end
+	f.GetPoint = function(self, idx)
+		local pt = self._points and self._points[idx or 1]
+		if pt then return unpack(pt) end
+		return "TOPLEFT", self._parent, "TOPLEFT", 0, 0
+	end
 	f.SetFrameStrata = function(self, s) self._strata = s end
 	f.GetFrameStrata = function(self) return self._strata end
 	f.SetFrameLevel = function(self, l) self._level = l end
@@ -148,10 +160,11 @@ CLASS_ICON_TCOORDS = CLASS_ICON_TCOORDS or {
 -- Mock Blizzard_DamageMeter (DamageMeterSessionWindow1 + DamageMeterEntryMixin).
 local function makeBlizzEntry(nameText, valText)
 	local entry = CreateFrame("Frame", nil, UIParent)
-	entry.GetHeight = function() return 24 end
+	entry:SetHeight(24)
 	local bar = CreateFrame("StatusBar", nil, entry)
 	-- Simulate WoW Midnight 12.1.5 secret StatusBar height during DamageMeterEntry:Init.
 	bar.GetHeight = function() return secret end
+	bar.SetHeight = function(self, h) self._setHeight = h end
 	local origTex = "Interface\\TargetingFrame\\UI-StatusBar"
 	local curTex = origTex
 	bar.GetStatusBarTexture = function() return { GetTexture = function() return curTex end } end
@@ -174,6 +187,7 @@ local function makeBlizzEntry(nameText, valText)
 	bar.Name = nameFS
 	bar.Value = valFS
 	local iconFrame = CreateFrame("Frame", nil, entry)
+	iconFrame:SetSize(20, 20)
 	local iconTex = iconFrame:CreateTexture(nil, "ARTWORK")
 	iconTex.SetTexCoord = function(self, ...) self._coords = { ... } end
 	iconFrame.Icon = iconTex
@@ -218,26 +232,32 @@ win.DamageMeterTypeDropdown = makeHdrBtn()
 win.SettingsDropdown = makeHdrBtn()
 win.CloseButton = makeHdrBtn()
 local scrollBox = CreateFrame("Frame", nil, win)
+entry1:SetParent(scrollBox)
+entry1:SetPoint("TOPLEFT", scrollBox, "TOPLEFT", 0, 0)
+entrySecret:SetParent(scrollBox)
+entrySecret:SetPoint("TOPLEFT", scrollBox, "TOPLEFT", 0, -24)
 win.GetChildren = function() return hdr, scrollBox, win.DamageMeterTypeDropdown, win.SettingsDropdown, win.CloseButton end
 local visibleEntries = { entry1, entrySecret }
 scrollBox.ForEachFrame = function(_, fn)
 	for _, e in ipairs(visibleEntries) do fn(e) end
 end
 scrollBox.Update = function() end
+scrollBox.GetView = function()
+	return {
+		SetElementExtent = function() error("must NOT call Blizzard ScrollBox view SetElementExtent (causes EditMode taint)") end,
+	}
+end
+scrollBox.FullUpdate = function() error("must NOT call Blizzard ScrollBox FullUpdate (causes EditMode taint)") end
 win.ScrollBox = scrollBox
-win._barHeight = 20
-win._barSpacing = 2
-win.GetBarHeight = function(self) return self._barHeight end
-win.SetBarHeight = function(self, h) self._barHeight = h end
-win.GetBarSpacing = function(self) return self._barSpacing end
-win.SetBarSpacing = function(self, s) self._barSpacing = s end
+win.SetBarHeight = function() error("must NOT call Blizzard Lua SetBarHeight (causes EditMode taint)") end
+win.SetBarSpacing = function() error("must NOT call Blizzard Lua SetBarSpacing (causes EditMode taint)") end
 DamageMeterSessionWindow1 = win
 
 DamageMeterSessionWindowMixin = {
 	OnLoad = function() end,
 	RefreshLayout = function() end,
-	SetBarHeight = function(self, h) self._barHeight = h end,
-	SetBarSpacing = function(self, s) self._barSpacing = s end,
+	SetBarHeight = function() end,
+	SetBarSpacing = function() end,
 }
 DamageMeterEntryMixin = { Init = function() end }
 
@@ -335,7 +355,9 @@ for k in pairs(win) do keysBefore[k] = true end
 ns.Set("meters.enabled", true)
 local winState = MT._skinnedWindows[win]
 assert(winState and winState.bd:IsShown() and winState.rule:IsShown(), "skin backdrop and header divider shown on DamageMeterSessionWindow1")
-assert(win:GetBarHeight() == 26 and win:GetBarSpacing() == 4, "enabling Meters applies wider 26px bars and 4px spacing")
+assert(entry1:GetHeight() == 26 and entry1._bar._setHeight == 26 and entry1.Icon:GetWidth() == 26 and entrySecret:GetHeight() == 26, "enabling Meters applies wider 26px C-side bars and icons without touching Blizzard Lua layout")
+local secPt, secRel, secRelPt, secX, secY = entrySecret:GetPoint(1)
+assert(secPt == "TOPLEFT" and secRel == entry1 and secRelPt == "BOTTOMLEFT" and secX == 0 and secY == -4, "subsequent visible entry chains 4px below previous entry")
 assert(winState.bd.psSkin ~= nil and winState.bd.psLight == true, "live DamageMeter backdrop uses lightweight Theme.Skin window engine")
 assert(winBgTex:GetAlpha() == 0 and hdrBgTex:GetAlpha() == 0, "Blizzard fuzzy backgrounds dimmed cleanly")
 assert(win.DamageMeterTypeDropdown._bg:GetAlpha() == 0 and win.SettingsDropdown._bg:GetAlpha() == 0 and win.CloseButton._bg:GetAlpha() == 0, "Blizzard header button boxes dimmed cleanly")
@@ -373,17 +395,17 @@ ns.Set("meters.cleanHeader", true)
 ns.Set("meters.satinBars", true)
 ns.Set("meters.showBorders", true)
 
--- Bar height updates, Blizzard SetBarHeight anti-reset, and combat deferral.
+-- Bar height updates via pure C-side sizing, ScrollBox:Update preservation, and combat deferral.
 ns.Set("meters.barHeight", 30)
-assert(win:GetBarHeight() == 30, "barHeight slider updates live DamageMeter bar height")
-DamageMeterSessionWindowMixin.SetBarHeight(win, 20)
-assert(win:GetBarHeight() == 30, "SetBarHeight hook preserves configured barHeight without recursion")
+assert(entry1:GetHeight() == 30 and entry1._bar._setHeight == 30 and entry1.Icon:GetWidth() == 30, "barHeight slider updates live entry, bar, and icon C-side sizes")
+scrollBox:Update()
+assert(entry1:GetHeight() == 30 and select(2, entrySecret:GetPoint(1)) == entry1, "ScrollBox:Update preserves C-side bar height and row chaining")
 inCombat = true
 ns.Set("meters.barHeight", 28)
-assert(win:GetBarHeight() == 30, "must NOT resize Blizzard DamageMeter bars during combat")
+assert(entry1:GetHeight() == 30, "must NOT resize Blizzard DamageMeter bars during combat")
 inCombat = false
 mock:Fire("PLAYER_REGEN_ENABLED")
-assert(win:GetBarHeight() == 28, "PLAYER_REGEN_ENABLED applies deferred barHeight")
+assert(entry1:GetHeight() == 28 and entry1._bar._setHeight == 28, "PLAYER_REGEN_ENABLED applies deferred barHeight")
 
 -- Combat deferral for new unskinned window.
 local win2 = CreateFrame("Frame", "DamageMeterSessionWindow2", UIParent)
@@ -421,7 +443,9 @@ assert(previewPanel.barHeight == 28 and previewPanel.rows[1]:GetHeight() == 28, 
 -- Disabling restores Blizzard's original backdrop, header, buttons, bar subregions, and bar textures.
 ns.Set("meters.enabled", false)
 assert(not winState.bd:IsShown() and not winState.rule:IsShown())
-assert(win:GetBarHeight() == 20 and win:GetBarSpacing() == 2, "disabling restores Blizzard bar height and spacing")
+assert(entry1:GetHeight() == 24 and entry1._bar._setHeight == 24 and entry1.Icon:GetWidth() == 20, "disabling restores entry, bar, and icon sizes")
+local restPt, restRel, restRelPt, restX, restY = entrySecret:GetPoint(1)
+assert(restPt == "TOPLEFT" and restRel == scrollBox and restRelPt == "TOPLEFT" and restX == 0 and restY == -24, "disabling restores original row anchor")
 assert(winBgTex:GetAlpha() == 0.65 and winHdrTex:GetAlpha() == 0.9 and hdrBgTex:GetAlpha() == 0.85, "disabling restores Blizzard window and header alphas")
 assert(win.DamageMeterTypeDropdown._bg:GetAlpha() == 0.85 and not winState.btnIcons[win.DamageMeterTypeDropdown]:IsShown(), "disabling restores Blizzard header button art")
 assert(not eState1.track:IsShown() and not eState1.borderFrame:IsShown() and not eState1.iconBorder:IsShown())
