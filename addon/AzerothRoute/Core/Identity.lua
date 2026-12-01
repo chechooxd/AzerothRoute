@@ -1464,6 +1464,8 @@ local NATIVE_METER_LOCALES = {
 		["Bar borders"] = "Bordes de barras",
 		["Draw a subtle skin-accent border around each meter bar."] =
 			"Dibuja un borde sutil con el color del skin alrededor de cada barra del medidor.",
+		["Bar height"] = "Altura de barras",
+		["Height of each player bar in the damage meter."] = "Altura de cada barra de jugador en el medidor de daño.",
 		["Text size"] = "Tamaño de texto",
 		["Scale of the text inside the damage meter."] = "Escala del texto dentro del medidor de daño.",
 	},
@@ -1483,6 +1485,8 @@ local NATIVE_METER_LOCALES = {
 		["Bar borders"] = "Leistenrahmen",
 		["Draw a subtle skin-accent border around each meter bar."] =
 			"Zeichnet einen dezenten Akzentrahmen um jede Leiste der Anzeige.",
+		["Bar height"] = "Leistenhöhe",
+		["Height of each player bar in the damage meter."] = "Höhe jeder Spielerleiste in der Schadensanzeige.",
 		["Text size"] = "Textgröße",
 		["Scale of the text inside the damage meter."] = "Textskalierung innerhalb der Schadensanzeige.",
 	},
@@ -1502,6 +1506,8 @@ local NATIVE_METER_LOCALES = {
 		["Bar borders"] = "Bordures des barres",
 		["Draw a subtle skin-accent border around each meter bar."] =
 			"Trace une bordure discrète aux couleurs du thème autour de chaque barre.",
+		["Bar height"] = "Hauteur des barres",
+		["Height of each player bar in the damage meter."] = "Hauteur de chaque barre de joueur dans le compteur de dégâts.",
 		["Text size"] = "Taille du texte",
 		["Scale of the text inside the damage meter."] = "Échelle du texte dans le compteur de dégâts.",
 	},
@@ -1521,6 +1527,8 @@ local NATIVE_METER_LOCALES = {
 		["Bar borders"] = "Bordas das barras",
 		["Draw a subtle skin-accent border around each meter bar."] =
 			"Desenha uma borda sutil na cor do tema ao redor de cada barra do medidor.",
+		["Bar height"] = "Altura das barras",
+		["Height of each player bar in the damage meter."] = "Altura de cada barra de jogador no medidor de dano.",
 		["Text size"] = "Tamanho do texto",
 		["Scale of the text inside the damage meter."] = "Escala do texto dentro do medidor de dano.",
 	},
@@ -1540,6 +1548,8 @@ local NATIVE_METER_LOCALES = {
 		["Bar borders"] = "Рамки полос",
 		["Draw a subtle skin-accent border around each meter bar."] =
 			"Рисует тонкую рамку цвета темы вокруг каждой полосы счётчика.",
+		["Bar height"] = "Высота полос",
+		["Height of each player bar in the damage meter."] = "Высота каждой полосы игрока в счётчике урона.",
 		["Text size"] = "Размер текста",
 		["Scale of the text inside the damage meter."] = "Масштаб текста внутри счётчика урона.",
 	},
@@ -1559,6 +1569,8 @@ local NATIVE_METER_LOCALES = {
 		["Bar borders"] = "막대 테두리",
 		["Draw a subtle skin-accent border around each meter bar."] =
 			"각 미터기 막대 주위에 스킨 강조 색상의 얇은 테두리를 그립니다.",
+		["Bar height"] = "막대 높이",
+		["Height of each player bar in the damage meter."] = "피해량 미터기에서 각 플레이어 막대의 높이입니다.",
 		["Text size"] = "글꼴 크기",
 		["Scale of the text inside the damage meter."] = "피해량 미터기 내부 텍스트 크기 비율입니다.",
 	},
@@ -1578,6 +1590,8 @@ local NATIVE_METER_LOCALES = {
 		["Bar borders"] = "计量条边框",
 		["Draw a subtle skin-accent border around each meter bar."] =
 			"在每条统计栏周围绘制细致的主题配色边框。",
+		["Bar height"] = "计量条高度",
+		["Height of each player bar in the damage meter."] = "伤害统计中每名玩家计量条的高度。",
 		["Text size"] = "文字大小",
 		["Scale of the text inside the damage meter."] = "伤害统计窗口内文字的缩放比例。",
 	},
@@ -1597,6 +1611,8 @@ local NATIVE_METER_LOCALES = {
 		["Bar borders"] = "計量條邊框",
 		["Draw a subtle skin-accent border around each meter bar."] =
 			"在每條統計欄周圍繪製細緻的主題配色邊框。",
+		["Bar height"] = "計量條高度",
+		["Height of each player bar in the damage meter."] = "傷害統計中每位玩家計量條的高度。",
 		["Text size"] = "文字大小",
 		["Scale of the text inside the damage meter."] = "傷害統計視窗內文字的縮放比例。",
 	},

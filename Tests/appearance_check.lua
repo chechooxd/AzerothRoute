@@ -195,7 +195,7 @@ options.Relayout()
 assert(rawget(options.view, "PreviewHost") and options.view.PreviewHost:IsShown(), "Meters page must show its live preview")
 assert(scrollRight < -4 and win.psPreviewH == 0, "wide Meters settings must dock preview on the right")
 assert(ns.GetDefault("meters.enabled") == false and options.ControlByKey("meters.enabled"))
-assert(options.ControlByKey("meters.bgAlpha") and options.ControlByKey("meters.cleanHeader") and options.ControlByKey("meters.satinBars") and options.ControlByKey("meters.showBorders"))
+assert(options.ControlByKey("meters.bgAlpha") and options.ControlByKey("meters.cleanHeader") and options.ControlByKey("meters.satinBars") and options.ControlByKey("meters.showBorders") and options.ControlByKey("meters.barHeight"))
 
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("appearance: responsive colour preview, unit frames, chat, meters, target card and skin changes checked")

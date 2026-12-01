@@ -47,6 +47,8 @@ InCombatLockdown = function() return inCombat end
 local origCreateFrame = CreateFrame
 CreateFrame = function(...)
 	local f = origCreateFrame(...)
+	f.SetHeight = function(self, h) self._height = h end
+	f.GetHeight = function(self) return self._height or 20 end
 	f.SetFrameStrata = function(self, s) self._strata = s end
 	f.GetFrameStrata = function(self) return self._strata end
 	f.SetFrameLevel = function(self, l) self._level = l end
@@ -223,9 +225,20 @@ scrollBox.ForEachFrame = function(_, fn)
 end
 scrollBox.Update = function() end
 win.ScrollBox = scrollBox
+win._barHeight = 20
+win._barSpacing = 2
+win.GetBarHeight = function(self) return self._barHeight end
+win.SetBarHeight = function(self, h) self._barHeight = h end
+win.GetBarSpacing = function(self) return self._barSpacing end
+win.SetBarSpacing = function(self, s) self._barSpacing = s end
 DamageMeterSessionWindow1 = win
 
-DamageMeterSessionWindowMixin = { OnLoad = function() end, RefreshLayout = function() end }
+DamageMeterSessionWindowMixin = {
+	OnLoad = function() end,
+	RefreshLayout = function() end,
+	SetBarHeight = function(self, h) self._barHeight = h end,
+	SetBarSpacing = function(self, s) self._barSpacing = s end,
+}
 DamageMeterEntryMixin = { Init = function() end }
 
 local ns = {}
@@ -241,6 +254,7 @@ local MT = assert(ns.Meters)
 -- 1. Opt-in defaults: neither Chat nor native DamageMeter skinning is active, and no separate window exists.
 assert(ns.Get("chat.enabled") == false)
 assert(ns.Get("meters.enabled") == false)
+assert(ns.Get("meters.barHeight") == 26)
 assert(CH._backdrop() == nil, "Chat backdrop must not show while opt-in is off")
 assert(rawget(_G, "AzerothRouteMeterFrame") == nil, "must NOT create a separate standalone meter window")
 assert(winBgTex:GetAlpha() == 0.65 and hdrBgTex:GetAlpha() == 0.85, "Blizzard DamageMeter remains untouched when opt-in is off")
@@ -321,6 +335,7 @@ for k in pairs(win) do keysBefore[k] = true end
 ns.Set("meters.enabled", true)
 local winState = MT._skinnedWindows[win]
 assert(winState and winState.bd:IsShown() and winState.rule:IsShown(), "skin backdrop and header divider shown on DamageMeterSessionWindow1")
+assert(win:GetBarHeight() == 26 and win:GetBarSpacing() == 4, "enabling Meters applies wider 26px bars and 4px spacing")
 assert(winState.bd.psSkin ~= nil and winState.bd.psLight == true, "live DamageMeter backdrop uses lightweight Theme.Skin window engine")
 assert(winBgTex:GetAlpha() == 0 and hdrBgTex:GetAlpha() == 0, "Blizzard fuzzy backgrounds dimmed cleanly")
 assert(win.DamageMeterTypeDropdown._bg:GetAlpha() == 0 and win.SettingsDropdown._bg:GetAlpha() == 0 and win.CloseButton._bg:GetAlpha() == 0, "Blizzard header button boxes dimmed cleanly")
@@ -358,6 +373,18 @@ ns.Set("meters.cleanHeader", true)
 ns.Set("meters.satinBars", true)
 ns.Set("meters.showBorders", true)
 
+-- Bar height updates, Blizzard SetBarHeight anti-reset, and combat deferral.
+ns.Set("meters.barHeight", 30)
+assert(win:GetBarHeight() == 30, "barHeight slider updates live DamageMeter bar height")
+DamageMeterSessionWindowMixin.SetBarHeight(win, 20)
+assert(win:GetBarHeight() == 30, "SetBarHeight hook preserves configured barHeight without recursion")
+inCombat = true
+ns.Set("meters.barHeight", 28)
+assert(win:GetBarHeight() == 30, "must NOT resize Blizzard DamageMeter bars during combat")
+inCombat = false
+mock:Fire("PLAYER_REGEN_ENABLED")
+assert(win:GetBarHeight() == 28, "PLAYER_REGEN_ENABLED applies deferred barHeight")
+
 -- Combat deferral for new unskinned window.
 local win2 = CreateFrame("Frame", "DamageMeterSessionWindow2", UIParent)
 DamageMeterSessionWindow2 = win2
@@ -389,10 +416,12 @@ local previewHost = CreateFrame("Frame", nil, UIParent)
 local previewPanel = MT.BuildPreviewPanel(previewHost)
 assert(#previewPanel.rows == 5, "BuildPreviewPanel builds 5 sample rows with fonts set before SetText")
 assert(previewPanel.root.psSkin ~= nil, "BuildPreviewPanel uses Theme.Skin window engine")
+assert(previewPanel.barHeight == 28 and previewPanel.rows[1]:GetHeight() == 28, "preview panel applies active barHeight to sample rows")
 
 -- Disabling restores Blizzard's original backdrop, header, buttons, bar subregions, and bar textures.
 ns.Set("meters.enabled", false)
 assert(not winState.bd:IsShown() and not winState.rule:IsShown())
+assert(win:GetBarHeight() == 20 and win:GetBarSpacing() == 2, "disabling restores Blizzard bar height and spacing")
 assert(winBgTex:GetAlpha() == 0.65 and winHdrTex:GetAlpha() == 0.9 and hdrBgTex:GetAlpha() == 0.85, "disabling restores Blizzard window and header alphas")
 assert(win.DamageMeterTypeDropdown._bg:GetAlpha() == 0.85 and not winState.btnIcons[win.DamageMeterTypeDropdown]:IsShown(), "disabling restores Blizzard header button art")
 assert(not eState1.track:IsShown() and not eState1.borderFrame:IsShown() and not eState1.iconBorder:IsShown())
@@ -406,7 +435,7 @@ local CHAT_METERS_KEYS = {
 	"Short channel names", "Class icons & colours", "Hover link tooltips", "Whisper markers",
 	"Backdrop opacity", "Chat font size", "Copy chat", "Scroll to bottom",
 	"Style Blizzard damage meter", "Clean header backdrop", "Header divider",
-	"Satin flat bars", "Bar borders", "Text size", "Damage Done",
+	"Satin flat bars", "Bar borders", "Bar height", "Text size", "Damage Done",
 }
 local origLocale = GetLocale
 for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do

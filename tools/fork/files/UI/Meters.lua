@@ -21,6 +21,7 @@ ns.RegisterDefaults("meters", {
 	headerRule = true,
 	satinBars = true,
 	showBorders = true,
+	barHeight = 26,
 	fontScale = 1.0,
 })
 
@@ -38,6 +39,18 @@ end
 
 local function inCombat()
 	return InCombatLockdown and InCombatLockdown() and true or false
+end
+
+local BAR_GAP = 4
+
+local function safeNum(v)
+	if type(v) ~= "number" then return nil end
+	if issecretvalue and issecretvalue(v) then return nil end
+	return v
+end
+
+local function getBarHeight()
+	return max(18, min(36, floor((tonumber(get("barHeight")) or 26) + 0.5)))
 end
 
 local function media(name)
@@ -151,6 +164,8 @@ local hookedEntryMixin = false
 local pendingRefresh = false
 local guardAlpha = false
 local guardBarTex = false
+local guardBarHeight = false
+local anyNativeBarHeight = false
 
 local function saveAndDim(st, tex, hide)
 	if not isTexture(tex) then return end
@@ -222,11 +237,92 @@ local function findStatusBar(entry)
 	return nil
 end
 
-local function skinEntry(entry, enable)
+local function applyWindowBarHeight(win, st, enable)
+	if inCombat() then
+		pendingRefresh = true
+		return st and st.usedNativeBarHeight or false
+	end
+	local hasNative = type(win.SetBarHeight) == "function"
+	local sb = rawget(win, "ScrollBox")
+	local view
+	if type(sb) == "table" and type(sb.GetView) == "function" then
+		local ok, v = pcall(sb.GetView, sb)
+		if ok then view = v end
+	end
+
+	if enable then
+		local targetH = getBarHeight()
+		if hasNative then
+			if st.origBarHeight == nil then
+				local cur
+				if type(win.GetBarHeight) == "function" then
+					local ok, v = pcall(win.GetBarHeight, win)
+					if ok then cur = safeNum(v) end
+				end
+				if cur == nil then cur = safeNum(rawget(win, "barHeight")) end
+				st.origBarHeight = cur or 20
+			end
+			guardBarHeight = true
+			pcall(win.SetBarHeight, win, targetH)
+			guardBarHeight = false
+			anyNativeBarHeight = true
+		elseif type(view) == "table" and type(view.SetElementExtent) == "function" then
+			if st.origExtent == nil then
+				local cur
+				if type(view.GetElementExtent) == "function" then
+					local ok, v = pcall(view.GetElementExtent, view)
+					if ok then cur = safeNum(v) end
+				end
+				st.origExtent = cur or 20
+			end
+			pcall(view.SetElementExtent, view, targetH)
+			if type(sb.FullUpdate) == "function" then pcall(sb.FullUpdate, sb, true) end
+		end
+		if type(win.SetBarSpacing) == "function" then
+			if st.origBarSpacing == nil then
+				local curSp
+				if type(win.GetBarSpacing) == "function" then
+					local ok, v = pcall(win.GetBarSpacing, win)
+					if ok then curSp = safeNum(v) end
+				end
+				if curSp == nil then curSp = safeNum(rawget(win, "barSpacing")) end
+				st.origBarSpacing = curSp or 2
+			end
+			guardBarHeight = true
+			pcall(win.SetBarSpacing, win, max(BAR_GAP, st.origBarSpacing))
+			guardBarHeight = false
+		end
+		st.usedNativeBarHeight = hasNative
+		return hasNative
+	end
+
+	if st.origBarHeight ~= nil and hasNative then
+		guardBarHeight = true
+		pcall(win.SetBarHeight, win, st.origBarHeight)
+		guardBarHeight = false
+		st.origBarHeight = nil
+	end
+	if st.origExtent ~= nil and type(view) == "table" and type(view.SetElementExtent) == "function" then
+		pcall(view.SetElementExtent, view, st.origExtent)
+		st.origExtent = nil
+		if type(sb.FullUpdate) == "function" then pcall(sb.FullUpdate, sb, true) end
+	end
+	if st.origBarSpacing ~= nil and type(win.SetBarSpacing) == "function" then
+		guardBarHeight = true
+		pcall(win.SetBarSpacing, win, st.origBarSpacing)
+		guardBarHeight = false
+		st.origBarSpacing = nil
+	end
+	st.usedNativeBarHeight = nil
+	return false
+end
+
+local function skinEntry(entry, enable, winHasNativeHeight)
 	if type(entry) ~= "table" then return end
 	local bar = findStatusBar(entry)
 	if not bar then return end
 
+	local icon = rawget(entry, "Icon") or rawget(entry, "SpecIcon")
 	local st = skinnedEntries[entry]
 	if not enable then
 		if st then
@@ -242,11 +338,20 @@ local function skinEntry(entry, enable)
 				guardBarTex = false
 				st.origTex = nil
 			end
+			if not inCombat() then
+				if st.origEntryH and entry.SetHeight then
+					pcall(entry.SetHeight, entry, st.origEntryH)
+					st.origEntryH = nil
+				end
+				if st.origIconW and st.origIconH and type(icon) == "table" and icon.SetSize then
+					pcall(icon.SetSize, icon, st.origIconW, st.origIconH)
+					st.origIconW, st.origIconH = nil, nil
+				end
+			end
 		end
 		return
 	end
 
-	local icon = rawget(entry, "Icon") or rawget(entry, "SpecIcon")
 	if not st then
 		if inCombat() then
 			pendingRefresh = true
@@ -391,23 +496,47 @@ local function skinEntry(entry, enable)
 			styleFontString(fs, "label", fScale, 1, 1, 1, true)
 		end
 	end)
+
+	if not winHasNativeHeight and not inCombat() then
+		local targetH = getBarHeight()
+		if entry.SetHeight then
+			if st.origEntryH == nil and entry.GetHeight then
+				local ok, h = pcall(entry.GetHeight, entry)
+				if ok then st.origEntryH = safeNum(h) end
+			end
+			pcall(entry.SetHeight, entry, targetH)
+		end
+		if type(icon) == "table" and icon.SetSize then
+			if st.origIconW == nil and icon.GetWidth and icon.GetHeight then
+				local okW, w = pcall(icon.GetWidth, icon)
+				local okH, h = pcall(icon.GetHeight, icon)
+				if okW and okH then
+					st.origIconW = safeNum(w)
+					st.origIconH = safeNum(h)
+				end
+			end
+			pcall(icon.SetSize, icon, targetH, targetH)
+		end
+	end
 end
 
-local function visitScrollBox(win, enable)
+local function visitScrollBox(win, enable, winHasNativeHeight)
 	local sb = rawget(win, "ScrollBox")
 	if type(sb) ~= "table" then return end
 	if sb.ForEachFrame then
-		pcall(sb.ForEachFrame, sb, function(frame) skinEntry(frame, enable) end)
+		pcall(sb.ForEachFrame, sb, function(frame) skinEntry(frame, enable, winHasNativeHeight) end)
 	elseif sb.GetChildren then
 		local children = { sb:GetChildren() }
-		for _, child in ipairs(children) do skinEntry(child, enable) end
+		for _, child in ipairs(children) do skinEntry(child, enable, winHasNativeHeight) end
 	end
 	if enable and not hookedScrollBoxes[sb] and hooksecurefunc and sb.Update then
 		hookedScrollBoxes[sb] = true
 		hooksecurefunc(sb, "Update", function(self)
 			if not get("enabled") then return end
+			local wst = skinnedWindows[win]
+			local nativeH = wst and wst.usedNativeBarHeight
 			if self.ForEachFrame then
-				pcall(self.ForEachFrame, self, function(frame) skinEntry(frame, true) end)
+				pcall(self.ForEachFrame, self, function(frame) skinEntry(frame, true, nativeH) end)
 			end
 		end)
 	end
@@ -497,8 +626,9 @@ local function skinWindow(win, enable)
 				end
 			end
 			restoreAllAlphas(st)
+			applyWindowBarHeight(win, st, false)
 		end
-		visitScrollBox(win, false)
+		visitScrollBox(win, false, false)
 		return
 	end
 
@@ -663,7 +793,8 @@ local function skinWindow(win, enable)
 		st.rule:Hide()
 	end
 
-	visitScrollBox(win, true)
+	local hasNativeH = applyWindowBarHeight(win, st, true)
+	visitScrollBox(win, true, hasNativeH)
 end
 
 local function collectWindows()
@@ -695,17 +826,21 @@ local function installHooks()
 		for _, method in ipairs({
 			"OnLoad", "OnShow", "Refresh", "RefreshLayout", "SetSession",
 			"UpdateStyle", "SetStyle", "SetBackgroundAlpha", "UpdateBackgroundAlpha",
-			"SetBarHeight", "UpdateExistingDataProvider",
+			"SetBarHeight", "SetBarSpacing", "UpdateExistingDataProvider",
 		}) do
 			if type(winMixin[method]) == "function" then
 				hooksecurefunc(winMixin, method, function(self)
-					if get("enabled") then skinWindow(self, true) end
+					if not guardBarHeight and get("enabled") then skinWindow(self, true) end
 				end)
 			end
 		end
 		if type(winMixin.InitEntry) == "function" then
-			hooksecurefunc(winMixin, "InitEntry", function(_, entry)
-				if get("enabled") and type(entry) == "table" then skinEntry(entry, true) end
+			hooksecurefunc(winMixin, "InitEntry", function(win, entry)
+				if get("enabled") and type(entry) == "table" then
+					local wst = skinnedWindows[win]
+					local nativeH = (wst and wst.usedNativeBarHeight) or anyNativeBarHeight
+					skinEntry(entry, true, nativeH)
+				end
 			end)
 		end
 	end
@@ -718,7 +853,7 @@ local function installHooks()
 		}) do
 			if type(entryMixin[method]) == "function" then
 				hooksecurefunc(entryMixin, method, function(self)
-					if get("enabled") then skinEntry(self, true) end
+					if get("enabled") then skinEntry(self, true, anyNativeBarHeight) end
 				end)
 			end
 		end
@@ -727,6 +862,7 @@ end
 
 local function refreshAll()
 	pendingRefresh = false
+	anyNativeBarHeight = false
 	installHooks()
 	local enable = get("enabled") and true or false
 	for _, win in ipairs(collectWindows()) do
@@ -904,7 +1040,16 @@ function MT.BuildPreviewPanel(frame)
 		for _, ic in ipairs(icons) do ic:SetVertexColor(icR, icG, icB, 0.92) end
 
 		local sr, sg, sb = themeColor("shade", 0.03, 0.04, 0.06, 1)
-		for _, row in ipairs(panel.rows) do
+		local barH = getBarHeight()
+		local step = barH + BAR_GAP
+		panel.barHeight = barH
+		panel.rowStep = step
+		for i, row in ipairs(panel.rows) do
+			row:SetHeight(barH)
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -((i - 1) * step))
+			row:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -((i - 1) * step))
+			row.IconBox:SetSize(barH, barH)
 			if light then
 				row.Track:SetVertexColor(0.14, 0.12, 0.10, 0.78)
 			else

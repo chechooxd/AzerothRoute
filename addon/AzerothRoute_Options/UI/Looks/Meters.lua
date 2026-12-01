@@ -15,7 +15,15 @@ local function buildPreview(host)
 	local box = CreateFrame("Frame", nil, panel)
 	local preview = MT.BuildPreviewPanel(box)
 
+	local function previewBoxHeight()
+		local barH = math.max(18, math.min(36, floor((tonumber(ns.Get("meters.barHeight")) or 26) + 0.5)))
+		return 38 + 5 * (barH + 4)
+	end
+
 	local function paint()
+		local boxH = previewBoxHeight()
+		box:SetHeight(boxH)
+		panel:SetHeight(12 * 2 + boxH)
 		preview.Paint()
 	end
 
@@ -25,7 +33,7 @@ local function buildPreview(host)
 	function panel:Layout(width)
 		local pad = 12
 		local boxW = math.max(220, width - pad * 2)
-		local boxH = 38 + 5 * 25
+		local boxH = previewBoxHeight()
 		box:ClearAllPoints()
 		box:SetPoint("TOPLEFT", self, "TOPLEFT", pad, -pad)
 		box:SetSize(boxW, boxH)
@@ -46,6 +54,7 @@ local function buildPreview(host)
 end
 
 local function percent(v) return floor(v * 100 + 0.5) .. "%" end
+local function pixels(v) return floor(v + 0.5) .. " px" end
 
 local specs = {
 	{
@@ -78,6 +87,10 @@ local specs = {
 			{ kind = "toggle", key = "meters.showBorders", label = L["Bar borders"],
 				search = "meters bar borders frame edge",
 				help = L["Draw a subtle skin-accent border around each meter bar."] },
+			{ kind = "slider", key = "meters.barHeight", label = L["Bar height"],
+				min = 18, max = 36, step = 1, format = pixels,
+				search = "meters bar height size tall thick wide rows",
+				help = L["Height of each player bar in the damage meter."] },
 			{ kind = "slider", key = "meters.fontScale", label = L["Text size"],
 				min = 0.8, max = 1.3, step = 0.05, format = percent,
 				search = "meters text size font scale",
