@@ -4,6 +4,7 @@
 	<Script file="ZoneArt.lua"/>
 	<Script file="ZoneArtOverlays.lua"/>
 	<Script file="NameTargets.lua"/>
+	<Script file="CombatCore.lua"/>
 	<Script file="UnitFrameSkin.lua"/>
 	<Script file="UnitFrames.lua"/>
 	<Script file="Chat.lua"/>
