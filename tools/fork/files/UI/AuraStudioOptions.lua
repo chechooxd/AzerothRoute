@@ -674,6 +674,7 @@ function AS.Build(view)
 
 	view.Refresh = function()
 		local win = O() and O().frame
+		local padX = (W.SHELL and W.SHELL.pad) or 32
 		local w = max(360, (win and win.BodyWidth) or 640)
 
 		-- Toolbar
@@ -694,14 +695,14 @@ function AS.Build(view)
 		end
 		local barH = by + 30
 		bar:ClearAllPoints()
-		bar:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -4)
+		bar:SetPoint("TOPLEFT", view, "TOPLEFT", padX, -8)
 		bar:SetSize(w, barH)
 
-		local topY = 4 + barH + 8
+		local topY = 8 + barH + 8
 		if shareOpen then
 			view.SharePanel:Show()
 			view.SharePanel:ClearAllPoints()
-			view.SharePanel:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -topY)
+			view.SharePanel:SetPoint("TOPLEFT", view, "TOPLEFT", padX, -topY)
 			view.SharePanel:SetSize(w, 96)
 			local sx = 10
 			for _, b in ipairs({ view.ExportItemBtn, view.ExportGroupBtn, view.ExportAllBtn, view.ImportBtn }) do
@@ -795,7 +796,7 @@ function AS.Build(view)
 		end
 		local leftH = max(220, ty + 8)
 		leftPanel:ClearAllPoints()
-		leftPanel:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -topY)
+		leftPanel:SetPoint("TOPLEFT", view, "TOPLEFT", padX, -topY)
 		leftPanel:SetSize(leftW, leftH)
 
 		-- Right Panel: Inspector & Live Preview
