@@ -379,6 +379,14 @@ end]=],
         why = "adds opt-in BuffFrame/DebuffFrame replacement with weapon enchants and private anchors",
     },
     {
+        file = "AzerothRoute/UI/AuraSpellIndex.lua", create = true, replace = read("UI/AuraSpellIndex.lua"),
+        why = "adds multi-rank spellbook indexer and passive out-of-combat aura learner",
+    },
+    {
+        file = "AzerothRoute/UI/AuraEngine.lua", create = true, replace = read("UI/AuraEngine.lua"),
+        why = "adds declarative multi-display Aura Studio runtime (Icons, Bars, Dynamic Groups, Class Templates)",
+    },
+    {
         file = "AzerothRoute/UI/CombatAuras.lua", create = true, replace = read("UI/CombatAuras.lua"),
         why = "adds 3-lane CombatAuras monitor with Pandemic curves and missing-buff clip",
     },
@@ -409,7 +417,7 @@ end]=],
     {
         file = "AzerothRoute/UI/UI.xml",
         find = '\t<Script file="NameTargets.lua"/>\n',
-        replace = '\t<Script file="NameTargets.lua"/>\n\t<Script file="CombatCore.lua"/>\n\t<Script file="UnitFrameSkin.lua"/>\n\t<Script file="UnitFrames.lua"/>\n\t<Script file="UnitFramesDebug.lua"/>\n\t<Script file="UnitFrameTile.lua"/>\n\t<Script file="BossFrames.lua"/>\n\t<Script file="RaidFrames.lua"/>\n\t<Script file="PlayerAuras.lua"/>\n\t<Script file="CombatAuras.lua"/>\n\t<Script file="CombatAlerts.lua"/>\n\t<Script file="CooldownTracker.lua"/>\n\t<Script file="CooldownManagerSkin.lua"/>\n\t<Script file="ClassResources.lua"/>\n\t<Script file="Chat.lua"/>\n\t<Script file="Meters.lua"/>\n',
+        replace = '\t<Script file="NameTargets.lua"/>\n\t<Script file="CombatCore.lua"/>\n\t<Script file="UnitFrameSkin.lua"/>\n\t<Script file="UnitFrames.lua"/>\n\t<Script file="UnitFramesDebug.lua"/>\n\t<Script file="UnitFrameTile.lua"/>\n\t<Script file="BossFrames.lua"/>\n\t<Script file="RaidFrames.lua"/>\n\t<Script file="PlayerAuras.lua"/>\n\t<Script file="AuraSpellIndex.lua"/>\n\t<Script file="AuraEngine.lua"/>\n\t<Script file="CombatAuras.lua"/>\n\t<Script file="CombatAlerts.lua"/>\n\t<Script file="CooldownTracker.lua"/>\n\t<Script file="CooldownManagerSkin.lua"/>\n\t<Script file="ClassResources.lua"/>\n\t<Script file="Chat.lua"/>\n\t<Script file="Meters.lua"/>\n',
         why = "loads combat core, unit frames, boss/raid frames, auras, combat alerts/CDs/resources, cleaner chat, and combat meters",
     },
     {

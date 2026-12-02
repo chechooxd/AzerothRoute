@@ -1,0 +1,27 @@
+# Aura Studio (EverAuras-Inspired Multi-Rank & Multi-Display Engine)
+
+- **Objective:** Replace rigid hardcoded aura lanes with a declarative, user-editable **Aura Studio** for WoW Forever (`Interface: 16001`) featuring automatic multi-rank spell resolution (`AuraSpellIndex`), native Icons + Progress Bars + Dynamic Groups (`AuraEngine`), an in-game visual editor (`/ar auras`), and text export/import, all with zero CLEU and Midnight secret-value safety.
+- **Branch:** `feat/aura-studio` | **Delivery Strategy:** `ask-on-risk` | **Test Runner:** `luajit Tests/<suite>.lua`
+
+## Specs
+
+- **S1 (Phase A — Multi-Rank `AuraSpellIndex` & Declarative `AuraEngine`):**
+  - `UI/AuraSpellIndex.lua`: Scans `C_SpellBook` ignoring `isPassive`/`isOffSpec` and secret IDs/names, passively learns readable `(name, spellId)` pairs from out-of-combat `UNIT_AURA` into `AzerothRouteDB.auraLearned`, expands numeric IDs or spell names across ALL ranks (`Resolve(query, exactIDOnly)`), and provides live spell search (`SearchKnown`) for the editor UI.
+  - `UI/AuraEngine.lua`: Opt-in declarative aura runtime (`auraStudio` defaults, `enabled = false`) supporting `buff`, `debuff`, `missing`, `cooldown`, and `proc` triggers; native `icon` and `bar` (`SetDurationBar` / `SetTimerDuration`) displays; Pandemic/remaining-time curve coloring; 0-CPU border glow; native `C_UnitAuras.AddAuraSound` (rejecting secret handles); `combatOnly` and class filtering; dynamic group layout (`RIGHT`, `LEFT`, `UP`, `DOWN`, `CENTER_H`) and standalone positioning; Mover registration + combat-safe `SetPreview(on)`; and localized multi-rank class starter templates for all 9 classes.
+- **S2 (Phase B — Visual Aura Studio Editor `/ar auras`):** Master-detail studio page in `AzerothRoute_Options` with group/aura tree, `+ New Aura`, `+ Class Template`, duplicate/delete, spellbook picker + manual name/Spell ID input with resolved rank preview, trigger/display/color/threshold/sound/glow controls, live preview, and Move shortcut.
+- **S3 (Phase C — Export/Import, Legacy Cleanup, Locales & Parity):** Text export/import (`ProfileStrings`-style) for individual auras and groups, removal of legacy rigid `CombatAuras`/`CombatAlerts`/`CooldownTracker` lanes (keeping `PlayerAuras`, `CooldownManagerSkin`, `ClassResources`), 10-locale translations, and byte-for-byte `tools/fork/` parity.
+- **S4 (Platform & Quality Constraints):** Forever `16001` secret-value safety (never branch/arithmetic on secret values; `SetAlphaFromBoolean` / `SetVertexColorFromBool` only), zero CLEU, `InCombatLockdown()` deferral, zero-idle `OnUpdate`, `SetFont` before `SetText`.
+
+## Tasks
+
+- [x] **T1** (`S1`, `S4`, route: inline) — Phase A1: Created `UI/AuraSpellIndex.lua` + `Tests/aura_studio_engine_check.lua` (multi-rank resolution, `C_SpellBook` scan ignoring passives/off-spec, passive OOC `UNIT_AURA` learner with secret guard; commit `9ad8842`).
+- [x] **T2** (`S1`, `S4`, route: inline) — Phase A2: Created `UI/AuraEngine.lua` (declarative Icons + Bars, 5 triggers, Dynamic Groups, 9-class localized multi-rank starter templates, Movers + `SetPreview`), wired `UI.xml` + `tools/fork/` (`aura_studio_engine_check` + all 10 existing LuaJIT suites + `patches.lua` + SHA-256 mirrors passed; Risk: `item 3` — new `auraStudio` defaults namespace & `UI/UI.xml`).
+- [ ] **T3** (`S2`, `S4`, route: inline) — Phase B: Build visual Aura Studio editor (`/ar auras`) in `AzerothRoute_Options` with live preview and spellbook picker.
+- [ ] **T4** (`S3`, `S4`, route: inline) — Phase C1: Add Aura/Group text export & import.
+- [ ] **T5** (`S3`, `S4`, route: inline) — Phase C2: Remove legacy rigid combat/cooldown lanes, wire 10 locales, sync `tools/fork/`, and run full verification.
+
+## Log
+
+- **L1 (2026-12-02):** User rejected rigid lanes vs EverAuras: `"no me convencio nada la verdad como trabajaste las auras"` / `"que es lo qeu aplicaste tu?, por que entre usar mi addon para auras vs everauras prefiero 10mil veces everauras"`.
+- **L2 (2026-12-02):** User selected Option 2 (full Aura Studio inside AzerothRoute) and authorized Phase A: `"2"` / `"vamos"`.
+- **L3 (2026-12-02):** Completed Phase A (`T1` commit `9ad8842`, `T2` commit staged on `feat/aura-studio`). All 11 LuaJIT suites (`aura_studio_engine_check`, `phase4_integration_check`, `combat_core_check`, `unit_frames_check`, `unit_frames_phase1_check`, `combat_auras_check`, `combat_alerts_check`, `welcome_install_check`, `chat_meters_check`, `skins_check`, `appearance_check`), `patches.lua` syntax, and SHA-256 mirror checks passed.
