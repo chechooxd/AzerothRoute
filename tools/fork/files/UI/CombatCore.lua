@@ -470,6 +470,9 @@ function CC.ApplyFont(fs, role, scale, outline)
 		local path, sz = fs:GetFont()
 		if path and sz then
 			fs:SetFont(path, max(8, floor(sz * (scale or 1) + 0.5)), outline or "OUTLINE")
+		else
+			local fallback = rawget(_G, "STANDARD_TEXT_FONT") or "Fonts\\FRIZQT__.TTF"
+			fs:SetFont(fallback, max(8, floor(12 * (scale or 1) + 0.5)), outline or "OUTLINE")
 		end
 	end
 	if fs.SetShadowOffset then fs:SetShadowOffset(1, -1) end

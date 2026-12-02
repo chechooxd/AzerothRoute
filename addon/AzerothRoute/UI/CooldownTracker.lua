@@ -358,6 +358,7 @@ function CT.SetPreview(on)
 		local ar, ag, ab = 0.85, 0.72, 0.35
 		if CC and CC.Accent then ar, ag, ab = CC.Accent() end
 		if CC and CC.Border then CC.Border(btn, ar, ag, ab, 0.85, 1) end
+		if CC and CC.ApplyFont then CC.ApplyFont(btn._arCount, "number", max(0.75, sz / 32), "OUTLINE") end
 		if btn._arCount then btn._arCount:Hide() end
 		btn:Show()
 	end

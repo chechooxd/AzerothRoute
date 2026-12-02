@@ -111,9 +111,9 @@ local function ensureUI()
 	exIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	local exText = executeHolder:CreateFontString(nil, "OVERLAY")
 	exText:SetPoint("BOTTOM", executeHolder, "BOTTOM", 0, 2)
-	exText:SetText("EXE")
 	if CC and CC.Border then CC.Border(executeHolder, 0.95, 0.25, 0.20, 0.95, 1) end
 	if CC and CC.ApplyFont then CC.ApplyFont(exText, "small", 0.78, "OUTLINE") end
+	exText:SetText("EXE")
 
 	lowManaHolder = CreateFrame("Frame", nil, rootFrame)
 	lowManaHolder:SetSize(sz, sz)
@@ -129,9 +129,9 @@ local function ensureUI()
 	lmIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	local lmText = lowManaHolder:CreateFontString(nil, "OVERLAY")
 	lmText:SetPoint("BOTTOM", lowManaHolder, "BOTTOM", 0, 2)
-	lmText:SetText("MANA")
 	if CC and CC.Border then CC.Border(lowManaHolder, 0.28, 0.58, 1.0, 0.95, 1) end
 	if CC and CC.ApplyFont then CC.ApplyFont(lmText, "small", 0.72, "OUTLINE") end
+	lmText:SetText("MANA")
 
 	bannerFrame = CreateFrame("Frame", nil, rootFrame)
 	bannerFrame:SetSize(160, 20)

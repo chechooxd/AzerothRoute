@@ -6,6 +6,37 @@ local root = arg[1] or "addon"
 local mock = require("Tests.mock_wow")
 mock.player.locale = "enUS"
 
+do
+	local origCreateFrame = CreateFrame
+	CreateFrame = function(...)
+		local f = origCreateFrame(...)
+		local origFS = f.CreateFontString
+		f.CreateFontString = function(self, ...)
+			local fs = origFS(self, ...)
+			local origSetText = fs.SetText
+			fs.GetFont = function(s)
+				if s._font then return unpack(s._font) end
+				return nil
+			end
+			fs.SetFont = function(s, p, sz, fl)
+				if p then s._font = { p, sz, fl }; s._fontSet = true end
+				return true
+			end
+			fs.SetFontObject = function(s, obj)
+				if obj then s._font = { "Fonts\\FRIZQT__.TTF", 12, "" }; s._fontSet = true end
+			end
+			fs.SetText = function(s, txt)
+				if txt ~= nil and txt ~= "" then
+					assert(s._fontSet, "FontString:SetText() called before SetFont()")
+				end
+				return origSetText(s, txt)
+			end
+			return fs
+		end
+		return f
+	end
+end
+
 local inCombat = false
 _G.InCombatLockdown = function() return inCombat end
 _G.UnitClass = function() return "Paladin", "PALADIN" end
@@ -377,4 +408,5 @@ do
 	_G.issecretvalue = origIsSecret
 end
 
+assert(#mock.errors == 0, "unexpected errors logged: " .. table.concat(mock.errors, " | "))
 print("phase4_integration_check: options, presets, mover previews, Welcome, 10 locales, secret Theme guards, and fork parity passed")
