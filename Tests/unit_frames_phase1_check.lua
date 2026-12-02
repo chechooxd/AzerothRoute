@@ -1,0 +1,295 @@
+-- Exercise Phase 1 Unit Frames v2: CustomAuraContainerTemplate, Kick-Ready & secret notInterruptible,
+-- combat indicators, fadeHolders & Range Fade, Threat, Damage Trail, Low-HP curve, Boss & Raid frames.
+-- Run with luajit Tests/unit_frames_phase1_check.lua [generated addon directory].
+local root = arg[1] or "addon"
+local mock = require("Tests.mock_wow")
+mock.player.locale = "enUS"
+
+local function loadPack(name, namespace)
+	local function loadManifest(path)
+		local file = assert(io.open(path, "rb"))
+		local content = file:read("*a")
+		file:close()
+		local directory = path:match("^(.*/)")
+		local entries = {}
+		if path:sub(-4) == ".toc" then
+			for list in content:gmatch("## SavedVariables[%w]*:%s*([^\r\n]+)") do
+				for variable in list:gmatch("[%w_]+") do mock.saved[variable] = true end
+			end
+			for line in content:gmatch("[^\r\n]+") do
+				if not line:match("^%s*#") then
+					local entry = line:match("^%s*(%S.-)%s*$")
+					if entry then entries[#entries + 1] = entry end
+				end
+			end
+		else
+			for tag, entry in content:gmatch('<(%a+) file="([^"]+)"') do
+				if tag == "Script" or tag == "Include" then entries[#entries + 1] = entry end
+			end
+		end
+		for _, entry in ipairs(entries) do
+			local child = directory .. entry:gsub("\\", "/")
+			if child:sub(-4) == ".lua" then
+				assert(loadfile(child))(name, namespace)
+			elseif child:sub(-4) == ".xml" then
+				loadManifest(child)
+			end
+		end
+	end
+	loadManifest(root .. "/" .. name .. "/" .. name .. ".toc")
+end
+
+-- Mock Forever 16001 CustomAuraContainerTemplate & Secrets / Curves / Spells
+local secretBoolTrue = {}
+local secretBoolFalse = {}
+local secretVal = {}
+_G.issecretvalue = function(v)
+	return v == secretBoolTrue or v == secretBoolFalse or v == secretVal
+end
+_G.canaccessvalue = function(v)
+	return not _G.issecretvalue(v)
+end
+
+_G.Enum = {
+	LuaCurveType = { Step = 0, Linear = 1 },
+	StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 },
+	StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 },
+	AuraContainerSortMethod = { ExpirationOnly = 1 },
+	AuraContainerSortDirection = { Normal = 0 },
+	CustomAuraButtonDispelTypeTextureStyle = { Border = 1, PreserveAsset = 2 },
+}
+
+_G.CustomAuraContainerGroupDefaultOptions = {
+	maxFrameCount = 16,
+	sortMethod = 1,
+	sortDirection = 0,
+}
+
+_G.CreateColor = function(r, g, b, a)
+	return { r = r, g = g, b = b, a = a or 1, GetRGB = function(self) return self.r, self.g, self.b end }
+end
+
+_G.C_CurveUtil = {
+	CreateCurve = function()
+		local c = { _points = {} }
+		function c:SetType(t) self._type = t end
+		function c:AddPoint(x, y) self._points[#self._points + 1] = { x, y } end
+		return c
+	end,
+	CreateColorCurve = function()
+		local c = { _points = {} }
+		function c:SetType(t) self._type = t end
+		function c:AddPoint(x, col) self._points[#self._points + 1] = { x, col } end
+		return c
+	end,
+	EvaluateColorValueFromBoolean = function(b, tVal, fVal)
+		if b == secretBoolTrue or b == true then return tVal end
+		return fVal
+	end,
+}
+
+local auraContainers = {}
+local origCreateFrame = _G.CreateFrame
+_G.CreateFrame = function(kind, name, parent, template)
+	local f = origCreateFrame(kind, name, parent, template)
+	f._template = template
+	if template and template:find("CustomAuraContainerTemplate", 1, true) then
+		f._unit = nil
+		f._groups = {}
+		f._slots = {}
+		f.SetUnit = function(self, u) self._unit = u end
+		f.SetFlowLayoutAxis = function(self, axis) self._axis = axis end
+		f.SetFlowLayoutSpacing = function(self, x, y) self._spacing = { x, y } end
+		f.AddAuraGroup = function(self, key, filter, opts)
+			self._groups[key] = { filter = filter, opts = opts, enabled = true, max = opts and opts.maxFrameCount or 16 }
+			if opts and opts.initializeFrame then
+				local btn = origCreateFrame("Button", nil, self)
+				opts.initializeFrame(btn)
+			end
+		end
+		f.SetAuraGroupFilterString = function(self, key, filter)
+			if self._groups[key] then self._groups[key].filter = filter end
+		end
+		f.SetAuraGroupMaxFrameCount = function(self, key, n)
+			if self._groups[key] then self._groups[key].max = n end
+		end
+		f.SetAuraGroupSortMethod = function(self, key, m, d)
+			if self._groups[key] then self._groups[key].sort = { m, d } end
+		end
+		f.SetAuraGroupLayout = function(self, key, layout)
+			if self._groups[key] then self._groups[key].layout = layout end
+		end
+		f.SetAuraGroupEnabled = function(self, key, en)
+			if self._groups[key] then self._groups[key].enabled = en and true or false end
+		end
+		f.AddAuraSlot = function(self, key, filter, opts)
+			self._slots[key] = { filter = filter, opts = opts, enabled = true }
+			if opts and opts.initializeFrame then
+				local btn = origCreateFrame("Button", nil, self)
+				opts.initializeFrame(btn)
+			end
+		end
+		f.SetAuraSlotEnabled = function(self, key, en)
+			if self._slots[key] then self._slots[key].enabled = en and true or false end
+		end
+		auraContainers[#auraContainers + 1] = f
+	end
+	return f
+end
+
+local origDoesExist = _G.C_AddOns.DoesAddOnExist
+local origIsLoaded = _G.C_AddOns.IsAddOnLoaded
+_G.C_AddOns.DoesAddOnExist = function(name)
+	if name == "Blizzard_AuraContainer" then return true end
+	return origDoesExist(name)
+end
+_G.C_AddOns.IsAddOnLoaded = function(name)
+	if name == "Blizzard_AuraContainer" then return true end
+	return origIsLoaded(name)
+end
+
+-- Mock Blizzard unit frames (modern TargetFrame with TargetFrameContainer)
+local function makeBlizzFrame(name)
+	local f = origCreateFrame("Frame", name, UIParent)
+	_G[name] = f
+	return f
+end
+local blizzPlayer = makeBlizzFrame("PlayerFrame")
+local blizzTarget = makeBlizzFrame("TargetFrame")
+blizzTarget.TargetFrameContainer = origCreateFrame("Frame", nil, blizzTarget)
+blizzTarget.TargetFrameContent = origCreateFrame("Frame", nil, blizzTarget)
+local blizzFocus = makeBlizzFrame("FocusFrame")
+blizzFocus.TargetFrameContainer = origCreateFrame("Frame", nil, blizzFocus)
+blizzFocus.TargetFrameContent = origCreateFrame("Frame", nil, blizzFocus)
+makeBlizzFrame("PetFrame")
+makeBlizzFrame("TargetFrameToT")
+makeBlizzFrame("PartyFrame")
+makeBlizzFrame("CompactPartyFrame")
+makeBlizzFrame("PlayerCastingBarFrame")
+
+local inCombat = false
+_G.InCombatLockdown = function() return inCombat end
+_G.RegisterUnitWatch = function(f) f:Show() end
+_G.UnregisterUnitWatch = function() end
+
+local unitState = {
+	player = { exists = true, isPlayer = true, name = "Garrus", class = "PALADIN", level = 60, hp = 3500, hpMax = 4000, pw = 2000, pwMax = 2400, pwType = 0, attackable = false, friend = true },
+	target = { exists = true, isPlayer = false, name = "Onyxia", class = "WARRIOR", level = -1, hp = 8000, hpMax = 10000, pw = 100, pwMax = 100, pwType = 1, attackable = true, friend = false, reaction = 2 },
+	focus = { exists = true, isPlayer = true, name = "Jaina", class = "MAGE", level = 60, hp = 2200, hpMax = 2500, pw = 3000, pwMax = 3000, pwType = 0, attackable = false, friend = true, reaction = 5 },
+	pet = { exists = true, isPlayer = false, name = "Wolf", level = 60, hp = 900, hpMax = 1000, pw = 80, pwMax = 100, pwType = 2, attackable = false, friend = true, reaction = 5 },
+	party1 = { exists = true, isPlayer = true, name = "Thrall", class = "SHAMAN", level = 60, hp = 2800, hpMax = 3500, pw = 2100, pwMax = 2800, pwType = 0, attackable = false, friend = true },
+}
+_G.UnitExists = function(u) return unitState[u] and unitState[u].exists or false end
+_G.UnitIsPlayer = function(u) return unitState[u] and unitState[u].isPlayer or false end
+_G.UnitName = function(u) return unitState[u] and unitState[u].name end
+_G.UnitClass = function(u) local c = unitState[u] and unitState[u].class return c, c end
+_G.UnitLevel = function(u) return unitState[u] and unitState[u].level or 0 end
+_G.UnitHealth = function(u) return unitState[u] and unitState[u].hp or 0 end
+_G.UnitHealthMax = function(u) return unitState[u] and unitState[u].hpMax or 100 end
+_G.UnitPower = function(u) return unitState[u] and unitState[u].pw or 0 end
+_G.UnitPowerMax = function(u) return unitState[u] and unitState[u].pwMax or 100 end
+_G.UnitPowerType = function(u) return unitState[u] and unitState[u].pwType or 0 end
+_G.UnitCanAttack = function(_, u) return unitState[u] and unitState[u].attackable or false end
+_G.UnitIsFriend = function(_, u) return unitState[u] and unitState[u].friend or false end
+_G.UnitReaction = function(u) return unitState[u] and unitState[u].reaction end
+_G.UnitIsConnected = function() return true end
+
+local knownSpells = { [2139] = true } -- Counterspell
+local kickCooldown = { startTime = 0, duration = 0, isEnabled = true, isOnGCD = false }
+_G.IsSpellKnown = function(id) return knownSpells[id] == true end
+_G.C_Spell = {
+	GetSpellCooldown = function(id)
+		if id == 2139 then return kickCooldown end
+		return { startTime = 0, duration = 0, isEnabled = true, isOnGCD = false }
+	end,
+	IsSpellUsable = function() return true, false end,
+}
+
+local targetCast = nil
+_G.UnitCastingInfo = function(u)
+	if u == "target" and targetCast then return unpack(targetCast) end
+end
+_G.UnitChannelInfo = function() return nil end
+
+local ns = {}
+loadPack("AzerothRoute", ns)
+mock:Fire("ADDON_LOADED", "AzerothRoute")
+mock:Fire("PLAYER_LOGIN")
+mock:Fire("PLAYER_ENTERING_WORLD", true, false)
+mock:RunTimers(3)
+
+local CC = assert(ns.CombatCore, "CombatCore required")
+local UF = assert(ns.UnitFrames, "UnitFrames required")
+
+-- T1.1: 1. Native AuraContainer support detected & replaces setNativeHost
+assert(CC.HasAuraContainerSupport() == true, "HasAuraContainerSupport must detect mocked CustomAuraContainerTemplate")
+
+ns.Set("unitFrames.mainEnabled", true)
+ns.Set("unitFrames.partyEnabled", true)
+ns.Set("unitFrames.targetAuras", true)
+ns.Set("unitFrames.targetCastBarEnabled", true)
+ns.Set("unitFrames.onlyMyDebuffs", true)
+mock:RunTimers(2)
+
+local tf = assert(UF._frames.target, "target frame created")
+local tcb = assert(UF._targetCastEntry(), "target castbar created")
+assert(UF._nativeHosted.target ~= true, "setNativeHost must NOT activate when CustomAuraContainerTemplate is supported")
+assert(blizzTarget:GetParent() == AzerothRouteUnitFrameHider, "Blizzard TargetFrame hidden cleanly in hider")
+assert(tf.nativeAuraContainer ~= nil, "target frame precreates native CustomAuraContainerTemplate")
+assert(tcb.enabled == true, "custom target castbar remains enabled (uf_target_castbar mover works)")
+
+-- Check enemy aura lanes: purgeable buffs + other buffs + onlyMyDebuffs ("HARMFUL|PLAYER")
+local enemyGroups = tf.nativeAuraContainer._groups
+local foundPurge, foundMyDebuffs = false, false
+for _, g in pairs(enemyGroups) do
+	if g.enabled and g.filter == "HELPFUL|RAID_PLAYER_DISPELLABLE" then foundPurge = true end
+	if g.enabled and g.filter == "HARMFUL|PLAYER" then foundMyDebuffs = true end
+end
+assert(foundPurge, "enemy target aura container configures purgeable lead lane")
+assert(foundMyDebuffs, "enemy target aura container respects onlyMyDebuffs = HARMFUL|PLAYER")
+
+-- Switch target to friendly -> buffs + all HARMFUL debuffs + DispelHighlight active
+unitState.target.attackable = false
+unitState.target.friend = true
+unitState.target.reaction = 5
+mock:Fire("PLAYER_TARGET_CHANGED")
+local foundFriendlyHarmful = false
+for _, g in pairs(tf.nativeAuraContainer._groups) do
+	if g.enabled and g.filter == "HARMFUL" then foundFriendlyHarmful = true end
+end
+assert(foundFriendlyHarmful, "friendly target switches debuff lane to HARMFUL")
+assert(tf.dispelHighlight ~= nil and tf.dispelHighlight.container ~= nil, "friendly target has DispelHighlight slot")
+
+-- T1.1: 2. Castbar Kick-Ready green color + secret notInterruptible SetVertexColorFromBoolean
+unitState.target.attackable = true
+unitState.target.friend = false
+unitState.target.reaction = 2
+mock:Fire("PLAYER_TARGET_CHANGED")
+
+local barTex = origCreateFrame("Texture", nil, tcb.view.Bar)
+tcb.view.Bar.GetStatusBarTexture = function() return barTex end
+local vcBoolCalls = 0
+barTex.SetVertexColorFromBoolean = function(_, b, cT, cF)
+	vcBoolCalls = vcBoolCalls + 1
+end
+
+-- Kick ready + interruptible cast -> green KICK color
+assert(UF.IsKickReady() == true, "Kick must be ready when Counterspell has 0 cooldown")
+targetCast = { "Shadow Bolt", "Shadow Bolt", 136197, 1000000, 1002000, false, nil, false }
+local sbColor = nil
+tcb.view.Bar.SetStatusBarColor = function(_, r, g, b) sbColor = { r, g, b } end
+mock:Fire("UNIT_SPELLCAST_START", "target")
+assert(sbColor and sbColor[2] > sbColor[1] and sbColor[2] > sbColor[3], "enemy interruptible cast tints green when Kick is ready")
+
+-- Kick on cooldown -> returns to normal cast color
+kickCooldown = { startTime = 1000, duration = 24, isEnabled = true, isOnGCD = false }
+mock:Fire("SPELL_UPDATE_COOLDOWN")
+mock:Fire("UNIT_SPELLCAST_START", "target")
+assert(sbColor and sbColor[1] > sbColor[3], "castbar reverts from Kick green when interrupt is on cooldown")
+
+-- Secret notInterruptible routes through CC.SetVertexColorFromBool -> Texture:SetVertexColorFromBoolean
+targetCast = { "Bellowing Roar", "Bellowing Roar", 136197, 1000000, 1002000, false, nil, secretBoolTrue }
+mock:Fire("UNIT_SPELLCAST_START", "target")
+assert(vcBoolCalls >= 1, "secret notInterruptible routes through SetVertexColorFromBoolean")
+
+print("unit_frames_phase1_check (T1.1): native AuraContainer, mover fix, DispelHighlight, Kick-Ready, and secret notInterruptible passed")

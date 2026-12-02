@@ -475,3 +475,348 @@ function CC.ApplyFont(fs, role, scale, outline)
 	if fs.SetShadowOffset then fs:SetShadowOffset(1, -1) end
 	if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 0.9) end
 end
+
+---------------------------------------------------------------------------
+-- 9. Native CustomAuraContainerTemplate & Dispel Highlight (Forever 16001)
+---------------------------------------------------------------------------
+
+local AURA_CONTAINER_TEMPLATE = "CustomAuraContainerTemplate"
+local auraSupport, probeParent
+
+function CC.HasAuraContainerSupport(forceReprobe)
+	if not forceReprobe and auraSupport ~= nil then return auraSupport end
+	auraSupport = false
+	local ca = rawget(_G, "C_AddOns")
+	if ca and type(ca.DoesAddOnExist) == "function" then
+		local okE, exists = pcall(ca.DoesAddOnExist, "Blizzard_AuraContainer")
+		if okE and exists == true and type(ca.IsAddOnLoaded) == "function" and type(ca.LoadAddOn) == "function" then
+			local okL, loaded = pcall(ca.IsAddOnLoaded, "Blizzard_AuraContainer")
+			if okL and loaded ~= true then
+				pcall(ca.LoadAddOn, "Blizzard_AuraContainer")
+			end
+		end
+	end
+	local cf = rawget(_G, "CreateFrame")
+	if type(cf) == "function" then
+		if not probeParent then
+			probeParent = cf("Frame", nil, rawget(_G, "UIParent"))
+			if probeParent and probeParent.Hide then probeParent:Hide() end
+		end
+		local ok, probe = pcall(cf, "AuraContainer", nil, probeParent, AURA_CONTAINER_TEMPLATE)
+		if ok and probe ~= nil and hasRealMethod(probe, "AddAuraGroup") and hasRealMethod(probe, "SetFlowLayoutAxis") then
+			auraSupport = true
+		end
+	end
+	return auraSupport
+end
+
+function CC.CreateAuraContainer(parent, unit, frameLevel)
+	if not (parent and CC.HasAuraContainerSupport()) then return nil end
+	local ok, container = pcall(CreateFrame, "AuraContainer", nil, parent, AURA_CONTAINER_TEMPLATE)
+	if not ok or not container then return nil end
+	if container.SetUnit and unit then pcall(container.SetUnit, container, unit) end
+	if container.SetFrameLevel and frameLevel then pcall(container.SetFrameLevel, container, frameLevel) end
+	if container.Hide then container:Hide() end
+	return container
+end
+
+function CC.ConfigureAuraGroup(container, store, lane, filter, opts)
+	if not (container and store and lane) then return nil end
+	opts = opts or {}
+	store.lanes = store.lanes or {}
+	store.all = store.all or {}
+	local group = store.lanes[lane]
+	local defaults = rawget(_G, "CustomAuraContainerGroupDefaultOptions") or {}
+	local maxCount = opts.maxFrameCount or defaults.maxFrameCount or 16
+	local sortMethod = opts.sortMethod or defaults.sortMethod
+	local sortDir = opts.sortDirection or defaults.sortDirection
+
+	if group then
+		local key = group.key
+		if group.look ~= opts.look and opts.initializeFrame then
+			group.init = opts.initializeFrame
+			group.look = opts.look
+			for btn in pairs(group.buttons) do
+				pcall(group.init, btn)
+			end
+		end
+		pcall(function()
+			if container.SetAuraGroupFilterString then container:SetAuraGroupFilterString(key, filter) end
+			if container.SetAuraGroupMaxFrameCount then container:SetAuraGroupMaxFrameCount(key, maxCount) end
+			if container.SetAuraGroupCandidateFilters and opts.candidateFilters ~= nil then
+				container:SetAuraGroupCandidateFilters(key, opts.candidateFilters)
+			end
+			if container.SetAuraGroupSortMethod and sortMethod ~= nil then
+				container:SetAuraGroupSortMethod(key, sortMethod, sortDir)
+			end
+			if container.SetAuraGroupLayout and opts.layout ~= nil then
+				container:SetAuraGroupLayout(key, opts.layout)
+			end
+			if container.SetAuraGroupEnabled then container:SetAuraGroupEnabled(key, true) end
+		end)
+		return key
+	end
+
+	store.count = (store.count or 0) + 1
+	local key = lane .. "#" .. store.count
+	group = { key = key, look = opts.look, init = opts.initializeFrame, buttons = setmetatable({}, { __mode = "k" }) }
+	local wrapped = {}
+	for k, v in pairs(opts) do wrapped[k] = v end
+	wrapped.maxFrameCount = maxCount
+	wrapped.initializeFrame = function(button)
+		group.buttons[button] = true
+		if group.init then group.init(button) end
+	end
+	local ok, err = pcall(container.AddAuraGroup, container, key, filter, wrapped)
+	if not ok then return nil, err end
+	store.all[#store.all + 1] = key
+	store.lanes[lane] = group
+	return key
+end
+
+function CC.DisableUnusedAuraGroups(container, store, usedKeys)
+	if not (container and store and store.all) then return end
+	for _, key in ipairs(store.all) do
+		if not (usedKeys and usedKeys[key]) then
+			if container.SetAuraGroupEnabled then pcall(container.SetAuraGroupEnabled, container, key, false) end
+			if container.SetAuraGroupMaxFrameCount then pcall(container.SetAuraGroupMaxFrameCount, container, key, 0) end
+		end
+	end
+end
+
+function CC.InitNativeAuraButton(button, size, isDebuff, showTimer)
+	if not button then return end
+	local sz = size or 21
+	if button.SetSize then button:SetSize(sz, sz) end
+	if not button._arIcon then
+		local bg = button:CreateTexture(nil, "BACKGROUND")
+		if bg.SetAllPoints then bg:SetAllPoints() end
+		if bg.SetColorTexture then bg:SetColorTexture(0.05, 0.05, 0.06, 0.95) end
+		button._arBg = bg
+
+		local icon = button:CreateTexture(nil, "ARTWORK")
+		if icon.SetPoint then
+			icon:SetPoint("TOPLEFT", 1, -1)
+			icon:SetPoint("BOTTOMRIGHT", -1, 1)
+		end
+		if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+		button._arIcon = icon
+
+		local cd = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+		if cd.SetAllPoints then cd:SetAllPoints(icon) end
+		if cd.SetReverse then cd:SetReverse(true) end
+		if cd.SetDrawEdge then cd:SetDrawEdge(false) end
+		if cd.SetDrawBling then cd:SetDrawBling(false) end
+		if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
+		cd.noCooldownCount = true
+		button._arCooldown = cd
+
+		local overlay = CreateFrame("Frame", nil, button)
+		if overlay.SetAllPoints then overlay:SetAllPoints() end
+		if overlay.SetFrameLevel and cd.GetFrameLevel then
+			overlay:SetFrameLevel((cd:GetFrameLevel() or 1) + 4)
+		end
+		button._arOverlay = overlay
+
+		local dispel = overlay:CreateTexture(nil, "OVERLAY", nil, 1)
+		if dispel.SetPoint then
+			dispel:SetPoint("TOPLEFT", -1, 1)
+			dispel:SetPoint("BOTTOMRIGHT", 1, -1)
+		end
+		button._arDispel = dispel
+
+		local count = overlay:CreateFontString(nil, "OVERLAY")
+		if count.SetPoint then count:SetPoint("BOTTOMRIGHT", -1, 1) end
+		if count.SetJustifyH then count:SetJustifyH("RIGHT") end
+		button._arCount = count
+
+		local dur = overlay:CreateFontString(nil, "OVERLAY")
+		if dur.SetPoint then dur:SetPoint("CENTER", 0, 0) end
+		if dur.SetJustifyH then dur:SetJustifyH("CENTER") end
+		button._arDuration = dur
+	end
+
+	CC.ApplyFont(button._arCount, "number", max(0.75, sz / 28), "OUTLINE")
+	CC.ApplyFont(button._arDuration, "number", max(0.7, (sz - 2) / 28), "OUTLINE")
+	if button._arDuration and button._arDuration.SetAlpha then
+		button._arDuration:SetAlpha(showTimer and 1 or 0)
+	end
+
+	if button.SetIcon then pcall(button.SetIcon, button, button._arIcon) end
+	if button.SetDurationCooldown then pcall(button.SetDurationCooldown, button, button._arCooldown) end
+	if button.SetApplicationCount then pcall(button.SetApplicationCount, button, button._arCount, {}) end
+	if button.SetDurationText then
+		local fmt = CC.CreateCountdownFormatter(0)
+		pcall(button.SetDurationText, button, button._arDuration, fmt)
+	end
+	if button.ClearDispelTypeTextures then pcall(button.ClearDispelTypeTextures, button) end
+	local en = rawget(_G, "Enum")
+	local dStyle = en and en.CustomAuraButtonDispelTypeTextureStyle
+	local borderStyle = dStyle and type(dStyle.Border) == "number" and dStyle.Border or nil
+	if isDebuff and borderStyle ~= nil and button.AddDispelTypeTexture then
+		if button._arDispel.Show then button._arDispel:Show() end
+		pcall(button.AddDispelTypeTexture, button, button._arDispel, {
+			style = borderStyle,
+			showWhenHarmful = true,
+			showWhenHelpful = false,
+		})
+	elseif button._arDispel and button._arDispel.Hide then
+		button._arDispel:Hide()
+	end
+end
+
+function CC.CreateDispelHighlight(parent, unit, frameLevel)
+	local container = CC.CreateAuraContainer(parent, unit, frameLevel)
+	if not container then return nil end
+	if container.SetAllPoints then container:SetAllPoints(parent) end
+	if container.SetFlowLayoutAxis then pcall(container.SetFlowLayoutAxis, container, 1) end
+
+	local en = rawget(_G, "Enum")
+	local dStyle = en and en.CustomAuraButtonDispelTypeTextureStyle
+	local preserveStyle = dStyle and type(dStyle.PreserveAsset) == "number" and dStyle.PreserveAsset
+		or (dStyle and type(dStyle.Border) == "number" and dStyle.Border) or nil
+
+	if hasRealMethod(container, "AddAuraSlot") or type(container.AddAuraSlot) == "function" then
+		pcall(container.AddAuraSlot, container, "dispel", "HARMFUL|RAID_PLAYER_DISPELLABLE", {
+			initializeFrame = function(btn)
+				if btn.SetAllPoints then btn:SetAllPoints(container) end
+				if not btn._arDispelEdge then
+					local tex = btn:CreateTexture(nil, "OVERLAY", nil, 5)
+					if tex.SetTexture then tex:SetTexture(CC.Media("white")) end
+					if tex.SetBlendMode then tex:SetBlendMode("ADD") end
+					if tex.SetAllPoints then tex:SetAllPoints(btn) end
+					if btn.CreateAnimationGroup then
+						local ag = btn:CreateAnimationGroup()
+						if ag and ag.SetLooping then ag:SetLooping("REPEAT") end
+						if ag and ag.CreateAnimation then
+							local a1 = ag:CreateAnimation("Alpha")
+							if a1 then
+								if a1.SetFromAlpha then a1:SetFromAlpha(0.15) end
+								if a1.SetToAlpha then a1:SetToAlpha(0.55) end
+								if a1.SetDuration then a1:SetDuration(0.45) end
+								if a1.SetOrder then a1:SetOrder(1) end
+							end
+							local a2 = ag:CreateAnimation("Alpha")
+							if a2 then
+								if a2.SetFromAlpha then a2:SetFromAlpha(0.55) end
+								if a2.SetToAlpha then a2:SetToAlpha(0.15) end
+								if a2.SetDuration then a2:SetDuration(0.45) end
+								if a2.SetOrder then a2:SetOrder(2) end
+							end
+						end
+						if ag and ag.Play then ag:Play() end
+					end
+					btn._arDispelEdge = tex
+				end
+				if btn.ClearDispelTypeTextures then pcall(btn.ClearDispelTypeTextures, btn) end
+				if preserveStyle ~= nil and btn.AddDispelTypeTexture then
+					pcall(btn.AddDispelTypeTexture, btn, btn._arDispelEdge, {
+						style = preserveStyle,
+						showWhenHarmful = true,
+						showWhenHelpful = false,
+					})
+				end
+			end,
+		})
+	end
+
+	local hl = { container = container, enabled = false }
+	function hl:SetUnit(u)
+		if self.container.SetUnit and u then pcall(self.container.SetUnit, self.container, u) end
+	end
+	function hl:SetEnabled(on)
+		self.enabled = on and true or false
+		if self.container.SetAuraSlotEnabled then
+			pcall(self.container.SetAuraSlotEnabled, self.container, "dispel", self.enabled)
+		end
+		if self.container.SetShown then self.container:SetShown(self.enabled) end
+	end
+	return hl
+end
+
+---------------------------------------------------------------------------
+-- 10. Non-Mutating Blizzard Group Frame Silencing (GroupQuiet)
+---------------------------------------------------------------------------
+
+CC.GroupQuiet = { roots = {}, rootOf = setmetatable({}, { __mode = "k" }), hooked = false }
+do
+	local Q = CC.GroupQuiet
+	local function rootOf(frame)
+		local r = Q.rootOf[frame]
+		if r ~= nil then return r end
+		r = false
+		local forbidden = frame.IsForbidden and frame:IsForbidden()
+		if not forbidden and frame.GetParent then
+			local parent = frame:GetParent()
+			local pf, cr = rawget(_G, "PartyFrame"), rawget(_G, "CompactRaidFrameContainer")
+			for _ = 1, 5 do
+				if not parent or (parent.IsForbidden and parent:IsForbidden()) then break end
+				if (pf and parent == pf) or (cr and parent == cr) then
+					r = parent
+					break
+				end
+				parent = parent.GetParent and parent:GetParent() or nil
+			end
+		end
+		Q.rootOf[frame] = r
+		return r
+	end
+
+	function Q.Quiet(frame)
+		if type(frame) ~= "table" or not frame.UnregisterAllEvents then return end
+		local r = rootOf(frame)
+		if r and Q.roots[r] then pcall(frame.UnregisterAllEvents, frame) end
+	end
+
+	function Q.QuietUpdates(frame)
+		if type(frame) ~= "table" then return end
+		local r = rootOf(frame)
+		if r and Q.roots[r] and type(frame.onUpdateFrame) == "table" and frame.onUpdateFrame.SetScript then
+			pcall(frame.onUpdateFrame.SetScript, frame.onUpdateFrame, "OnUpdate", nil)
+		end
+	end
+
+	function Q.QuietAll()
+		local party = rawget(_G, "CompactPartyFrame")
+		if type(party) == "table" and Q.roots[rawget(_G, "PartyFrame")] then
+			if party.UnregisterAllEvents then pcall(party.UnregisterAllEvents, party) end
+			for _, list in ipairs({ party.memberUnitFrames or {}, party.petUnitFrames or {} }) do
+				for _, frame in ipairs(list) do Q.Quiet(frame) end
+			end
+		end
+		if Q.roots[rawget(_G, "CompactRaidFrameContainer")] then
+			for group = 1, 8 do
+				Q.Quiet(rawget(_G, "CompactRaidGroup" .. group))
+				for i = 1, 5 do Q.Quiet(rawget(_G, "CompactRaidGroup" .. group .. "Member" .. i)) end
+			end
+			for i = 1, 80 do
+				local frame = rawget(_G, "CompactRaidFrame" .. i)
+				if not frame then break end
+				Q.Quiet(frame)
+				Q.QuietUpdates(frame)
+			end
+		end
+	end
+
+	function Q.Park(globalName)
+		local root = rawget(_G, globalName)
+		if not root or Q.roots[root] then return end
+		Q.roots[root] = true
+		if not Q.hooked then
+			Q.hooked = true
+			local hsf = rawget(_G, "hooksecurefunc")
+			if type(hsf) == "function" then
+				if type(rawget(_G, "CompactUnitFrame_UpdateUnitEvents")) == "function" then
+					hsf("CompactUnitFrame_UpdateUnitEvents", Q.Quiet)
+				end
+				if type(rawget(_G, "CompactUnitFrame_SetUpdateAllOnUpdate")) == "function" then
+					hsf("CompactUnitFrame_SetUpdateAllOnUpdate", Q.QuietUpdates)
+				end
+				if type(rawget(_G, "CompactRaidGroup_InitializeForGroup")) == "function" then
+					hsf("CompactRaidGroup_InitializeForGroup", Q.Quiet)
+				end
+			end
+		end
+		Q.QuietAll()
+	end
+end

@@ -1185,22 +1185,35 @@ function UFS.PaintCastTheme(cb)
 
 	cb.IconBg:SetVertexColor(bgR, bgG, bgB, 0.95)
 	cb.Bg:SetVertexColor(bgR, bgG, bgB, 0.95)
-	if cb.notInterruptible == true then
-		skinBorder(cb.IconBox, 0.68, 0.70, 0.74, 0.95, edgeSize)
-		skinBorder(cb.BarBox, 0.68, 0.70, 0.74, 0.95, edgeSize)
+	local unintRGB = { 0.52, 0.54, 0.58, 1 }
+	local cr, cg, cbCol
+	if cb.kickReady then
+		cr, cg, cbCol = 0.30, 0.72, 0.36
 	else
-		skinBorder(cb.IconBox, edgeR, edgeG, edgeB, 0.85, edgeSize)
-		skinBorder(cb.BarBox, edgeR, edgeG, edgeB, 0.85, edgeSize)
+		cr, cg, cbCol = UFS.Color(cb.kind == "channel" and "channel" or "cast")
 	end
+
 	setGradient(cb.Shade, 1, 1, 1, 0.14, 0, 0, 0, 0.24)
 	applyFont(cb.SpellText, "small", 0.92)
 	applyFont(cb.TimeText, "number", 0.88)
 	cb.SpellText:SetTextColor(1, 1, 1, 1)
 	cb.TimeText:SetTextColor(1, 1, 1, 1)
-	if cb.notInterruptible == true then
+
+	if cb.notInterruptibleSecret ~= nil and CC and CC.SetVertexColorFromBool then
+		local barTex = cb.Bar.GetStatusBarTexture and cb.Bar:GetStatusBarTexture()
+		cb.Bar:SetStatusBarColor(1, 1, 1, 1)
+		if barTex then
+			CC.SetVertexColorFromBool(barTex, cb.notInterruptibleSecret, unintRGB, { cr, cg, cbCol, 1 })
+		end
+		skinBorder(cb.IconBox, edgeR, edgeG, edgeB, 0.85, edgeSize)
+		skinBorder(cb.BarBox, edgeR, edgeG, edgeB, 0.85, edgeSize)
+	elseif cb.notInterruptible == true then
+		skinBorder(cb.IconBox, 0.68, 0.70, 0.74, 0.95, edgeSize)
+		skinBorder(cb.BarBox, 0.68, 0.70, 0.74, 0.95, edgeSize)
 		cb.Bar:SetStatusBarColor(0.52, 0.54, 0.58, 1)
 	else
-		local cr, cg, cbCol = UFS.Color(cb.kind == "channel" and "channel" or "cast")
+		skinBorder(cb.IconBox, edgeR, edgeG, edgeB, 0.85, edgeSize)
+		skinBorder(cb.BarBox, edgeR, edgeG, edgeB, 0.85, edgeSize)
 		cb.Bar:SetStatusBarColor(cr, cg, cbCol, 1)
 	end
 end

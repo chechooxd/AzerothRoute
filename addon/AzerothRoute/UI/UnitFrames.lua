@@ -41,6 +41,8 @@ UF.DEFAULT_POS = {
 	targettarget = { "CENTER", "CENTER", 267, -246 },
 	focus = { "CENTER", "CENTER", -230, -68 },
 	party = { "LEFT", "LEFT", 24, 90 },
+	boss = { "RIGHT", "RIGHT", -36, 40 },
+	raid = { "LEFT", "LEFT", 18, 0 },
 	castbar = { "CENTER", "CENTER", 0, -235 },
 	targetCastbar = { "CENTER", "CENTER", 230, -230 },
 	focusCastbar = { "CENTER", "CENTER", -230, -135 },
@@ -52,12 +54,17 @@ for k in pairs(UF.DEFAULT_POS) do defaultPos[k] = false end
 ns.RegisterDefaults("unitFrames", {
 	mainEnabled = false,
 	partyEnabled = false,
+	bossEnabled = false,
+	raidEnabled = false,
 	castBarEnabled = false,
 	targetCastBarEnabled = true,
 	petEnabled = true,
 	targetOfTargetEnabled = true,
 	focusEnabled = true,
 	targetAuras = true,
+	onlyMyDebuffs = false,
+	lowHealthTint = false,
+	damageTrail = true,
 	style = "forever",
 	healthText = "percent",
 	fullNames = true,
@@ -863,10 +870,155 @@ local function applyAuraButton(btn, unit, aura, index, filter, isHarmful, view)
 	end
 end
 
+local function isAttackableUnit(unit)
+	if UnitCanAttack then
+		local ok, attackable = pcall(UnitCanAttack, "player", unit)
+		if ok and readable(attackable) == true then return true end
+	end
+	if UnitReaction then
+		local ok, reaction = pcall(UnitReaction, unit, "player")
+		if ok then
+			local rr = readable(reaction)
+			if type(rr) == "number" then return rr <= 4 end
+		end
+	end
+	return false
+end
+
+local KICK_SPELLS = { 1766, 6552, 72, 2139, 8042, 15487 } -- Kick, Pummel, Shield Bash, Counterspell, Earth Shock, Silence
+local KICK_STANCE = { [6552] = true, [72] = true }
+
+local function isSpellKnownSafe(spellID)
+	local csb = rawget(_G, "C_SpellBook")
+	if csb and type(csb.IsSpellKnown) == "function" then
+		local ok, known = pcall(csb.IsSpellKnown, spellID)
+		if ok and readable(known) ~= nil then return readable(known) == true end
+	end
+	local fn = rawget(_G, "IsSpellKnown")
+	if type(fn) == "function" then
+		local ok, known = pcall(fn, spellID)
+		if ok then return readable(known) == true end
+	end
+	return false
+end
+
+local function isKickSpellUsable(spellID)
+	if not KICK_STANCE[spellID] then return true end
+	local cs = rawget(_G, "C_Spell")
+	if cs and type(cs.IsSpellUsable) == "function" then
+		local ok, usable, noPower = pcall(cs.IsSpellUsable, spellID)
+		if ok then
+			local ru, rn = readable(usable), readable(noPower)
+			if ru ~= nil or rn ~= nil then return (ru == true or rn == true) end
+		end
+	end
+	return true
+end
+
+local function isKickSpellReady(spellID)
+	local cs = rawget(_G, "C_Spell")
+	if cs and type(cs.GetSpellCooldown) == "function" then
+		local ok, info = pcall(cs.GetSpellCooldown, spellID)
+		if ok and type(info) == "table" then
+			local active = readable(info.isActive)
+			local gcd = readable(info.isOnGCD)
+			if active ~= nil then
+				return (active == false) or (gcd == true)
+			end
+			local dur = readable(info.duration)
+			if type(dur) == "number" then return dur <= 0 or gcd == true end
+		end
+	end
+	local legacy = rawget(_G, "GetSpellCooldown")
+	if type(legacy) == "function" then
+		local ok, _, dur = pcall(legacy, spellID)
+		local rDur = ok and readable(dur) or nil
+		if type(rDur) == "number" then return rDur <= 0 end
+	end
+	return false
+end
+
+function UF.IsKickReady()
+	for _, spellID in ipairs(KICK_SPELLS) do
+		if isSpellKnownSafe(spellID) and isKickSpellUsable(spellID) and isKickSpellReady(spellID) then
+			return true
+		end
+	end
+	return false
+end
+
 local function updateAuras(entry)
-	if not (entry and entry.view and entry.view.AuraBox) then return end
+	if not entry then return end
 	local unit, view = entry.unit, entry.view
+	if not view then return end
 	local debuffsOnly = (view.kind == "party" or view.kind == "pet")
+
+	if entry.nativeAuraContainer and CC and CC.ConfigureAuraGroup then
+		local ac = entry.nativeAuraContainer
+		local store = entry.nativeAuraStore
+		if not entry.enabled
+			or (not debuffsOnly and not isEnabled("targetAuras"))
+			or (UnitExists and readable(UnitExists(unit)) == false) then
+			if ac.Hide then ac:Hide() end
+			if entry.dispelHighlight then entry.dispelHighlight:SetEnabled(false) end
+			view._auraUsedHeight = 0
+			if entry.id == "target" and targetCastEntry then positionAttachedCastBar(targetCastEntry) end
+			if entry.id == "focus" and focusCastEntry then positionAttachedCastBar(focusCastEntry) end
+			return
+		end
+		if view.AuraBox then view.AuraBox:Hide() end
+		if ac.Show then ac:Show() end
+		local used = {}
+		local showTimer = true
+		local optsBase = {
+			maxFrameCount = debuffsOnly and 6 or 12,
+			initializeFrame = function(btn) CC.InitNativeAuraButton(btn, UFS.AURA_SIZE, false, showTimer) end,
+			look = "buff",
+		}
+		if debuffsOnly then
+			local key = CC.ConfigureAuraGroup(ac, store, "debuffs", "HARMFUL", {
+				maxFrameCount = 6,
+				look = "debuff",
+				initializeFrame = function(btn) CC.InitNativeAuraButton(btn, UFS.AURA_SIZE, true, showTimer) end,
+			})
+			if key then used[key] = true end
+			if entry.dispelHighlight then entry.dispelHighlight:SetEnabled(view.kind == "party") end
+		elseif isUnitFriendly(unit) then
+			local kBuff = CC.ConfigureAuraGroup(ac, store, "buffs", "HELPFUL", optsBase)
+			local kDebuff = CC.ConfigureAuraGroup(ac, store, "debuffs", "HARMFUL", {
+				maxFrameCount = 12,
+				look = "debuff",
+				initializeFrame = function(btn) CC.InitNativeAuraButton(btn, UFS.AURA_SIZE, true, showTimer) end,
+			})
+			if kBuff then used[kBuff] = true end
+			if kDebuff then used[kDebuff] = true end
+			if entry.dispelHighlight then entry.dispelHighlight:SetEnabled(true) end
+		else
+			local kPurge = CC.ConfigureAuraGroup(ac, store, "purge", "HELPFUL|RAID_PLAYER_DISPELLABLE", {
+				maxFrameCount = 6,
+				look = "purge",
+				initializeFrame = function(btn) CC.InitNativeAuraButton(btn, UFS.AURA_SIZE, false, showTimer) end,
+			})
+			local kOtherBuff = CC.ConfigureAuraGroup(ac, store, "buffs", "HELPFUL|!RAID_PLAYER_DISPELLABLE", optsBase)
+			local debuffFilter = isEnabled("onlyMyDebuffs") and "HARMFUL|PLAYER" or "HARMFUL"
+			local kDebuff = CC.ConfigureAuraGroup(ac, store, "debuffs", debuffFilter, {
+				maxFrameCount = 12,
+				look = "debuff",
+				initializeFrame = function(btn) CC.InitNativeAuraButton(btn, UFS.AURA_SIZE, true, showTimer) end,
+			})
+			if kPurge then used[kPurge] = true end
+			if kOtherBuff then used[kOtherBuff] = true end
+			if kDebuff then used[kDebuff] = true end
+			if entry.dispelHighlight then entry.dispelHighlight:SetEnabled(false) end
+		end
+		CC.DisableUnusedAuraGroups(ac, store, used)
+		view._auraUsedHeight = UFS.AURA_SIZE + 4
+		if entry.id == "target" and targetCastEntry then positionAttachedCastBar(targetCastEntry) end
+		if entry.id == "focus" and focusCastEntry then positionAttachedCastBar(focusCastEntry) end
+		return
+	end
+
+	if not view.AuraBox then return end
 	if ((entry.id == "target" or entry.id == "focus") and nativeHosted[entry.id])
 		or not entry.enabled
 		or (not debuffsOnly and not isEnabled("targetAuras"))
@@ -1228,7 +1380,10 @@ local function updateUnit(entry)
 	updateHealth(entry, false)
 	updatePower(entry, false)
 	updatePortrait(entry)
-	if entry.view.AuraBox then updateAuras(entry) end
+	if entry.view.AuraBox or entry.nativeAuraContainer then updateAuras(entry) end
+	if entry.id == "player" and entry.dispelHighlight then
+		entry.dispelHighlight:SetEnabled(entry.enabled)
+	end
 	updateIndicators(entry)
 end
 
@@ -1256,6 +1411,32 @@ local function createUnitButton(name, parent, unit, kind, mirrored)
 	return btn, view
 end
 
+local function attachNativeExtras(entry)
+	if not (entry and CC and CC.HasAuraContainerSupport and CC.HasAuraContainerSupport()) then return end
+	local kind = entry.view and entry.view.kind
+	local btn, view = entry.frame, entry.view
+	local anchorBox = (view and view.BarBox) or btn
+	local lvl = (btn.GetFrameLevel and btn:GetFrameLevel() or 1) + 5
+	if kind == "target" or kind == "focus" or kind == "pet" or kind == "party" then
+		local ac = CC.CreateAuraContainer(btn, entry.unit, lvl)
+		if ac then
+			if kind == "party" then
+				ac:SetPoint("TOPLEFT", anchorBox, "TOPRIGHT", 6, 0)
+			else
+				ac:SetPoint("TOPLEFT", anchorBox, "BOTTOMLEFT", 0, -4)
+			end
+			if ac.SetFlowLayoutAxis then pcall(ac.SetFlowLayoutAxis, ac, 0) end
+			if ac.SetFlowLayoutSpacing then pcall(ac.SetFlowLayoutSpacing, ac, UFS.AURA_GAP, UFS.AURA_GAP) end
+			entry.nativeAuraContainer = ac
+			entry.nativeAuraStore = {}
+			if view and view.AuraBox then view.AuraBox:Hide() end
+		end
+	end
+	if kind == "player" or kind == "target" or kind == "focus" or kind == "party" then
+		entry.dispelHighlight = CC.CreateDispelHighlight(anchorBox, entry.unit, lvl + 2)
+	end
+end
+
 local function ensureUnitEntry(spec)
 	local entry = frames[spec.id]
 	if entry then return entry end
@@ -1273,6 +1454,7 @@ local function ensureUnitEntry(spec)
 		view = view,
 		enabled = false,
 	}
+	attachNativeExtras(entry)
 	if spec.id == "targettarget" then
 		local elapsedAcc = 0
 		btn:SetScript("OnUpdate", function(_, elapsed)
@@ -1307,6 +1489,7 @@ local function ensurePartyFrames()
 			view = view,
 			enabled = false,
 		}
+		attachNativeExtras(members[i])
 		frames[unit] = members[i]
 	end
 	partyGroup = { frame = container, members = members }
@@ -1339,6 +1522,8 @@ local function stopCast(cbEntry)
 	end
 	cbEntry.durationBinding = nil
 	cbEntry.view.notInterruptible = false
+	cbEntry.view.notInterruptibleSecret = nil
+	cbEntry.view.kickReady = false
 	if cbEntry.frame then
 		cbEntry.frame:SetScript("OnUpdate", nil)
 		cbEntry.frame:Hide()
@@ -1377,7 +1562,14 @@ local function startOrUpdateCast(cbEntry, isChannel)
 	cbEntry.active = true
 	cbEntry.channel = isChannel and true or false
 	cb.kind = cbEntry.channel and "channel" or "cast"
-	cb.notInterruptible = (readable(notInterruptible) == true)
+	if isSecret(notInterruptible) then
+		cb.notInterruptible = false
+		cb.notInterruptibleSecret = notInterruptible
+	else
+		cb.notInterruptible = (notInterruptible == true)
+		cb.notInterruptibleSecret = nil
+	end
+	cb.kickReady = (cbEntry.unit ~= "player") and UF.IsKickReady() and isAttackableUnit(cbEntry.unit) and (cb.notInterruptible ~= true)
 
 	local rText = readable(text)
 	local label = (text ~= nil and rText ~= "") and text or name
@@ -1610,10 +1802,11 @@ local function refreshAll()
 	local castOn = isEnabled("castBarEnabled")
 	local targetAurasOn = isEnabled("targetAuras")
 	local targetCastConfigOn = isEnabled("targetCastBarEnabled")
+	local useNativeAuras = CC and CC.HasAuraContainerSupport and CC.HasAuraContainerSupport()
 	local blizzTarget = rawget(_G, "TargetFrame")
-	local targetNative = mainOn and (targetAurasOn or targetCastConfigOn) and nativeExtrasSupported(blizzTarget)
+	local targetNative = (not useNativeAuras) and mainOn and (targetAurasOn or targetCastConfigOn) and nativeExtrasSupported(blizzTarget)
 	local blizzFocus = rawget(_G, "FocusFrame")
-	local focusNative = mainOn and isEnabled("focusEnabled") and (targetAurasOn or targetCastConfigOn) and nativeExtrasSupported(blizzFocus)
+	local focusNative = (not useNativeAuras) and mainOn and isEnabled("focusEnabled") and (targetAurasOn or targetCastConfigOn) and nativeExtrasSupported(blizzFocus)
 	local targetCastOn = mainOn and targetCastConfigOn and not targetNative
 	local focusCastOn = mainOn and isEnabled("focusEnabled") and targetCastConfigOn and not focusNative
 
@@ -1723,6 +1916,7 @@ local UNIT_EVENTS = {
 	"UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE",
 	"UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED",
 	"UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_MAX_HEALTH_MODIFIERS_CHANGED",
+	"SPELLS_CHANGED", "SPELL_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_USABLE", "UPDATE_SHAPESHIFT_FORM",
 }
 
 local moversRegistered = false
@@ -1870,7 +2064,7 @@ local function onEvent(event, unit)
 		return
 	elseif event == "UNIT_AURA" then
 		local entry = unit and frames[unit]
-		if entry and entry.view and entry.view.AuraBox then updateAuras(entry) end
+		if entry and entry.view and (entry.view.AuraBox or entry.nativeAuraContainer) then updateAuras(entry) end
 		return
 	elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" or event == "UNIT_MAX_HEALTH_MODIFIERS_CHANGED" then
 		if type(unit) == "string" then
@@ -1914,6 +2108,9 @@ local function onEvent(event, unit)
 		if type(unit) == "string" and WATCHED_UNITS[unit] then
 			updateIdentity(frames[unit])
 			updateHealth(frames[unit], false)
+			if event == "UNIT_FACTION" and frames[unit] and frames[unit].nativeAuraContainer then
+				updateAuras(frames[unit])
+			end
 			if unit == "target" then
 				updateIdentity(frames.targettarget)
 				updateHealth(frames.targettarget, false)
@@ -1951,8 +2148,19 @@ local function onEvent(event, unit)
 	elseif event == "UNIT_SPELLCAST_INTERRUPTIBLE" or event == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" then
 		local cbEntry = castEntryForUnit(unit)
 		if cbEntry and cbEntry.enabled and cbEntry.active then
+			cbEntry.view.notInterruptibleSecret = nil
 			cbEntry.view.notInterruptible = (event == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE")
+			cbEntry.view.kickReady = (cbEntry.unit ~= "player") and UF.IsKickReady() and isAttackableUnit(cbEntry.unit) and (cbEntry.view.notInterruptible ~= true)
 			UFS.PaintCastTheme(cbEntry.view)
+		end
+		return
+	elseif event == "SPELLS_CHANGED" or event == "SPELL_UPDATE_COOLDOWN"
+		or event == "ACTIONBAR_UPDATE_USABLE" or event == "UPDATE_SHAPESHIFT_FORM" then
+		for _, cbEntry in ipairs({ targetCastEntry, focusCastEntry }) do
+			if cbEntry and cbEntry.enabled and cbEntry.active then
+				cbEntry.view.kickReady = UF.IsKickReady() and isAttackableUnit(cbEntry.unit) and (cbEntry.view.notInterruptible ~= true)
+				UFS.PaintCastTheme(cbEntry.view)
+			end
 		end
 		return
 	end
