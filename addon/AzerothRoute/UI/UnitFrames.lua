@@ -1760,6 +1760,64 @@ if ns.RegisterCommand then
 				tostring(firstBtn and firstBtn.GetEffectiveAlpha and firstBtn:GetEffectiveAlpha())))
 		end
 	end, "Print unit frame aura and cast debug info for target")
+
+	-- /ar ufdump: lists what Blizzard's TargetFrame holds, to find its aura buttons.
+	ns.RegisterCommand("ufdump", function()
+		local tf = rawget(_G, "TargetFrame")
+		if type(tf) ~= "table" then out("UF dump: no TargetFrame") return end
+		local lines = 0
+		local function emit(msg)
+			if lines < 40 then
+				lines = lines + 1
+				out(msg)
+			end
+		end
+		local function describe(o)
+			local function try(fn, ...)
+				if type(fn) ~= "function" then return "?" end
+				local ok, v = pcall(fn, ...)
+				if not ok then return "err" end
+				return tostring(readable(v))
+			end
+			return string.format("%s shown=%s a=%s eff=%s w=%s",
+				try(o.GetObjectType, o), try(o.IsShown, o), try(o.GetAlpha, o),
+				try(o.GetEffectiveAlpha, o), try(o.GetWidth, o))
+		end
+		local keys = {}
+		for k, v in pairs(tf) do
+			if type(k) == "string" and (type(v) == "table") then keys[#keys + 1] = k end
+		end
+		table.sort(keys)
+		emit("UF dump: TargetFrame table keys: " .. table.concat(keys, ","))
+		for _, k in ipairs(keys) do
+			local v = tf[k]
+			if type(v) == "table" and type(v.GetObjectType) == "function" then
+				emit(string.format("  .%s %s", k, describe(v)))
+			end
+		end
+		local kids = { pcall(function() return { tf:GetChildren() } end) }
+		if kids[1] and type(kids[2]) == "table" then
+			emit("UF dump: TargetFrame children=" .. #kids[2])
+			for i, c in ipairs(kids[2]) do
+				local nm = "?"
+				if type(c.GetName) == "function" then
+					local okN, n = pcall(c.GetName, c)
+					nm = okN and tostring(n) or "?"
+				end
+				emit(string.format("  [%d] %s %s", i, nm, describe(c)))
+			end
+		end
+		local content = tf.TargetFrameContent
+		if type(content) == "table" and content.GetChildren then
+			local ok2, kids2 = pcall(function() return { content:GetChildren() } end)
+			if ok2 then
+				emit("UF dump: TargetFrameContent children=" .. #kids2)
+				for i, c in ipairs(kids2) do
+					emit(string.format("  c[%d] %s", i, describe(c)))
+				end
+			end
+		end
+	end, "Dump Blizzard TargetFrame structure to locate its aura buttons")
 end
 
 UF._frames = frames
