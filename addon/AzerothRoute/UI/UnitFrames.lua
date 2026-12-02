@@ -454,6 +454,7 @@ local castEntry -- player cast bar entry
 local targetCastEntry -- target cast bar entry
 local focusCastEntry -- focus cast bar entry
 local positionAttachedCastBar -- forward
+local syncRangeTicker -- forward
 
 local UNIT_SPECS = {
 	{ id = "player", unit = "player", kind = "player", mirrored = false, group = "main" },
@@ -558,6 +559,226 @@ local function updatePlayerState(entry)
 	else
 		icon:Hide()
 	end
+end
+
+local function isSpellKnownSafe(spellID)
+	local csb = rawget(_G, "C_SpellBook")
+	if csb and type(csb.IsSpellKnown) == "function" then
+		local ok, known = pcall(csb.IsSpellKnown, spellID)
+		if ok and readable(known) ~= nil then return readable(known) == true end
+	end
+	local fn = rawget(_G, "IsSpellKnown")
+	if type(fn) == "function" then
+		local ok, known = pcall(fn, spellID)
+		if ok then return readable(known) == true end
+	end
+	return false
+end
+
+local function updateRoleIcon(entry)
+	local icon = entry and entry.view and entry.view.RoleIcon
+	if not icon then return end
+	if not entry.enabled or not UnitExists or readable(UnitExists(entry.unit)) == false then
+		icon:Hide()
+		return
+	end
+	local fn = rawget(_G, "UnitGroupRolesAssigned")
+	local role = fn and readable(fn(entry.unit))
+	if role == "TANK" or role == "HEALER" or role == "DAMAGER" then
+		local tcFn = rawget(_G, "GetTexCoordsForRoleSmallCircle")
+		if type(tcFn) == "function" then
+			local l, r, t, b = tcFn(role)
+			if l then icon:SetTexCoord(l, r, t, b) end
+		elseif icon.SetTexCoord then
+			if role == "TANK" then icon:SetTexCoord(0, 19 / 64, 22 / 64, 41 / 64)
+			elseif role == "HEALER" then icon:SetTexCoord(20 / 64, 39 / 64, 1 / 64, 20 / 64)
+			else icon:SetTexCoord(20 / 64, 39 / 64, 22 / 64, 41 / 64) end
+		end
+		icon:Show()
+	else
+		icon:Hide()
+	end
+end
+
+local function updatePvpIcon(entry)
+	local view = entry and entry.view
+	local holder, icon = view and view.PvpHolder, view and view.PvpIcon
+	if not (holder and icon) then return end
+	if not entry.enabled or (UnitExists and readable(UnitExists(entry.unit)) == false) then
+		holder:SetAlpha(0)
+		return
+	end
+	local pvpFn = rawget(_G, "UnitIsPVP")
+	local isPvp = pvpFn and pvpFn(entry.unit) or false
+	local facFn = rawget(_G, "UnitFactionGroup")
+	local fac = facFn and readable(facFn(entry.unit))
+	if fac == "Alliance" then
+		icon:SetTexture("Interface\\TargetingFrame\\UI-PVP-Alliance")
+	elseif fac == "Horde" then
+		icon:SetTexture("Interface\\TargetingFrame\\UI-PVP-Horde")
+	else
+		icon:SetTexture("Interface\\TargetingFrame\\UI-PVP-FFA")
+	end
+	if CC and CC.SetAlphaFromBool then
+		CC.SetAlphaFromBool(holder, isPvp, 1, 0)
+	elseif not isSecret(isPvp) then
+		holder:SetAlpha(isPvp and 1 or 0)
+	end
+end
+
+local readyCheckTimer = nil
+local function updateReadyCheck(entry)
+	local icon = entry and entry.view and entry.view.ReadyCheckIcon
+	if not icon then return end
+	if not entry.enabled or (UnitExists and readable(UnitExists(entry.unit)) == false) then
+		icon:Hide()
+		return
+	end
+	local fn = rawget(_G, "GetReadyCheckStatus")
+	local st = fn and readable(fn(entry.unit))
+	if st == "ready" then
+		icon:SetTexture(rawget(_G, "READY_CHECK_READY_TEXTURE") or "Interface\\RaidFrame\\ReadyCheck-Ready")
+		icon:Show()
+	elseif st == "notready" then
+		icon:SetTexture(rawget(_G, "READY_CHECK_NOT_READY_TEXTURE") or "Interface\\RaidFrame\\ReadyCheck-NotReady")
+		icon:Show()
+	elseif st == "waiting" then
+		icon:SetTexture(rawget(_G, "READY_CHECK_WAITING_TEXTURE") or "Interface\\RaidFrame\\ReadyCheck-Waiting")
+		icon:Show()
+	else
+		icon:Hide()
+	end
+end
+
+local function updateCenterStatus(entry)
+	local icon = entry and entry.view and entry.view.CenterStatusIcon
+	if not icon then return end
+	if not entry.enabled or (UnitExists and readable(UnitExists(entry.unit)) == false) then
+		icon:Hide()
+		return
+	end
+	local resFn = rawget(_G, "UnitHasIncomingResurrection")
+	if resFn and readable(resFn(entry.unit)) == true then
+		icon:SetTexture("Interface\\RaidFrame\\Raid-Icon-Rez")
+		icon:Show()
+		return
+	end
+	local cs = rawget(_G, "C_IncomingSummon")
+	if cs and cs.HasIncomingSummon and readable(cs.HasIncomingSummon(entry.unit)) == true then
+		icon:SetTexture("Interface\\RaidFrame\\Raid-Icon-SummonPending")
+		icon:Show()
+		return
+	end
+	local phFn = rawget(_G, "UnitPhaseReason")
+	if phFn and readable(phFn(entry.unit)) ~= nil then
+		icon:SetTexture("Interface\\TargetingFrame\\UI-PhasingIcon")
+		icon:Show()
+		return
+	end
+	icon:Hide()
+end
+
+local function updateThreat(entry)
+	local view = entry and entry.view
+	if not view then return end
+	local border, text = view.ThreatBorder, view.ThreatText
+	if not entry.enabled or (UnitExists and readable(UnitExists(entry.unit)) == false) then
+		if border then border:Hide() end
+		if text then text:Hide() end
+		return
+	end
+	local sitFn = rawget(_G, "UnitThreatSituation")
+	local sit = nil
+	if type(sitFn) == "function" then
+		if entry.unit == "player" then
+			sit = readable(sitFn("player"))
+		else
+			sit = readable(sitFn("player", entry.unit))
+		end
+	end
+	if border then
+		if type(sit) == "number" and sit >= 2 then
+			if sit >= 3 then
+				if CC and CC.Border then CC.Border(border, 0.95, 0.22, 0.18, 0.95, 2) end
+			else
+				if CC and CC.Border then CC.Border(border, 0.95, 0.58, 0.15, 0.95, 2) end
+			end
+			border:Show()
+		else
+			border:Hide()
+		end
+	end
+	if text then
+		local detFn = rawget(_G, "UnitDetailedThreatSituation")
+		if entry.unit ~= "player" and type(detFn) == "function" then
+			local ok, _, _, scaledPct = pcall(detFn, "player", entry.unit)
+			local rPct = ok and readable(scaledPct)
+			if type(rPct) == "number" and rPct > 0 then
+				text:SetText(tostring(floor(rPct + 0.5)) .. "%")
+				text:Show()
+				return
+			end
+		end
+		text:Hide()
+	end
+end
+
+local RANGE_SPELLS = { 116, 133, 585, 686, 403, 5176, 172, 20271, 75, 100, 1752 }
+local cachedRangeSpell = nil
+local function findRangeSpell()
+	if cachedRangeSpell then return cachedRangeSpell end
+	for _, id in ipairs(RANGE_SPELLS) do
+		if isSpellKnownSafe(id) then
+			cachedRangeSpell = id
+			return id
+		end
+	end
+	return nil
+end
+
+local function updateRange(entry)
+	if not (entry and entry.frame) then return end
+	local unit = entry.unit
+	if not entry.enabled or unit == "player" or (UnitExists and readable(UnitExists(unit)) == false) then
+		entry.frame:SetAlpha(1)
+		return
+	end
+	if entry.id and entry.id:match("^party") then
+		local uir = rawget(_G, "UnitInRange")
+		if type(uir) == "function" then
+			local ok, inRange, checked = pcall(uir, unit)
+			if ok and inRange ~= nil then
+				if checked == nil or (not isSecret(checked) and checked == false) then
+					entry.frame:SetAlpha(1)
+				elseif not isSecret(inRange) and isSecret(checked) then
+					if CC and CC.SetAlphaFromBool then
+						CC.SetAlphaFromBool(entry.frame, checked, inRange and 1 or 0.42, 1)
+					end
+				elseif CC and CC.SetAlphaFromBool then
+					CC.SetAlphaFromBool(entry.frame, inRange, 1, 0.42)
+				else
+					entry.frame:SetAlpha(inRange and 1 or 0.42)
+				end
+				return
+			end
+		end
+		entry.frame:SetAlpha(1)
+		return
+	end
+	local spellID = findRangeSpell()
+	local cs = rawget(_G, "C_Spell")
+	if spellID and cs and type(cs.IsSpellInRange) == "function" then
+		local ok, inRange = pcall(cs.IsSpellInRange, spellID, unit)
+		if ok and inRange ~= nil then
+			if CC and CC.SetAlphaFromBool then
+				CC.SetAlphaFromBool(entry.frame, inRange, 1, 0.45)
+			elseif not isSecret(inRange) then
+				entry.frame:SetAlpha(inRange and 1 or 0.45)
+			end
+			return
+		end
+	end
+	entry.frame:SetAlpha(1)
 end
 
 local function updateLeaderIcon(entry)
@@ -887,20 +1108,6 @@ end
 
 local KICK_SPELLS = { 1766, 6552, 72, 2139, 8042, 15487 } -- Kick, Pummel, Shield Bash, Counterspell, Earth Shock, Silence
 local KICK_STANCE = { [6552] = true, [72] = true }
-
-local function isSpellKnownSafe(spellID)
-	local csb = rawget(_G, "C_SpellBook")
-	if csb and type(csb.IsSpellKnown) == "function" then
-		local ok, known = pcall(csb.IsSpellKnown, spellID)
-		if ok and readable(known) ~= nil then return readable(known) == true end
-	end
-	local fn = rawget(_G, "IsSpellKnown")
-	if type(fn) == "function" then
-		local ok, known = pcall(fn, spellID)
-		if ok then return readable(known) == true end
-	end
-	return false
-end
 
 local function isKickSpellUsable(spellID)
 	if not KICK_STANCE[spellID] then return true end
@@ -1248,10 +1455,108 @@ local function updateIdentity(entry)
 	view.NameText:SetText(name)
 end
 
+local lowHealthCurves = {}
+local function lowHealthCurveFor(r, g, b)
+	if not (CC and CC.CreateColorCurve) then return nil end
+	local key = string.format("%.2f:%.2f:%.2f", r, g, b)
+	if not lowHealthCurves[key] then
+		local ct = Enum and Enum.LuaCurveType and type(Enum.LuaCurveType.Step) == "number" and Enum.LuaCurveType.Step or 0
+		lowHealthCurves[key] = CC.CreateColorCurve(ct, {
+			{ 0, { 0.90, 0.18, 0.18, 1 } },
+			{ 0.30, { r, g, b, 1 } },
+		})
+	end
+	return lowHealthCurves[key]
+end
+
+local activeTrails = {}
+local trailDriver = CreateFrame("Frame")
+trailDriver:Hide()
+local trailDriverRunning = false
+
+local function onTrailUpdate(_, dt)
+	local stepDt = dt or 0.016
+	for entry in pairs(activeTrails) do
+		local bar = entry.view and entry.view.DamageTrailBar
+		if not (entry.enabled and bar) then
+			activeTrails[entry] = nil
+		elseif (entry._trailHold or 0) > 0 then
+			entry._trailHold = entry._trailHold - stepDt
+		else
+			local cur = entry._trailHp or 0
+			local tgt = entry._trailTarget or 0
+			local span = max(1, (entry._trailMax or 1) * 0.65)
+			local delta = max(span * stepDt, (cur - tgt) * stepDt * 6)
+			local nextVal = cur - delta
+			if nextVal <= tgt + 0.5 then
+				entry._trailHp = tgt
+				bar:Hide()
+				activeTrails[entry] = nil
+			else
+				entry._trailHp = nextVal
+				if CC and CC.SetBarValue then CC.SetBarValue(bar, nextVal, false) else pcall(bar.SetValue, bar, nextVal) end
+			end
+		end
+	end
+	if not next(activeTrails) then
+		trailDriverRunning = false
+		trailDriver:SetScript("OnUpdate", nil)
+		trailDriver:Hide()
+	end
+end
+local safeTrailUpdate = (ns.Safe and ns.Safe(onTrailUpdate)) or onTrailUpdate
+
+local function startTrailDriver()
+	if trailDriverRunning then return end
+	trailDriverRunning = true
+	trailDriver:SetScript("OnUpdate", safeTrailUpdate)
+	trailDriver:Show()
+end
+
+local function updateDamageTrail(entry, rHp, rMax, status, smooth)
+	local bar = entry.view and entry.view.DamageTrailBar
+	if not bar then return end
+	if status or not isEnabled("damageTrail") or type(rHp) ~= "number" or type(rMax) ~= "number" or rMax <= 0 then
+		entry._trailHp = (type(rHp) == "number") and rHp or nil
+		activeTrails[entry] = nil
+		bar:Hide()
+		return
+	end
+	if entry._trailHp == nil or entry._trailHp < rHp then
+		entry._trailHp = rHp
+		entry._trailMax = rMax
+		activeTrails[entry] = nil
+		bar:Hide()
+	elseif rHp < entry._trailHp then
+		if smooth then
+			entry._trailTarget = rHp
+			entry._trailMax = rMax
+			entry._trailHold = 0.25
+			if CC and CC.SetBarMinMax then
+				CC.SetBarMinMax(bar, 0, rMax)
+				CC.SetBarValue(bar, entry._trailHp, false)
+			else
+				pcall(bar.SetMinMaxValues, bar, 0, rMax)
+				pcall(bar.SetValue, bar, entry._trailHp)
+			end
+			bar:Show()
+			startTrailDriver()
+			activeTrails[entry] = true
+		else
+			entry._trailHp = rHp
+			entry._trailMax = rMax
+			activeTrails[entry] = nil
+			bar:Hide()
+		end
+	end
+end
+
 local function updateHealth(entry, smooth)
 	if not (entry and entry.enabled and entry.view) then return end
 	local unit, view = entry.unit, entry.view
 	if not unitExists(unit) then
+		activeTrails[entry] = nil
+		if view.DamageTrailBar then view.DamageTrailBar:Hide() end
 		UFS.ClearHealthPrediction(view)
 		return
 	end
@@ -1271,7 +1576,18 @@ local function updateHealth(entry, smooth)
 
 	local status = unitStatus(unit)
 	local hr, hg, hb = unitHealthColor(unit, status)
+	if not status and isEnabled("lowHealthTint") and UnitHealthPercent then
+		local curve = lowHealthCurveFor(hr, hg, hb)
+		if curve then
+			local okC, col = pcall(UnitHealthPercent, unit, true, curve)
+			if okC and type(col) == "table" and col.GetRGB then
+				local cr, cg, cb = col:GetRGB()
+				if type(cr) == "number" then hr, hg, hb = cr, cg, cb end
+			end
+		end
+	end
 	view.HealthBar:SetStatusBarColor(hr, hg, hb, 1)
+	updateDamageTrail(entry, readable(hp), readable(hpMax), status, smooth)
 	updateHealthPrediction(entry, hp, hpMax, status)
 
 	if status then
@@ -1364,6 +1680,12 @@ local function updateIndicators(entry)
 	updateRaidIcon(entry)
 	updatePlayerState(entry)
 	updateLeaderIcon(entry)
+	updateRoleIcon(entry)
+	updatePvpIcon(entry)
+	updateReadyCheck(entry)
+	updateCenterStatus(entry)
+	updateThreat(entry)
+	updateRange(entry)
 end
 
 local function updateUnit(entry)
@@ -1402,6 +1724,8 @@ local function createUnitButton(name, parent, unit, kind, mirrored)
 	btn:SetScript("OnLeave", function()
 		if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end
 	end)
+	_G.ClickCastFrames = _G.ClickCastFrames or {}
+	_G.ClickCastFrames[btn] = true
 	local view = UFS.BuildUnitFrame(btn, {
 		kind = kind,
 		mirrored = mirrored,
@@ -1444,12 +1768,15 @@ local function ensureUnitEntry(spec)
 		pendingRefresh = true
 		return nil
 	end
-	local btn, view = createUnitButton("AzerothRouteUF_" .. spec.id, UIParent, spec.unit, spec.kind, spec.mirrored)
+	local fadeHolder = CreateFrame("Frame", "AzerothRouteUF_Holder_" .. spec.id, UIParent)
+	fadeHolder:SetAllPoints(UIParent)
+	local btn, view = createUnitButton("AzerothRouteUF_" .. spec.id, fadeHolder, spec.unit, spec.kind, spec.mirrored)
 	btn:Hide()
 	entry = {
 		id = spec.id,
 		unit = spec.unit,
 		spec = spec,
+		fadeHolder = fadeHolder,
 		frame = btn,
 		view = view,
 		enabled = false,
@@ -1884,6 +2211,26 @@ local function refreshAll()
 
 	if targetCastEntry and targetCastEntry.enabled then syncUnitCast(targetCastEntry) end
 	if focusCastEntry and focusCastEntry.enabled then syncUnitCast(focusCastEntry) end
+	syncRangeTicker(mainOn or partyOn)
+end
+
+local rangeTicker = nil
+syncRangeTicker = function(want)
+	if want and not rangeTicker then
+		local fn = function()
+			for _, entry in pairs(frames) do
+				if entry.enabled and entry.unit ~= "player" then updateRange(entry) end
+			end
+		end
+		if ns.NewTicker then
+			rangeTicker = ns.NewTicker(0.25, fn)
+		elseif C_Timer and C_Timer.NewTicker then
+			rangeTicker = C_Timer.NewTicker(0.25, fn)
+		end
+	elseif not want and rangeTicker then
+		if rangeTicker.Cancel then rangeTicker:Cancel() end
+		rangeTicker = nil
+	end
 end
 
 local scheduled = false
@@ -1917,6 +2264,9 @@ local UNIT_EVENTS = {
 	"UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED",
 	"UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_MAX_HEALTH_MODIFIERS_CHANGED",
 	"SPELLS_CHANGED", "SPELL_UPDATE_COOLDOWN", "ACTIONBAR_UPDATE_USABLE", "UPDATE_SHAPESHIFT_FORM",
+	"UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE", "PLAYER_ROLES_ASSIGNED",
+	"READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED",
+	"INCOMING_RESURRECT_CHANGED", "INCOMING_SUMMON_CHANGED", "UNIT_PHASE", "UNIT_IN_RANGE_UPDATE",
 }
 
 local moversRegistered = false
@@ -2108,8 +2458,11 @@ local function onEvent(event, unit)
 		if type(unit) == "string" and WATCHED_UNITS[unit] then
 			updateIdentity(frames[unit])
 			updateHealth(frames[unit], false)
-			if event == "UNIT_FACTION" and frames[unit] and frames[unit].nativeAuraContainer then
-				updateAuras(frames[unit])
+			if event == "UNIT_FACTION" then
+				updatePvpIcon(frames[unit])
+				if frames[unit] and frames[unit].nativeAuraContainer then
+					updateAuras(frames[unit])
+				end
 			end
 			if unit == "target" then
 				updateIdentity(frames.targettarget)
@@ -2156,11 +2509,54 @@ local function onEvent(event, unit)
 		return
 	elseif event == "SPELLS_CHANGED" or event == "SPELL_UPDATE_COOLDOWN"
 		or event == "ACTIONBAR_UPDATE_USABLE" or event == "UPDATE_SHAPESHIFT_FORM" then
+		if event == "SPELLS_CHANGED" then cachedRangeSpell = nil end
 		for _, cbEntry in ipairs({ targetCastEntry, focusCastEntry }) do
 			if cbEntry and cbEntry.enabled and cbEntry.active then
 				cbEntry.view.kickReady = UF.IsKickReady() and isAttackableUnit(cbEntry.unit) and (cbEntry.view.notInterruptible ~= true)
 				UFS.PaintCastTheme(cbEntry.view)
 			end
+		end
+		return
+	elseif event == "UNIT_THREAT_SITUATION_UPDATE" or event == "UNIT_THREAT_LIST_UPDATE" then
+		if type(unit) == "string" and WATCHED_UNITS[unit] then
+			updateThreat(frames[unit])
+		else
+			for _, entry in pairs(frames) do updateThreat(entry) end
+		end
+		return
+	elseif event == "PLAYER_ROLES_ASSIGNED" then
+		for _, entry in pairs(frames) do updateRoleIcon(entry) end
+		return
+	elseif event == "READY_CHECK" or event == "READY_CHECK_CONFIRM" then
+		if readyCheckTimer and readyCheckTimer.Cancel then readyCheckTimer:Cancel(); readyCheckTimer = nil end
+		for _, entry in pairs(frames) do updateReadyCheck(entry) end
+		return
+	elseif event == "READY_CHECK_FINISHED" then
+		if readyCheckTimer and readyCheckTimer.Cancel then readyCheckTimer:Cancel() end
+		local clearFn = function()
+			readyCheckTimer = nil
+			for _, entry in pairs(frames) do
+				if entry.view and entry.view.ReadyCheckIcon then entry.view.ReadyCheckIcon:Hide() end
+			end
+		end
+		if ns.NewTimer then
+			readyCheckTimer = ns.NewTimer(6, clearFn)
+		elseif C_Timer and C_Timer.NewTimer then
+			readyCheckTimer = C_Timer.NewTimer(6, clearFn)
+		else
+			clearFn()
+		end
+		return
+	elseif event == "INCOMING_RESURRECT_CHANGED" or event == "INCOMING_SUMMON_CHANGED" or event == "UNIT_PHASE" then
+		if type(unit) == "string" and WATCHED_UNITS[unit] then
+			updateCenterStatus(frames[unit])
+		else
+			for _, entry in pairs(frames) do updateCenterStatus(entry) end
+		end
+		return
+	elseif event == "UNIT_IN_RANGE_UPDATE" then
+		if type(unit) == "string" and WATCHED_UNITS[unit] then
+			updateRange(frames[unit])
 		end
 		return
 	end
@@ -2207,6 +2603,8 @@ UF._updateHealth = updateHealth
 UF._updatePower = updatePower
 UF._updatePortrait = updatePortrait
 UF._updateAuras = updateAuras
+UF._updateRange = updateRange
+UF._trailDriver = function() return trailDriver end
 UF._updateHealthPrediction = updateHealthPrediction
 UF._resetHealCalc = function() healCalc = nil end
 UF._debug = {

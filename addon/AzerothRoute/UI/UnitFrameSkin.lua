@@ -89,6 +89,16 @@ UFS.SIZES = {
 		addon = { w = 152, h = 34, portrait = 0, badge = 0 },
 		simple = { w = 148, h = 30, portrait = 0, badge = 0 },
 	},
+	boss = {
+		forever = { w = 216, h = 52, portrait = 46, badge = 19 },
+		flare = { w = 210, h = 46, portrait = 42, badge = 18 },
+		addon = { w = 192, h = 38, portrait = 0, badge = 0 },
+	},
+	raid = {
+		forever = { w = 96, h = 42, portrait = 0, badge = 0 },
+		flare = { w = 96, h = 42, portrait = 0, badge = 0 },
+		addon = { w = 96, h = 42, portrait = 0, badge = 0 },
+	},
 	castbar = { w = 236, h = 24, icon = 24 },
 	targetCastbar = { w = 202, h = 20, icon = 20 },
 	focusCastbar = { w = 178, h = 18, icon = 18 },
@@ -305,7 +315,13 @@ function UFS.BuildUnitFrame(frame, opts)
 	healthTrack:SetTexture(media("white"))
 	view.HealthTrack = healthTrack
 
-	local healthBar = newBar(barBox, 1)
+	local damageTrailBar = newBar(barBox, 1)
+	damageTrailBar:SetStatusBarColor(0.92, 0.35, 0.25, 0.65)
+	damageTrailBar:SetValue(0)
+	damageTrailBar:Hide()
+	view.DamageTrailBar = damageTrailBar
+
+	local healthBar = newBar(barBox, 2)
 	local healthShade = healthBar:CreateTexture(nil, "ARTWORK", nil, 1)
 	healthShade:SetTexture(media("white"))
 	healthShade:SetAllPoints(healthBar)
@@ -319,6 +335,7 @@ function UFS.BuildUnitFrame(frame, opts)
 	end
 	healthClip:SetAllPoints(healthBar)
 	view.HealthClip = healthClip
+	damageTrailBar:SetAllPoints(healthBar)
 
 	local healthTex = healthBar.GetStatusBarTexture and healthBar:GetStatusBarTexture()
 	local myHealBar = newBar(healthClip, 0)
@@ -417,23 +434,29 @@ function UFS.BuildUnitFrame(frame, opts)
 	rim:SetPoint("TOPRIGHT", barBox, "TOPRIGHT", -1, -1)
 	view.Rim = rim
 
-	local overAbsorbGlow = textOverlay:CreateTexture(nil, "ARTWORK", nil, 2)
-	overAbsorbGlow:SetTexture("Interface\\RaidFrame\\Shield-Overshield")
-	if overAbsorbGlow.SetBlendMode then overAbsorbGlow:SetBlendMode("ADD") end
+	local overAbsorbGlow = CreateFrame("Frame", nil, textOverlay)
 	overAbsorbGlow:SetWidth(8)
 	overAbsorbGlow:SetPoint("TOPRIGHT", healthBar, "TOPRIGHT", 3, 0)
 	overAbsorbGlow:SetPoint("BOTTOMRIGHT", healthBar, "BOTTOMRIGHT", 3, 0)
 	overAbsorbGlow:SetAlpha(0)
+	local overAbsorbTex = overAbsorbGlow:CreateTexture(nil, "ARTWORK", nil, 2)
+	overAbsorbTex:SetTexture("Interface\\RaidFrame\\Shield-Overshield")
+	if overAbsorbTex.SetBlendMode then overAbsorbTex:SetBlendMode("ADD") end
+	overAbsorbTex:SetAllPoints(overAbsorbGlow)
 	view.OverAbsorbGlow = overAbsorbGlow
+	view.OverAbsorbGlowTex = overAbsorbTex
 
-	local overHealAbsorbGlow = textOverlay:CreateTexture(nil, "ARTWORK", nil, 2)
-	overHealAbsorbGlow:SetTexture("Interface\\RaidFrame\\Absorb-Overabsorb")
-	if overHealAbsorbGlow.SetBlendMode then overHealAbsorbGlow:SetBlendMode("ADD") end
+	local overHealAbsorbGlow = CreateFrame("Frame", nil, textOverlay)
 	overHealAbsorbGlow:SetWidth(8)
 	overHealAbsorbGlow:SetPoint("TOPLEFT", healthBar, "TOPLEFT", -3, 0)
 	overHealAbsorbGlow:SetPoint("BOTTOMLEFT", healthBar, "BOTTOMLEFT", -3, 0)
 	overHealAbsorbGlow:SetAlpha(0)
+	local overHealAbsorbTex = overHealAbsorbGlow:CreateTexture(nil, "ARTWORK", nil, 2)
+	overHealAbsorbTex:SetTexture("Interface\\RaidFrame\\Absorb-Overabsorb")
+	if overHealAbsorbTex.SetBlendMode then overHealAbsorbTex:SetBlendMode("ADD") end
+	overHealAbsorbTex:SetAllPoints(overHealAbsorbGlow)
 	view.OverHealAbsorbGlow = overHealAbsorbGlow
+	view.OverHealAbsorbGlowTex = overHealAbsorbTex
 
 	-- Circular portrait + overlapping level badge.
 	local pBox = CreateFrame("Frame", nil, frame)
@@ -499,7 +522,7 @@ function UFS.BuildUnitFrame(frame, opts)
 		view.StateIcon = stateIcon
 	end
 
-	if view.kind == "player" or view.kind == "party" then
+	if view.kind == "player" or view.kind == "party" or view.kind == "raid" then
 		local leaderIcon = iconOverlay:CreateTexture(nil, "OVERLAY", nil, 3)
 		leaderIcon:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
 		leaderIcon:SetSize(14, 14)
@@ -507,6 +530,47 @@ function UFS.BuildUnitFrame(frame, opts)
 		leaderIcon:Hide()
 		view.LeaderIcon = leaderIcon
 	end
+
+	local roleIcon = iconOverlay:CreateTexture(nil, "OVERLAY", nil, 3)
+	roleIcon:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES")
+	roleIcon:SetSize(14, 14)
+	roleIcon:SetPoint("BOTTOMLEFT", barBox, "BOTTOMLEFT", 2, 2)
+	roleIcon:Hide()
+	view.RoleIcon = roleIcon
+
+	local pvpHolder = CreateFrame("Frame", nil, iconOverlay)
+	pvpHolder:SetSize(18, 18)
+	pvpHolder:SetPoint("TOPRIGHT", barBox, "TOPRIGHT", 4, 4)
+	pvpHolder:SetAlpha(0)
+	local pvpIcon = pvpHolder:CreateTexture(nil, "OVERLAY", nil, 3)
+	pvpIcon:SetAllPoints(pvpHolder)
+	view.PvpHolder = pvpHolder
+	view.PvpIcon = pvpIcon
+
+	local readyCheckIcon = iconOverlay:CreateTexture(nil, "OVERLAY", nil, 4)
+	readyCheckIcon:SetSize(16, 16)
+	readyCheckIcon:SetPoint("CENTER", barBox, "CENTER", 0, 0)
+	readyCheckIcon:Hide()
+	view.ReadyCheckIcon = readyCheckIcon
+
+	local centerStatusIcon = iconOverlay:CreateTexture(nil, "OVERLAY", nil, 4)
+	centerStatusIcon:SetSize(18, 18)
+	centerStatusIcon:SetPoint("CENTER", barBox, "CENTER", 0, 0)
+	centerStatusIcon:Hide()
+	view.CenterStatusIcon = centerStatusIcon
+
+	local threatBorder = CreateFrame("Frame", nil, iconOverlay)
+	threatBorder:SetPoint("TOPLEFT", barBox, "TOPLEFT", -1, 1)
+	threatBorder:SetPoint("BOTTOMRIGHT", barBox, "BOTTOMRIGHT", 1, -1)
+	skinBorder(threatBorder, 0.95, 0.22, 0.18, 0.95, 2)
+	threatBorder:Hide()
+	view.ThreatBorder = threatBorder
+
+	local threatText = iconOverlay:CreateFontString(nil, "OVERLAY")
+	threatText:SetWordWrap(false)
+	threatText:SetPoint("BOTTOMRIGHT", barBox, "TOPRIGHT", -2, 2)
+	threatText:Hide()
+	view.ThreatText = threatText
 
 	if opts.auras then
 		local auraBox = CreateFrame("Frame", nil, frame)
@@ -795,6 +859,7 @@ function UFS.PaintTheme(view)
 	applyFont(view.PowerText, "small", 0.90 * ts)
 	applyFont(view.LevelText, "small", 0.88 * ts)
 	applyFont(view.StatusText, "small", 0.95 * ts)
+	if view.ThreatText then applyFont(view.ThreatText, "small", 0.78 * ts) end
 
 	view.NameText:SetTextColor(nameTextR, nameTextG, nameTextB, 1)
 	if nameOutline == "" then

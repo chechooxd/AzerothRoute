@@ -293,3 +293,128 @@ mock:Fire("UNIT_SPELLCAST_START", "target")
 assert(vcBoolCalls >= 1, "secret notInterruptible routes through SetVertexColorFromBoolean")
 
 print("unit_frames_phase1_check (T1.1): native AuraContainer, mover fix, DispelHighlight, Kick-Ready, and secret notInterruptible passed")
+
+-- T1.2: Holder Frames for OverAbsorbGlow, fadeHolders, Range Fade, Indicators, Damage Trail, Low-HP Curve
+do
+	local pf = assert(UF._frames.player)
+	local p1 = assert(UF._frames.party1)
+	local tf = assert(UF._frames.target)
+
+	-- 1. OverAbsorbGlow & OverHealAbsorbGlow are holder Frames (Forever 16001 Texture SetAlphaFromBoolean fix)
+	assert(pf.view.OverAbsorbGlow:IsObjectType("Frame"), "OverAbsorbGlow must be a holder Frame, not raw Texture")
+	assert(pf.view.OverHealAbsorbGlow:IsObjectType("Frame"), "OverHealAbsorbGlow must be a holder Frame, not raw Texture")
+
+	-- 2. fadeHolder full-screen wrapper
+	assert(pf.fadeHolder ~= nil and pf.fadeHolder:GetParent() == UIParent, "player has full-screen fadeHolder on UIParent")
+	assert(pf.frame:GetParent() == pf.fadeHolder, "player frame parented inside fadeHolder")
+
+	-- 3. Range Fade with secret UnitInRange on party1 and C_Spell.IsSpellInRange on target
+	local origUnitInRange = _G.UnitInRange
+	local partyInRange, partyChecked = secretBoolFalse, secretBoolTrue
+	_G.UnitInRange = function(u)
+		if u == "party1" then return partyInRange, partyChecked end
+		return true, true
+	end
+	p1.frame.SetAlphaFromBoolean = function(self, b, tA, fA)
+		self:SetAlpha((b == secretBoolTrue or b == true) and tA or fA)
+	end
+	mock:Fire("UNIT_IN_RANGE_UPDATE", "party1")
+	assert(math.abs(p1.frame:GetAlpha() - 0.42) < 0.01, "party1 fades to 0.42 when secret UnitInRange is false")
+	partyInRange = secretBoolTrue
+	mock:Fire("UNIT_IN_RANGE_UPDATE", "party1")
+	assert(math.abs(p1.frame:GetAlpha() - 1.0) < 0.01, "party1 restores alpha 1.0 when secret UnitInRange is true")
+	_G.UnitInRange = origUnitInRange
+
+	local origIsSpellInRange = _G.C_Spell.IsSpellInRange
+	local spellInRangeVal = secretBoolFalse
+	knownSpells[116] = true -- Frostbolt
+	_G.C_Spell.IsSpellInRange = function(_, u)
+		if u == "target" then return spellInRangeVal end
+		return true
+	end
+	tf.frame.SetAlphaFromBoolean = function(self, b, tA, fA)
+		self:SetAlpha((b == secretBoolTrue or b == true) and tA or fA)
+	end
+	UF._updateRange(tf)
+	assert(math.abs(tf.frame:GetAlpha() - 0.45) < 0.01, "target fades to 0.45 when secret C_Spell.IsSpellInRange is false")
+	_G.C_Spell.IsSpellInRange = origIsSpellInRange
+
+	-- 4. PvpHolder secret SetAlphaFromBoolean, Role, ReadyCheck, CenterStatus, Threat
+	local origUnitIsPVP, origFaction = _G.UnitIsPVP, _G.UnitFactionGroup
+	_G.UnitIsPVP = function(u) return u == "player" and secretBoolTrue or false end
+	_G.UnitFactionGroup = function() return "Horde", "Horde" end
+	local pvpBoolCalls = 0
+	pf.view.PvpHolder.SetAlphaFromBoolean = function(self, b, tA, fA)
+		pvpBoolCalls = pvpBoolCalls + 1
+		self:SetAlpha((b == secretBoolTrue or b == true) and tA or fA)
+	end
+	mock:Fire("UNIT_FACTION", "player")
+	assert(pvpBoolCalls >= 1 and pf.view.PvpHolder:GetAlpha() == 1, "PvpHolder routes secret UnitIsPVP via SetAlphaFromBoolean")
+	_G.UnitIsPVP, _G.UnitFactionGroup = origUnitIsPVP, origFaction
+
+	local origRole = _G.UnitGroupRolesAssigned
+	_G.UnitGroupRolesAssigned = function(u) return u == "party1" and "HEALER" or "NONE" end
+	mock:Fire("PLAYER_ROLES_ASSIGNED")
+	assert(p1.view.RoleIcon:IsShown() == true, "party1 RoleIcon shows for HEALER")
+	_G.UnitGroupRolesAssigned = origRole
+
+	local origRC = _G.GetReadyCheckStatus
+	_G.GetReadyCheckStatus = function(u) return u == "party1" and "ready" or nil end
+	mock:Fire("READY_CHECK")
+	assert(p1.view.ReadyCheckIcon:IsShown() == true, "party1 ReadyCheckIcon shows on READY_CHECK")
+	_G.GetReadyCheckStatus = origRC
+
+	local origRes = _G.UnitHasIncomingResurrection
+	_G.UnitHasIncomingResurrection = function(u) return u == "party1" end
+	mock:Fire("INCOMING_RESURRECT_CHANGED", "party1")
+	assert(p1.view.CenterStatusIcon:IsShown() == true, "party1 CenterStatusIcon shows for incoming resurrection")
+	_G.UnitHasIncomingResurrection = origRes
+
+	local origThreatSit, origThreatDet = _G.UnitThreatSituation, _G.UnitDetailedThreatSituation
+	_G.UnitThreatSituation = function(_, u) return u == "target" and 3 or 0 end
+	_G.UnitDetailedThreatSituation = function(_, u) return true, 3, 125, 125, 5000 end
+	mock:Fire("UNIT_THREAT_SITUATION_UPDATE", "target")
+	assert(tf.view.ThreatBorder:IsShown() == true, "ThreatBorder shows when threat >= 2")
+	assert(tf.view.ThreatText:IsShown() == true and tf.view.ThreatText:GetText() == "125%", "ThreatText formats threat %")
+	_G.UnitThreatSituation, _G.UnitDetailedThreatSituation = origThreatSit, origThreatDet
+
+	-- 5. Damage Trail activates on HP drop and detaches OnUpdate once finished
+	assert(pf.view.DamageTrailBar ~= nil, "DamageTrailBar exists on unit view")
+	unitState.player.hp = 3500
+	mock:Fire("UNIT_HEALTH", "player")
+	unitState.player.hp = 2000
+	mock:Fire("UNIT_HEALTH", "player")
+	assert(pf.view.DamageTrailBar:IsShown() == true, "DamageTrailBar shows on HP drop")
+	local trailDriver = UF._trailDriver()
+	assert(trailDriver and type(trailDriver:GetScript("OnUpdate")) == "function", "trail driver active while trailing")
+	local onUp = trailDriver:GetScript("OnUpdate")
+	for _ = 1, 30 do
+		if not trailDriver:GetScript("OnUpdate") then break end
+		onUp(trailDriver, 0.1)
+	end
+	assert(trailDriver:GetScript("OnUpdate") == nil, "trail driver detaches OnUpdate once trail completes")
+
+	-- 6. Low-HP curve tint (opt-in)
+	local origUHP = _G.UnitHealthPercent
+	_G.UnitHealthPercent = function(u, _, curve)
+		if u == "player" and curve then return _G.CreateColor(0.90, 0.18, 0.18, 1) end
+		return 20
+	end
+	local hpBarCol = nil
+	local origHBSetCol = pf.view.HealthBar.SetStatusBarColor
+	pf.view.HealthBar.SetStatusBarColor = function(self, r, g, b, a)
+		hpBarCol = { r, g, b, a }
+		return origHBSetCol(self, r, g, b, a)
+	end
+	ns.Set("unitFrames.lowHealthTint", true)
+	mock:RunTimers(2)
+	mock:Fire("UNIT_HEALTH", "player")
+	assert(hpBarCol and math.abs(hpBarCol[1] - 0.90) < 0.01 and math.abs(hpBarCol[2] - 0.18) < 0.01,
+		"lowHealthTint evaluates UnitHealthPercent color curve")
+	pf.view.HealthBar.SetStatusBarColor = origHBSetCol
+	_G.UnitHealthPercent = origUHP
+	ns.Set("unitFrames.lowHealthTint", false)
+	mock:RunTimers(2)
+end
+
+print("unit_frames_phase1_check (T1.1 + T1.2): indicators, fadeHolders, range fade, threat, trail, low-HP curve passed")
