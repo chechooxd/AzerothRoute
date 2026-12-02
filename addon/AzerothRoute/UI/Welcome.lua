@@ -1462,6 +1462,10 @@ PAGES[#PAGES + 1] = {
 			L["Leaves out grey quests, and quests behind you that pay less than full XP when going back for them costs more time than they give. A quest still paying full XP stays, and so does one a later quest needs. The guide window says what it left out."])
 		F.AutoGuide = toggleRow(p, L["Load a guide for me when I log in"], "behavior.autoSelectGuide",
 			L["Opens the suggested guide when no tab is open."])
+		F.ObjectGlow = toggleRow(p, L["Make world objects glow"], "qol.objectGlow",
+			L["Highlights nearby quest objects, herbs and ore veins when you face them."])
+		F.LootSparkles = toggleRow(p, L["Quest item loot sparkles"], "qol.lootSparkles",
+			L["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."])
 		F.Gear = optionGroup(p, { title = L["Stat weights"],
 			note = L["Gear advice scores quest rewards with them: it names the one to take and marks upgrades. Automatic follows your talents."],
 			get = function()
@@ -1478,7 +1482,12 @@ PAGES[#PAGES + 1] = {
 	layout = function(P)
 		local heroH = layoutCompactHero(P.Hero)
 		local p = P.Body
-		local y = layRows({ F.AutoQuest, F.SkipGrey, F.AutoGuide }, 0, function() return full end)
+		local y = layRows({ F.AutoQuest, F.SkipGrey, F.AutoGuide, F.ObjectGlow, F.LootSparkles }, 0, function(row)
+			if not full then return false end
+			if row == F.ObjectGlow then return ns.GetDefault("qol.objectGlow") ~= nil end
+			if row == F.LootSparkles then return ns.GetDefault("qol.lootSparkles") ~= nil end
+			return true
+		end)
 		local gear = gearClass() ~= nil
 		y = layGroup(F.Gear, (gear and y > 0) and y + 16 or y, gear) + 14
 		place(p.Keep, 0, y)
@@ -2377,6 +2386,8 @@ PAGES[#PAGES + 1] = {
 		p.Foot:SetText(L["Every style keeps you out of enemy towns and zones far above your level."])
 		-- The route line's look, with the route lines (Maps/RouteLines.lua).
 		buildLines(p)
+		F.FlightArcade = toggleRow(p, L["Offer a game on long flights"], "maps.flightArcade",
+			L["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."])
 		p.Keep = keepLine(p)
 	end,
 	layout = function(P)
@@ -2392,7 +2403,8 @@ PAGES[#PAGES + 1] = {
 		y = y - 6 + 8
 		place(p.Foot, 0, y)
 		y = y + p.Foot:GetStringHeight() + 16
-		y = layLines(p, y) + 14
+		y = layLines(p, y) + 8
+		y = layRows({ F.FlightArcade }, y, function() return ns.GetDefault("maps.flightArcade") ~= nil end) + 14
 		place(p.Keep, 0, y)
 		return heroH, y + p.Keep:GetStringHeight()
 	end,
@@ -2421,7 +2433,7 @@ do
 	-- puts the house look back.
 	local PREVIEW_W, PREVIEW_ART_H = 256, 144
 	local SIDE_X = PREVIEW_W + 20
-	local LOOK_COLS, LOOK_GAP, LOOK_THUMB_H, LOOK_NAME_H, LOOK_RESERVE = 6, 8, 40, 20, 3
+	local LOOK_COLS, LOOK_GAP, LOOK_THUMB_H, LOOK_NAME_H, LOOK_RESERVE = 6, 8, 40, 20, 1
 	local LOOK_W = floor((CW - LOOK_GAP * (LOOK_COLS - 1)) / LOOK_COLS)
 	local LOOK_H = 4 + LOOK_THUMB_H + LOOK_NAME_H
 
@@ -2585,7 +2597,7 @@ do
 			p.BuiltTitle = W.Text(p, "caption", "textMuted")
 			p.BuiltTitle:SetText(L["Built in"])
 			p.AddonTitle = W.Text(p, "caption", "textMuted")
-			p.AddonTitle:SetText(L["Concept looks"])
+			p.AddonTitle:SetText(L["More looks"])
 			buildSchemes(p)
 			F.Glyphs = optionGroup(p, { title = L["Button names"],
 				note = L["The names and shapes AzerothRoute shows for your gamepad's buttons. Automatic reads them off the gamepad."],
@@ -2623,7 +2635,7 @@ do
 			-- built-ins, then the skin addons' looks.
 			local choices = looksLoaded and Theme.SkinChoices() or {}
 			local groups = { {}, {} }
-			for _, ch in ipairs(choices) do table.insert(groups[ch.addon and 2 or 1], ch) end
+			for _, ch in ipairs(choices) do table.insert(groups[(ch.addon and ch.addon ~= ADDON) and 2 or 1], ch) end
 			local i, top = 0, y
 			for gi, list in ipairs(groups) do
 				local head = gi == 1 and p.BuiltTitle or p.AddonTitle
@@ -2654,7 +2666,7 @@ do
 			end
 			for k = i + 1, #F.Skins do F.Skins[k]:Hide() end
 			-- Room for the grid before the looks load, so the height does not wait for them.
-			y = max(y, top + LOOK_RESERVE * (LOOK_H + LOOK_GAP) + 2 * 18 + 12)
+			y = max(y, top + LOOK_RESERVE * (LOOK_H + LOOK_GAP) + 18 + 12)
 			local pad = gamepadShown()
 			y = layGroup(F.Glyphs, pad and y + 18 or y, pad) + 14
 			place(p.Keep, 0, y)
@@ -2664,7 +2676,73 @@ do
 	}
 end
 
--- 7. Finish ----------------------------------------------------------------------
+-- 7. Interface -------------------------------------------------------------------
+
+local function interfaceShown()
+	return ns.GetDefault("unitFrames.mainEnabled") ~= nil
+		or ns.GetDefault("unitFrames.partyEnabled") ~= nil
+		or ns.GetDefault("unitFrames.castBarEnabled") ~= nil
+		or ns.GetDefault("chat.enabled") ~= nil
+		or ns.GetDefault("meters.enabled") ~= nil
+end
+
+PAGES[#PAGES + 1] = {
+	key = "interface",
+	shown = function() return full and interfaceShown() end,
+	build = function(P)
+		compactHero(P.Hero, L["Interface"], L["Optional AzerothRoute frames and skins for your game interface."], true)
+		local p = P.Body
+		F.UnitFramesMain = toggleRow(p, L["Main frames"], "unitFrames.mainEnabled",
+			L["Your player, target, pet, target of target and focus frames."])
+		F.UnitFramesParty = toggleRow(p, L["Party frames"], "unitFrames.partyEnabled",
+			L["Custom frames for your party members."])
+		F.UnitFramesCastBar = toggleRow(p, L["Player cast bar"], "unitFrames.castBarEnabled",
+			L["Replaces the default player spell cast and channel bar."])
+		F.UnitFrameStyle = optionGroup(p, {
+			title = L["Frame style"],
+			get = function() return oneOf("unitFrames.style", { "forever", "flare", "addon" }, "forever") end,
+			set = function(v) ns.Set("unitFrames.style", v) end,
+			choices = function()
+				return {
+					{ value = "forever", name = L["Forever"],
+						desc = L["Clean circular portrait with level badge, dark nameplate and satin health bar."] },
+					{ value = "flare", name = L["Modern"],
+						desc = L["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] },
+					{ value = "addon", name = L["Addon"],
+						desc = L["Compact flat bars without a portrait for maximum clarity."] },
+				}
+			end,
+		})
+		F.ChatStyle = toggleRow(p, L["Style chat window"], "chat.enabled",
+			L["Dark framed chat window with clean flat tabs, mousewheel scroll, and hidden button clutter."])
+		F.MetersStyle = toggleRow(p, L["Style Blizzard damage meter"], "meters.enabled",
+			L["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."])
+		p.Keep = keepLine(p)
+	end,
+	layout = function(P)
+		local heroH = layoutCompactHero(P.Hero)
+		local p = P.Body
+		local y = layRows({ F.UnitFramesMain, F.UnitFramesParty, F.UnitFramesCastBar }, 0, function(row)
+			if row == F.UnitFramesMain then return ns.GetDefault("unitFrames.mainEnabled") ~= nil end
+			if row == F.UnitFramesParty then return ns.GetDefault("unitFrames.partyEnabled") ~= nil end
+			if row == F.UnitFramesCastBar then return ns.GetDefault("unitFrames.castBarEnabled") ~= nil end
+			return false
+		end)
+		local hasStyle = ns.GetDefault("unitFrames.style") ~= nil
+		y = layGroup(F.UnitFrameStyle, (hasStyle and y > 0) and y + 12 or y, hasStyle)
+		if hasStyle then y = y + 10 end
+		y = layRows({ F.ChatStyle, F.MetersStyle }, y, function(row)
+			if row == F.ChatStyle then return ns.GetDefault("chat.enabled") ~= nil end
+			if row == F.MetersStyle then return ns.GetDefault("meters.enabled") ~= nil end
+			return false
+		end) + 14
+		place(p.Keep, 0, y)
+		return heroH, y + p.Keep:GetStringHeight()
+	end,
+	title = function(P) return P.Hero.Title:GetText() end,
+}
+
+-- 8. Finish ----------------------------------------------------------------------
 
 -- The guide Start guide opens (Engine.StartingGuide, else the suggestion),
 -- and whether the guide window shows it already.

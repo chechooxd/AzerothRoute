@@ -147,7 +147,7 @@ WN.LATEST = NOTES[1].version
 
 local DELAY = 3 -- seconds after login: after the welcome's own delay, so a due welcome goes first
 local MAX_H = 440 -- the window's height at most (its size with five notes); more notes scroll
-local SITE = "polestar.guide"
+local SITE = nil -- AzerothRoute: no Polestar website
 
 local F
 local pending -- nil | "login" | "asked": waiting for the moment it may open
@@ -343,7 +343,13 @@ local function render()
 	sf:SetHeight(viewH)
 	W.SetScrollContent(sf, viewH < bodyH and y or bodyH, viewH) -- scrolled to the end, the last note keeps its margin
 	W.ScrollTo(sf, 0)
-	F.Site:SetText(L["Full notes: %s"]:format(SITE))
+	if SITE and SITE ~= "" then
+		F.Site:SetText(L["Full notes: %s"]:format(SITE))
+		F.Site:Show()
+	else
+		F.Site:SetText("")
+		F.Site:Hide()
+	end
 	F:SetHeight(math.ceil(fixed + viewH))
 	if F.Rim and W.LayoutRim then W.LayoutRim(F) end
 end

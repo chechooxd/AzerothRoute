@@ -30,7 +30,8 @@ minimap button settings carry over on the first login.
 
 - **Settings > Look > Unit frames:** opt-in custom unit frames (player, target, pet, target of
   target, focus, party, and player cast bar) with three selectable visual styles (Forever,
-  FlareUI, Addon) that adapt to the active skin, categorized colour customization (health, class,
+  Modern, Addon) that adapt to the active skin, configurable health text display (percentage,
+  numeric value, both, or hidden), categorized colour customization (health, class,
   reaction, power, cast/channel), live preview, and `Move frames` integration. Each group starts
   off. Use `/ar options unitframes` to open the page directly.
 - **Settings > Look > Chat:** opt-in dark framed chat window with flat tabs, mousewheel scroll,
