@@ -16,6 +16,12 @@ do
 	local origCreateFrame = CreateFrame
 	CreateFrame = function(...)
 		local f = origCreateFrame(...)
+		f.SetWidth = function(s, w) s._w = w end
+		f.GetWidth = function(s) return s._w or 100 end
+		f.SetHeight = function(s, h) s._h = h end
+		f.GetHeight = function(s) return s._h or 20 end
+		f.SetSize = function(s, w, h) s._w = w; s._h = h end
+		f.GetSize = function(s) return s._w or 100, s._h or 20 end
 		local origFS = f.CreateFontString
 		f.CreateFontString = function(self, ...)
 			local fs = origFS(self, ...)
@@ -37,11 +43,19 @@ do
 				end
 				return origSetText(s, txt)
 			end
+			fs.GetStringWidth = function(s)
+				if type(s._text) == "string" and s._text ~= "" then return #s._text * 7 end
+				return 40
+			end
 			return fs
 		end
 		return f
 	end
 end
+_G.UIParent.SetSize = function(s, w, h) s._w = w; s._h = h end
+_G.UIParent.GetWidth = function(s) return s._w or 1920 end
+_G.UIParent.GetHeight = function(s) return s._h or 1080 end
+_G.UIParent:SetSize(1920, 1080)
 
 _G.Enum = {
 	LuaCurveType = { Step = 0, Linear = 1 },
@@ -159,6 +173,21 @@ assert(soloBodyW > O.frame.BodyWidth, "Aura Studio solo view must expand BodyWid
 ns.RunCommand("auras")
 assert(O.frame.Sidebar and not O.frame.Sidebar:IsShown(), "Sidebar must hide again when returning to Aura Studio")
 v = assert(AS.view, "AS.view must still be active")
+
+-- 1b. Responsive GroupBar: Search sits in GroupBar at 1300, docks cleanly into Header when tight, and restores at 1300
+local origWinW = O.frame:GetWidth()
+O.frame:SetWidth(1300)
+ns.Widgets.ShellLayout(O.frame)
+assert(O.frame.Search:GetParent() == O.frame.GroupBar, "Search must sit in GroupBar at 1300 width")
+assert(O.frame.Wordmark:IsShown(), "Wordmark must show at 1300 width")
+O.frame:SetWidth(680)
+ns.Widgets.ShellLayout(O.frame)
+assert(O.frame.Search:GetParent() == O.frame.Header, "Search must dock into Header when top bar is tight so it never overlaps tabs")
+assert(not O.frame.Wordmark:IsShown(), "Wordmark must hide when top bar is tight")
+O.frame:SetWidth(origWinW)
+ns.Widgets.ShellLayout(O.frame)
+assert(O.frame.Search:GetParent() == O.frame.GroupBar, "Search must return to GroupBar when widened back")
+assert(O.frame.Wordmark:IsShown(), "Wordmark must restore when widened back")
 
 -- 2. Enable toggle & Class template load
 assert(not AE.IsEnabled(), "Aura Studio must start disabled")

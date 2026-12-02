@@ -420,25 +420,74 @@ local function groupBar(f)
 end
 B.GroupBar = groupBar
 
+-- Lay out visible top-bar group tabs, hiding the Wordmark at narrow widths so tabs stay clear of right tools.
+local function layoutGroupTabs(f)
+	local btns = rawget(f, "groupButtons")
+	if not btns or #btns == 0 then return false end
+	local tabsW, shown = 0, 0
+	for _, b in ipairs(btns) do
+		if b:IsShown() then
+			local bw = b:GetWidth() or 0
+			if bw <= 0 then
+				bw = TAB_PAD * 2 + math.ceil((b.Label and b.Label:GetStringWidth()) or 60)
+				b:SetWidth(bw)
+			end
+			tabsW = tabsW + bw + (shown > 0 and TAB_GAP or 0)
+			shown = shown + 1
+		end
+	end
+	if shown == 0 then return false end
+	local xFull = 10 + 32 + 4 + 140 + 16
+	local xCompact = 10 + 32 + 12
+	local compact = (xFull + tabsW + 220) > (f:GetWidth() or 1300)
+	if rawget(f, "Wordmark") then f.Wordmark:SetShown(not compact) end
+	local x = compact and xCompact or xFull
+	for _, b in ipairs(btns) do
+		if b:IsShown() then
+			b:ClearAllPoints()
+			b:SetPoint("LEFT", f.GroupBar, "LEFT", x, 0)
+			x = x + (b:GetWidth() or 0) + TAB_GAP
+		end
+	end
+	f.psGroupEnd = x
+	return true
+end
+
 -- The close button, the menu scale and the header's tools (psHeadTools: search, Peek and Fold, Install)
 -- right to left in the settings' bar. Where they would reach the group tabs, the scale's label goes
--- first, then Install, then the search narrows. The header keeps the page title alone.
+-- first, then Install, then the search narrows or docks into the header row below so nothing overlaps.
 function B.ToolsToBar(f)
 	local bar = rawget(f, "GroupBar")
 	if not bar then return end
 	local SH = W.SHELL
+	layoutGroupTabs(f)
 	local close, scale = f.Close, rawget(f, "HeaderTools")
+	local install, search = rawget(f, "Install"), rawget(f, "Search")
+	if scale and not rawget(scale, "psFullW") then scale.psFullW = scale:GetWidth() or 0 end
+	if scale and rawget(scale, "psFullW") then
+		if scale.Label then scale.Label:Show() end
+		if scale.psFullW > 0 then scale:SetWidth(scale.psFullW) end
+	end
+	if install and rawget(install, "psHiddenByBar") then
+		install:Show()
+		install.psHiddenByBar = nil
+	end
+	if search then
+		if not rawget(search, "psFullW") then search.psFullW = search:GetWidth() or 220 end
+		if rawget(search, "psFullW") and search.psFullW > 0 then search:SetWidth(search.psFullW) end
+	end
+
 	close:SetParent(bar)
 	close:ClearAllPoints()
 	close:SetPoint("RIGHT", bar, "RIGHT", -12, 0)
 	local list = {}
 	if scale then list[#list + 1] = { w = scale, gap = 14 } end
 	for _, w in ipairs(rawget(f, "psHeadTools") or {}) do list[#list + 1] = { w = w, gap = rawget(w, "psHeadGap") or 16 } end
-	local function lay()
+	local function lay(skipSearch)
 		local left, used = close, 12 + (close:GetWidth() or 28)
 		for _, t in ipairs(list) do
 			local w = t.w
-			if w:IsShown() or w == scale then
+			if (not skipSearch or w ~= search) and (w:IsShown() or w == scale) then
 				w:SetParent(bar)
 				w:ClearAllPoints()
 				w:SetPoint("RIGHT", left, "LEFT", -t.gap, 0)
@@ -450,25 +499,54 @@ function B.ToolsToBar(f)
 		return used
 	end
 	local room = (f:GetWidth() or 0) - (rawget(f, "psGroupEnd") or (10 + 32 + 4 + 140 + 16)) - 16
-	local used = lay()
+	local used = lay(false)
 	if used > room and scale and scale.Label and scale.Label:IsShown() then
 		local lw = scale.Label:GetStringWidth() or 0
 		scale.Label:Hide()
-		scale:SetWidth(math.max(40, (scale:GetWidth() or 0) - lw - 10))
-		used = lay()
+		scale:SetWidth(math.max(40, (scale.psFullW or scale:GetWidth() or 0) - lw - 10))
+		used = lay(false)
 	end
-	local install = rawget(f, "Install")
 	if used > room and install and install:IsShown() then
+		install.psHiddenByBar = true
 		install:Hide()
-		used = lay()
+		used = lay(false)
 	end
-	local search = rawget(f, "Search")
+	local searchDocked = false
 	if used > room and search and search:IsShown() then
-		search:SetWidth(math.max(160, (search:GetWidth() or 0) - (used - room)))
-		lay()
+		local sw = search:GetWidth() or 0
+		local avail = sw - (used - room)
+		if avail >= 140 then
+			search:SetWidth(avail)
+			lay(false)
+		elseif rawget(f, "Header") then
+			searchDocked = true
+			lay(true)
+			local dockW = math.min(220, math.max(150, math.floor((f.psMainW or 400) * 0.34)))
+			search:SetParent(f.Header)
+			search:ClearAllPoints()
+			search:SetWidth(dockW)
+			search:SetPoint("RIGHT", f.Header, "RIGHT", -SH.pad, 0)
+			if rawget(f, "Title") then
+				f.Title:ClearAllPoints()
+				f.Title:SetPoint("TOPLEFT", f.Header, "TOPLEFT", SH.pad, -18)
+				f.Title:SetPoint("TOPRIGHT", f.Header, "TOPRIGHT", -(SH.pad + dockW + 16), -18)
+			end
+			if rawget(f, "Subtitle") and f.BodyWidth then
+				f.Subtitle:SetWidth(math.max(120, f.BodyWidth - dockW - 16))
+			end
+		else
+			search:SetWidth(math.max(140, avail))
+			lay(false)
+		end
 	end
-	-- The title alone in the header, across it.
-	f.Title:SetPoint("TOPRIGHT", f.Header, "TOPRIGHT", -SH.pad, -18)
+	if not searchDocked and rawget(f, "Title") then
+		f.Title:ClearAllPoints()
+		f.Title:SetPoint("TOPLEFT", f.Header, "TOPLEFT", SH.pad, -18)
+		f.Title:SetPoint("TOPRIGHT", f.Header, "TOPRIGHT", -SH.pad, -18)
+		if rawget(f, "Subtitle") and f.BodyWidth then
+			f.Subtitle:SetWidth(f.BodyWidth)
+		end
+	end
 end
 
 local function groupTab(f, i)
@@ -536,7 +614,6 @@ local function groupNav(f, items, active, onSelect)
 	f.psOpenGroup = open.item.key
 	local solo = (open.item and open.item.solo and #open.pages == 1) and true or false
 	setSoloSidebar(f, solo)
-	local x = 10 + 32 + 4 + 140 + 16
 	for i, g in ipairs(groups) do
 		local b = groupTab(f, i)
 		local first = g.pages[1] and g.pages[1].key
@@ -556,14 +633,12 @@ local function groupNav(f, items, active, onSelect)
 		paintTopTab(b)
 		local w = TAB_PAD * 2 + math.ceil(b.Label:GetStringWidth() or 0)
 		b:SetWidth(w)
-		b:ClearAllPoints()
-		b:SetPoint("LEFT", f.GroupBar, "LEFT", x, 0)
 		b:Show()
-		x = x + w + TAB_GAP
 	end
-	-- Where the tabs end: the window's tools keep right of it (B.ToolsToBar).
-	if f.psGroupEnd ~= x then
-		f.psGroupEnd = x
+	-- Position tabs (compact if needed) and keep right-hand tools clear of them.
+	local prevEnd = rawget(f, "psGroupEnd")
+	layoutGroupTabs(f)
+	if f.psGroupEnd ~= prevEnd then
 		B.ToolsToBar(f)
 	end
 	if rawget(f, "psSoloSidebar") then
