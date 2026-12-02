@@ -249,6 +249,12 @@ local specs = {
 			{ kind = "toggle", key = "unitFrames.partyEnabled", label = L["Party frames"],
 				search = "party frames group allies unit frames",
 				help = L["Custom frames for your party members."] },
+			{ kind = "toggle", key = "unitFrames.bossEnabled", label = L["Boss frames"],
+				search = "boss frames encounter castbar unit frames",
+				help = L["Custom frames for up to 5 boss encounters."] },
+			{ kind = "toggle", key = "unitFrames.raidEnabled", label = L["Raid frames"],
+				search = "raid frames group health range dispel unit frames",
+				help = L["Custom raid group frames with range fade and dispel highlights."] },
 			{ kind = "toggle", key = "unitFrames.castBarEnabled", label = L["Player cast bar"],
 				search = "cast bar channel spell timer player",
 				help = L["Replaces the default player spell cast and channel bar."] },
@@ -263,6 +269,59 @@ local specs = {
 				help = L["Show the custom focus frame when Main frames is enabled."] },
 		},
 	},
+	(ns.UI and ns.UI.Options and ns.UI.Options.PresetCards) and {
+		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		tab = framesTab, section = L["Presets"],
+		controls = {
+			ns.UI.Options.PresetCards({
+				search = "unit frames preset default forever clean modern raid compact bars",
+				presets = {
+					{ value = "default", label = L["Default"], set = {}, draw = styleCardDrawer("forever") },
+					{ value = "forever_clean", label = L["Forever Clean"],
+						help = L["Clean Forever-styled player, target, party and boss frames."],
+						set = {
+							["unitFrames.mainEnabled"] = true,
+							["unitFrames.partyEnabled"] = true,
+							["unitFrames.bossEnabled"] = true,
+							["unitFrames.castBarEnabled"] = true,
+							["unitFrames.style"] = "forever",
+							["unitFrames.damageTrail"] = true,
+							["unitFrames.lowHealthTint"] = false,
+						},
+						draw = styleCardDrawer("forever") },
+					{ value = "modern_raid", label = L["Modern Raid"],
+						help = L["Modern overlay frames with party, raid, boss and both health formats."],
+						set = {
+							["unitFrames.mainEnabled"] = true,
+							["unitFrames.partyEnabled"] = true,
+							["unitFrames.bossEnabled"] = true,
+							["unitFrames.raidEnabled"] = true,
+							["unitFrames.castBarEnabled"] = true,
+							["unitFrames.style"] = "flare",
+							["unitFrames.healthText"] = "both",
+							["unitFrames.damageTrail"] = true,
+							["unitFrames.lowHealthTint"] = true,
+						},
+						draw = styleCardDrawer("flare") },
+					{ value = "compact_addon", label = L["Compact Bars"],
+						help = L["Compact bar-only frames suited for raiding."],
+						set = {
+							["unitFrames.mainEnabled"] = true,
+							["unitFrames.partyEnabled"] = true,
+							["unitFrames.bossEnabled"] = true,
+							["unitFrames.raidEnabled"] = true,
+							["unitFrames.castBarEnabled"] = true,
+							["unitFrames.style"] = "addon",
+							["unitFrames.simplePet"] = true,
+							["unitFrames.simpleToT"] = true,
+							["unitFrames.onlyMyDebuffs"] = true,
+							["unitFrames.scale"] = 0.95,
+						},
+						draw = styleCardDrawer("addon") },
+				},
+			}),
+		},
+	} or nil,
 	{
 		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
 		tab = framesTab, section = L["Frame style"],
@@ -296,9 +355,18 @@ local specs = {
 			{ kind = "toggle", key = "unitFrames.targetAuras", label = L["Target buffs & debuffs"], disabled = mainOff,
 				search = "target buffs debuffs auras icons timers tooltips unit frames",
 				help = L["Show buffs and debuffs beneath the target frame."] },
+			{ kind = "toggle", key = "unitFrames.onlyMyDebuffs", label = L["Only my debuffs on target"], disabled = mainOff,
+				search = "target debuffs player own mine filter auras",
+				help = L["Show only debuffs you applied on the target frame."] },
 			{ kind = "toggle", key = "unitFrames.targetCastBarEnabled", label = L["Target & focus cast bars"], disabled = mainOff,
 				search = "target focus cast bar spell channel interrupt unit frames",
 				help = L["Show spell cast and channel bars beneath the target and focus frames."] },
+			{ kind = "toggle", key = "unitFrames.damageTrail", label = L["Damage trail"], disabled = mainOff,
+				search = "damage trail health ease absorb bar",
+				help = L["Smooth delayed health trail behind incoming damage."] },
+			{ kind = "toggle", key = "unitFrames.lowHealthTint", label = L["Low-health warning tint"], disabled = mainOff,
+				search = "low health warning tint red vignette",
+				help = L["Subtle red warning tint when your health drops low."] },
 			{ kind = "toggle", key = "unitFrames.fullNames", label = L["Full player names"],
 				search = "full player names surname unit frames",
 				help = L["Show surnames alongside character names on unit frames."] },
@@ -358,6 +426,8 @@ local specs = {
 }
 
 for _, spec in ipairs(specs) do
-	local ok, err = ns.RegisterOptions(spec)
-	if not ok and geterrorhandler then geterrorhandler()(err) end
+	if spec then
+		local ok, err = ns.RegisterOptions(spec)
+		if not ok and geterrorhandler then geterrorhandler()(err) end
+	end
 end

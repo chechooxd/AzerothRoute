@@ -2681,7 +2681,10 @@ end
 local function interfaceShown()
 	return ns.GetDefault("unitFrames.mainEnabled") ~= nil
 		or ns.GetDefault("unitFrames.partyEnabled") ~= nil
+		or ns.GetDefault("unitFrames.raidEnabled") ~= nil
 		or ns.GetDefault("unitFrames.castBarEnabled") ~= nil
+		or ns.GetDefault("auras.combatEnabled") ~= nil
+		or ns.GetDefault("combat.alertsEnabled") ~= nil
 		or ns.GetDefault("chat.enabled") ~= nil
 		or ns.GetDefault("meters.enabled") ~= nil
 end
@@ -2696,6 +2699,8 @@ PAGES[#PAGES + 1] = {
 			L["Your player, target, pet, target of target and focus frames."])
 		F.UnitFramesParty = toggleRow(p, L["Party frames"], "unitFrames.partyEnabled",
 			L["Custom frames for your party members."])
+		F.UnitFramesRaid = toggleRow(p, L["Raid frames"], "unitFrames.raidEnabled",
+			L["Custom frames for raid groups."])
 		F.UnitFramesCastBar = toggleRow(p, L["Player cast bar"], "unitFrames.castBarEnabled",
 			L["Replaces the default player spell cast and channel bar."])
 		F.UnitFrameStyle = optionGroup(p, {
@@ -2713,6 +2718,10 @@ PAGES[#PAGES + 1] = {
 				}
 			end,
 		})
+		F.CombatAuras = toggleRow(p, L["Combat aura monitor"], "auras.combatEnabled",
+			L["Dynamic buff, DoT and missing-buff combat monitor."])
+		F.CombatAlerts = toggleRow(p, L["Combat alerts"], "combat.alertsEnabled",
+			L["Proc highlights, execute warnings and combat banners."])
 		F.ChatStyle = toggleRow(p, L["Style chat window"], "chat.enabled",
 			L["Dark framed chat window with clean flat tabs, mousewheel scroll, and hidden button clutter."])
 		F.MetersStyle = toggleRow(p, L["Style Blizzard damage meter"], "meters.enabled",
@@ -2722,16 +2731,19 @@ PAGES[#PAGES + 1] = {
 	layout = function(P)
 		local heroH = layoutCompactHero(P.Hero)
 		local p = P.Body
-		local y = layRows({ F.UnitFramesMain, F.UnitFramesParty, F.UnitFramesCastBar }, 0, function(row)
+		local y = layRows({ F.UnitFramesMain, F.UnitFramesParty, F.UnitFramesRaid, F.UnitFramesCastBar }, 0, function(row)
 			if row == F.UnitFramesMain then return ns.GetDefault("unitFrames.mainEnabled") ~= nil end
 			if row == F.UnitFramesParty then return ns.GetDefault("unitFrames.partyEnabled") ~= nil end
+			if row == F.UnitFramesRaid then return ns.GetDefault("unitFrames.raidEnabled") ~= nil end
 			if row == F.UnitFramesCastBar then return ns.GetDefault("unitFrames.castBarEnabled") ~= nil end
 			return false
 		end)
 		local hasStyle = ns.GetDefault("unitFrames.style") ~= nil
 		y = layGroup(F.UnitFrameStyle, (hasStyle and y > 0) and y + 12 or y, hasStyle)
 		if hasStyle then y = y + 10 end
-		y = layRows({ F.ChatStyle, F.MetersStyle }, y, function(row)
+		y = layRows({ F.CombatAuras, F.CombatAlerts, F.ChatStyle, F.MetersStyle }, y, function(row)
+			if row == F.CombatAuras then return ns.GetDefault("auras.combatEnabled") ~= nil end
+			if row == F.CombatAlerts then return ns.GetDefault("combat.alertsEnabled") ~= nil end
 			if row == F.ChatStyle then return ns.GetDefault("chat.enabled") ~= nil end
 			if row == F.MetersStyle then return ns.GetDefault("meters.enabled") ~= nil end
 			return false

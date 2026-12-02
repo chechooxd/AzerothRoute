@@ -119,8 +119,8 @@ end
 function M.Ratio(frame, fallback)
 	if frame and ns.OutOfSight and ns.OutOfSight(frame) then return fallback or 1 end
 	if frame and frame.GetEffectiveScale then
-		local u = UIParent:GetEffectiveScale()
-		if u and u > 0 then return frame:GetEffectiveScale() / u end
+		local es, u = frame:GetEffectiveScale(), UIParent:GetEffectiveScale()
+		if type(es) == "number" and type(u) == "number" and u > 0 then return es / u end
 	end
 	return fallback or 1
 end

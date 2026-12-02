@@ -198,6 +198,104 @@ local LOCALES = {
 		["Cooldown tracker"] = "Rastreador de reutilizaciones",
 		["Class resources"] = "Recursos de clase",
 		["Cooldown Manager skin"] = "Estilo del Gestor de reutilizaciones",
+		["Combat & auras"] = "Combate y auras",
+		["Auras"] = "Auras",
+		["Player buffs & debuffs"] = "Beneficios y perjuicios del jugador",
+		["Combat aura lanes"] = "Carriles de auras de combate",
+		["Combat & cooldowns"] = "Combate y reutilizaciones",
+		["Cooldowns"] = "Reutilizaciones",
+		["Forever Clean"] = "Forever Limpio",
+		["Modern Raid"] = "Banda Moderna",
+		["Compact Bars"] = "Barras Compactas",
+		["Classic Combat"] = "Combate Clásico",
+		["Blizzard Cooldowns"] = "Reutilizaciones de Blizzard",
+		["Minimal Alerts"] = "Alertas Mínimas",
+		["Only my debuffs on target"] = "Solo mis perjuicios en el objetivo",
+		["Damage trail"] = "Estela de daño",
+		["Low-health warning tint"] = "Tinte de aviso de vida baja",
+		["Custom frames for up to 5 boss encounters."] = "Marcos propios para hasta 5 jefes de encuentro.",
+		["Custom raid group frames with range fade and dispel highlights."] =
+			"Marcos propios de banda con atenuación por alcance y avisos de disipación.",
+		["Show only debuffs you applied on the target frame."] =
+			"Muestra solo los perjuicios aplicados por ti en el marco del objetivo.",
+		["Smooth delayed health trail behind incoming damage."] =
+			"Estela suave tras el daño recibido en la barra de salud.",
+		["Subtle red warning tint when your health drops low."] =
+			"Tinte rojo sutil de aviso cuando tu salud baja mucho.",
+		["Clean Forever-styled player, target, party and boss frames."] =
+			"Marcos de jugador, objetivo, grupo y jefes con estilo Forever limpio.",
+		["Modern overlay frames with party, raid, boss and both health formats."] =
+			"Marcos modernos con grupo, banda, jefes y ambos formatos de salud.",
+		["Compact bar-only frames suited for raiding."] =
+			"Barras compactas sin retrato pensadas para banda.",
+		["Replace player auras"] = "Reemplazar auras del jugador",
+		["Replaces Blizzard's default buff and debuff frames with AzerothRoute's styled containers, weapon enchants and private aura anchors."] =
+			"Reemplaza los marcos de beneficios y perjuicios por defecto con contenedores estilizados de AzerothRoute, encantamientos de arma y anclas de auras privadas.",
+		["Icon size"] = "Tamaño de icono",
+		["Size of player buff and debuff icons."] = "Tamaño de los iconos de beneficios y perjuicios del jugador.",
+		["Icons per row"] = "Iconos por fila",
+		["Number of icons before wrapping to a new row."] = "Número de iconos antes de pasar a una nueva fila.",
+		["Spacing"] = "Espaciado",
+		["Space between player aura icons."] = "Espacio entre los iconos de auras del jugador.",
+		["Duration timers"] = "Temporizadores de duración",
+		["Display remaining duration text beneath player auras."] = "Muestra el tiempo restante bajo las auras del jugador.",
+		["Weapon enchants"] = "Encantamientos de arma",
+		["Show timed main-hand and off-hand weapon enchants."] = "Muestra los encantamientos temporales de ambas armas.",
+		["Combat aura monitor"] = "Monitor de auras de combate",
+		["Three dynamic aura lanes for active procs/buffs, target DoTs with Pandemic timers, and missing raid/class buffs."] =
+			"Tres carriles dinámicos para beneficios/procs activos, DoTs en el objetivo con temporizador Pandemic y beneficios de clase faltantes.",
+		["Show active buffs"] = "Mostrar beneficios activos",
+		["Show active rotational buffs and procs lane."] = "Muestra el carril de beneficios y procs activos.",
+		["Show target DoTs"] = "Mostrar DoTs del objetivo",
+		["Show your active DoTs on the current target with Pandemic coloring."] =
+			"Muestra tus DoTs activos en el objetivo con color Pandemic.",
+		["Show missing buffs"] = "Mostrar beneficios faltantes",
+		["Alert when required class buffs are missing."] = "Avisa cuando faltan beneficios esenciales de clase.",
+		["Aura alert sounds"] = "Sonidos de alerta de aura",
+		["Play Blizzard-native aura audio cues when tracked buffs apply."] =
+			"Reproduce avisos sonoros nativos al aplicarse beneficios rastreados.",
+		["Size of tracked icons across combat aura lanes."] =
+			"Tamaño de los iconos en los carriles de auras de combate.",
+		["Enable combat alerts"] = "Activar alertas de combate",
+		["Display spell procs, target execute warnings, low-mana alerts and combat state banners."] =
+			"Muestra procs de hechizo, avisos de ejecución, maná bajo y mensajes de entrada/salida de combate.",
+		["Proc highlights"] = "Resaltado de procs",
+		["Show reactive spell proc icons with animated border glow."] =
+			"Muestra iconos reactivos con brillo animado en el borde.",
+		["Execute range warning"] = "Aviso de rango de ejecución",
+		["Warn when your attackable target drops below 20% health."] =
+			"Avisa cuando un objetivo atacable baja del 20% de salud.",
+		["Low-mana warning"] = "Aviso de maná bajo",
+		["Warn when your mana drops below 20%."] = "Avisa cuando tu maná baja del 20%.",
+		["Combat enter/leave banner"] = "Banner al entrar/salir de combate",
+		["Flash a short banner when entering or leaving combat."] =
+			"Muestra un aviso breve al entrar o salir de combate.",
+		["Size of proc and warning icons."] = "Tamaño de los iconos de procs y avisos.",
+		["Enable cooldown tracker"] = "Activar rastreador de reutilizaciones",
+		["Track key class cooldowns and charges with secret-safe range and usability tinting."] =
+			"Rastrea reutilizaciones y cargas clave de clase con tinte seguro de alcance y usabilidad.",
+		["Size of cooldown tracker icons."] = "Tamaño de los iconos del rastreador de reutilizaciones.",
+		["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."] =
+			"Estiliza los visores nativos del Gestor de reutilizaciones de Blizzard con el tema activo sin alterar su estado seguro.",
+		["Show class resources"] = "Mostrar recursos de clase",
+		["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] =
+			"Muestra puntos de combo segmentados, maná de cambio de forma de Druida, vista de coste y regla de 5 segundos.",
+		["Combo points"] = "Puntos de combo",
+		["Show five segmented Combo Point pips."] = "Muestra cinco segmentos para puntos de combo.",
+		["Druid shift mana"] = "Maná de cambio de Druida",
+		["Show your underlying mana bar while in Cat or Bear form."] =
+			"Muestra tu barra de maná mientras estás en forma de Felino u Oso.",
+		["Five-Second Rule timer"] = "Temporizador de regla de 5 segundos",
+		["Show the 5-second mana regeneration timer triggered after spending mana on a cast."] =
+			"Muestra el temporizador de 5 segundos de regeneración de maná tras lanzar un hechizo con coste.",
+		["Spell mana cost preview"] = "Vista previa de coste de maná",
+		["Highlight the mana cost of the spell you are currently casting."] =
+			"Resalta el coste de maná del hechizo que estás lanzando.",
+		["Custom frames for raid groups."] = "Marcos propios para grupos de banda.",
+		["Dynamic buff, DoT and missing-buff combat monitor."] =
+			"Monitor dinámico de beneficios, DoTs y beneficios faltantes.",
+		["Proc highlights, execute warnings and combat banners."] =
+			"Resaltado de procs, avisos de ejecución y banners de combate.",
 		["In combat"] = "En combate",
 		["Out of combat"] = "Fuera de combate",
 		["Player cast bar"] = "Barra de lanzamiento del jugador",
@@ -311,6 +409,103 @@ local LOCALES = {
 		["Cooldown tracker"] = "Abklingzeiten-Tracker",
 		["Class resources"] = "Klassenressourcen",
 		["Cooldown Manager skin"] = "Abklingzeiten-Manager-Skin",
+		["Combat & auras"] = "Kampf & Auren",
+		["Auras"] = "Auren",
+		["Player buffs & debuffs"] = "Spieler-Stärkungs- & Schwächungszauber",
+		["Combat aura lanes"] = "Kampfauren-Leisten",
+		["Combat & cooldowns"] = "Kampf & Abklingzeiten",
+		["Cooldowns"] = "Abklingzeiten",
+		["Forever Clean"] = "Forever Klar",
+		["Modern Raid"] = "Moderner Schlachtzug",
+		["Compact Bars"] = "Kompakte Leisten",
+		["Classic Combat"] = "Klassischer Kampf",
+		["Blizzard Cooldowns"] = "Blizzard-Abklingzeiten",
+		["Minimal Alerts"] = "Minimale Warnungen",
+		["Only my debuffs on target"] = "Nur eigene Schwächungszauber am Ziel",
+		["Damage trail"] = "Schadensspur",
+		["Low-health warning tint"] = "Warnfarbe bei niedriger Gesundheit",
+		["Custom frames for up to 5 boss encounters."] = "Eigene Rahmen für bis zu 5 Bossgegner.",
+		["Custom raid group frames with range fade and dispel highlights."] =
+			"Eigene Schlachtzugsfenster mit Entfernungs-Ausblendung und Bannen-Hervorhebung.",
+		["Show only debuffs you applied on the target frame."] =
+			"Zeigt nur selbst gewirkte Schwächungszauber am Zielrahmen.",
+		["Smooth delayed health trail behind incoming damage."] =
+			"Weiche verzögerte Lebensspur bei erlittenem Schaden.",
+		["Subtle red warning tint when your health drops low."] =
+			"Dezente rote Warnfärbung bei niedriger Gesundheit.",
+		["Clean Forever-styled player, target, party and boss frames."] =
+			"Klare Rahmen im Forever-Stil für Spieler, Ziel, Gruppe und Bosse.",
+		["Modern overlay frames with party, raid, boss and both health formats."] =
+			"Moderne Rahmen mit Gruppe, Schlachtzug, Bossen und beiden Gesundheitsformaten.",
+		["Compact bar-only frames suited for raiding."] =
+			"Kompakte reine Balkenrahmen für Schlachtzüge.",
+		["Replace player auras"] = "Spielerauren ersetzen",
+		["Replaces Blizzard's default buff and debuff frames with AzerothRoute's styled containers, weapon enchants and private aura anchors."] =
+			"Ersetzt Blizzards Standard-Aurenfenster durch gestaltete AzerothRoute-Container, Waffenverzauberungen und private Aurenanker.",
+		["Icon size"] = "Symbolgröße",
+		["Size of player buff and debuff icons."] = "Größe der Spieler-Stärkungs- und Schwächungszaubersymbole.",
+		["Icons per row"] = "Symbole pro Zeile",
+		["Number of icons before wrapping to a new row."] = "Anzahl der Symbole vor dem Zeilenumbruch.",
+		["Spacing"] = "Abstand",
+		["Space between player aura icons."] = "Abstand zwischen den Spielerauren-Symbolen.",
+		["Duration timers"] = "Laufzeit-Timer",
+		["Display remaining duration text beneath player auras."] = "Zeigt die Restdauer unter den Spielerauren an.",
+		["Weapon enchants"] = "Waffenverzauberungen",
+		["Show timed main-hand and off-hand weapon enchants."] = "Zeigt zeitlich begrenzte Waffenverzauberungen beider Hände.",
+		["Combat aura monitor"] = "Kampfauren-Monitor",
+		["Three dynamic aura lanes for active procs/buffs, target DoTs with Pandemic timers, and missing raid/class buffs."] =
+			"Drei dynamische Leisten für aktive Procs/Buffs, Ziel-DoTs mit Pandemic-Timern und fehlende Klassenbuffs.",
+		["Show active buffs"] = "Aktive Stärkungszauber zeigen",
+		["Show active rotational buffs and procs lane."] = "Zeigt die Leiste für aktive Rotationsbuffs und Procs.",
+		["Show target DoTs"] = "Ziel-DoTs zeigen",
+		["Show your active DoTs on the current target with Pandemic coloring."] =
+			"Zeigt aktive DoTs am aktuellen Ziel mit Pandemic-Färbung.",
+		["Show missing buffs"] = "Fehlende Stärkungszauber zeigen",
+		["Alert when required class buffs are missing."] = "Warnt, wenn wichtige Klassenbuffs fehlen.",
+		["Aura alert sounds"] = "Auren-Warntöne",
+		["Play Blizzard-native aura audio cues when tracked buffs apply."] =
+			"Spielt native Warntöne beim Auslösen verfolgter Auren ab.",
+		["Size of tracked icons across combat aura lanes."] = "Symbolgröße in den Kampfauren-Leisten.",
+		["Enable combat alerts"] = "Kampfwarnungen aktivieren",
+		["Display spell procs, target execute warnings, low-mana alerts and combat state banners."] =
+			"Zeigt Zauber-Procs, Hinrichtungs- und Niedrigmana-Warnungen sowie Kampfbanner.",
+		["Proc highlights"] = "Proc-Hervorhebungen",
+		["Show reactive spell proc icons with animated border glow."] =
+			"Zeigt reaktive Proc-Symbole mit animiertem Rahmenleuchten.",
+		["Execute range warning"] = "Hinrichtungsbereich-Warnung",
+		["Warn when your attackable target drops below 20% health."] =
+			"Warnt, wenn ein angreifbares Ziel unter 20% Gesundheit fällt.",
+		["Low-mana warning"] = "Niedrigmana-Warnung",
+		["Warn when your mana drops below 20%."] = "Warnt, wenn dein Mana unter 20% fällt.",
+		["Combat enter/leave banner"] = "Kampfbeginn-/-ende-Banner",
+		["Flash a short banner when entering or leaving combat."] =
+			"Blendet ein kurzes Banner beim Betreten oder Verlassen des Kampfes ein.",
+		["Size of proc and warning icons."] = "Größe der Proc- und Warnsymbole.",
+		["Enable cooldown tracker"] = "Abklingzeiten-Tracker aktivieren",
+		["Track key class cooldowns and charges with secret-safe range and usability tinting."] =
+			"Verfolgt wichtige Klassen-Abklingzeiten und Aufladungen mit sicherer Reichweiten- und Nutzbarkeitsfärbung.",
+		["Size of cooldown tracker icons."] = "Größe der Abklingzeiten-Symbole.",
+		["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."] =
+			"Gestaltet Blizzards integrierten Abklingzeiten-Manager im aktiven Stil ohne sichere Zustände zu verändern.",
+		["Show class resources"] = "Klassenressourcen anzeigen",
+		["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] =
+			"Zeigt segmentierte Combopunkte, Druiden-Gestaltwandlungsmana, Zauberkosten-Vorschau und 5-Sekunden-Regel.",
+		["Combo points"] = "Combopunkte",
+		["Show five segmented Combo Point pips."] = "Zeigt fünf segmentierte Combopunkt-Felder.",
+		["Druid shift mana"] = "Druiden-Gestaltwandlungsmana",
+		["Show your underlying mana bar while in Cat or Bear form."] =
+			"Zeigt die zugrunde liegende Manaleiste in Katzen- oder Bärengestalt.",
+		["Five-Second Rule timer"] = "5-Sekunden-Regel-Timer",
+		["Show the 5-second mana regeneration timer triggered after spending mana on a cast."] =
+			"Zeigt den 5-Sekunden-Timer der Manaregeneration nach Manaverbrauch an.",
+		["Spell mana cost preview"] = "Zaubermanakosten-Vorschau",
+		["Highlight the mana cost of the spell you are currently casting."] =
+			"Hebt die Manakosten des aktuell gewirkten Zaubers hervor.",
+		["Custom frames for raid groups."] = "Eigene Rahmen für Schlachtzugsgruppen.",
+		["Dynamic buff, DoT and missing-buff combat monitor."] =
+			"Dynamischer Kampfmonitor für Stärkungszauber, DoTs und fehlende Buffs.",
+		["Proc highlights, execute warnings and combat banners."] =
+			"Proc-Hervorhebungen, Hinrichtungswarnungen und Kampfbanner.",
 		["In combat"] = "Im Kampf",
 		["Out of combat"] = "Außerhalb des Kampfes",
 		["Player cast bar"] = "Spieler-Zauberleiste",
@@ -424,6 +619,103 @@ local LOCALES = {
 		["Cooldown tracker"] = "Suivi des temps de recharge",
 		["Class resources"] = "Ressources de classe",
 		["Cooldown Manager skin"] = "Habillage du Gestionnaire de temps de recharge",
+		["Combat & auras"] = "Combat et auras",
+		["Auras"] = "Auras",
+		["Player buffs & debuffs"] = "Améliorations et affaiblissements du joueur",
+		["Combat aura lanes"] = "Voies d'auras de combat",
+		["Combat & cooldowns"] = "Combat et temps de recharge",
+		["Cooldowns"] = "Temps de recharge",
+		["Forever Clean"] = "Forever Épuré",
+		["Modern Raid"] = "Raid Moderne",
+		["Compact Bars"] = "Barres Compactes",
+		["Classic Combat"] = "Combat Classique",
+		["Blizzard Cooldowns"] = "Temps de recharge Blizzard",
+		["Minimal Alerts"] = "Alertes Minimales",
+		["Only my debuffs on target"] = "Uniquement mes affaiblissements sur la cible",
+		["Damage trail"] = "Traînée de dégâts",
+		["Low-health warning tint"] = "Teinte d'alerte vie faible",
+		["Custom frames for up to 5 boss encounters."] = "Cadres personnalisés pour jusqu'à 5 boss.",
+		["Custom raid group frames with range fade and dispel highlights."] =
+			"Cadres de raid personnalisés avec fondu de portée et surbrillance de dissipation.",
+		["Show only debuffs you applied on the target frame."] =
+			"N'affiche sur la cible que les affaiblissements que vous avez appliqués.",
+		["Smooth delayed health trail behind incoming damage."] =
+			"Traînée fluide différée derrière les dégâts subis.",
+		["Subtle red warning tint when your health drops low."] =
+			"Légère teinte rouge d'alerte lorsque votre vie est basse.",
+		["Clean Forever-styled player, target, party and boss frames."] =
+			"Cadres joueur, cible, groupe et boss dans le style Forever épuré.",
+		["Modern overlay frames with party, raid, boss and both health formats."] =
+			"Cadres modernes avec groupe, raid, boss et les deux formats de vie.",
+		["Compact bar-only frames suited for raiding."] =
+			"Barres compactes sans portrait adaptées au raid.",
+		["Replace player auras"] = "Remplacer les auras du joueur",
+		["Replaces Blizzard's default buff and debuff frames with AzerothRoute's styled containers, weapon enchants and private aura anchors."] =
+			"Remplace les cadres d'auras Blizzard par des conteneurs stylisés, enchantements d'arme et ancres d'auras privées.",
+		["Icon size"] = "Taille des icônes",
+		["Size of player buff and debuff icons."] = "Taille des icônes d'améliorations et d'affaiblissements.",
+		["Icons per row"] = "Icônes par ligne",
+		["Number of icons before wrapping to a new row."] = "Nombre d'icônes avant retour à la ligne.",
+		["Spacing"] = "Espacement",
+		["Space between player aura icons."] = "Espace entre les icônes d'auras du joueur.",
+		["Duration timers"] = "Compteurs de durée",
+		["Display remaining duration text beneath player auras."] = "Affiche le temps restant sous les auras du joueur.",
+		["Weapon enchants"] = "Enchantements d'arme",
+		["Show timed main-hand and off-hand weapon enchants."] = "Affiche les enchantements temporaires des deux mains.",
+		["Combat aura monitor"] = "Moniteur d'auras de combat",
+		["Three dynamic aura lanes for active procs/buffs, target DoTs with Pandemic timers, and missing raid/class buffs."] =
+			"Trois voies dynamiques pour les buffs/procs actifs, DoTs de cible avec Pandemic et améliorations manquantes.",
+		["Show active buffs"] = "Afficher les améliorations actives",
+		["Show active rotational buffs and procs lane."] = "Affiche la voie des améliorations et procs actifs.",
+		["Show target DoTs"] = "Afficher les DoTs de la cible",
+		["Show your active DoTs on the current target with Pandemic coloring."] =
+			"Affiche vos DoTs actifs sur la cible avec couleur Pandemic.",
+		["Show missing buffs"] = "Afficher les améliorations manquantes",
+		["Alert when required class buffs are missing."] = "Alerte lorsque des améliorations de classe manquent.",
+		["Aura alert sounds"] = "Sons d'alerte d'aura",
+		["Play Blizzard-native aura audio cues when tracked buffs apply."] =
+			"Joue les signaux audio natifs à l'application des auras suivies.",
+		["Size of tracked icons across combat aura lanes."] = "Taille des icônes dans les voies d'auras de combat.",
+		["Enable combat alerts"] = "Activer les alertes de combat",
+		["Display spell procs, target execute warnings, low-mana alerts and combat state banners."] =
+			"Affiche procs de sorts, alertes d'exécution, mana faible et bannières d'état de combat.",
+		["Proc highlights"] = "Surbrillance des procs",
+		["Show reactive spell proc icons with animated border glow."] =
+			"Affiche les icônes réactives avec lueur de bordure animée.",
+		["Execute range warning"] = "Alerte de seuil d'exécution",
+		["Warn when your attackable target drops below 20% health."] =
+			"Avertit lorsqu'une cible attaquable passe sous 20% de vie.",
+		["Low-mana warning"] = "Alerte de mana faible",
+		["Warn when your mana drops below 20%."] = "Avertit lorsque votre mana passe sous 20%.",
+		["Combat enter/leave banner"] = "Bannière d'entrée/sortie de combat",
+		["Flash a short banner when entering or leaving combat."] =
+			"Affiche une courte bannière à l'entrée ou sortie de combat.",
+		["Size of proc and warning icons."] = "Taille des icônes de procs et d'alertes.",
+		["Enable cooldown tracker"] = "Activer le suivi des temps de recharge",
+		["Track key class cooldowns and charges with secret-safe range and usability tinting."] =
+			"Suit les temps de recharge et charges clés avec teinte sûre de portée et disponibilité.",
+		["Size of cooldown tracker icons."] = "Taille des icônes de suivi des temps de recharge.",
+		["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."] =
+			"Habille le Gestionnaire de temps de recharge natif sans modifier son état sécurisé.",
+		["Show class resources"] = "Afficher les ressources de classe",
+		["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] =
+			"Affiche points de combo segmentés, mana de métamorphose, aperçu du coût et règle des 5 secondes.",
+		["Combo points"] = "Points de combo",
+		["Show five segmented Combo Point pips."] = "Affiche cinq segments pour les points de combo.",
+		["Druid shift mana"] = "Mana de métamorphose du Druide",
+		["Show your underlying mana bar while in Cat or Bear form."] =
+			"Affiche votre barre de mana en forme de Félin ou d'Ours.",
+		["Five-Second Rule timer"] = "Minuteur de la règle des 5 secondes",
+		["Show the 5-second mana regeneration timer triggered after spending mana on a cast."] =
+			"Affiche le minuteur de 5 secondes de régénération après dépense de mana.",
+		["Spell mana cost preview"] = "Aperçu du coût en mana",
+		["Highlight the mana cost of the spell you are currently casting."] =
+			"Met en évidence le coût en mana du sort en cours d'incantation.",
+		["Custom frames for raid groups."] = "Cadres personnalisés pour les groupes de raid.",
+		["Dynamic buff, DoT and missing-buff combat monitor."] =
+			"Moniteur dynamique de buffs, DoTs et améliorations manquantes.",
+		["Proc highlights, execute warnings and combat banners."] =
+			"Surbrillance des procs, alertes d'exécution et bannières de combat.",
 		["In combat"] = "En combat",
 		["Out of combat"] = "Hors combat",
 		["Player cast bar"] = "Barre d'incantation du joueur",
@@ -537,6 +829,103 @@ local LOCALES = {
 		["Cooldown tracker"] = "Rastreador de recargas",
 		["Class resources"] = "Recursos de classe",
 		["Cooldown Manager skin"] = "Visual do Gerenciador de recargas",
+		["Combat & auras"] = "Combate e auras",
+		["Auras"] = "Auras",
+		["Player buffs & debuffs"] = "Bônus e penalidades do jogador",
+		["Combat aura lanes"] = "Faixas de auras de combate",
+		["Combat & cooldowns"] = "Combate e recargas",
+		["Cooldowns"] = "Recargas",
+		["Forever Clean"] = "Forever Limpo",
+		["Modern Raid"] = "Raide Moderna",
+		["Compact Bars"] = "Barras Compactas",
+		["Classic Combat"] = "Combate Clássico",
+		["Blizzard Cooldowns"] = "Recargas da Blizzard",
+		["Minimal Alerts"] = "Alertas Mínimos",
+		["Only my debuffs on target"] = "Apenas minhas penalidades no alvo",
+		["Damage trail"] = "Rastro de dano",
+		["Low-health warning tint"] = "Tom de alerta de vida baixa",
+		["Custom frames for up to 5 boss encounters."] = "Quadros próprios para até 5 chefes.",
+		["Custom raid group frames with range fade and dispel highlights."] =
+			"Quadros de raide com esmaecimento por alcance e destaque de dissipação.",
+		["Show only debuffs you applied on the target frame."] =
+			"Mostra apenas penalidades aplicadas por você no quadro do alvo.",
+		["Smooth delayed health trail behind incoming damage."] =
+			"Rastro suave após o dano recebido na barra de vida.",
+		["Subtle red warning tint when your health drops low."] =
+			"Tom vermelho sutil quando sua vida fica baixa.",
+		["Clean Forever-styled player, target, party and boss frames."] =
+			"Quadros de jogador, alvo, grupo e chefes no estilo Forever limpo.",
+		["Modern overlay frames with party, raid, boss and both health formats."] =
+			"Quadros modernos com grupo, raide, chefes e ambos os formatos de vida.",
+		["Compact bar-only frames suited for raiding."] =
+			"Barras compactas sem retrato ideais para raide.",
+		["Replace player auras"] = "Substituir auras do jogador",
+		["Replaces Blizzard's default buff and debuff frames with AzerothRoute's styled containers, weapon enchants and private aura anchors."] =
+			"Substitui os quadros padrão de bônus e penalidades por contêineres estilizados, encantamentos de arma e âncoras privadas.",
+		["Icon size"] = "Tamanho do ícone",
+		["Size of player buff and debuff icons."] = "Tamanho dos ícones de bônus e penalidades do jogador.",
+		["Icons per row"] = "Ícones por linha",
+		["Number of icons before wrapping to a new row."] = "Quantidade de ícones antes de quebrar a linha.",
+		["Spacing"] = "Espaçamento",
+		["Space between player aura icons."] = "Espaço entre os ícones de auras do jogador.",
+		["Duration timers"] = "Contadores de duração",
+		["Display remaining duration text beneath player auras."] = "Exibe o tempo restante abaixo das auras.",
+		["Weapon enchants"] = "Encantamentos de arma",
+		["Show timed main-hand and off-hand weapon enchants."] = "Mostra encantamentos temporários de ambas as armas.",
+		["Combat aura monitor"] = "Monitor de auras de combate",
+		["Three dynamic aura lanes for active procs/buffs, target DoTs with Pandemic timers, and missing raid/class buffs."] =
+			"Três faixas dinâmicas para bônus/procs ativos, DoTs no alvo com Pandemic e bônus de classe ausentes.",
+		["Show active buffs"] = "Mostrar bônus ativos",
+		["Show active rotational buffs and procs lane."] = "Exibe a faixa de bônus e procs ativos.",
+		["Show target DoTs"] = "Mostrar DoTs do alvo",
+		["Show your active DoTs on the current target with Pandemic coloring."] =
+			"Mostra seus DoTs ativos no alvo com cor Pandemic.",
+		["Show missing buffs"] = "Mostrar bônus ausentes",
+		["Alert when required class buffs are missing."] = "Alerta quando faltarem bônus essenciais de classe.",
+		["Aura alert sounds"] = "Sons de alerta de aura",
+		["Play Blizzard-native aura audio cues when tracked buffs apply."] =
+			"Toca avisos sonoros nativos ao aplicar bônus rastreados.",
+		["Size of tracked icons across combat aura lanes."] = "Tamanho dos ícones nas faixas de auras de combate.",
+		["Enable combat alerts"] = "Ativar alertas de combate",
+		["Display spell procs, target execute warnings, low-mana alerts and combat state banners."] =
+			"Mostra procs de feitiços, avisos de execução, mana baixa e faixas de combate.",
+		["Proc highlights"] = "Destaques de proc",
+		["Show reactive spell proc icons with animated border glow."] =
+			"Mostra ícones reativos com brilho animado na borda.",
+		["Execute range warning"] = "Alerta de faixa de execução",
+		["Warn when your attackable target drops below 20% health."] =
+			"Avisa quando um alvo atacável cai abaixo de 20% de vida.",
+		["Low-mana warning"] = "Alerta de mana baixa",
+		["Warn when your mana drops below 20%."] = "Avisa quando seu mana cai abaixo de 20%.",
+		["Combat enter/leave banner"] = "Faixa de entrada/saída de combate",
+		["Flash a short banner when entering or leaving combat."] =
+			"Exibe um aviso breve ao entrar ou sair de combate.",
+		["Size of proc and warning icons."] = "Tamanho dos ícones de proc e aviso.",
+		["Enable cooldown tracker"] = "Ativar rastreador de recargas",
+		["Track key class cooldowns and charges with secret-safe range and usability tinting."] =
+			"Rastreia recargas e cargas de classe com cor segura de alcance e disponibilidade.",
+		["Size of cooldown tracker icons."] = "Tamanho dos ícones do rastreador de recargas.",
+		["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."] =
+			"Estiliza os visores nativos do Gerenciador de recargas da Blizzard sem alterar seu estado seguro.",
+		["Show class resources"] = "Mostrar recursos de classe",
+		["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] =
+			"Mostra pontos de combo segmentados, mana em forma de Druida, prévia de custo e regra dos 5 segundos.",
+		["Combo points"] = "Pontos de combo",
+		["Show five segmented Combo Point pips."] = "Mostra cinco segmentos para pontos de combo.",
+		["Druid shift mana"] = "Mana de transformação de Druida",
+		["Show your underlying mana bar while in Cat or Bear form."] =
+			"Mostra sua barra de mana enquanto em forma de Felino ou Urso.",
+		["Five-Second Rule timer"] = "Temporizador da regra de 5 segundos",
+		["Show the 5-second mana regeneration timer triggered after spending mana on a cast."] =
+			"Mostra o temporizador de 5 segundos de regeneração após gastar mana.",
+		["Spell mana cost preview"] = "Prévia de custo de mana",
+		["Highlight the mana cost of the spell you are currently casting."] =
+			"Destaca o custo de mana do feitiço sendo lançado.",
+		["Custom frames for raid groups."] = "Quadros próprios para grupos de raide.",
+		["Dynamic buff, DoT and missing-buff combat monitor."] =
+			"Monitor dinâmico de bônus, DoTs e bônus ausentes.",
+		["Proc highlights, execute warnings and combat banners."] =
+			"Destaques de proc, avisos de execução e faixas de combate.",
 		["In combat"] = "Em combate",
 		["Out of combat"] = "Fora de combate",
 		["Player cast bar"] = "Barra de lançamento do jogador",
@@ -650,6 +1039,103 @@ local LOCALES = {
 		["Cooldown tracker"] = "Трекер перезарядок",
 		["Class resources"] = "Ресурсы класса",
 		["Cooldown Manager skin"] = "Скин менеджера перезарядок",
+		["Combat & auras"] = "Бой и ауры",
+		["Auras"] = "Ауры",
+		["Player buffs & debuffs"] = "Баффы и дебаффы игрока",
+		["Combat aura lanes"] = "Линии боевых аур",
+		["Combat & cooldowns"] = "Бой и перезарядки",
+		["Cooldowns"] = "Перезарядки",
+		["Forever Clean"] = "Чистый Forever",
+		["Modern Raid"] = "Современный рейд",
+		["Compact Bars"] = "Компактные полосы",
+		["Classic Combat"] = "Классический бой",
+		["Blizzard Cooldowns"] = "Перезарядки Blizzard",
+		["Minimal Alerts"] = "Минимум оповещений",
+		["Only my debuffs on target"] = "Только мои дебаффы на цели",
+		["Damage trail"] = "Шлейф урона",
+		["Low-health warning tint"] = "Предупреждение о низком здоровье",
+		["Custom frames for up to 5 boss encounters."] = "Свои рамки для до 5 боссов.",
+		["Custom raid group frames with range fade and dispel highlights."] =
+			"Свои рамки рейда с затуханием по дальности и подсветкой рассеивания.",
+		["Show only debuffs you applied on the target frame."] =
+			"Показывать на цели только ваши собственные дебаффы.",
+		["Smooth delayed health trail behind incoming damage."] =
+			"Плавный след здоровья при получении урона.",
+		["Subtle red warning tint when your health drops low."] =
+			"Лёгкий красный оттенок при низком здоровье.",
+		["Clean Forever-styled player, target, party and boss frames."] =
+			"Чистые рамки игрока, цели, группы и боссов в стиле Forever.",
+		["Modern overlay frames with party, raid, boss and both health formats."] =
+			"Современные рамки с группой, рейдом, боссами и обоими форматами здоровья.",
+		["Compact bar-only frames suited for raiding."] =
+			"Компактные рамки без портрета для рейдов.",
+		["Replace player auras"] = "Заменить ауры игрока",
+		["Replaces Blizzard's default buff and debuff frames with AzerothRoute's styled containers, weapon enchants and private aura anchors."] =
+			"Заменяет стандартные баффы и дебаффы на стилизованные контейнеры, чары оружия и приватные ауры.",
+		["Icon size"] = "Размер значков",
+		["Size of player buff and debuff icons."] = "Размер значков баффов и дебаффов игрока.",
+		["Icons per row"] = "Значков в ряду",
+		["Number of icons before wrapping to a new row."] = "Количество значков до переноса на новую строку.",
+		["Spacing"] = "Отступ",
+		["Space between player aura icons."] = "Промежуток между значками аур игрока.",
+		["Duration timers"] = "Таймеры длительности",
+		["Display remaining duration text beneath player auras."] = "Показывать оставшееся время под аурами.",
+		["Weapon enchants"] = "Чары на оружии",
+		["Show timed main-hand and off-hand weapon enchants."] = "Показывать временные чары на обеих руках.",
+		["Combat aura monitor"] = "Монитор боевых аур",
+		["Three dynamic aura lanes for active procs/buffs, target DoTs with Pandemic timers, and missing raid/class buffs."] =
+			"Три динамические линии: активные баффы/проки, DoT на цели с Pandemic и отсутствующие баффы.",
+		["Show active buffs"] = "Показывать активные баффы",
+		["Show active rotational buffs and procs lane."] = "Показывать линию активных баффов и проков.",
+		["Show target DoTs"] = "Показывать DoT цели",
+		["Show your active DoTs on the current target with Pandemic coloring."] =
+			"Показывать ваши DoT на цели с цветами Pandemic.",
+		["Show missing buffs"] = "Показывать отсутствующие баффы",
+		["Alert when required class buffs are missing."] = "Оповещать, когда отсутствуют нужные баффы класса.",
+		["Aura alert sounds"] = "Звуковые сигналы аур",
+		["Play Blizzard-native aura audio cues when tracked buffs apply."] =
+			"Воспроизводить встроенные звуки при наложении отслеживаемых аур.",
+		["Size of tracked icons across combat aura lanes."] = "Размер значков на линиях боевых аур.",
+		["Enable combat alerts"] = "Включить боевые оповещения",
+		["Display spell procs, target execute warnings, low-mana alerts and combat state banners."] =
+			"Показывать проки, добивание (<20%), нехватку маны и баннеры входа/выхода из боя.",
+		["Proc highlights"] = "Подсветка проков",
+		["Show reactive spell proc icons with animated border glow."] =
+			"Показывать значки проков с плавной подсветкой рамки.",
+		["Execute range warning"] = "Предупреждение о добивании",
+		["Warn when your attackable target drops below 20% health."] =
+			"Предупреждать, когда здоровье враждебной цели ниже 20%.",
+		["Low-mana warning"] = "Предупреждение о нехватке маны",
+		["Warn when your mana drops below 20%."] = "Предупреждать, когда мана опускается ниже 20%.",
+		["Combat enter/leave banner"] = "Баннер входа и выхода из боя",
+		["Flash a short banner when entering or leaving combat."] =
+			"Показывать краткое уведомление при входе или выходе из боя.",
+		["Size of proc and warning icons."] = "Размер значков проков и предупреждений.",
+		["Enable cooldown tracker"] = "Включить трекер перезарядок",
+		["Track key class cooldowns and charges with secret-safe range and usability tinting."] =
+			"Отслеживать важные перезарядки и заряды с безопасной окраской по дальности.",
+		["Size of cooldown tracker icons."] = "Размер значков трекера перезарядок.",
+		["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."] =
+			"Оформляет встроенный менеджер перезарядок Blizzard в активном стиле без изменения защищённого состояния.",
+		["Show class resources"] = "Показывать ресурсы класса",
+		["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] =
+			"Показывать серии приёмов, ману друида в облике, стоимость заклинаний и правило 5 секунд.",
+		["Combo points"] = "Приёмы в серии",
+		["Show five segmented Combo Point pips."] = "Показывать пять сегментов серии приёмов.",
+		["Druid shift mana"] = "Мана друида в облике",
+		["Show your underlying mana bar while in Cat or Bear form."] =
+			"Показывать полосу маны в облике кошки или медведя.",
+		["Five-Second Rule timer"] = "Таймер правила 5 секунд",
+		["Show the 5-second mana regeneration timer triggered after spending mana on a cast."] =
+			"Показывать 5-секундный таймер восстановления маны после её затраты.",
+		["Spell mana cost preview"] = "Предпросмотр затрат маны",
+		["Highlight the mana cost of the spell you are currently casting."] =
+			"Подсвечивать затраты маны произносимого заклинания.",
+		["Custom frames for raid groups."] = "Свои рамки для рейдовых групп.",
+		["Dynamic buff, DoT and missing-buff combat monitor."] =
+			"Динамический монитор баффов, DoT и недостающих усилений.",
+		["Proc highlights, execute warnings and combat banners."] =
+			"Подсветка проков, предупреждения о добивании и баннеры боя.",
 		["In combat"] = "В бою",
 		["Out of combat"] = "Вне боя",
 		["Player cast bar"] = "Полоса заклинаний игрока",
@@ -763,6 +1249,103 @@ local LOCALES = {
 		["Cooldown tracker"] = "재사용 대기시간 추적기",
 		["Class resources"] = "직업 자원",
 		["Cooldown Manager skin"] = "재사용 대기시간 관리자 스킨",
+		["Combat & auras"] = "전투 및 오라",
+		["Auras"] = "오라",
+		["Player buffs & debuffs"] = "플레이어 강화 및 약화 효과",
+		["Combat aura lanes"] = "전투 오라 레인",
+		["Combat & cooldowns"] = "전투 및 재사용 대기시간",
+		["Cooldowns"] = "재사용 대기시간",
+		["Forever Clean"] = "Forever 깔끔함",
+		["Modern Raid"] = "모던 공격대",
+		["Compact Bars"] = "컴팩트 바",
+		["Classic Combat"] = "클래식 전투",
+		["Blizzard Cooldowns"] = "Blizzard 재사용 대기시간",
+		["Minimal Alerts"] = "최소 알림",
+		["Only my debuffs on target"] = "대상에게 내 약화 효과만 표시",
+		["Damage trail"] = "피해 잔상",
+		["Low-health warning tint"] = "낮은 생명력 경고 색조",
+		["Custom frames for up to 5 boss encounters."] = "최대 5명의 우두머리를 위한 전용 프레임입니다.",
+		["Custom raid group frames with range fade and dispel highlights."] =
+			"거리 흐림 효과와 해제 강조가 포함된 전용 공격대 프레임입니다.",
+		["Show only debuffs you applied on the target frame."] =
+			"대상 프레임에 내가 시전한 약화 효과만 표시합니다.",
+		["Smooth delayed health trail behind incoming damage."] =
+			"받는 피해 뒤로 부드럽게 따라오는 생명력 잔상입니다.",
+		["Subtle red warning tint when your health drops low."] =
+			"생명력이 낮아지면 은은한 붉은 경고 색조를 표시합니다.",
+		["Clean Forever-styled player, target, party and boss frames."] =
+			"깔끔한 Forever 스타일의 플레이어, 대상, 파티 및 우두머리 프레임입니다.",
+		["Modern overlay frames with party, raid, boss and both health formats."] =
+			"파티, 공격대, 우두머리 및 두 가지 생명력 표시가 포함된 모던 프레임입니다.",
+		["Compact bar-only frames suited for raiding."] =
+			"공격대에 적합한 초상화 없는 컴팩트 바 프레임입니다.",
+		["Replace player auras"] = "플레이어 오라 교체",
+		["Replaces Blizzard's default buff and debuff frames with AzerothRoute's styled containers, weapon enchants and private aura anchors."] =
+			"Blizzard 기본 강화/약화 효과 창을 AzerothRoute 스타일 컨테이너, 무기 마법부여 및 개인 오라 앵커로 교체합니다.",
+		["Icon size"] = "아이콘 크기",
+		["Size of player buff and debuff icons."] = "플레이어 강화 및 약화 효과 아이콘 크기입니다.",
+		["Icons per row"] = "줄당 아이콘 수",
+		["Number of icons before wrapping to a new row."] = "다음 줄로 넘어가기 전 아이콘 개수입니다.",
+		["Spacing"] = "간격",
+		["Space between player aura icons."] = "플레이어 오라 아이콘 사이 간격입니다.",
+		["Duration timers"] = "지속시간 타이머",
+		["Display remaining duration text beneath player auras."] = "플레이어 오라 아래에 남은 시간을 표시합니다.",
+		["Weapon enchants"] = "무기 마법부여",
+		["Show timed main-hand and off-hand weapon enchants."] = "주무기 및 보조무기의 임시 마법부여를 표시합니다.",
+		["Combat aura monitor"] = "전투 오라 모니터",
+		["Three dynamic aura lanes for active procs/buffs, target DoTs with Pandemic timers, and missing raid/class buffs."] =
+			"활성 발동/강화 효과, 팬데믹 타이머가 있는 대상 지속 피해, 누락된 직업 강화 효과를 3개 레인으로 표시합니다.",
+		["Show active buffs"] = "활성 강화 효과 표시",
+		["Show active rotational buffs and procs lane."] = "활성 로테이션 강화 효과 및 발동 레인을 표시합니다.",
+		["Show target DoTs"] = "대상 지속 피해 표시",
+		["Show your active DoTs on the current target with Pandemic coloring."] =
+			"현재 대상의 내 지속 피해를 팬데믹 색상으로 표시합니다.",
+		["Show missing buffs"] = "누락된 강화 효과 표시",
+		["Alert when required class buffs are missing."] = "필수 직업 강화 효과가 없을 때 알립니다.",
+		["Aura alert sounds"] = "오라 알림 소리",
+		["Play Blizzard-native aura audio cues when tracked buffs apply."] =
+			"추적 중인 강화 효과가 적용될 때 기본 오라 알림음을 재생합니다.",
+		["Size of tracked icons across combat aura lanes."] = "전투 오라 레인의 아이콘 크기입니다.",
+		["Enable combat alerts"] = "전투 알림 활성화",
+		["Display spell procs, target execute warnings, low-mana alerts and combat state banners."] =
+			"주문 발동, 마무리 일격 경고, 마나 부족 알림 및 전투 상태 배너를 표시합니다.",
+		["Proc highlights"] = "발동 강조",
+		["Show reactive spell proc icons with animated border glow."] =
+			"테두리 반짝임과 함께 반응형 주문 발동 아이콘을 표시합니다.",
+		["Execute range warning"] = "마무리 일격 구간 경고",
+		["Warn when your attackable target drops below 20% health."] =
+			"공격 가능한 대상의 생명력이 20% 미만일 때 경고합니다.",
+		["Low-mana warning"] = "마나 부족 경고",
+		["Warn when your mana drops below 20%."] = "마나가 20% 미만일 때 경고합니다.",
+		["Combat enter/leave banner"] = "전투 시작/종료 배너",
+		["Flash a short banner when entering or leaving combat."] =
+			"전투 시작 또는 종료 시 짧은 배너를 표시합니다.",
+		["Size of proc and warning icons."] = "발동 및 경고 아이콘 크기입니다.",
+		["Enable cooldown tracker"] = "재사용 대기시간 추적기 활성화",
+		["Track key class cooldowns and charges with secret-safe range and usability tinting."] =
+			"주요 직업 재사용 대기시간과 충전 횟수를 사거리 및 사용 가능 색조와 함께 추적합니다.",
+		["Size of cooldown tracker icons."] = "재사용 대기시간 추적기 아이콘 크기입니다.",
+		["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."] =
+			"보안 상태를 변경하지 않고 Blizzard 기본 재사용 대기시간 관리자에 현재 스킨을 적용합니다.",
+		["Show class resources"] = "직업 자원 표시",
+		["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] =
+			"분할된 연계 점수, 드루이드 변신 마나, 주문 마나 소모 미리보기 및 5초 규칙 바를 표시합니다.",
+		["Combo points"] = "연계 점수",
+		["Show five segmented Combo Point pips."] = "5개의 분할된 연계 점수 칸을 표시합니다.",
+		["Druid shift mana"] = "드루이드 변신 마나",
+		["Show your underlying mana bar while in Cat or Bear form."] =
+			"표범이나 곰 변신 중일 때 기본 마나 바를 표시합니다.",
+		["Five-Second Rule timer"] = "5초 규칙 타이머",
+		["Show the 5-second mana regeneration timer triggered after spending mana on a cast."] =
+			"마나를 소모한 시전 후 시작되는 5초 마나 회복 타이머를 표시합니다.",
+		["Spell mana cost preview"] = "주문 마나 소모 미리보기",
+		["Highlight the mana cost of the spell you are currently casting."] =
+			"현재 시전 중인 주문의 마나 소모량을 강조 표시합니다.",
+		["Custom frames for raid groups."] = "공격대 그룹용 사용자 지정 프레임입니다.",
+		["Dynamic buff, DoT and missing-buff combat monitor."] =
+			"강화 효과, 지속 피해 및 누락된 버프 동적 전투 모니터입니다.",
+		["Proc highlights, execute warnings and combat banners."] =
+			"발동 강조, 마무리 일격 경고 및 전투 배너입니다.",
 		["In combat"] = "전투 중",
 		["Out of combat"] = "전투 종료",
 		["Player cast bar"] = "플레이어 시전 바",
@@ -876,6 +1459,103 @@ local LOCALES = {
 		["Cooldown tracker"] = "冷却追踪器",
 		["Class resources"] = "职业资源",
 		["Cooldown Manager skin"] = "冷却管理器皮肤",
+		["Combat & auras"] = "战斗与光环",
+		["Auras"] = "光环",
+		["Player buffs & debuffs"] = "玩家增益与减益",
+		["Combat aura lanes"] = "战斗光环栏位",
+		["Combat & cooldowns"] = "战斗与冷却",
+		["Cooldowns"] = "冷却",
+		["Forever Clean"] = "Forever 简洁",
+		["Modern Raid"] = "现代团队",
+		["Compact Bars"] = "紧凑条形",
+		["Classic Combat"] = "经典战斗",
+		["Blizzard Cooldowns"] = "暴雪冷却管理器",
+		["Minimal Alerts"] = "精简警报",
+		["Only my debuffs on target"] = "仅显示我施放的目标减益",
+		["Damage trail"] = "伤害拖尾",
+		["Low-health warning tint"] = "低生命值警示着色",
+		["Custom frames for up to 5 boss encounters."] = "为最多 5 个首领战提供自定义框体。",
+		["Custom raid group frames with range fade and dispel highlights."] =
+			"带距离淡出与驱散高亮的自定义团队框体。",
+		["Show only debuffs you applied on the target frame."] =
+			"在目标框体上仅显示你施放的减益效果。",
+		["Smooth delayed health trail behind incoming damage."] =
+			"受到伤害后在生命条后方平滑延迟收拢。",
+		["Subtle red warning tint when your health drops low."] =
+			"生命值过低时显示柔和的红色警示着色。",
+		["Clean Forever-styled player, target, party and boss frames."] =
+			"简洁 Forever 风格的玩家、目标、小队与首领框体。",
+		["Modern overlay frames with party, raid, boss and both health formats."] =
+			"包含小队、团队、首领及双生命值格式的现代风格框体。",
+		["Compact bar-only frames suited for raiding."] =
+			"适合团队副本的无头像紧凑条形框体。",
+		["Replace player auras"] = "替换玩家光环",
+		["Replaces Blizzard's default buff and debuff frames with AzerothRoute's styled containers, weapon enchants and private aura anchors."] =
+			"使用 AzerothRoute 风格容器、武器附魔与私人光环锚点替换暴雪默认增益减益框体。",
+		["Icon size"] = "图标大小",
+		["Size of player buff and debuff icons."] = "玩家增益与减益图标大小。",
+		["Icons per row"] = "每行图标数",
+		["Number of icons before wrapping to a new row."] = "换行前每行显示的图标数量。",
+		["Spacing"] = "间距",
+		["Space between player aura icons."] = "玩家光环图标之间的间距。",
+		["Duration timers"] = "持续时间计时",
+		["Display remaining duration text beneath player auras."] = "在玩家光环下方显示剩余时间。",
+		["Weapon enchants"] = "武器附魔",
+		["Show timed main-hand and off-hand weapon enchants."] = "显示主手和副手的临时武器附魔。",
+		["Combat aura monitor"] = "战斗光环监控",
+		["Three dynamic aura lanes for active procs/buffs, target DoTs with Pandemic timers, and missing raid/class buffs."] =
+			"三条动态光环栏：激活增益/触发、带传染计时变色的目标 DoT 以及缺失职业增益。",
+		["Show active buffs"] = "显示激活增益",
+		["Show active rotational buffs and procs lane."] = "显示激活的循环增益与触发栏位。",
+		["Show target DoTs"] = "显示目标 DoT",
+		["Show your active DoTs on the current target with Pandemic coloring."] =
+			"按传染阈值配色显示你对当前目标施加的 DoT。",
+		["Show missing buffs"] = "显示缺失增益",
+		["Alert when required class buffs are missing."] = "当缺少必备职业增益时发出提示。",
+		["Aura alert sounds"] = "光环提示音",
+		["Play Blizzard-native aura audio cues when tracked buffs apply."] =
+			"当被追踪的增益生效时播放暴雪原生提示音。",
+		["Size of tracked icons across combat aura lanes."] = "战斗光环栏中追踪图标的大小。",
+		["Enable combat alerts"] = "启用战斗警报",
+		["Display spell procs, target execute warnings, low-mana alerts and combat state banners."] =
+			"显示法术触发、斩杀线警告、低法力警报与进出战斗横幅。",
+		["Proc highlights"] = "触发高亮",
+		["Show reactive spell proc icons with animated border glow."] =
+			"显示带边框动画发光的法术触发图标。",
+		["Execute range warning"] = "斩杀线警告",
+		["Warn when your attackable target drops below 20% health."] =
+			"当可攻击目标生命值低于 20% 时发出警告。",
+		["Low-mana warning"] = "低法力警告",
+		["Warn when your mana drops below 20%."] = "当你的法力值低于 20% 时发出警告。",
+		["Combat enter/leave banner"] = "进出战斗横幅",
+		["Flash a short banner when entering or leaving combat."] =
+			"进入或离开战斗时短暂显示状态横幅。",
+		["Size of proc and warning icons."] = "触发与警告图标的大小。",
+		["Enable cooldown tracker"] = "启用冷却追踪器",
+		["Track key class cooldowns and charges with secret-safe range and usability tinting."] =
+			"以秘密值安全的方式追踪关键职业冷却、充能以及距离/可用着色。",
+		["Size of cooldown tracker icons."] = "冷却追踪器图标大小。",
+		["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."] =
+			"在不修改安全状态的前提下，为暴雪内置冷却管理器套用当前皮肤。",
+		["Show class resources"] = "显示职业资源",
+		["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] =
+			"显示分段连击点数、德鲁伊变形法力条、法力消耗预览和五秒规则计时条。",
+		["Combo points"] = "连击点数",
+		["Show five segmented Combo Point pips."] = "显示五个分段的连击点数格。",
+		["Druid shift mana"] = "德鲁伊变形法力",
+		["Show your underlying mana bar while in Cat or Bear form."] =
+			"在猎豹或熊形态下显示你的基础法力条。",
+		["Five-Second Rule timer"] = "五秒规则计时器",
+		["Show the 5-second mana regeneration timer triggered after spending mana on a cast."] =
+			"显示施放消耗法力的法术后触发的 5 秒回蓝计时条。",
+		["Spell mana cost preview"] = "法力消耗预览",
+		["Highlight the mana cost of the spell you are currently casting."] =
+			"高亮显示当前正在施放法术的法力消耗。",
+		["Custom frames for raid groups."] = "团队小队的自定义框体。",
+		["Dynamic buff, DoT and missing-buff combat monitor."] =
+			"动态增益、DoT 与缺失增益战斗监控。",
+		["Proc highlights, execute warnings and combat banners."] =
+			"触发高亮、斩杀警告与战斗横幅。",
 		["In combat"] = "进入战斗",
 		["Out of combat"] = "离开战斗",
 		["Player cast bar"] = "玩家施法条",
@@ -989,6 +1669,103 @@ local LOCALES = {
 		["Cooldown tracker"] = "冷卻追蹤器",
 		["Class resources"] = "職業資源",
 		["Cooldown Manager skin"] = "冷卻管理器外觀",
+		["Combat & auras"] = "戰鬥與光環",
+		["Auras"] = "光環",
+		["Player buffs & debuffs"] = "玩家增益與減益",
+		["Combat aura lanes"] = "戰鬥光環欄位",
+		["Combat & cooldowns"] = "戰鬥與冷卻",
+		["Cooldowns"] = "冷卻",
+		["Forever Clean"] = "Forever 簡潔",
+		["Modern Raid"] = "現代團隊",
+		["Compact Bars"] = "精簡條形",
+		["Classic Combat"] = "經典戰鬥",
+		["Blizzard Cooldowns"] = "暴雪冷卻管理器",
+		["Minimal Alerts"] = "精簡警報",
+		["Only my debuffs on target"] = "僅顯示我施放的目標減益",
+		["Damage trail"] = "傷害拖尾",
+		["Low-health warning tint"] = "低生命力警示著色",
+		["Custom frames for up to 5 boss encounters."] = "為最多 5 個首領戰提供自訂框架。",
+		["Custom raid group frames with range fade and dispel highlights."] =
+			"帶距離淡出與驅散高光的自訂團隊框架。",
+		["Show only debuffs you applied on the target frame."] =
+			"在目標框架上僅顯示你施放的減益效果。",
+		["Smooth delayed health trail behind incoming damage."] =
+			"受到傷害後在生命條後方平滑延遲收攏。",
+		["Subtle red warning tint when your health drops low."] =
+			"生命力過低時顯示柔和的紅色警示著色。",
+		["Clean Forever-styled player, target, party and boss frames."] =
+			"簡潔 Forever 風格的玩家、目標、小隊與首領框架。",
+		["Modern overlay frames with party, raid, boss and both health formats."] =
+			"包含小隊、團隊、首領及雙生命力格式的現代風格框架。",
+		["Compact bar-only frames suited for raiding."] =
+			"適合團隊副本的無頭像精簡條形框架。",
+		["Replace player auras"] = "替換玩家光環",
+		["Replaces Blizzard's default buff and debuff frames with AzerothRoute's styled containers, weapon enchants and private aura anchors."] =
+			"使用 AzerothRoute 風格容器、武器附魔與私人光環錨點替換暴雪預設增益減益框架。",
+		["Icon size"] = "圖示大小",
+		["Size of player buff and debuff icons."] = "玩家增益與減益圖示大小。",
+		["Icons per row"] = "每行圖示數",
+		["Number of icons before wrapping to a new row."] = "換行前每行顯示的圖示數量。",
+		["Spacing"] = "間距",
+		["Space between player aura icons."] = "玩家光環圖示之間的間距。",
+		["Duration timers"] = "持續時間計時",
+		["Display remaining duration text beneath player auras."] = "在玩家光環下方顯示剩餘時間。",
+		["Weapon enchants"] = "武器附魔",
+		["Show timed main-hand and off-hand weapon enchants."] = "顯示主手與副手的限時武器附魔。",
+		["Combat aura monitor"] = "戰鬥光環監控",
+		["Three dynamic aura lanes for active procs/buffs, target DoTs with Pandemic timers, and missing raid/class buffs."] =
+			"三條動態光環欄：啟用增益/觸發、帶傳染計時變色的目標 DoT 以及缺失職業增益。",
+		["Show active buffs"] = "顯示啟用增益",
+		["Show active rotational buffs and procs lane."] = "顯示啟用的循環增益與觸發欄位。",
+		["Show target DoTs"] = "顯示目標 DoT",
+		["Show your active DoTs on the current target with Pandemic coloring."] =
+			"依傳染門檻配色顯示你對當前目標施加的 DoT。",
+		["Show missing buffs"] = "顯示缺失增益",
+		["Alert when required class buffs are missing."] = "當缺少必備職業增益時發出提示。",
+		["Aura alert sounds"] = "光環提示音",
+		["Play Blizzard-native aura audio cues when tracked buffs apply."] =
+			"當追蹤的增益套用時播放暴雪原生提示音。",
+		["Size of tracked icons across combat aura lanes."] = "戰鬥光環欄中追蹤圖示的大小。",
+		["Enable combat alerts"] = "啟用戰鬥警報",
+		["Display spell procs, target execute warnings, low-mana alerts and combat state banners."] =
+			"顯示法術觸發、斬殺線警告、低法力警報與進出戰鬥橫幅。",
+		["Proc highlights"] = "觸發高光",
+		["Show reactive spell proc icons with animated border glow."] =
+			"顯示帶邊框動畫發光的法術觸發圖示。",
+		["Execute range warning"] = "斬殺線警告",
+		["Warn when your attackable target drops below 20% health."] =
+			"當可攻擊目標生命力低於 20% 時發出警告。",
+		["Low-mana warning"] = "低法力警告",
+		["Warn when your mana drops below 20%."] = "當你的法力值低於 20% 時發出警告。",
+		["Combat enter/leave banner"] = "進出戰鬥橫幅",
+		["Flash a short banner when entering or leaving combat."] =
+			"進入或離開戰鬥時短暫顯示狀態橫幅。",
+		["Size of proc and warning icons."] = "觸發與警告圖示的大小。",
+		["Enable cooldown tracker"] = "啟用冷卻追蹤器",
+		["Track key class cooldowns and charges with secret-safe range and usability tinting."] =
+			"以秘密值安全的方式追蹤關鍵職業冷卻、充能與距離/可用著色。",
+		["Size of cooldown tracker icons."] = "冷卻追蹤器圖示大小。",
+		["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."] =
+			"在不修改安全狀態的前提下，為暴雪內建冷卻管理器套用當前外觀。",
+		["Show class resources"] = "顯示職業資源",
+		["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] =
+			"顯示分段連擊點數、德魯伊變形法力條、法力消耗預覽與五秒規則計時條。",
+		["Combo points"] = "連擊點數",
+		["Show five segmented Combo Point pips."] = "顯示五個分段的連擊點數格。",
+		["Druid shift mana"] = "德魯伊變形法力",
+		["Show your underlying mana bar while in Cat or Bear form."] =
+			"在獵豹或熊形態下顯示你的基礎法力條。",
+		["Five-Second Rule timer"] = "五秒規則計時器",
+		["Show the 5-second mana regeneration timer triggered after spending mana on a cast."] =
+			"顯示施放消耗法力的法術後觸發的 5 秒回魔計時條。",
+		["Spell mana cost preview"] = "法力消耗預覽",
+		["Highlight the mana cost of the spell you are currently casting."] =
+			"高光顯示目前正在施放法術的法力消耗。",
+		["Custom frames for raid groups."] = "團隊小隊的自訂框架。",
+		["Dynamic buff, DoT and missing-buff combat monitor."] =
+			"動態增益、DoT 與缺失增益戰鬥監控。",
+		["Proc highlights, execute warnings and combat banners."] =
+			"觸發高光、斬殺警告與戰鬥橫幅。",
 		["In combat"] = "進入戰鬥",
 		["Out of combat"] = "離開戰鬥",
 		["Player cast bar"] = "玩家施法條",
