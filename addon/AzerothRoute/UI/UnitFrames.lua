@@ -8,6 +8,9 @@ local UFS = ns.UnitFrameSkin
 if not UFS then return end
 
 local readable = Compat and Compat.Readable or function(v) return v end
+local isSecret = Compat and Compat.IsSecret or function(v)
+	return v ~= nil and issecretvalue ~= nil and issecretvalue(v) and true or false
+end
 local floor, max = math.floor, math.max
 
 local UF = {}
@@ -34,10 +37,12 @@ UF.DEFAULT_POS = {
 	player = { "CENTER", "CENTER", -230, -155 },
 	target = { "CENTER", "CENTER", 230, -155 },
 	pet = { "CENTER", "CENTER", -230, -218 },
-	targettarget = { "CENTER", "CENTER", 230, -218 },
+	targettarget = { "CENTER", "CENTER", 267, -246 },
 	focus = { "CENTER", "CENTER", -230, -68 },
 	party = { "LEFT", "LEFT", 24, 90 },
 	castbar = { "CENTER", "CENTER", 0, -235 },
+	targetCastbar = { "CENTER", "CENTER", 230, -230 },
+	focusCastbar = { "CENTER", "CENTER", -230, -135 },
 }
 
 local defaultPos = {}
@@ -47,10 +52,13 @@ ns.RegisterDefaults("unitFrames", {
 	mainEnabled = false,
 	partyEnabled = false,
 	castBarEnabled = false,
+	targetCastBarEnabled = true,
 	petEnabled = true,
 	targetOfTargetEnabled = true,
 	focusEnabled = true,
+	targetAuras = true,
 	style = "forever",
+	healthText = "percent",
 	fullNames = true,
 	simplePet = false,
 	simpleToT = false,
@@ -69,6 +77,10 @@ end
 
 local function activeStyle()
 	return UFS.NormalizeStyle(ns.Get and ns.Get(PREFIX .. "style"))
+end
+
+local function activeHealthText()
+	return UFS.NormalizeHealthText(ns.Get and ns.Get(PREFIX .. "healthText"))
 end
 
 local function activeScale()
@@ -125,8 +137,309 @@ local function setBlizzHidden(globalName, hide)
 end
 
 local frames = {} -- id -> entry
+local nativeHosted = {} -- id -> true when hosting Blizzard auras/castbar
+local nativeChromeHidden = {} -- obj -> orig alpha when sub-chrome hidden
+local hookedAlpha = {} -- obj -> true
+local savedBlizzPoints = {} -- blizz -> { point, rel, relPoint, x, y }
+local savedBlizzScales = {} -- blizz -> orig scale
+local hookedBlizzSetPoint = {} -- blizz -> true
+local hookedBlizzAuras = {} -- blizz -> true
+local repositioningBlizz = {} -- blizz -> true
+local nativeWantAuras = {} -- id -> bool
+
+local BLIZZ_CHROME_FIELDS = {
+	"TargetFrameContainer", "threatIndicator", "threatNumericIndicator",
+	"nameBackground", "Background", "Border", "TextureFrame",
+	"textureFrame", "borderTexture", "healthbar", "manabar", "portrait",
+	"pvpIcon", "leaderIcon", "raidTargetIcon", "questIcon", "petBattleIcon",
+	"highLevelTexture", "levelText",
+}
+
+local BLIZZ_CONTEXTUAL_CHROME_FIELDS = {
+	"QuestIcon", "LeaderIcon", "GuideIcon", "RaidTargetIcon", "PetBattleIcon",
+	"PrestigeBadge", "PrestigePortrait", "PvpIcon", "HighLevelTexture",
+	"NumericalThreat", "BossIcon", "ThreatIndicator", "HitIndicator", "RoleIcon",
+}
+
+local function isFrameObj(obj)
+	return type(obj) == "table" and type(obj.SetAlpha) == "function"
+end
+
+local function nativeExtrasSupported(blizz)
+	if type(blizz) ~= "table" then return false end
+	return isFrameObj(blizz.TargetFrameContainer)
+		or isFrameObj(blizz.TargetFrameContent)
+		or isFrameObj(blizz.textureFrame)
+		or isFrameObj(blizz.borderTexture)
+end
+
+local function setChromeObjHidden(obj, hide)
+	if not isFrameObj(obj) then return end
+	if hide then
+		if nativeChromeHidden[obj] == nil then
+			nativeChromeHidden[obj] = (obj.GetAlpha and obj:GetAlpha()) or 1
+		end
+		obj:SetAlpha(0)
+		if hooksecurefunc and not hookedAlpha[obj] then
+			hookedAlpha[obj] = true
+			hooksecurefunc(obj, "SetAlpha", function(self, a)
+				local ra = readable(a)
+				if nativeChromeHidden[self] ~= nil and (ra == nil or ra > 0) then
+					self:SetAlpha(0)
+				end
+			end)
+		end
+	elseif nativeChromeHidden[obj] ~= nil then
+		local orig = nativeChromeHidden[obj]
+		nativeChromeHidden[obj] = nil
+		obj:SetAlpha(orig or 1)
+	end
+end
+
+local function hideDirectTextRegions(frame, hide)
+	if type(frame) ~= "table" or not frame.GetRegions then return end
+	local regions = { frame:GetRegions() }
+	for _, r in ipairs(regions) do
+		if r and r.GetObjectType then
+			local ot = r:GetObjectType()
+			if ot == "Texture" or ot == "FontString" then
+				setChromeObjHidden(r, hide)
+			end
+		end
+	end
+end
+
+local function setSubChromeHidden(blizz, hide)
+	if not blizz then return end
+	for _, key in ipairs(BLIZZ_CHROME_FIELDS) do
+		setChromeObjHidden(blizz[key], hide)
+	end
+	hideDirectTextRegions(blizz, hide)
+
+	local content = blizz.TargetFrameContent
+	if isFrameObj(content) then
+		local main = content.TargetFrameContentMain
+		local ctx = content.TargetFrameContentContextual
+		if isFrameObj(main) or isFrameObj(ctx) then
+			if isFrameObj(main) then
+				setChromeObjHidden(main, hide)
+			end
+			if isFrameObj(ctx) then
+				for _, key in ipairs(BLIZZ_CONTEXTUAL_CHROME_FIELDS) do
+					setChromeObjHidden(ctx[key], hide)
+				end
+				hideDirectTextRegions(ctx, hide)
+			end
+		else
+			setChromeObjHidden(content, hide)
+		end
+	end
+end
+
+local function forEachNativeAuraButton(blizz, blizzName, fn)
+	if type(blizz) ~= "table" then return end
+	local seen = {}
+	local function visit(btn)
+		if type(btn) == "table" and not seen[btn] then
+			seen[btn] = true
+			fn(btn)
+		end
+	end
+
+	if type(blizz.auraPools) == "table" then
+		local function scanPool(pool)
+			if type(pool) == "table" and pool.EnumerateActive then
+				pcall(function()
+					for btn in pool:EnumerateActive() do
+						visit(btn)
+					end
+				end)
+			end
+		end
+		scanPool(blizz.auraPools)
+		if type(blizz.auraPools.pools) == "table" then
+			for _, subPool in pairs(blizz.auraPools.pools) do
+				scanPool(subPool)
+			end
+		end
+	end
+
+	if type(blizzName) == "string" then
+		for i = 1, 32 do
+			visit(rawget(_G, blizzName .. "Buff" .. i))
+			visit(rawget(_G, blizzName .. "Debuff" .. i))
+		end
+	end
+
+	local function scanChildren(parent)
+		if type(parent) ~= "table" or not parent.GetChildren then return end
+		local ok, children = pcall(function() return { parent:GetChildren() } end)
+		if not ok or type(children) ~= "table" then return end
+		for _, c in ipairs(children) do
+			if type(c) == "table" and not seen[c] then
+				local hasIcon = type(c.Icon) == "table" or type(c.icon) == "table"
+				local hasCd = type(c.Cooldown) == "table" or type(c.cooldown) == "table"
+				local isAura = c.auraInstanceID ~= nil or (hasIcon and hasCd)
+				if not isAura and type(c.GetName) == "function" then
+					local okN, n = pcall(c.GetName, c)
+					if okN and type(n) == "string" and (n:find("Buff", 1, true) or n:find("Debuff", 1, true) or n:find("Aura", 1, true)) then
+						isAura = true
+					end
+				end
+				if isAura then visit(c) end
+			end
+		end
+	end
+	scanChildren(blizz)
+	if type(blizz.TargetFrameContent) == "table" then
+		scanChildren(blizz.TargetFrameContent)
+		if type(blizz.TargetFrameContent.TargetFrameContentContextual) == "table" then
+			scanChildren(blizz.TargetFrameContent.TargetFrameContentContextual)
+		end
+	end
+end
+
+local function syncNativeAuraVisibility(blizz, blizzName, wantAuras, unhosting)
+	forEachNativeAuraButton(blizz, blizzName, function(btn)
+		if unhosting then
+			if btn.SetIgnoreParentAlpha then btn:SetIgnoreParentAlpha(false) end
+			if btn.SetAlpha then btn:SetAlpha(1) end
+		elseif wantAuras then
+			if btn.SetIgnoreParentAlpha then btn:SetIgnoreParentAlpha(true) end
+			if btn.SetAlpha then btn:SetAlpha(1) end
+		else
+			if btn.SetIgnoreParentAlpha then btn:SetIgnoreParentAlpha(false) end
+			if btn.SetAlpha then btn:SetAlpha(0) end
+		end
+	end)
+end
+
+local function positionNativeHost(id)
+	if not nativeHosted[id] then return end
+	local blizzName = (id == "target") and "TargetFrame" or ((id == "focus") and "FocusFrame" or nil)
+	local blizz = blizzName and rawget(_G, blizzName)
+	local entry = frames[id]
+	if not blizz or not entry or not entry.frame then return end
+	if inCombat() then
+		pendingRefresh = true
+		return
+	end
+	if savedBlizzPoints[blizz] == nil and blizz.GetPoint then
+		local okP, p, rel, rp, x, y = pcall(blizz.GetPoint, blizz, 1)
+		if okP and p then
+			savedBlizzPoints[blizz] = { p, rel or UIParent, rp or p, x or 0, y or 0 }
+		end
+	end
+	if savedBlizzScales[blizz] == nil and blizz.GetScale then
+		savedBlizzScales[blizz] = blizz:GetScale() or 1
+	end
+	if blizz.SetScale then blizz:SetScale(activeScale()) end
+	local anchor = (entry.view and entry.view.BarBox) or entry.frame
+	repositioningBlizz[blizz] = true
+	if blizz.ClearAllPoints then blizz:ClearAllPoints() end
+	if blizz.SetPoint then blizz:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", -5, 66) end
+	repositioningBlizz[blizz] = false
+	if blizz.GetFrameLevel and entry.frame.SetFrameLevel then
+		entry.frame:SetFrameLevel((blizz:GetFrameLevel() or 1) + 4)
+	end
+	if hooksecurefunc and not hookedBlizzSetPoint[blizz] and blizz.SetPoint then
+		hookedBlizzSetPoint[blizz] = true
+		hooksecurefunc(blizz, "SetPoint", function(self)
+			if nativeHosted[id] and not repositioningBlizz[self] and not inCombat() then
+				positionNativeHost(id)
+			end
+		end)
+	end
+end
+
+local function setNativeHost(id, blizzName, spellBarName, enableHost, wantAuras, wantCastBar)
+	local blizz = rawget(_G, blizzName)
+	if not blizz then
+		nativeHosted[id] = nil
+		nativeWantAuras[id] = nil
+		return
+	end
+	local sb = (type(blizz.spellbar) == "table" and blizz.spellbar) or rawget(_G, spellBarName)
+	if enableHost then
+		if inCombat() then
+			pendingRefresh = true
+			return
+		end
+		nativeHosted[id] = true
+		nativeWantAuras[id] = wantAuras and true or false
+		if savedParents[blizz] then
+			blizz:SetParent(savedParents[blizz])
+			savedParents[blizz] = nil
+		elseif blizz.GetParent and blizz:GetParent() ~= UIParent then
+			blizz:SetParent(UIParent)
+		end
+		if blizz.SetAlpha then blizz:SetAlpha(1) end
+		if blizz.EnableMouse then blizz:EnableMouse(false) end
+		setSubChromeHidden(blizz, true)
+		positionNativeHost(id)
+		syncNativeAuraVisibility(blizz, blizzName, wantAuras, false)
+		if hooksecurefunc and type(blizz.UpdateAuras) == "function" and hookedBlizzAuras[blizz] ~= blizz.UpdateAuras then
+			hooksecurefunc(blizz, "UpdateAuras", function(self)
+				if nativeHosted[id] then
+					syncNativeAuraVisibility(self, blizzName, nativeWantAuras[id], false)
+				end
+			end)
+			hookedBlizzAuras[blizz] = blizz.UpdateAuras
+		end
+		if type(sb) == "table" and sb.SetParent then
+			if wantCastBar then
+				if savedParents[sb] then
+					sb:SetParent(savedParents[sb])
+					savedParents[sb] = nil
+				end
+				if sb.SetIgnoreParentAlpha then sb:SetIgnoreParentAlpha(true) end
+				if sb.SetAlpha then sb:SetAlpha(1) end
+			else
+				if sb.SetIgnoreParentAlpha then sb:SetIgnoreParentAlpha(false) end
+				if not savedParents[sb] then
+					savedParents[sb] = (sb.GetParent and sb:GetParent()) or blizz
+				end
+				local h = getHider()
+				if h and sb:GetParent() ~= h then sb:SetParent(h) end
+			end
+		end
+	elseif nativeHosted[id] then
+		if inCombat() then
+			pendingRefresh = true
+			return
+		end
+		nativeHosted[id] = nil
+		nativeWantAuras[id] = nil
+		setSubChromeHidden(blizz, false)
+		syncNativeAuraVisibility(blizz, blizzName, true, true)
+		if blizz.EnableMouse then blizz:EnableMouse(true) end
+		if savedBlizzScales[blizz] and blizz.SetScale then
+			blizz:SetScale(savedBlizzScales[blizz])
+			savedBlizzScales[blizz] = nil
+		end
+		if savedBlizzPoints[blizz] and blizz.ClearAllPoints and blizz.SetPoint then
+			local pt = savedBlizzPoints[blizz]
+			savedBlizzPoints[blizz] = nil
+			repositioningBlizz[blizz] = true
+			blizz:ClearAllPoints()
+			blizz:SetPoint(pt[1], pt[2], pt[3], pt[4], pt[5])
+			repositioningBlizz[blizz] = false
+		end
+		if type(sb) == "table" then
+			if sb.SetIgnoreParentAlpha then sb:SetIgnoreParentAlpha(false) end
+			if savedParents[sb] and sb.SetParent then
+				sb:SetParent(savedParents[sb])
+				savedParents[sb] = nil
+			end
+		end
+	end
+end
+
 local partyGroup -- container for party1..party4
 local castEntry -- player cast bar entry
+local targetCastEntry -- target cast bar entry
+local focusCastEntry -- focus cast bar entry
+local positionAttachedCastBar -- forward
 
 local UNIT_SPECS = {
 	{ id = "player", unit = "player", kind = "player", mirrored = false, group = "main" },
@@ -166,12 +479,82 @@ local function unitDisplayName(unit)
 end
 
 local function unitLevelText(unit)
-	if not UnitLevel then return "" end
-	local lvl = readable(UnitLevel(unit))
-	if type(lvl) ~= "number" then return "" end
-	if lvl < 0 then return "??" end
-	if lvl == 0 then return "" end
-	return tostring(lvl)
+	local text = ""
+	if UnitLevel then
+		local lvl = readable(UnitLevel(unit))
+		if type(lvl) == "number" then
+			if lvl < 0 then
+				text = "??"
+			elseif lvl > 0 then
+				text = tostring(lvl)
+			end
+		end
+	end
+	if UnitClassification then
+		local cls = readable(UnitClassification(unit))
+		if cls == "worldboss" then
+			return "??"
+		elseif cls == "elite" and text ~= "" then
+			text = text .. "+"
+		elseif cls == "rareelite" and text ~= "" then
+			text = text .. "R+"
+		elseif cls == "rare" and text ~= "" then
+			text = text .. "R"
+		end
+	end
+	return text
+end
+
+local function updateRaidIcon(entry)
+	local icon = entry and entry.view and entry.view.RaidIcon
+	if not icon then return end
+	if not entry.enabled or (UnitExists and readable(UnitExists(entry.unit)) == false) then
+		icon:Hide()
+		return
+	end
+	local idx = GetRaidTargetIndex and readable(GetRaidTargetIndex(entry.unit))
+	if type(idx) == "number" and idx >= 1 and idx <= 8 then
+		if SetRaidTargetIconTexture then
+			pcall(SetRaidTargetIconTexture, icon, idx)
+		elseif icon.SetTexCoord then
+			local col = (idx - 1) % 4
+			local row = floor((idx - 1) / 4)
+			icon:SetTexCoord(col * 0.25, (col + 1) * 0.25, row * 0.25, (row + 1) * 0.25)
+		end
+		icon:Show()
+	else
+		icon:Hide()
+	end
+end
+
+local function updatePlayerState(entry)
+	local icon = entry and entry.id == "player" and entry.view and entry.view.StateIcon
+	if not icon then return end
+	if not entry.enabled then
+		icon:Hide()
+		return
+	end
+	local inFight = UnitAffectingCombat and readable(UnitAffectingCombat("player")) == true
+	if inFight then
+		if icon.SetTexCoord then icon:SetTexCoord(0.5, 1, 0, 0.49) end
+		icon:Show()
+	elseif IsResting and readable(IsResting()) == true then
+		if icon.SetTexCoord then icon:SetTexCoord(0, 0.5, 0, 0.421875) end
+		icon:Show()
+	else
+		icon:Hide()
+	end
+end
+
+local function updateLeaderIcon(entry)
+	local icon = entry and entry.view and entry.view.LeaderIcon
+	if not icon then return end
+	if not entry.enabled or (UnitExists and readable(UnitExists(entry.unit)) == false) then
+		icon:Hide()
+		return
+	end
+	local isLeader = UnitIsGroupLeader and readable(UnitIsGroupLeader(entry.unit)) == true
+	icon:SetShown(isLeader and true or false)
 end
 
 local function unitStatus(unit)
@@ -208,10 +591,345 @@ local function unitHealthColor(unit, status)
 	return UFS.Color("defaultHealth")
 end
 
+local function secretHealthPercent(unit)
+	if not UnitHealthPercent then return nil end
+	local curve = CurveConstants and CurveConstants.ScaleTo100 or nil
+	if curve then
+		local ok, val = pcall(UnitHealthPercent, unit, true, curve)
+		if ok and val ~= nil then return val end
+	end
+	local ok, val = pcall(UnitHealthPercent, unit, true)
+	if ok and val ~= nil then return val end
+	return nil
+end
+
+local MAX_BUFFS, MAX_DEBUFFS = 16, 16
+
+local function isUnitFriendly(unit)
+	if UnitCanAttack then
+		local ok, attackable = pcall(UnitCanAttack, "player", unit)
+		if ok and readable(attackable) == true then return false end
+	end
+	if UnitIsFriend then
+		local ok, friend = pcall(UnitIsFriend, "player", unit)
+		if ok then
+			local rf = readable(friend)
+			if type(rf) == "boolean" then return rf end
+		end
+	end
+	if UnitReaction then
+		local ok, reaction = pcall(UnitReaction, unit, "player")
+		if ok then
+			local rr = readable(reaction)
+			if type(rr) == "number" then return rr >= 5 end
+		end
+	end
+	return true
+end
+
+local function readField(tbl, key)
+	local ok, val = pcall(function() return tbl[key] end)
+	if ok then return val end
+	return nil
+end
+
+local lastAuraError = nil
+
+local function collectWithFilter(unit, filter, limit)
+	local out = {}
+	local auraUtil = rawget(_G, "AuraUtil")
+	if auraUtil and auraUtil.ForEachAura then
+		pcall(auraUtil.ForEachAura, unit, filter, limit, function(aura)
+			if #out >= limit then return true end
+			if aura ~= nil and not isSecret(aura) and type(aura) == "table" then
+				out[#out + 1] = aura
+			end
+		end, true)
+		if #out > 0 then return out end
+	end
+	local aurasAPI = rawget(_G, "C_UnitAuras")
+	if aurasAPI then
+		if aurasAPI.GetUnitAuras then
+			pcall(function()
+				local list = aurasAPI.GetUnitAuras(unit, filter, limit)
+				if type(list) == "table" then
+					for i = 1, #list do
+						if #out >= limit then break end
+						local a = list[i]
+						if a ~= nil and not isSecret(a) and type(a) == "table" then
+							out[#out + 1] = a
+						end
+					end
+				end
+			end)
+			if #out > 0 then return out end
+		end
+		if aurasAPI.GetAuraSlots and aurasAPI.GetAuraDataBySlot then
+			local function handleSlots(ok, _, ...)
+				if not ok then return end
+				local n = select("#", ...)
+				for i = 1, n do
+					if #out >= limit then break end
+					local slot = select(i, ...)
+					if slot ~= nil then
+						local okA, a = pcall(aurasAPI.GetAuraDataBySlot, unit, slot)
+						if okA and a ~= nil and not isSecret(a) and type(a) == "table" then
+							out[#out + 1] = a
+						end
+					end
+				end
+			end
+			handleSlots(pcall(aurasAPI.GetAuraSlots, unit, filter))
+			if #out > 0 then return out end
+		end
+		if aurasAPI.GetAuraDataByIndex then
+			for i = 1, limit do
+				local ok, a = pcall(aurasAPI.GetAuraDataByIndex, unit, i, filter)
+				if not ok or a == nil or isSecret(a) or type(a) ~= "table" then break end
+				out[#out + 1] = a
+			end
+			if #out > 0 then return out end
+		end
+	end
+	local fn = rawget(_G, "UnitAura") or (filter == "HARMFUL" and rawget(_G, "UnitDebuff") or rawget(_G, "UnitBuff"))
+	if not fn then return out end
+	for i = 1, limit do
+		local ok, name, icon, applications, dispelName, duration, expirationTime, source, isStealable = pcall(fn, unit, i, filter)
+		if not ok or name == nil then break end
+		out[#out + 1] = {
+			icon = icon,
+			applications = applications,
+			dispelName = dispelName,
+			duration = duration,
+			expirationTime = expirationTime,
+			sourceUnit = source,
+			isStealable = isStealable,
+		}
+	end
+	return out
+end
+
+local function collectAuras(unit, filter, limit)
+	local out = collectWithFilter(unit, filter, limit)
+	if #out == 0 and filter == "HARMFUL" then
+		out = collectWithFilter(unit, "HARMFUL|INCLUDE_NAME_PLATE_ONLY", limit)
+	end
+	return out
+end
+
+local function showAuraTooltip(btn)
+	local tt = rawget(_G, "GameTooltip")
+	if not (tt and btn._unit) then return end
+	if tt.SetOwner then tt:SetOwner(btn, "ANCHOR_BOTTOMRIGHT") end
+	local unit, id = btn._unit, btn._auraInstanceID
+	if id ~= nil then
+		if btn._isHarmful and tt.SetUnitDebuffByAuraInstanceID then
+			pcall(tt.SetUnitDebuffByAuraInstanceID, tt, unit, id)
+		elseif (not btn._isHarmful) and tt.SetUnitBuffByAuraInstanceID then
+			pcall(tt.SetUnitBuffByAuraInstanceID, tt, unit, id)
+		elseif tt.SetUnitAuraByAuraInstanceID then
+			pcall(tt.SetUnitAuraByAuraInstanceID, tt, unit, id)
+		end
+	elseif btn._auraIndex then
+		if tt.SetUnitAura then
+			pcall(tt.SetUnitAura, tt, unit, btn._auraIndex, btn._auraFilter)
+		elseif btn._isHarmful and tt.SetUnitDebuff then
+			pcall(tt.SetUnitDebuff, tt, unit, btn._auraIndex)
+		elseif (not btn._isHarmful) and tt.SetUnitBuff then
+			pcall(tt.SetUnitBuff, tt, unit, btn._auraIndex)
+		end
+	end
+	if tt.Show then pcall(tt.Show, tt) end
+end
+
+local function bindAuraTooltip(btn)
+	btn:SetScript("OnEnter", showAuraTooltip)
+	btn:SetScript("OnLeave", function()
+		local tt = rawget(_G, "GameTooltip")
+		if tt and tt.Hide then tt:Hide() end
+	end)
+end
+
+local function clearCooldown(cd)
+	if not cd then return end
+	if cd.Clear then pcall(cd.Clear, cd) end
+	cd:Hide()
+end
+
+local function isPlayerAura(aura)
+	local fromMine = readable(readField(aura, "isFromPlayerOrPlayerPet"))
+	if fromMine == true then return true end
+	local src = readable(readField(aura, "sourceUnit"))
+	return src == "player" or src == "pet" or src == "vehicle"
+end
+
+local function applyAuraButton(btn, unit, aura, index, filter, isHarmful, view)
+	local auraInstanceID = readField(aura, "auraInstanceID")
+	local icon = readField(aura, "icon")
+	local dispelName = readField(aura, "dispelName")
+	local isStealable = readField(aura, "isStealable")
+	local duration = readField(aura, "duration")
+	local expirationTime = readField(aura, "expirationTime")
+	local applications = readField(aura, "applications")
+
+	local mine = isPlayerAura(aura)
+	local sz = mine and UFS.AURA_SIZE_MINE or UFS.AURA_SIZE
+	btn._isMine = mine
+	btn._auraSize = sz
+	if btn.SetSize then btn:SetSize(sz, sz) end
+
+	btn._unit = unit
+	btn._auraIndex = index
+	btn._auraFilter = filter
+	btn._isHarmful = isHarmful
+	btn._auraInstanceID = auraInstanceID
+
+	if icon ~= nil and btn.Icon and btn.Icon.SetTexture then
+		pcall(btn.Icon.SetTexture, btn.Icon, icon)
+	end
+
+	pcall(function()
+		local rDispel = readable(dispelName)
+		if type(rDispel) ~= "string" then rDispel = nil end
+		local rSteal = (not isHarmful) and (readable(isStealable) == true) or false
+		btn._isStealable = rSteal
+		UFS.PaintAuraBorder(btn, UFS.AuraBorderColor(isHarmful, rDispel, rSteal, view))
+	end)
+
+	pcall(function()
+		local cd = btn.Cooldown
+		if not cd then return end
+		local rDur, rExp = readable(duration), readable(expirationTime)
+		if type(rDur) == "number" and type(rExp) == "number" then
+			if rDur > 0 and rExp > 0 and cd.SetCooldown then
+				pcall(cd.SetCooldown, cd, rExp - rDur, rDur)
+				cd:Show()
+			else
+				clearCooldown(cd)
+			end
+		else
+			local aurasAPI = rawget(_G, "C_UnitAuras")
+			if aurasAPI and aurasAPI.GetAuraDuration and cd.SetCooldownFromDurationObject and auraInstanceID ~= nil then
+				local okDur, durObj = pcall(aurasAPI.GetAuraDuration, unit, auraInstanceID)
+				if okDur and durObj ~= nil and pcall(cd.SetCooldownFromDurationObject, cd, durObj) then
+					cd:Show()
+				else
+					clearCooldown(cd)
+				end
+			else
+				clearCooldown(cd)
+			end
+		end
+	end)
+
+	pcall(function()
+		if not btn.Count then return end
+		local rApps = readable(applications)
+		if type(rApps) == "number" then
+			if rApps > 1 then
+				btn.Count:SetText(tostring(floor(rApps)))
+				btn.Count:Show()
+			else
+				btn.Count:SetText("")
+				btn.Count:Hide()
+			end
+		else
+			local aurasAPI = rawget(_G, "C_UnitAuras")
+			if aurasAPI and aurasAPI.GetAuraApplicationDisplayCount and auraInstanceID ~= nil then
+				local okCnt, disp = pcall(aurasAPI.GetAuraApplicationDisplayCount, unit, auraInstanceID, 2, 99)
+				if okCnt and disp ~= nil and pcall(btn.Count.SetText, btn.Count, disp) then
+					btn.Count:Show()
+				else
+					btn.Count:SetText("")
+					btn.Count:Hide()
+				end
+			else
+				btn.Count:SetText("")
+				btn.Count:Hide()
+			end
+		end
+	end)
+
+	local tt = rawget(_G, "GameTooltip")
+	if tt and tt.IsOwned and tt:IsOwned(btn) then
+		pcall(showAuraTooltip, btn)
+	end
+end
+
+local function updateAuras(entry)
+	if not (entry and entry.view and entry.view.AuraBox) then return end
+	local unit, view = entry.unit, entry.view
+	local debuffsOnly = (view.kind == "party" or view.kind == "pet")
+	if ((entry.id == "target" or entry.id == "focus") and nativeHosted[entry.id])
+		or not entry.enabled
+		or (not debuffsOnly and not isEnabled("targetAuras"))
+		or (UnitExists and readable(UnitExists(unit)) == false) then
+		UFS.ClearAuras(view)
+		view.AuraBox:Hide()
+		if entry.id == "target" and targetCastEntry then positionAttachedCastBar(targetCastEntry) end
+		if entry.id == "focus" and focusCastEntry then positionAttachedCastBar(focusCastEntry) end
+		return
+	end
+	view.AuraBox:Show()
+
+	local btnIndex = 0
+	local function fillGroup(filter, isHarmful, limit)
+		local list = collectAuras(unit, filter, limit)
+		local count = 0
+		for i = 1, #list do
+			if btnIndex >= UFS.MAX_AURAS then break end
+			local aura = list[i]
+			local okBtn, btn = pcall(UFS.AcquireAuraButton, view, btnIndex + 1)
+			if okBtn and btn then
+				if not btn._tooltipBound then
+					bindAuraTooltip(btn)
+					btn._tooltipBound = true
+				end
+				local okApply, errApply = pcall(applyAuraButton, btn, unit, aura, i, filter, isHarmful, view)
+				if okApply then
+					btnIndex = btnIndex + 1
+					count = count + 1
+				else
+					lastAuraError = tostring(errApply)
+				end
+			elseif not okBtn then
+				lastAuraError = tostring(btn)
+			end
+		end
+		return count
+	end
+
+	if debuffsOnly then
+		local debuffCount = fillGroup("HARMFUL", true, 6)
+		UFS.LayoutAuraButtons(view, debuffCount, 0)
+		return
+	end
+
+	local friendly = isUnitFriendly(unit)
+	local firstFilter = friendly and "HELPFUL" or "HARMFUL"
+	local firstHarmful = not friendly
+	local firstMax = friendly and MAX_BUFFS or MAX_DEBUFFS
+	local secondFilter = friendly and "HARMFUL" or "HELPFUL"
+	local secondHarmful = friendly
+	local secondMax = friendly and MAX_DEBUFFS or MAX_BUFFS
+
+	local firstCount = fillGroup(firstFilter, firstHarmful, firstMax)
+	local secondCount = fillGroup(secondFilter, secondHarmful, secondMax)
+	UFS.LayoutAuraButtons(view, firstCount, secondCount)
+	if entry.id == "target" and targetCastEntry then positionAttachedCastBar(targetCastEntry) end
+	if entry.id == "focus" and focusCastEntry then positionAttachedCastBar(focusCastEntry) end
+end
+
 local function updateUnit(entry)
 	if not (entry and entry.enabled and entry.view) then return end
 	local unit, view = entry.unit, entry.view
-	if UnitExists and readable(UnitExists(unit)) == false then return end
+	if UnitExists and readable(UnitExists(unit)) == false then
+		if view.AuraBox then
+			UFS.ClearAuras(view)
+			view.AuraBox:Hide()
+		end
+		return
+	end
 
 	local lvl = unitLevelText(unit)
 	view.LevelText:SetText(lvl)
@@ -240,17 +958,41 @@ local function updateUnit(entry)
 		view.HealthText:Hide()
 	else
 		view.StatusText:Hide()
-		view.HealthText:Show()
-		local rHp, rMax = readable(hp), readable(hpMax)
-		if type(rHp) == "number" and type(rMax) == "number" and rMax > 0 then
-			view.HealthText:SetText(floor(rHp / rMax * 100 + 0.5) .. "%")
-		elseif UnitHealthPercent then
-			local curve = CurveConstants and CurveConstants.ScaleTo100 or nil
-			local ok = curve and pcall(view.HealthText.SetFormattedText, view.HealthText, "%.0f%%", UnitHealthPercent(unit, true, curve))
-				or pcall(view.HealthText.SetFormattedText, view.HealthText, "%.0f%%", UnitHealthPercent(unit, true))
-			if not ok then view.HealthText:SetText("") end
-		else
+		local mode = activeHealthText()
+		if mode == "none" then
 			view.HealthText:SetText("")
+			view.HealthText:Hide()
+		else
+			view.HealthText:Show()
+			local rHp, rMax = readable(hp), readable(hpMax)
+			if type(rHp) == "number" and type(rMax) == "number" and rMax > 0 then
+				view.HealthText:SetText(UFS.FormatHealthText(mode, rHp, rMax))
+			elseif mode == "percent" then
+				local pctVal = secretHealthPercent(unit)
+				local ok = pctVal ~= nil and view.HealthText.SetFormattedText
+					and pcall(view.HealthText.SetFormattedText, view.HealthText, "%.0f%%", pctVal)
+				if not ok then view.HealthText:SetText("") end
+			elseif mode == "numeric" then
+				local ok = hp ~= nil and hpMax ~= nil and view.HealthText.SetFormattedText
+					and pcall(view.HealthText.SetFormattedText, view.HealthText, "%d / %d", hp, hpMax)
+				if not ok and hp ~= nil and view.HealthText.SetFormattedText then
+					ok = pcall(view.HealthText.SetFormattedText, view.HealthText, "%d", hp)
+				end
+				if not ok then view.HealthText:SetText("") end
+			else -- "both"
+				local pctVal = secretHealthPercent(unit)
+				local ok = false
+				if hp ~= nil and hpMax ~= nil and pctVal ~= nil and view.HealthText.SetFormattedText then
+					ok = pcall(view.HealthText.SetFormattedText, view.HealthText, "%d / %d (%.0f%%)", hp, hpMax, pctVal)
+				end
+				if not ok and hp ~= nil and hpMax ~= nil and view.HealthText.SetFormattedText then
+					ok = pcall(view.HealthText.SetFormattedText, view.HealthText, "%d / %d", hp, hpMax)
+				end
+				if not ok and pctVal ~= nil and view.HealthText.SetFormattedText then
+					ok = pcall(view.HealthText.SetFormattedText, view.HealthText, "%.0f%%", pctVal)
+				end
+				if not ok then view.HealthText:SetText("") end
+			end
 		end
 	end
 
@@ -278,6 +1020,11 @@ local function updateUnit(entry)
 		if view.Portrait.SetTexCoord then view.Portrait:SetTexCoord(0, 1, 0, 1) end
 		pcall(SetPortraitTexture, view.Portrait, unit)
 	end
+
+	if view.AuraBox then updateAuras(entry) end
+	updateRaidIcon(entry)
+	updatePlayerState(entry)
+	updateLeaderIcon(entry)
 end
 
 local function createUnitButton(name, parent, unit, kind, mirrored)
@@ -299,6 +1046,7 @@ local function createUnitButton(name, parent, unit, kind, mirrored)
 		kind = kind,
 		mirrored = mirrored,
 		style = activeStyle(),
+		auras = (kind == "target" or kind == "focus" or kind == "party" or kind == "pet"),
 	})
 	return btn, view
 end
@@ -374,34 +1122,147 @@ local function layoutPartyGroup()
 	end
 end
 
--- Player Cast Bar
+-- Cast Bars (Player, Target, Focus)
 local function stopCast(cbEntry)
 	if not cbEntry then return end
 	cbEntry.active = false
 	cbEntry.channel = false
+	cbEntry.usingDurationObj = false
+	cbEntry.durationObj = nil
+	cbEntry.view.notInterruptible = false
 	cbEntry.frame:Hide()
+end
+
+positionAttachedCastBar = function(cbEntry)
+	if not (cbEntry and cbEntry.frame) then return end
+	local saved = ns.Get and ns.Get(PREFIX .. "pos." .. cbEntry.posId)
+	if type(saved) == "table" and type(saved[1]) == "string" then
+		if not inCombat() then applyPos(cbEntry.frame, cbEntry.posId) end
+		return
+	end
+	local host = cbEntry.hostId and frames[cbEntry.hostId]
+	if host and host.view and host.view.BarBox then
+		local usedH = host.view._auraUsedHeight or 0
+		local offset = usedH > 0 and (usedH + 12) or 6
+		cbEntry.frame:ClearAllPoints()
+		cbEntry.frame:SetPoint("TOPLEFT", host.view.BarBox, "BOTTOMLEFT", 0, -offset)
+	elseif not inCombat() then
+		applyPos(cbEntry.frame, cbEntry.posId)
+	end
 end
 
 local function startOrUpdateCast(cbEntry, isChannel)
 	if not (cbEntry and cbEntry.enabled) then return end
 	local fn = isChannel and UnitChannelInfo or UnitCastingInfo
 	if not fn then return stopCast(cbEntry) end
-	local name, _, texture, startTime, endTime = fn("player")
-	name = readable(name)
-	startTime, endTime = readable(startTime), readable(endTime)
-	if type(name) ~= "string" or name == "" or type(startTime) ~= "number" or type(endTime) ~= "number" or endTime <= startTime then
+	local name, text, texture, startTime, endTime, _, _, notInterruptible = fn(cbEntry.unit)
+	if name == nil then return stopCast(cbEntry) end
+	local rName = readable(name)
+	if type(rName) == "string" and rName == "" then
 		return stopCast(cbEntry)
 	end
+	local cb = cbEntry.view
 	cbEntry.active = true
 	cbEntry.channel = isChannel and true or false
-	cbEntry.startSec = startTime / 1000
-	cbEntry.endSec = endTime / 1000
-	local cb = cbEntry.view
 	cb.kind = cbEntry.channel and "channel" or "cast"
-	cb.SpellText:SetText(name)
-	if texture and cb.Icon.SetTexture then cb.Icon:SetTexture(texture) end
+	cb.notInterruptible = (readable(notInterruptible) == true)
+
+	local rText = readable(text)
+	local label = (text ~= nil and rText ~= "") and text or name
+	if cb.SpellText and cb.SpellText.SetText then
+		pcall(cb.SpellText.SetText, cb.SpellText, label)
+	end
+	if texture ~= nil and cb.Icon and cb.Icon.SetTexture then
+		pcall(cb.Icon.SetTexture, cb.Icon, texture)
+	end
+
+	local rStart, rEnd = readable(startTime), readable(endTime)
+	if type(rStart) == "number" and type(rEnd) == "number" and rEnd > rStart then
+		cbEntry.usingDurationObj = false
+		cbEntry.durationObj = nil
+		cbEntry.startSec = rStart / 1000
+		cbEntry.endSec = rEnd / 1000
+	else
+		local durFn = isChannel and rawget(_G, "UnitChannelDuration") or rawget(_G, "UnitCastingDuration")
+		local okD, durObj = false, nil
+		if durFn then
+			okD, durObj = pcall(durFn, cbEntry.unit)
+		end
+		if okD and durObj ~= nil and cb.Bar and cb.Bar.SetTimerDuration then
+			local enumDir = Enum and Enum.StatusBarTimerDirection
+			local dir = isChannel and (enumDir and enumDir.RemainingTime or 1) or (enumDir and enumDir.ElapsedTime or 0)
+			local interp = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.Immediate or 0
+			pcall(cb.Bar.SetTimerDuration, cb.Bar, durObj, interp, dir)
+			cbEntry.usingDurationObj = true
+			cbEntry.durationObj = durObj
+		else
+			cbEntry.usingDurationObj = true
+			cbEntry.durationObj = nil
+			if cb.Bar then
+				cb.Bar:SetMinMaxValues(0, 1)
+				cb.Bar:SetValue(1)
+			end
+		end
+		if cb.TimeText then cb.TimeText:SetText("") end
+	end
+
 	UFS.PaintCastTheme(cb)
+	positionAttachedCastBar(cbEntry)
 	cbEntry.frame:Show()
+end
+
+local function syncUnitCast(cbEntry)
+	if not (cbEntry and cbEntry.enabled) then return end
+	if UnitExists and readable(UnitExists(cbEntry.unit)) == false then
+		return stopCast(cbEntry)
+	end
+	if UnitCastingInfo and UnitCastingInfo(cbEntry.unit) ~= nil then
+		return startOrUpdateCast(cbEntry, false)
+	elseif UnitChannelInfo and UnitChannelInfo(cbEntry.unit) ~= nil then
+		return startOrUpdateCast(cbEntry, true)
+	end
+	stopCast(cbEntry)
+end
+
+local function ensureUnitCastBar(unit, frameName, posId, sizeKey, hostId)
+	local sz = UFS.SIZES[sizeKey] or UFS.SIZES.castbar
+	local f = CreateFrame("Frame", frameName, UIParent)
+	f:Hide()
+	local view = UFS.BuildCastBar(f, { width = sz.w, height = sz.h })
+	local entry = {
+		unit = unit,
+		posId = posId,
+		hostId = hostId,
+		frame = f,
+		view = view,
+		enabled = false,
+		active = false,
+		usingDurationObj = false,
+		durationObj = nil,
+		startSec = 0,
+		endSec = 0,
+	}
+	f:SetScript("OnUpdate", function()
+		if not (entry.enabled and entry.active) then return end
+		if entry.usingDurationObj then
+			if entry.durationObj and entry.durationObj.GetRemainingDuration and entry.view.TimeText and entry.view.TimeText.SetFormattedText then
+				local okRem, rem = pcall(entry.durationObj.GetRemainingDuration, entry.durationObj)
+				if okRem and rem ~= nil then
+					pcall(entry.view.TimeText.SetFormattedText, entry.view.TimeText, "%.1f", rem)
+				end
+			end
+			return
+		end
+		local now = GetTime and GetTime() or 0
+		local dur = max(0.01, entry.endSec - entry.startSec)
+		local rem = entry.endSec - now
+		if rem <= 0 then return stopCast(entry) end
+		local val = entry.channel and rem or (now - entry.startSec)
+		entry.view.Bar:SetMinMaxValues(0, dur)
+		entry.view.Bar:SetValue(max(0, math.min(dur, val)))
+		entry.view.TimeText:SetText(string.format("%.1f", rem))
+	end)
+	return entry
 end
 
 local function ensureCastBar()
@@ -410,22 +1271,28 @@ local function ensureCastBar()
 		pendingRefresh = true
 		return nil
 	end
-	local f = CreateFrame("Frame", "AzerothRouteUF_PlayerCastBar", UIParent)
-	f:Hide()
-	local view = UFS.BuildCastBar(f)
-	castEntry = { frame = f, view = view, enabled = false, active = false, startSec = 0, endSec = 0 }
-	f:SetScript("OnUpdate", function()
-		if not (castEntry.enabled and castEntry.active) then return end
-		local now = GetTime and GetTime() or 0
-		local dur = max(0.01, castEntry.endSec - castEntry.startSec)
-		local rem = castEntry.endSec - now
-		if rem <= 0 then return stopCast(castEntry) end
-		local val = castEntry.channel and rem or (now - castEntry.startSec)
-		castEntry.view.Bar:SetMinMaxValues(0, dur)
-		castEntry.view.Bar:SetValue(max(0, min(dur, val)))
-		castEntry.view.TimeText:SetText(string.format("%.1f", rem))
-	end)
+	castEntry = ensureUnitCastBar("player", "AzerothRouteUF_PlayerCastBar", "castbar", "castbar", nil)
 	return castEntry
+end
+
+local function ensureTargetCastBar()
+	if targetCastEntry then return targetCastEntry end
+	if inCombat() then
+		pendingRefresh = true
+		return nil
+	end
+	targetCastEntry = ensureUnitCastBar("target", "AzerothRouteUF_TargetCastBar", "targetCastbar", "targetCastbar", "target")
+	return targetCastEntry
+end
+
+local function ensureFocusCastBar()
+	if focusCastEntry then return focusCastEntry end
+	if inCombat() then
+		pendingRefresh = true
+		return nil
+	end
+	focusCastEntry = ensureUnitCastBar("focus", "AzerothRouteUF_FocusCastBar", "focusCastbar", "focusCastbar", "focus")
+	return focusCastEntry
 end
 
 local function setUnitWatch(btn, unit, enabled)
@@ -463,6 +1330,8 @@ local function refreshLayoutAndVisuals()
 			if entry.enabled then updateUnit(entry) end
 		end
 	end
+	if nativeHosted.target then positionNativeHost("target") end
+	if nativeHosted.focus then positionNativeHost("focus") end
 	if partyGroup then
 		if locked then
 			pendingRefresh = true
@@ -483,6 +1352,13 @@ local function refreshLayoutAndVisuals()
 		end
 		UFS.PaintCastTheme(castEntry.view)
 	end
+	for _, cbEntry in ipairs({ targetCastEntry, focusCastEntry }) do
+		if cbEntry then
+			if not locked then cbEntry.frame:SetScale(scale) end
+			positionAttachedCastBar(cbEntry)
+			UFS.PaintCastTheme(cbEntry.view)
+		end
+	end
 end
 
 local function refreshAll()
@@ -490,13 +1366,28 @@ local function refreshAll()
 	local mainOn = isEnabled("mainEnabled")
 	local partyOn = isEnabled("partyEnabled")
 	local castOn = isEnabled("castBarEnabled")
+	local targetAurasOn = isEnabled("targetAuras")
+	local targetCastConfigOn = isEnabled("targetCastBarEnabled")
+	local blizzTarget = rawget(_G, "TargetFrame")
+	local targetNative = mainOn and (targetAurasOn or targetCastConfigOn) and nativeExtrasSupported(blizzTarget)
+	local blizzFocus = rawget(_G, "FocusFrame")
+	local focusNative = mainOn and isEnabled("focusEnabled") and (targetAurasOn or targetCastConfigOn) and nativeExtrasSupported(blizzFocus)
+	local targetCastOn = mainOn and targetCastConfigOn and not targetNative
+	local focusCastOn = mainOn and isEnabled("focusEnabled") and targetCastConfigOn and not focusNative
+
+	if not targetNative and nativeHosted.target then
+		setNativeHost("target", "TargetFrame", "TargetFrameSpellBar", false, false, false)
+	end
+	if not focusNative and nativeHosted.focus then
+		setNativeHost("focus", "FocusFrame", "FocusFrameSpellBar", false, false, false)
+	end
 
 	-- Blizzard frame hiding/restoration (skipped in combat).
 	setBlizzHidden("PlayerFrame", mainOn)
-	setBlizzHidden("TargetFrame", mainOn)
+	setBlizzHidden("TargetFrame", mainOn and not targetNative)
 	setBlizzHidden("PetFrame", mainOn and isEnabled("petEnabled"))
 	setBlizzHidden("TargetFrameToT", mainOn and isEnabled("targetOfTargetEnabled"))
-	setBlizzHidden("FocusFrame", mainOn and isEnabled("focusEnabled"))
+	setBlizzHidden("FocusFrame", mainOn and isEnabled("focusEnabled") and not focusNative)
 	setBlizzHidden("PartyFrame", partyOn)
 	setBlizzHidden("CompactPartyFrame", partyOn)
 	setBlizzHidden("PlayerCastingBarFrame", castOn)
@@ -514,6 +1405,13 @@ local function refreshAll()
 				setUnitWatch(entry.frame, spec.unit, want)
 			end
 		end
+	end
+
+	if targetNative then
+		setNativeHost("target", "TargetFrame", "TargetFrameSpellBar", true, targetAurasOn, targetCastConfigOn)
+	end
+	if focusNative then
+		setNativeHost("focus", "FocusFrame", "FocusFrameSpellBar", true, targetAurasOn, targetCastConfigOn)
 	end
 
 	if partyOn and not partyGroup then ensurePartyFrames() end
@@ -535,7 +1433,22 @@ local function refreshAll()
 		if not castOn then stopCast(castEntry) end
 	end
 
+	if targetCastOn and not targetCastEntry then ensureTargetCastBar() end
+	if targetCastEntry then
+		targetCastEntry.enabled = targetCastOn
+		if not targetCastOn then stopCast(targetCastEntry) end
+	end
+
+	if focusCastOn and not focusCastEntry then ensureFocusCastBar() end
+	if focusCastEntry then
+		focusCastEntry.enabled = focusCastOn
+		if not focusCastOn then stopCast(focusCastEntry) end
+	end
+
 	refreshLayoutAndVisuals()
+
+	if targetCastEntry and targetCastEntry.enabled then syncUnitCast(targetCastEntry) end
+	if focusCastEntry and focusCastEntry.enabled then syncUnitCast(focusCastEntry) end
 end
 
 local scheduled = false
@@ -558,13 +1471,14 @@ local WATCHED_UNITS = { player = true, target = true, pet = true, targettarget =
 
 local events = CreateFrame("Frame")
 for _, event in ipairs({
-	"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED",
+	"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_UPDATE_RESTING",
+	"PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED", "RAID_TARGET_UPDATE", "PARTY_LEADER_CHANGED",
 	"GROUP_ROSTER_UPDATE", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER",
 	"UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_PORTRAIT_UPDATE", "UNIT_CONNECTION",
-	"UNIT_FLAGS", "UNIT_FACTION", "UNIT_PET", "UNIT_TARGET", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
+	"UNIT_FLAGS", "UNIT_FACTION", "UNIT_PET", "UNIT_TARGET", "UNIT_AURA", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
 	"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
 	"UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE",
-	"UNIT_SPELLCAST_CHANNEL_STOP",
+	"UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE",
 }) do
 	events:RegisterEvent(event)
 end
@@ -573,7 +1487,7 @@ local moversRegistered = false
 local function registerMovers()
 	if moversRegistered or not (ns.Movers and ns.Movers.Register) then return end
 	moversRegistered = true
-	local function regMover(id, moverKey, labelKey, kind, ensureFn, enabledFn, sizeFn)
+	local function regMover(id, moverKey, labelKey, kind, ensureFn, enabledFn, sizeFn, applyFn)
 		ns.Movers.Register({
 			key = moverKey,
 			label = L[labelKey],
@@ -589,12 +1503,16 @@ local function registerMovers()
 			set = function(p, rp, x, y)
 				if ns.Set then ns.Set(PREFIX .. "pos." .. id, { p, rp, x, y }) end
 				local obj = ensureFn()
-				if obj and obj.frame then applyPos(obj.frame, id) end
+				if obj and obj.frame then
+					if applyFn then applyFn(obj) else applyPos(obj.frame, id) end
+				end
 			end,
 			reset = function()
 				if ns.Set then ns.Set(PREFIX .. "pos." .. id, nil) end
 				local obj = ensureFn()
-				if obj and obj.frame then applyPos(obj.frame, id) end
+				if obj and obj.frame then
+					if applyFn then applyFn(obj) else applyPos(obj.frame, id) end
+				end
 			end,
 			enabled = enabledFn,
 			keys = { PREFIX .. "pos." .. id },
@@ -607,7 +1525,12 @@ local function registerMovers()
 		function() return isEnabled("mainEnabled") end)
 	regMover("target", "uf_target", "Target frame", "target",
 		function() return ensureUnitEntry(UNIT_SPECS[2]) end,
-		function() return isEnabled("mainEnabled") end)
+		function() return isEnabled("mainEnabled") end,
+		nil,
+		function(obj)
+			applyPos(obj.frame, "target")
+			positionNativeHost("target")
+		end)
 	regMover("pet", "uf_pet", "Pet frame", "pet",
 		function() return ensureUnitEntry(UNIT_SPECS[3]) end,
 		function() return isEnabled("mainEnabled") and isEnabled("petEnabled") end,
@@ -624,7 +1547,12 @@ local function registerMovers()
 		end)
 	regMover("focus", "uf_focus", "Focus frame", "focus",
 		function() return ensureUnitEntry(UNIT_SPECS[5]) end,
-		function() return isEnabled("mainEnabled") and isEnabled("focusEnabled") end)
+		function() return isEnabled("mainEnabled") and isEnabled("focusEnabled") end,
+		nil,
+		function(obj)
+			applyPos(obj.frame, "focus")
+			positionNativeHost("focus")
+		end)
 	regMover("party", "uf_party", "Party frames", "party",
 		ensurePartyFrames,
 		function() return isEnabled("partyEnabled") end,
@@ -639,12 +1567,45 @@ local function registerMovers()
 			local sz = UFS.SIZES.castbar
 			return sz.w, sz.h
 		end)
+	regMover("targetCastbar", "uf_target_castbar", "Target cast bar", "targetCastbar",
+		ensureTargetCastBar,
+		function() return isEnabled("mainEnabled") and isEnabled("targetCastBarEnabled") end,
+		function()
+			local sz = UFS.SIZES.targetCastbar
+			return sz.w, sz.h
+		end,
+		positionAttachedCastBar)
+	regMover("focusCastbar", "uf_focus_castbar", "Focus cast bar", "focusCastbar",
+		ensureFocusCastBar,
+		function() return isEnabled("mainEnabled") and isEnabled("focusEnabled") and isEnabled("targetCastBarEnabled") end,
+		function()
+			local sz = UFS.SIZES.focusCastbar
+			return sz.w, sz.h
+		end,
+		positionAttachedCastBar)
+end
+
+local function castEntryForUnit(u)
+	if u == "player" then return castEntry
+	elseif u == "target" then return targetCastEntry
+	elseif u == "focus" then return focusCastEntry end
 end
 
 events:SetScript("OnEvent", function(_, event, unit)
 	unit = readable(unit)
 	if event == "PLAYER_REGEN_ENABLED" then
 		if pendingRefresh then refreshAll() end
+		updatePlayerState(frames.player)
+		return
+	elseif event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_UPDATE_RESTING" then
+		updatePlayerState(frames.player)
+		return
+	elseif event == "RAID_TARGET_UPDATE" then
+		for _, entry in pairs(frames) do updateRaidIcon(entry) end
+		return
+	elseif event == "PARTY_LEADER_CHANGED" then
+		updateLeaderIcon(frames.player)
+		for i = 1, 4 do updateLeaderIcon(frames["party" .. i]) end
 		return
 	elseif event == "PLAYER_ENTERING_WORLD" or event == "GROUP_ROSTER_UPDATE" then
 		registerMovers()
@@ -653,9 +1614,11 @@ events:SetScript("OnEvent", function(_, event, unit)
 	elseif event == "PLAYER_TARGET_CHANGED" then
 		updateUnit(frames.target)
 		updateUnit(frames.targettarget)
+		syncUnitCast(targetCastEntry)
 		return
 	elseif event == "PLAYER_FOCUS_CHANGED" then
 		updateUnit(frames.focus)
+		syncUnitCast(focusCastEntry)
 		return
 	elseif event == "UNIT_PET" and unit == "player" then
 		updateUnit(frames.pet)
@@ -663,18 +1626,32 @@ events:SetScript("OnEvent", function(_, event, unit)
 	elseif event == "UNIT_TARGET" and unit == "target" then
 		updateUnit(frames.targettarget)
 		return
+	elseif event == "UNIT_AURA" then
+		local entry = unit and frames[unit]
+		if entry and entry.view and entry.view.AuraBox then updateAuras(entry) end
+		return
 	elseif event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
 		updateUnit(frames.player)
 		return
 	elseif event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_DELAYED" then
-		if unit == "player" then startOrUpdateCast(castEntry, false) end
+		local cbEntry = castEntryForUnit(unit)
+		if cbEntry then startOrUpdateCast(cbEntry, false) end
 		return
 	elseif event == "UNIT_SPELLCAST_CHANNEL_START" or event == "UNIT_SPELLCAST_CHANNEL_UPDATE" then
-		if unit == "player" then startOrUpdateCast(castEntry, true) end
+		local cbEntry = castEntryForUnit(unit)
+		if cbEntry then startOrUpdateCast(cbEntry, true) end
 		return
 	elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_FAILED"
 		or event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then
-		if unit == "player" then stopCast(castEntry) end
+		local cbEntry = castEntryForUnit(unit)
+		if cbEntry then stopCast(cbEntry) end
+		return
+	elseif event == "UNIT_SPELLCAST_INTERRUPTIBLE" or event == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" then
+		local cbEntry = castEntryForUnit(unit)
+		if cbEntry and cbEntry.enabled and cbEntry.active then
+			cbEntry.view.notInterruptible = (event == "UNIT_SPELLCAST_NOT_INTERRUPTIBLE")
+			UFS.PaintCastTheme(cbEntry.view)
+		end
 		return
 	end
 
@@ -701,8 +1678,96 @@ end
 -- Register frames with AzerothRoute's Mover / Edit Mode (UI/Movers.lua).
 registerMovers()
 
+if ns.RegisterCommand then
+	local function out(msg)
+		if ns.Print then ns.Print(msg) else print(msg) end
+	end
+	local function countSlots(aurasAPI, unit, filter)
+		if not (aurasAPI and aurasAPI.GetAuraSlots) then return -1 end
+		local function cnt(ok, _, ...)
+			if not ok then return -2 end
+			return select("#", ...)
+		end
+		return cnt(pcall(aurasAPI.GetAuraSlots, unit, filter))
+	end
+	ns.RegisterCommand("ufdebug", function()
+		local tf = frames.target
+		local shownBtns = 0
+		if tf and tf.view and tf.view.AuraButtons then
+			for _, b in ipairs(tf.view.AuraButtons) do
+				if b:IsShown() then shownBtns = shownBtns + 1 end
+			end
+		end
+		local ex = UnitExists and tostring(readable(UnitExists("target"))) or "nil"
+		local atk = UnitCanAttack and tostring(readable(UnitCanAttack("player", "target"))) or "nil"
+		local fr = UnitIsFriend and tostring(readable(UnitIsFriend("player", "target"))) or "nil"
+		local reac = UnitReaction and tostring(readable(UnitReaction("target", "player"))) or "nil"
+		out(string.format("UF target: ex=%s atk=%s fr=%s reac=%s auras=%s cast=%s nativeHost=%s en=%s box=%s btns=%d err=%s",
+			ex, atk, fr, reac, tostring(isEnabled("targetAuras")), tostring(isEnabled("targetCastBarEnabled")),
+			tostring(nativeHosted.target), tostring(tf and tf.enabled), tostring(tf and tf.view and tf.view.AuraBox and tf.view.AuraBox:IsShown()),
+			shownBtns, tostring(lastAuraError)))
+
+		local au = rawget(_G, "AuraUtil")
+		local ca = rawget(_G, "C_UnitAuras")
+		local nAU = 0
+		if au and au.ForEachAura then
+			pcall(au.ForEachAura, "target", "HARMFUL", 16, function() nAU = nAU + 1 end, true)
+		end
+		local nGU = -1
+		if ca and ca.GetUnitAuras then
+			local ok, l = pcall(ca.GetUnitAuras, "target", "HARMFUL", 16)
+			nGU = ok and (type(l) == "table" and #l or -3) or -2
+		end
+		local nIdx = 0
+		if ca and ca.GetAuraDataByIndex then
+			for i = 1, 16 do
+				local ok, a = pcall(ca.GetAuraDataByIndex, "target", i, "HARMFUL")
+				if not ok or not a then break end
+				nIdx = nIdx + 1
+			end
+		end
+		local nNP = #collectWithFilter("target", "HARMFUL|INCLUDE_NAME_PLATE_ONLY", 16)
+		local nHelp = #collectWithFilter("target", "HELPFUL", 16)
+		out(string.format("UF auras(target): AU=%d GU=%d Slots=%d Idx=%d NP=%d HELPFUL=%d",
+			nAU, nGU, countSlots(ca, "target", "HARMFUL"), nIdx, nNP, nHelp))
+
+		local cName = UnitCastingInfo and UnitCastingInfo("target")
+		local chName = UnitChannelInfo and UnitChannelInfo("target")
+		out(string.format("UF cast(target): cast=%s chan=%s cbShown=%s cbActive=%s",
+			tostring(cName ~= nil), tostring(chName ~= nil),
+			tostring(targetCastEntry and targetCastEntry.frame and targetCastEntry.frame:IsShown()),
+			tostring(targetCastEntry and targetCastEntry.active)))
+
+		local blizzTarget = rawget(_G, "TargetFrame")
+		if type(blizzTarget) == "table" then
+			local auraCnt, firstBtn = 0, nil
+			forEachNativeAuraButton(blizzTarget, "TargetFrame", function(b)
+				auraCnt = auraCnt + 1
+				if not firstBtn or (b.IsShown and b:IsShown() and not (firstBtn.IsShown and firstBtn:IsShown())) then
+					firstBtn = b
+				end
+			end)
+			local firstPar = firstBtn and firstBtn.GetParent and firstBtn:GetParent()
+			local firstParName = firstPar and firstPar.GetName and firstPar:GetName() or tostring(firstPar)
+			out(string.format("UF native(target): host=%s tfAlpha=%s tfEff=%s shown=%s auraCnt=%d firstParent=%s firstAlpha=%s firstEff=%s",
+				tostring(nativeHosted.target),
+				tostring(blizzTarget.GetAlpha and blizzTarget:GetAlpha()),
+				tostring(blizzTarget.GetEffectiveAlpha and blizzTarget:GetEffectiveAlpha()),
+				tostring(blizzTarget.IsShown and blizzTarget:IsShown()),
+				auraCnt,
+				tostring(firstParName),
+				tostring(firstBtn and firstBtn.GetAlpha and firstBtn:GetAlpha()),
+				tostring(firstBtn and firstBtn.GetEffectiveAlpha and firstBtn:GetEffectiveAlpha())))
+		end
+	end, "Print unit frame aura and cast debug info for target")
+end
+
 UF._frames = frames
+UF._nativeHosted = nativeHosted
 UF._castEntry = function() return castEntry end
+UF._targetCastEntry = function() return targetCastEntry end
+UF._focusCastEntry = function() return focusCastEntry end
 UF._partyGroup = function() return partyGroup end
 UF._refreshAll = refreshAll
 UF._updateUnit = updateUnit
+UF._updateAuras = updateAuras

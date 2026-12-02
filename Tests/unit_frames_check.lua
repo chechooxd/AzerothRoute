@@ -121,7 +121,9 @@ local UFS = assert(ns.UnitFrameSkin)
 assert(ns.Get("unitFrames.mainEnabled") == false)
 assert(ns.Get("unitFrames.partyEnabled") == false)
 assert(ns.Get("unitFrames.castBarEnabled") == false)
+assert(ns.Get("unitFrames.targetAuras") == true)
 assert(ns.Get("unitFrames.style") == "forever")
+assert(ns.Get("unitFrames.healthText") == "percent")
 assert(blizzPlayer:GetParent() == UIParent, "Blizzard PlayerFrame must stay on UIParent when opt-in is off")
 assert(blizzParty:GetParent() == UIParent, "Blizzard PartyFrame must stay on UIParent when opt-in is off")
 
@@ -186,6 +188,26 @@ end
 mock:Fire("PLAYER_TARGET_CHANGED")
 assert(pctCurveSeen == CurveConstants.ScaleTo100, "UnitHealthPercent uses CurveConstants.ScaleTo100 when present")
 assert(tf.view.HealthText:GetText() == secret and tf.view.PowerText:GetText() == secret, "secret formatted health/power pass through without throwing")
+
+-- Secret-value handling across numeric, both, and none healthText modes.
+local seenHealthFormats = {}
+tf.view.HealthText.SetFormattedText = function(self, fmt, val)
+	seenHealthFormats[#seenHealthFormats + 1] = fmt
+	self._text = val
+end
+ns.Set("unitFrames.healthText", "numeric")
+mock:Fire("PLAYER_TARGET_CHANGED")
+assert(seenHealthFormats[#seenHealthFormats] == "%d / %d", "numeric mode formats secret hp/hpMax via %d / %d")
+assert(tf.view.HealthText:GetText() == secret)
+ns.Set("unitFrames.healthText", "both")
+mock:Fire("PLAYER_TARGET_CHANGED")
+assert(seenHealthFormats[#seenHealthFormats] == "%d / %d (%.0f%%)", "both mode formats secret hp/hpMax/pct via %d / %d (%.0f%%)")
+assert(tf.view.HealthText:GetText() == secret)
+ns.Set("unitFrames.healthText", "none")
+mock:Fire("PLAYER_TARGET_CHANGED")
+assert(not tf.view.HealthText:IsShown() and tf.view.HealthText:GetText() == "", "none mode hides secret health text")
+ns.Set("unitFrames.healthText", "percent")
+
 ns.Set("ui.skin", "classicwow")
 ns.Theme.Refresh()
 ns.Set("ui.skin", "polestar")
@@ -195,6 +217,20 @@ unitState.target.hp, unitState.target.hpMax = 750, 1000
 unitState.target.pw, unitState.target.pwMax = 0, 100
 unitState.target.name, unitState.target.level, unitState.target.reaction = "Duskbat", 27, 4
 mock:Fire("PLAYER_TARGET_CHANGED")
+
+-- 5b. Health text modes (percent, numeric, both, none) and abbreviation thresholds.
+assert(UFS.FormatHealthText("numeric", 150000, 200000) == "150K / 200K")
+assert(UFS.FormatHealthText("numeric", 1500000, 2000000) == "1.5M / 2.0M")
+assert(UFS.FormatHealthText("both", 3000, 4000) == "3000 / 4000 (75%)")
+assert(UFS.FormatHealthText("none", 3000, 4000) == "")
+ns.Set("unitFrames.healthText", "numeric")
+assert(pf.view.HealthText:IsShown() and pf.view.HealthText:GetText() == "3000 / 4000")
+ns.Set("unitFrames.healthText", "both")
+assert(pf.view.HealthText:IsShown() and pf.view.HealthText:GetText() == "3000 / 4000 (75%)")
+ns.Set("unitFrames.healthText", "none")
+assert(not pf.view.HealthText:IsShown() and pf.view.HealthText:GetText() == "")
+ns.Set("unitFrames.healthText", "percent")
+assert(pf.view.HealthText:IsShown() and pf.view.HealthText:GetText() == "75%")
 
 -- 6. Style switching (forever -> flare -> addon), fullNames, simplePet, and 4 skins.
 ns.Set("unitFrames.fullNames", false)
@@ -260,6 +296,23 @@ loadPack("AzerothRoute_Options", {})
 local options = ns.UI.Options
 ns.UI.ShowOptions("unitframes")
 assert(options.page.key == "unitframes")
+local styleCtrl = assert(options.ControlByKey("unitFrames.style"))
+assert(styleCtrl.choices[2].value == "flare" and styleCtrl.choices[2].label == ns.L["Modern"] and styleCtrl.choices[2].label ~= "FlareUI")
+local previewHost = assert(options.view and options.view.PreviewHost and options.view.PreviewHost.Frame)
+assert(previewHost.pView.HealthText:IsShown() and previewHost.pView.HealthText:GetText() == "75%")
+assert(previewHost.tView.AuraBox and previewHost.tView.AuraButtons[1] and previewHost.tView.AuraButtons[1]:IsShown(), "preview target shows sample auras by default")
+assert(previewHost.tView.AuraButtons[4] and previewHost.tView.AuraButtons[4]:IsShown() and previewHost.tView.AuraButtons[4]._isHarmful == true, "preview target includes sample debuff")
+ns.Set("unitFrames.targetAuras", false)
+assert(not previewHost.tView.AuraButtons[1]:IsShown(), "disabling targetAuras hides preview sample auras")
+ns.Set("unitFrames.targetAuras", true)
+assert(previewHost.tView.AuraButtons[1]:IsShown(), "re-enabling targetAuras restores preview sample auras")
+ns.Set("unitFrames.healthText", "numeric")
+assert(previewHost.pView.HealthText:IsShown() and previewHost.pView.HealthText:GetText() == "3000 / 4000")
+ns.Set("unitFrames.healthText", "both")
+assert(previewHost.pView.HealthText:IsShown() and previewHost.pView.HealthText:GetText() == "3000 / 4000 (75%)")
+ns.Set("unitFrames.healthText", "none")
+assert(not previewHost.pView.HealthText:IsShown() and previewHost.pView.HealthText:GetText() == "")
+ns.Set("unitFrames.healthText", "percent")
 options.Select("unitframes", ns.L["Colours"])
 local resetBtn = assert(options.ControlByKey(nil, ns.L["Reset all colours"]) or (function()
 	for _, c in ipairs(options.page.tabs[2].sections[4].controls) do
@@ -271,12 +324,691 @@ assert(ns.Get("unitFrames.colors.PALADIN") == false, "Reset all colours restores
 assert(ns.Get("unitFrames.colors.hostile") == false, "Reset all colours restores reaction default")
 assert(ns.Get("unitFrames.colors.mana") == false, "Reset all colours restores power default")
 
+-- 9b. Target buffs & debuffs (native ordering, borders, cooldowns, stacks, UNIT_AURA, and Midnight secrets).
+do
+	local origCUnitAuras = C_UnitAuras
+	local origUnitIsFriend = UnitIsFriend
+	local auraData = { HELPFUL = {}, HARMFUL = {} }
+	local isFriendTarget = true
+	local durObjects = {}
+	local appDisplays = {}
+	local ttCalls = {}
+
+	C_UnitAuras = {
+		GetAuraDataByIndex = function(u, idx, filter)
+			if u ~= "target" then return nil end
+			return auraData[filter] and auraData[filter][idx] or nil
+		end,
+		GetAuraDuration = function(u, instanceId)
+			return durObjects[instanceId]
+		end,
+		GetAuraApplicationDisplayCount = function(u, instanceId)
+			return appDisplays[instanceId]
+		end,
+	}
+	UnitIsFriend = function(_, u)
+		if u == "target" then return isFriendTarget end
+		return false
+	end
+	GameTooltip.SetOwner = function(self, owner, anchor) self._owner = owner; self._anchor = anchor end
+	GameTooltip.IsOwned = function(self, owner) return self._owner == owner end
+	GameTooltip.SetUnitBuffByAuraInstanceID = function(_, u, id) ttCalls[#ttCalls + 1] = { "buff", u, id } end
+	GameTooltip.SetUnitDebuffByAuraInstanceID = function(_, u, id) ttCalls[#ttCalls + 1] = { "debuff", u, id } end
+
+	assert(tf.view.AuraBox and tf.view.AuraBox:GetParent() == tf.frame, "AuraBox must parent to root frame, not BarBox")
+
+	-- Friendly target: buffs first, debuffs on a separate row below.
+	isFriendTarget = true
+	auraData.HELPFUL = {
+		{ icon = "Interface\\Icons\\Buff1", applications = 1, duration = 60, expirationTime = 1050, isStealable = false, auraInstanceID = 101 },
+		{ icon = "Interface\\Icons\\Buff2", applications = 3, duration = 0, expirationTime = 0, isStealable = true, auraInstanceID = 102 },
+	}
+	auraData.HARMFUL = {
+		{ icon = "Interface\\Icons\\Debuff1", applications = 2, dispelName = "Magic", duration = 12, expirationTime = 1010, auraInstanceID = 201 },
+		{ icon = "Interface\\Icons\\Debuff2", applications = 0, dispelName = "Curse", duration = 0, expirationTime = 0, auraInstanceID = 202 },
+	}
+	local origCreateFrame = CreateFrame
+	CreateFrame = function(kind, name, parent, template)
+		local f = origCreateFrame(kind, name, parent, template)
+		if kind == "Cooldown" then
+			f.SetHideCountdownNumbers = function(self, hide) self._hideCountdownNumbers = hide end
+		end
+		return f
+	end
+	mock:Fire("UNIT_AURA", "target")
+	CreateFrame = origCreateFrame
+
+	local b1, b2, b3, b4 = tf.view.AuraButtons[1], tf.view.AuraButtons[2], tf.view.AuraButtons[3], tf.view.AuraButtons[4]
+	assert(b1:IsShown() and b2:IsShown() and b3:IsShown() and b4:IsShown(), "all 4 target auras shown")
+	assert(b1.Icon:GetTexture() == "Interface\\Icons\\Buff1" and b1._isHarmful == false)
+	assert(not b1.Count:IsShown(), "single stack buff hides count text")
+	assert(b1.Cooldown:IsShown(), "timed buff shows cooldown swipe")
+	assert(b1.Cooldown._hideCountdownNumbers == true and b1.Cooldown.noCooldownCount == true, "aura cooldown hides countdown numbers")
+	assert(b2.Count:IsShown() and b2.Count:GetText() == "3", "stacked buff shows stack count")
+	assert(not b2.Cooldown:IsShown(), "permanent buff hides cooldown swipe")
+	local sr, sg, sb = b2.Overlay.psBorder[1]:GetVertexColor()
+	assert(sr == 1 and math.abs(sg - 0.85) < 0.01, "stealable buff gets gold border")
+	assert(b3._isHarmful == true and b3.Count:GetText() == "2", "debuff comes after buffs on friendly target")
+	local mr, mg, mb = b3.Overlay.psBorder[1]:GetVertexColor()
+	assert(math.abs(mr - 0.20) < 0.01 and math.abs(mb - 1.0) < 0.01, "Magic debuff gets blue border")
+	local cr, cg, cbCol = b4.Overlay.psBorder[1]:GetVertexColor()
+	assert(math.abs(cr - 0.60) < 0.01 and cg == 0 and math.abs(cbCol - 1.0) < 0.01, "Curse debuff gets purple border")
+
+	-- Verify layout puts group 2 on a separate row below group 1.
+	for i = 1, 4 do
+		tf.view.AuraButtons[i].SetPoint = function(self, p, rel, rp, x, y) self._pt = { p, rel, rp, x, y } end
+	end
+	mock:Fire("UNIT_AURA", "target")
+	assert(b1._pt[4] == 0 and b1._pt[5] == 0, "first buff starts at AuraBox origin")
+	assert(b2._pt[4] == (UFS.AURA_SIZE + UFS.AURA_GAP) and b2._pt[5] == 0, "second buff sits to the right of first")
+	assert(b3._pt[4] == 0 and b3._pt[5] < -(UFS.AURA_SIZE), "debuff group starts on new row below buffs")
+
+	-- Hostile target: debuffs first, buffs second.
+	isFriendTarget = false
+	mock:Fire("UNIT_AURA", "target")
+	assert(tf.view.AuraButtons[1].Icon:GetTexture() == "Interface\\Icons\\Debuff1" and tf.view.AuraButtons[1]._isHarmful == true, "hostile target places debuffs first")
+	assert(tf.view.AuraButtons[3].Icon:GetTexture() == "Interface\\Icons\\Buff1" and tf.view.AuraButtons[3]._isHarmful == false, "hostile target places buffs on second row")
+
+	-- Midnight secret values on aura fields + combat update safety.
+	local secretDurObj = {}
+	local cdObjUsed, cdSecretCount = nil, nil
+	b1.Cooldown.SetCooldownFromDurationObject = function(_, obj) cdObjUsed = obj; return true end
+	b1.Count.SetText = function(self, val) self._text = val; cdSecretCount = val end
+	durObjects[secret] = secretDurObj
+	appDisplays[secret] = secret
+	auraData.HARMFUL = {
+		{ icon = secret, applications = secret, dispelName = secret, duration = secret, expirationTime = secret, auraInstanceID = secret },
+	}
+	auraData.HELPFUL = {}
+	inCombat = true
+	mock:Fire("UNIT_AURA", "target")
+	inCombat = false
+	assert(b1:IsShown(), "secret aura renders safely in combat")
+	assert(b1.Icon:GetTexture() == secret, "secret aura icon passes straight to SetTexture")
+	assert(cdObjUsed == secretDurObj and b1.Cooldown:IsShown(), "secret duration uses GetAuraDuration + SetCooldownFromDurationObject")
+	assert(cdSecretCount == secret and b1.Count:IsShown(), "secret stack count uses GetAuraApplicationDisplayCount")
+	local dr, dg, dbCol = b1.Overlay.psBorder[1]:GetVertexColor()
+	assert(math.abs(dr - 0.80) < 0.01 and dg == 0 and dbCol == 0, "secret dispelName falls back to default debuff red")
+	b1:GetScript("OnEnter")(b1)
+	assert(ttCalls[#ttCalls][1] == "debuff" and ttCalls[#ttCalls][3] == secret, "tooltip passes auraInstanceID directly")
+
+	-- Secret aura table itself stops scan cleanly.
+	auraData.HARMFUL = { secret }
+	mock:Fire("UNIT_AURA", "target")
+	assert(not b1:IsShown(), "secret aura table hides remaining aura buttons safely")
+
+	-- Toggling targetAuras off hides AuraBox and buttons; missing target clears them.
+	auraData.HARMFUL = {
+		{ icon = "Interface\\Icons\\Debuff1", applications = 1, duration = 0, expirationTime = 0, auraInstanceID = 201 },
+	}
+	mock:Fire("UNIT_AURA", "target")
+	assert(b1:IsShown())
+	ns.Set("unitFrames.targetAuras", false)
+	assert(not tf.view.AuraBox:IsShown() and not b1:IsShown(), "targetAuras=false hides AuraBox and aura buttons")
+	ns.Set("unitFrames.targetAuras", true)
+	assert(tf.view.AuraBox:IsShown() and b1:IsShown())
+	unitState.target.exists = false
+	mock:Fire("PLAYER_TARGET_CHANGED")
+	assert(not tf.view.AuraBox:IsShown() and not b1:IsShown(), "clearing target hides target auras")
+	unitState.target.exists = true
+	mock:Fire("PLAYER_TARGET_CHANGED")
+
+	C_UnitAuras = origCUnitAuras
+	UnitIsFriend = origUnitIsFriend
+end
+
+-- 9c. WoW 12.0 aura API fallbacks (GetUnitAuras, GetAuraSlots+GetAuraDataBySlot, UnitCanAttack) & Focus auras.
+do
+	local origCUnitAuras = C_UnitAuras
+	local origUnitIsFriend = UnitIsFriend
+	local origUnitCanAttack = UnitCanAttack
+	local attackableTarget = true
+	UnitCanAttack = function(_, u) return u == "target" and attackableTarget end
+	UnitIsFriend = function() return secret end
+
+	-- Path 1: C_UnitAuras.GetUnitAuras
+	C_UnitAuras = {
+		GetUnitAuras = function(u, filter)
+			if u == "target" and filter == "HARMFUL" then
+				return {
+					{ icon = "Interface\\Icons\\DebuffA", applications = 2, dispelName = "Poison", duration = 10, expirationTime = 2000, auraInstanceID = 301 },
+				}
+			elseif u == "target" and filter == "HELPFUL" then
+				return {
+					{ icon = "Interface\\Icons\\BuffA", applications = 1, duration = 0, expirationTime = 0, auraInstanceID = 302 },
+				}
+			elseif u == "focus" and filter == "HARMFUL" then
+				return {
+					{ icon = "Interface\\Icons\\FocusDebuff", applications = 1, dispelName = "Magic", duration = 8, expirationTime = 2000, auraInstanceID = 303 },
+				}
+			end
+			return {}
+		end,
+	}
+	mock:Fire("UNIT_AURA", "target")
+	mock:Fire("UNIT_AURA", "focus")
+	assert(tf.view.AuraButtons[1]:IsShown() and tf.view.AuraButtons[1]._isHarmful == true,
+		"UnitCanAttack=true orders enemy debuffs first even when UnitIsFriend is secret")
+	assert(tf.view.AuraButtons[1].Icon:GetTexture() == "Interface\\Icons\\DebuffA")
+	assert(tf.view._auraUsedHeight > UFS.AURA_SIZE, "two aura rows update _auraUsedHeight accurately")
+	local ff = assert(UF._frames.focus, "focus frame missing")
+	assert(ff.view.AuraBox and ff.view.AuraBox:IsShown() and ff.view.AuraButtons[1]:IsShown(), "focus frame shows auras")
+
+	-- Path 2: C_UnitAuras.GetAuraSlots + GetAuraDataBySlot
+	C_UnitAuras = {
+		GetAuraSlots = function(u, filter)
+			if u == "target" and filter == "HARMFUL" then
+				return nil, 10, 20
+			end
+			return nil
+		end,
+		GetAuraDataBySlot = function(u, slot)
+			if u == "target" and slot == 10 then
+				return { icon = "Interface\\Icons\\SlotDebuff1", applications = 1, duration = 0, expirationTime = 0, auraInstanceID = 401 }
+			elseif u == "target" and slot == 20 then
+				return { icon = "Interface\\Icons\\SlotDebuff2", applications = 4, duration = 0, expirationTime = 0, auraInstanceID = 402 }
+			end
+			return nil
+		end,
+	}
+	mock:Fire("UNIT_AURA", "target")
+	assert(tf.view.AuraButtons[1]:IsShown() and tf.view.AuraButtons[1].Icon:GetTexture() == "Interface\\Icons\\SlotDebuff1")
+	assert(tf.view.AuraButtons[2]:IsShown() and tf.view.AuraButtons[2].Count:GetText() == "4")
+
+	-- Path 3: HARMFUL|INCLUDE_NAME_PLATE_ONLY fallback when plain HARMFUL returns empty.
+	C_UnitAuras = {
+		GetUnitAuras = function(u, filter)
+			if u == "target" and filter == "HARMFUL|INCLUDE_NAME_PLATE_ONLY" then
+				return {
+					{ icon = "Interface\\Icons\\NameplateDebuff", applications = 1, dispelName = "Magic", duration = 8, expirationTime = 2000, auraInstanceID = 450 },
+				}
+			end
+			return {}
+		end,
+	}
+	mock:Fire("UNIT_AURA", "target")
+	assert(tf.view.AuraButtons[1]:IsShown() and tf.view.AuraButtons[1].Icon:GetTexture() == "Interface\\Icons\\NameplateDebuff",
+		"HARMFUL falls back to HARMFUL|INCLUDE_NAME_PLATE_ONLY when plain HARMFUL is empty")
+
+	-- Path 4: AuraUtil.ForEachAura with usePackedAura=true.
+	local origAuraUtil = rawget(_G, "AuraUtil")
+	local forEachPacked = nil
+	_G.AuraUtil = {
+		ForEachAura = function(u, filter, limit, fn, usePacked)
+			forEachPacked = usePacked
+			if u == "target" and filter == "HARMFUL" then
+				fn({ icon = "Interface\\Icons\\ForEachDebuff", applications = 2, duration = 6, expirationTime = 2000, auraInstanceID = 460 })
+			end
+		end,
+	}
+	mock:Fire("UNIT_AURA", "target")
+	assert(forEachPacked == true, "AuraUtil.ForEachAura requests packed aura tables")
+	assert(tf.view.AuraButtons[1]:IsShown() and tf.view.AuraButtons[1].Icon:GetTexture() == "Interface\\Icons\\ForEachDebuff")
+	_G.AuraUtil = origAuraUtil
+
+	C_UnitAuras = origCUnitAuras
+	UnitIsFriend = origUnitIsFriend
+	UnitCanAttack = origUnitCanAttack
+end
+
+-- 9d. Target & Focus Cast Bars (normal, channel, uninterruptible, secret DurationObject, dynamic anchoring, toggle).
+do
+	assert(ns.Get("unitFrames.targetCastBarEnabled") == true, "targetCastBarEnabled defaults to true")
+	local tcb = assert(UF._targetCastEntry(), "targetCastEntry should exist when mainEnabled=true")
+	local fcb = assert(UF._focusCastEntry(), "focusCastEntry should exist when focusEnabled=true")
+	assert(registeredMovers["uf_target_castbar"] and registeredMovers["uf_focus_castbar"], "target & focus castbar movers registered")
+
+	local targetCast, targetChannel, focusCast
+	local origCastFn, origChanFn = UnitCastingInfo, UnitChannelInfo
+	local origUnitCastDur, origEnum = rawget(_G, "UnitCastingDuration"), rawget(_G, "Enum")
+	local timerDurSet = nil
+	tcb.view.Bar.SetTimerDuration = function(_, durObj, interp, dir) timerDurSet = { durObj, interp, dir } end
+	local barColor = nil
+	local origSetBarCol = tcb.view.Bar.SetStatusBarColor
+	tcb.view.Bar.SetStatusBarColor = function(self, r, g, b, a)
+		barColor = { r, g, b, a }
+		if origSetBarCol then return origSetBarCol(self, r, g, b, a) end
+	end
+	local tcbPoints = {}
+	tcb.frame.SetPoint = function(_, p, rel, rp, x, y) tcbPoints = { p, rel, rp, x, y } end
+
+	UnitCastingInfo = function(u)
+		if u == "target" and targetCast then return unpack(targetCast) end
+		if u == "focus" and focusCast then return unpack(focusCast) end
+		return origCastFn(u)
+	end
+	UnitChannelInfo = function(u)
+		if u == "target" and targetChannel then return unpack(targetChannel) end
+		return origChanFn(u)
+	end
+
+	-- Target cast + dynamic anchoring below auras + empty text falling back to name.
+	tf.view._auraUsedHeight = 45
+	targetCast = { "Wrath", "", "Interface\\Icons\\Spell_Nature_AbolishMagic", 1000, 2500, false, nil, false }
+	mock:Fire("UNIT_SPELLCAST_START", "target")
+	assert(tcb.frame:IsShown() and tcb.view.SpellText:GetText() == "Wrath")
+	assert(tcbPoints[2] == tf.view.BarBox and tcbPoints[5] == -(45 + 12), "target cast bar anchors below aura rows")
+
+	-- Uninterruptible event repaints steel colour.
+	mock:Fire("UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "target")
+	assert(tcb.view.notInterruptible == true)
+	assert(barColor and math.abs(barColor[1] - 0.52) < 0.02 and math.abs(barColor[3] - 0.58) < 0.02, "uninterruptible castbar uses steel colour")
+	mock:Fire("UNIT_SPELLCAST_INTERRUPTIBLE", "target")
+	assert(tcb.view.notInterruptible == false)
+
+	-- Stop cast clears frame.
+	targetCast = nil
+	mock:Fire("UNIT_SPELLCAST_STOP", "target")
+	assert(not tcb.frame:IsShown(), "UNIT_SPELLCAST_STOP hides target cast bar")
+
+	-- Mid-cast PLAYER_TARGET_CHANGED sync + WoW 12.0 secret timing with UnitCastingDuration.
+	local secretCastDur = { GetRemainingDuration = function() return 1.4 end }
+	_G.Enum = { StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 }, StatusBarInterpolation = { Immediate = 0 } }
+	_G.UnitCastingDuration = function(u) if u == "target" then return secretCastDur end end
+	targetCast = { secret, secret, secret, secret, secret, false, nil, false }
+	mock:Fire("PLAYER_TARGET_CHANGED")
+	assert(tcb.frame:IsShown() and timerDurSet and timerDurSet[1] == secretCastDur, "secret cast timing routes through UnitCastingDuration + SetTimerDuration")
+	tcb.frame:GetScript("OnUpdate")(tcb.frame, 0.05)
+	assert(tcb.frame:IsShown(), "DurationObject cast bar stays shown during OnUpdate")
+
+	-- Channel cast on target + focus cast.
+	targetCast = nil
+	targetChannel = { "Drain Life", "Drain Life", "Interface\\Icons\\Spell_Shadow_LifeDrain02", 1000, 3000, false, false }
+	mock:Fire("UNIT_SPELLCAST_CHANNEL_START", "target")
+	assert(tcb.frame:IsShown() and tcb.view.kind == "channel" and tcb.view.SpellText:GetText() == "Drain Life")
+	focusCast = { "Polymorph", "Polymorph", "Interface\\Icons\\Spell_Nature_Polymorph", 1000, 2500, false, nil, false }
+	mock:Fire("UNIT_SPELLCAST_START", "focus")
+	assert(fcb.frame:IsShown() and fcb.view.SpellText:GetText() == "Polymorph")
+
+	-- Disabling targetCastBarEnabled hides both.
+	ns.Set("unitFrames.targetCastBarEnabled", false)
+	assert(not tcb.frame:IsShown() and not fcb.frame:IsShown(), "targetCastBarEnabled=false hides target & focus cast bars")
+	ns.Set("unitFrames.targetCastBarEnabled", true)
+	targetChannel, focusCast = nil, nil
+	mock:Fire("UNIT_SPELLCAST_CHANNEL_STOP", "target")
+	mock:Fire("UNIT_SPELLCAST_STOP", "focus")
+
+	UnitCastingInfo, UnitChannelInfo = origCastFn, origChanFn
+	_G.UnitCastingDuration = origUnitCastDur
+	_G.Enum = origEnum
+end
+
+-- 9e. Native Blizzard indicators: Raid Target Icon, Elite/Rare level badge, Combat/Resting state, Leader crown.
+do
+	local origClass, origRaid, origCombat, origResting, origLeader =
+		UnitClassification, GetRaidTargetIndex, UnitAffectingCombat, IsResting, UnitIsGroupLeader
+	local clsMap = { target = "elite" }
+	local raidMap = { target = 8 }
+	local combatState, restingState, leaderState = true, false, true
+
+	UnitClassification = function(u) return clsMap[u] or "normal" end
+	GetRaidTargetIndex = function(u) return raidMap[u] end
+	UnitAffectingCombat = function(u) return u == "player" and combatState end
+	IsResting = function() return restingState end
+	UnitIsGroupLeader = function(u) return u == "player" and leaderState end
+
+	mock:Fire("PLAYER_TARGET_CHANGED")
+	mock:Fire("RAID_TARGET_UPDATE")
+	mock:Fire("PLAYER_REGEN_DISABLED")
+	mock:Fire("PARTY_LEADER_CHANGED")
+
+	assert(tf.view.LevelText:GetText() == "27+", "elite target level shows '+' tag")
+	assert(tf.view.RaidIcon and tf.view.RaidIcon:IsShown(), "skull raid target icon shown on target")
+	assert(pf.view.StateIcon and pf.view.StateIcon:IsShown(), "combat state icon shown on player")
+	assert(pf.view.LeaderIcon and pf.view.LeaderIcon:IsShown(), "leader crown shown on player")
+
+	clsMap.target = "rareelite"
+	raidMap.target = nil
+	combatState, restingState, leaderState = false, true, false
+	mock:Fire("PLAYER_TARGET_CHANGED")
+	mock:Fire("RAID_TARGET_UPDATE")
+	mock:Fire("PLAYER_REGEN_ENABLED")
+	mock:Fire("PLAYER_UPDATE_RESTING")
+	mock:Fire("PARTY_LEADER_CHANGED")
+	assert(tf.view.LevelText:GetText() == "27R+", "rareelite target level shows 'R+' tag")
+	assert(not tf.view.RaidIcon:IsShown(), "clearing raid target hides icon")
+	assert(pf.view.StateIcon:IsShown(), "resting state icon shown out of combat when resting")
+	assert(not pf.view.LeaderIcon:IsShown(), "leader crown hides when not leader")
+
+	UnitClassification, GetRaidTargetIndex, UnitAffectingCombat, IsResting, UnitIsGroupLeader =
+		origClass, origRaid, origCombat, origResting, origLeader
+end
+
+-- 9f. Ally debuffs on Party frames, Pet, and Friendly Target.
+do
+	local origCUnitAuras = C_UnitAuras
+	local origUnitIsFriend = UnitIsFriend
+	local origUnitCanAttack = UnitCanAttack
+	UnitCanAttack = function() return false end
+	UnitIsFriend = function() return true end
+
+	C_UnitAuras = {
+		GetUnitAuras = function(u, filter)
+			if u == "party1" and filter == "HARMFUL" then
+				return {
+					{ icon = "Interface\\Icons\\PartyPoison", applications = 1, dispelName = "Poison", duration = 12, expirationTime = 3000, auraInstanceID = 501 },
+				}
+			elseif u == "party1" and filter == "HELPFUL" then
+				return {
+					{ icon = "Interface\\Icons\\PartyBuff", applications = 1, duration = 0, expirationTime = 0, auraInstanceID = 502 },
+				}
+			elseif u == "pet" and filter == "HARMFUL" then
+				return {
+					{ icon = "Interface\\Icons\\PetCurse", applications = 2, dispelName = "Curse", duration = 10, expirationTime = 3000, auraInstanceID = 503 },
+				}
+			elseif u == "target" and filter == "HELPFUL" then
+				return {
+					{ icon = "Interface\\Icons\\AllyBuff", applications = 1, duration = 0, expirationTime = 0, auraInstanceID = 504 },
+				}
+			elseif u == "target" and filter == "HARMFUL" then
+				return {
+					{ icon = "Interface\\Icons\\AllyMagicDebuff", applications = 1, dispelName = "Magic", duration = 15, expirationTime = 3000, auraInstanceID = 505 },
+				}
+			end
+			return {}
+		end,
+	}
+
+	local p1 = assert(UF._frames.party1, "party1 frame missing")
+	local petf = assert(UF._frames.pet, "pet frame missing")
+	local p1AuraPt
+	local origSetPt = p1.view.AuraBox.SetPoint
+	p1.view.AuraBox.SetPoint = function(self, p, rel, rp, x, y)
+		p1AuraPt = { p, rel, rp, x, y }
+		if origSetPt then return origSetPt(self, p, rel, rp, x, y) end
+	end
+	UFS.ApplyStyle(p1.view, "forever", { mirrored = false })
+	assert(p1AuraPt and p1AuraPt[2] == p1.frame and p1AuraPt[3] == "TOPRIGHT", "party AuraBox anchors to TOPRIGHT of party frame")
+
+	mock:Fire("UNIT_AURA", "party1")
+	mock:Fire("UNIT_AURA", "pet")
+	mock:Fire("UNIT_AURA", "target")
+
+	assert(p1.view.AuraBox:IsShown() and p1.view.AuraButtons[1]:IsShown() and p1.view.AuraButtons[1]._isHarmful == true,
+		"party1 shows HARMFUL debuff")
+	assert(p1.view.AuraButtons[1].Icon:GetTexture() == "Interface\\Icons\\PartyPoison")
+	local p1r, p1g, p1b = p1.view.AuraButtons[1].Overlay.psBorder[1]:GetVertexColor()
+	assert(p1r == 0 and math.abs(p1g - 0.60) < 0.01 and p1b == 0, "party1 Poison debuff uses green dispel border")
+	assert(not (p1.view.AuraButtons[2] and p1.view.AuraButtons[2]:IsShown()), "party1 ignores HELPFUL buffs")
+
+	assert(petf.view.AuraBox:IsShown() and petf.view.AuraButtons[1]:IsShown() and petf.view.AuraButtons[1]._isHarmful == true,
+		"pet shows HARMFUL debuff")
+	assert(petf.view.AuraButtons[1].Icon:GetTexture() == "Interface\\Icons\\PetCurse")
+
+	assert(tf.view.AuraButtons[1]._isHarmful == false and tf.view.AuraButtons[1].Icon:GetTexture() == "Interface\\Icons\\AllyBuff",
+		"friendly target shows HELPFUL buff on Row 1")
+	assert(tf.view.AuraButtons[2]:IsShown() and tf.view.AuraButtons[2]._isHarmful == true and tf.view.AuraButtons[2].Icon:GetTexture() == "Interface\\Icons\\AllyMagicDebuff",
+		"friendly target shows HARMFUL debuff on Row 2")
+	local tmr, tmg, tmb = tf.view.AuraButtons[2].Overlay.psBorder[1]:GetVertexColor()
+	assert(math.abs(tmr - 0.20) < 0.01 and math.abs(tmg - 0.60) < 0.01 and math.abs(tmb - 1.00) < 0.01, "friendly target Magic debuff uses blue border")
+
+	C_UnitAuras = origCUnitAuras
+	UnitIsFriend = origUnitIsFriend
+	UnitCanAttack = origUnitCanAttack
+end
+
+-- 9g. Native Blizzard aura & castbar host mode (TargetFrame / FocusFrame).
+do
+	local tf = UF._frames.target
+	local tcb = UF._targetCastEntry()
+	local origContainer = blizzTarget.TargetFrameContainer
+	local origContent = blizzTarget.TargetFrameContent
+	local origSB = _G.TargetFrameSpellBar
+	local origSetPoint = blizzTarget.SetPoint
+	local origGetPoint = blizzTarget.GetPoint
+	local origClear = blizzTarget.ClearAllPoints
+	local origNumPts = blizzTarget.GetNumPoints
+	local origEnableMouse = blizzTarget.EnableMouse
+	local origTfSetLvl = tf.frame.SetFrameLevel
+	local origTfGetLvl = tf.frame.GetFrameLevel
+	tf.frame._flvl = 1
+	tf.frame.SetFrameLevel = function(self, lvl) self._flvl = lvl end
+	tf.frame.GetFrameLevel = function(self) return self._flvl end
+
+	blizzTarget._pts = {}
+	blizzTarget.SetPoint = function(self, p, rel, rp, x, y)
+		self._pts = { { p, rel, rp, x or 0, y or 0 } }
+	end
+	blizzTarget.GetPoint = function(self, i)
+		local pt = self._pts[i or 1]
+		if pt then return pt[1], pt[2], pt[3], pt[4], pt[5] end
+	end
+	blizzTarget.ClearAllPoints = function(self) self._pts = {} end
+	blizzTarget.GetNumPoints = function(self) return #self._pts end
+	blizzTarget._mouseEnabled = true
+	blizzTarget.EnableMouse = function(self, v) self._mouseEnabled = v and true or false end
+	blizzTarget:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 250, -4)
+
+	local container = CreateFrame("Frame", nil, blizzTarget)
+	local content = CreateFrame("Frame", nil, blizzTarget)
+	blizzTarget.TargetFrameContainer = container
+	blizzTarget.TargetFrameContent = content
+	local spellBar = CreateFrame("Frame", "TargetFrameSpellBar", blizzTarget)
+	_G.TargetFrameSpellBar = spellBar
+
+	ns.Set("unitFrames.mainEnabled", true)
+	ns.Set("unitFrames.targetAuras", true)
+	ns.Set("unitFrames.targetCastBarEnabled", true)
+	UF._refreshAll()
+
+	assert(UF._nativeHosted.target == true, "Target native host enabled when TargetFrameContainer present")
+	assert(blizzTarget:GetParent() == UIParent, "hosted TargetFrame stays parented to UIParent")
+	assert(blizzTarget:GetAlpha() == 1, "hosted TargetFrame parent alpha remains 1 for aura/cast children")
+	assert(container:GetAlpha() == 0, "hosted TargetFrameContainer chrome hidden via alpha 0")
+	assert(content:GetAlpha() == 0, "hosted TargetFrameContent chrome hidden via alpha 0")
+	container:SetAlpha(1)
+	assert(container:GetAlpha() == 0, "anti-reset hook keeps hosted TargetFrameContainer at alpha 0")
+	local p, rel, rp, x, y = blizzTarget:GetPoint(1)
+	assert(p == "TOPLEFT" and rel == tf.view.BarBox and rp == "BOTTOMLEFT" and x == -5 and y == 66,
+		"hosted TargetFrame anchors directly below AzerothRoute Target BarBox")
+	assert(blizzTarget._mouseEnabled == false, "hosted TargetFrame body ignores mouse clicks")
+	assert(tf.frame:GetFrameLevel() > blizzTarget:GetFrameLevel(), "custom Target frame layers above hosted TargetFrame")
+	assert(spellBar:GetParent() == blizzTarget, "TargetFrameSpellBar stays on hosted TargetFrame when castbar enabled")
+	assert(not tf.view.AuraBox:IsShown(), "custom target AuraBox hidden in native host mode")
+	assert(not tcb.frame:IsShown(), "custom targetCastEntry hidden in native host mode")
+
+	-- Toggling castbar off hides TargetFrameSpellBar into UF_Hider while keeping host mode for auras.
+	ns.Set("unitFrames.targetCastBarEnabled", false)
+	UF._refreshAll()
+	assert(UF._nativeHosted.target == true, "native host stays active while targetAuras enabled")
+	assert(spellBar:GetParent() == AzerothRouteUnitFrameHider, "TargetFrameSpellBar moved to AzerothRouteUnitFrameHider when targetCastBarEnabled=false")
+
+	-- Disabling main unit frames restores TargetFrame chrome, anchor, mouse, and TargetFrameSpellBar.
+	ns.Set("unitFrames.mainEnabled", false)
+	UF._refreshAll()
+	assert(not UF._nativeHosted.target, "native host clears when mainEnabled=false")
+	assert(container:GetAlpha() == 1, "TargetFrameContainer alpha restored on unhost")
+	assert(content:GetAlpha() == 1, "TargetFrameContent alpha restored on unhost")
+	assert(spellBar:GetParent() == blizzTarget, "TargetFrameSpellBar restored to TargetFrame on unhost")
+	assert(blizzTarget._mouseEnabled == true, "TargetFrame mouse restored on unhost")
+	local rp1, rrel, _, rx, ry = blizzTarget:GetPoint(1)
+	assert(rp1 == "TOPLEFT" and rrel == UIParent and rx == 250 and ry == -4,
+		"TargetFrame original anchor restored on unhost")
+
+	-- Clean up mocked sub-chrome so subsequent tests see standard mock TargetFrame.
+	blizzTarget.TargetFrameContainer = origContainer
+	blizzTarget.TargetFrameContent = origContent
+	_G.TargetFrameSpellBar = origSB
+	blizzTarget.SetPoint = origSetPoint
+	blizzTarget.GetPoint = origGetPoint
+	blizzTarget.ClearAllPoints = origClear
+	blizzTarget.GetNumPoints = origNumPts
+	blizzTarget.EnableMouse = origEnableMouse
+	tf.frame.SetFrameLevel = origTfSetLvl
+	tf.frame.GetFrameLevel = origTfGetLvl
+	tf.frame._flvl = nil
+	blizzTarget._pts = nil
+	blizzTarget._mouseEnabled = nil
+	ns.Set("unitFrames.mainEnabled", true)
+	ns.Set("unitFrames.targetCastBarEnabled", true)
+	UF._refreshAll()
+
+	-- 9g-2. Dragonflight/Midnight TargetFrameContentMain + Contextual + auraPools + UpdateAuras visibility.
+	local origAuraPools = blizzTarget.auraPools
+	local origUpdateAuras = blizzTarget.UpdateAuras
+	local dfContainer = CreateFrame("Frame", nil, blizzTarget)
+	local dfContent = CreateFrame("Frame", "TargetFrameContent", blizzTarget)
+	local dfMain = CreateFrame("Frame", nil, dfContent)
+	local dfCtx = CreateFrame("Frame", nil, dfContent)
+	dfCtx.QuestIcon = CreateFrame("Frame", nil, dfCtx)
+	dfContent.TargetFrameContentMain = dfMain
+	dfContent.TargetFrameContentContextual = dfCtx
+	blizzTarget.TargetFrameContainer = dfContainer
+	blizzTarget.TargetFrameContent = dfContent
+
+	local sb2 = CreateFrame("Frame", "TargetFrameSpellBar", blizzTarget)
+	sb2._ignoreParentAlpha = false
+	sb2.SetIgnoreParentAlpha = function(self, v) self._ignoreParentAlpha = v and true or false end
+	_G.TargetFrameSpellBar = sb2
+
+	local activeBtns = {}
+	local aura1 = CreateFrame("Button", nil, dfContent)
+	aura1.auraInstanceID = 101
+	aura1._ignoreParentAlpha = false
+	aura1.SetIgnoreParentAlpha = function(self, v) self._ignoreParentAlpha = v and true or false end
+	aura1:SetAlpha(0)
+	activeBtns[1] = aura1
+
+	blizzTarget.auraPools = {
+		EnumerateActive = function()
+			local idx = 0
+			return function()
+				idx = idx + 1
+				return activeBtns[idx]
+			end
+		end,
+	}
+	blizzTarget.UpdateAuras = function()
+		if not activeBtns[2] then
+			local aura2 = CreateFrame("Button", nil, dfCtx)
+			aura2.auraInstanceID = 102
+			aura2._ignoreParentAlpha = false
+			aura2.SetIgnoreParentAlpha = function(self, v) self._ignoreParentAlpha = v and true or false end
+			aura2:SetAlpha(0)
+			activeBtns[2] = aura2
+		end
+	end
+
+	ns.Set("unitFrames.mainEnabled", true)
+	ns.Set("unitFrames.targetAuras", true)
+	ns.Set("unitFrames.targetCastBarEnabled", true)
+	UF._refreshAll()
+
+	assert(dfContainer:GetAlpha() == 0, "TargetFrameContainer hidden")
+	assert(dfContent:GetAlpha() == 1, "TargetFrameContent container stays alpha 1 so aura children stay visible")
+	assert(dfCtx:GetAlpha() == 1, "TargetFrameContentContextual stays alpha 1")
+	assert(dfMain:GetAlpha() == 0, "TargetFrameContentMain body hidden via alpha 0")
+	assert(dfCtx.QuestIcon:GetAlpha() == 0, "Contextual QuestIcon chrome hidden via alpha 0")
+	assert(aura1._ignoreParentAlpha == true and aura1:GetAlpha() == 1, "hosted aura button keeps full alpha")
+	assert(sb2._ignoreParentAlpha == true and sb2:GetAlpha() == 1, "hosted TargetFrameSpellBar keeps full alpha")
+
+	blizzTarget:UpdateAuras()
+	assert(activeBtns[2] and activeBtns[2]._ignoreParentAlpha == true and activeBtns[2]:GetAlpha() == 1,
+		"UpdateAuras hook keeps newly pooled aura buttons visible")
+
+	ns.Set("unitFrames.mainEnabled", false)
+	UF._refreshAll()
+	assert(dfMain:GetAlpha() == 1, "TargetFrameContentMain restored on unhost")
+	assert(dfCtx.QuestIcon:GetAlpha() == 1, "QuestIcon restored on unhost")
+	assert(aura1._ignoreParentAlpha == false, "aura button SetIgnoreParentAlpha restored on unhost")
+	assert(activeBtns[2]._ignoreParentAlpha == false, "second aura button SetIgnoreParentAlpha restored on unhost")
+	assert(sb2._ignoreParentAlpha == false, "TargetFrameSpellBar SetIgnoreParentAlpha restored on unhost")
+
+	blizzTarget.TargetFrameContainer = origContainer
+	blizzTarget.TargetFrameContent = origContent
+	blizzTarget.auraPools = origAuraPools
+	blizzTarget.UpdateAuras = origUpdateAuras
+	_G.TargetFrameSpellBar = origSB
+	ns.Set("unitFrames.mainEnabled", true)
+	ns.Set("unitFrames.targetCastBarEnabled", true)
+	UF._refreshAll()
+end
+
+-- 9h. Player-cast auras render larger than other auras without overlapping.
+do
+	local tf = UF._frames.target
+	local origCUnitAuras = C_UnitAuras
+	local origUnitIsFriend = UnitIsFriend
+	local origUnitCanAttack = UnitCanAttack
+	local origSetSize, origSetPoint = {}, {}
+	for i = 1, 3 do
+		local b = assert(UFS.AcquireAuraButton(tf.view, i))
+		origSetSize[i] = b.SetSize
+		origSetPoint[i] = b.SetPoint
+		b.SetSize = function(self, w, h)
+			self._sz = { w, h }
+			if origSetSize[i] then return origSetSize[i](self, w, h) end
+		end
+		b.SetPoint = function(self, p, rel, rp, x, y)
+			self._pt = { p, rel, rp, x, y }
+			if origSetPoint[i] then return origSetPoint[i](self, p, rel, rp, x, y) end
+		end
+	end
+
+	UnitIsFriend = function() return true end
+	UnitCanAttack = function() return false end
+	C_UnitAuras = {
+		GetUnitAuras = function(_, filter)
+			if filter == "HELPFUL" then
+				return {
+					{ icon = "Interface\\Icons\\MyBuff", isFromPlayerOrPlayerPet = true, auraInstanceID = 901 },
+					{ icon = "Interface\\Icons\\OtherBuff", sourceUnit = "party1", auraInstanceID = 902 },
+				}
+			elseif filter == "HARMFUL" then
+				return {
+					{ icon = "Interface\\Icons\\TargetDebuff", sourceUnit = "target", auraInstanceID = 903 },
+				}
+			end
+			return {}
+		end,
+	}
+	mock:Fire("UNIT_AURA", "target")
+
+	local b1, b2, b3 = tf.view.AuraButtons[1], tf.view.AuraButtons[2], tf.view.AuraButtons[3]
+	assert(b1._isMine == true and b1._auraSize == UFS.AURA_SIZE_MINE, "player-cast buff marked larger")
+	assert(b1._sz[1] == 25 and b1._sz[2] == 25, "player-cast buff sized 25x25")
+	assert(b2._isMine == false and b2._auraSize == UFS.AURA_SIZE, "other buff keeps base aura size")
+	assert(b2._sz[1] == 21 and b2._sz[2] == 21, "other buff sized 21x21")
+	assert(b2._pt[4] == (UFS.AURA_SIZE_MINE + UFS.AURA_GAP) and b2._pt[5] == 0,
+		"second buff shifts right past larger 25x25 buff without overlap")
+	assert(b3._pt[4] == 0 and b3._pt[5] == -(UFS.AURA_SIZE_MINE + UFS.AURA_GROUP_GAP),
+		"debuff row clears taller player-cast buff height + group gap")
+
+	-- Secret isFromPlayerOrPlayerPet / sourceUnit safely defaults to base size.
+	C_UnitAuras = {
+		GetUnitAuras = function(_, filter)
+			if filter == "HELPFUL" then
+				return {
+					{ icon = "Interface\\Icons\\SecretSrc", isFromPlayerOrPlayerPet = secret, sourceUnit = secret, auraInstanceID = 904 },
+				}
+			end
+			return {}
+		end,
+	}
+	mock:Fire("UNIT_AURA", "target")
+	assert(b1._isMine == false and b1._auraSize == UFS.AURA_SIZE and b1._sz[1] == UFS.AURA_SIZE,
+		"secret aura ownership safely falls back to base aura size")
+
+	for i = 1, 3 do
+		local b = tf.view.AuraButtons[i]
+		b.SetSize = origSetSize[i]
+		b.SetPoint = origSetPoint[i]
+		b._sz = nil
+		b._pt = nil
+	end
+	C_UnitAuras = origCUnitAuras
+	UnitIsFriend = origUnitIsFriend
+	UnitCanAttack = origUnitCanAttack
+end
+
 -- 10. Multi-language coverage across all 9 non-English locales.
 local REQUIRED_TRANSLATED = {
 	"Unit frames", "Frames", "Colours", "Enable frames", "Frame style", "Look",
 	"Health", "Class colours", "Reaction", "Power", "Main frames", "Party frames",
 	"Player cast bar", "Pet frame", "Target of Target", "Focus frame",
+	"Target buffs & debuffs", "Target & focus cast bars", "Target cast bar", "Focus cast bar",
 	"Full player names", "Simple pet frame", "Simple Target of Target", "Frame scale",
+	"Modern", "Health text", "Percentage", "Numeric value", "Both", "None",
 	"Default health", "Tapped / Offline", "Hostile", "Neutral", "Friendly",
 	"Mana", "Rage", "Energy", "Focus", "Cast bar", "Channel bar",
 	"Reset all colours", "Target", "Sample Channel", "Sample Cast",
@@ -306,4 +1038,21 @@ end
 GetLocale = origGetLocale
 
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
-print("unit frames: custom secure frames, 3 styles, 4 skins, combat/secret safety, movers, colours, and 10 locales checked")
+
+-- 11. Mirror consistency check with tools/fork/files.
+local function readAll(path)
+	local f = assert(io.open(path, "rb"))
+	local s = f:read("*a")
+	f:close()
+	return s
+end
+for _, pair in ipairs({
+	{ "addon/AzerothRoute/UI/UnitFrames.lua", "tools/fork/files/UI/UnitFrames.lua" },
+	{ "addon/AzerothRoute/UI/UnitFrameSkin.lua", "tools/fork/files/UI/UnitFrameSkin.lua" },
+	{ "addon/AzerothRoute_Options/UI/Looks/UnitFrames.lua", "tools/fork/files/UI/UnitFrameOptions.lua" },
+	{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
+}) do
+	assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
+end
+
+print("unit frames: custom secure frames, 3 styles, 4 skins, target/focus auras & castbars, indicators, combat/secret safety, movers, colours, and 10 locales checked")

@@ -33,6 +33,13 @@ local function samplePlayerIdentity()
 	return name, class
 end
 
+local SAMPLE_TARGET_AURAS = {
+	{ icon = "Interface\\Icons\\Spell_Holy_FistOfJustice", isHarmful = false },
+	{ icon = "Interface\\Icons\\Spell_Holy_DevotionAura", isHarmful = false },
+	{ icon = "Interface\\Icons\\Spell_Holy_SealOfWisdom", isHarmful = false, applications = 3 },
+	{ icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain", isHarmful = true, dispelName = "Magic" },
+}
+
 local function buildPreview(host)
 	local panel = CreateFrame("Frame", nil, host)
 	Theme.Skin(panel, "panel")
@@ -41,7 +48,7 @@ local function buildPreview(host)
 	local pView = UFS.BuildUnitFrame(pHolder, { kind = "player", mirrored = false })
 
 	local tHolder = CreateFrame("Frame", nil, panel)
-	local tView = UFS.BuildUnitFrame(tHolder, { kind = "target", mirrored = true })
+	local tView = UFS.BuildUnitFrame(tHolder, { kind = "target", mirrored = true, auras = true })
 
 	local chHolder = CreateFrame("Frame", nil, panel)
 	local chView = UFS.BuildCastBar(chHolder, { width = 200, height = 22 })
@@ -51,14 +58,18 @@ local function buildPreview(host)
 
 	local function paint()
 		local style = UFS.NormalizeStyle(ns.Get("unitFrames.style"))
+		local healthTextMode = UFS.NormalizeHealthText(ns.Get("unitFrames.healthText"))
 		local playerName, playerClass = samplePlayerIdentity()
 		local targetName = ns.Get("unitFrames.fullNames") and L["Target"] or L["Target"]
 		UFS.ApplyStyle(pView, style, { mirrored = false })
 		UFS.ApplyStyle(tView, style, { mirrored = true })
 		UFS.ApplySample(pView, {
 			style = style,
+			healthTextMode = healthTextMode,
 			name = playerName,
 			level = 60,
+			hp = 3000,
+			hpMax = 4000,
 			hpPct = 75,
 			pwPct = 70,
 			powerText = "1800",
@@ -68,8 +79,11 @@ local function buildPreview(host)
 		})
 		UFS.ApplySample(tView, {
 			style = style,
+			healthTextMode = healthTextMode,
 			name = targetName,
 			level = 60,
+			hp = 3000,
+			hpMax = 4000,
 			hpPct = 75,
 			pwPct = 70,
 			powerText = "1800",
@@ -77,6 +91,11 @@ local function buildPreview(host)
 			powerKey = "mana",
 			classToken = playerClass,
 		})
+		if ns.Get("unitFrames.targetAuras") then
+			UFS.ApplySampleAuras(tView, SAMPLE_TARGET_AURAS)
+		else
+			UFS.ClearAuras(tView)
+		end
 		UFS.ApplyCastSample(chView, {
 			kind = "channel",
 			pct = 62,
@@ -102,6 +121,7 @@ local function buildPreview(host)
 		local pw, ph = sz.w, sz.h
 		local pad = 14
 		local gap = 12
+		local auraGap = 56
 		local cw, ch = 200, 22
 		local height
 
@@ -118,9 +138,9 @@ local function buildPreview(host)
 			caHolder:SetScale(scale)
 			pHolder:SetPoint("TOPLEFT", self, "TOPLEFT", pad / scale, -pad / scale)
 			tHolder:SetPoint("TOPRIGHT", self, "TOPRIGHT", -pad / scale, -pad / scale)
-			chHolder:SetPoint("TOPLEFT", pHolder, "BOTTOMLEFT", 0, -gap / scale)
-			caHolder:SetPoint("TOPRIGHT", tHolder, "BOTTOMRIGHT", 0, -gap / scale)
-			height = floor((pad * 2 + ph + gap + ch) * scale + 0.5)
+			chHolder:SetPoint("TOPLEFT", pHolder, "BOTTOMLEFT", 0, -auraGap / scale)
+			caHolder:SetPoint("TOPRIGHT", tHolder, "BOTTOMRIGHT", 0, -auraGap / scale)
+			height = floor((pad * 2 + ph + auraGap + ch) * scale + 0.5)
 		else
 			local scale = min(1, max(0.68, (width - pad * 2) / pw))
 			pHolder:SetScale(scale)
@@ -129,9 +149,9 @@ local function buildPreview(host)
 			caHolder:SetScale(scale)
 			pHolder:SetPoint("TOP", self, "TOP", 0, -pad / scale)
 			tHolder:SetPoint("TOP", pHolder, "BOTTOM", 0, -gap / scale)
-			chHolder:SetPoint("TOP", tHolder, "BOTTOM", 0, -(gap + 4) / scale)
+			chHolder:SetPoint("TOP", tHolder, "BOTTOM", 0, -(auraGap + 4) / scale)
 			caHolder:SetPoint("TOP", chHolder, "BOTTOM", 0, -8 / scale)
-			height = floor(pad * 2 + (ph * 2 + gap * 2 + 4 + ch * 2 + 8) * scale + 0.5)
+			height = floor(pad * 2 + (ph * 2 + gap + auraGap + 4 + ch * 2 + 8) * scale + 0.5)
 		end
 		-- Reserve actual frame height so the options shell never renders an empty band.
 		self:SetHeight(height)
@@ -249,11 +269,11 @@ local specs = {
 		controls = {
 			{ kind = "cards", key = "unitFrames.style", label = L["Frame style"],
 				grid = true, art = { 164, 58 },
-				search = "frame style forever flareui addon portrait layout",
+				search = "frame style forever modern addon portrait layout",
 				choices = {
 					{ value = "forever", label = L["Forever"], draw = styleCardDrawer("forever"),
 						tip = L["Clean circular portrait with level badge, dark nameplate and satin health bar."] },
-					{ value = "flare", label = L["FlareUI"], draw = styleCardDrawer("flare"),
+					{ value = "flare", label = L["Modern"], draw = styleCardDrawer("flare"),
 						tip = L["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] },
 					{ value = "addon", label = L["Addon"], draw = styleCardDrawer("addon"),
 						tip = L["Compact flat bars without a portrait for maximum clarity."] },
@@ -264,6 +284,21 @@ local specs = {
 		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
 		tab = framesTab, section = L["Look"],
 		controls = {
+			{ kind = "dropdown", key = "unitFrames.healthText", label = L["Health text"],
+				choices = {
+					{ value = "percent", label = L["Percentage"] },
+					{ value = "numeric", label = L["Numeric value"] },
+					{ value = "both", label = L["Both"] },
+					{ value = "none", label = L["None"] },
+				},
+				search = "health text status text percentage numeric value both none hp",
+				help = L["Choose how health is shown on unit frames: percentage, numeric value, both, or hidden."] },
+			{ kind = "toggle", key = "unitFrames.targetAuras", label = L["Target buffs & debuffs"], disabled = mainOff,
+				search = "target buffs debuffs auras icons timers tooltips unit frames",
+				help = L["Show buffs and debuffs beneath the target frame."] },
+			{ kind = "toggle", key = "unitFrames.targetCastBarEnabled", label = L["Target & focus cast bars"], disabled = mainOff,
+				search = "target focus cast bar spell channel interrupt unit frames",
+				help = L["Show spell cast and channel bars beneath the target and focus frames."] },
 			{ kind = "toggle", key = "unitFrames.fullNames", label = L["Full player names"],
 				search = "full player names surname unit frames",
 				help = L["Show surnames alongside character names on unit frames."] },

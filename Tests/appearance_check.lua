@@ -168,7 +168,11 @@ assert(ns.GetDefault("unitFrames.mainEnabled") == false and options.ControlByKey
 assert(ns.GetDefault("unitFrames.partyEnabled") == false and options.ControlByKey("unitFrames.partyEnabled"), "partyEnabled opt-in toggle visible and default off")
 assert(ns.GetDefault("unitFrames.castBarEnabled") == false and options.ControlByKey("unitFrames.castBarEnabled"), "castBarEnabled opt-in toggle visible and default off")
 local styleCtrl = assert(options.ControlByKey("unitFrames.style"), "frame style cards must be visible")
-assert(#styleCtrl.choices == 3, "frame style must offer forever, flare, and addon cards")
+assert(#styleCtrl.choices == 3, "frame style must offer forever, modern, and addon cards")
+assert(styleCtrl.choices[2].value == "flare" and styleCtrl.choices[2].label == L["Modern"], "second frame style card must be labeled Modern")
+assert(ns.GetDefault("unitFrames.healthText") == "percent", "healthText default must be percent")
+local healthTextCtrl = assert(options.ControlByKey("unitFrames.healthText"), "healthText dropdown must be visible")
+assert(#healthTextCtrl.choices == 4, "healthText must offer 4 choices (percent, numeric, both, none)")
 
 options.Select("unitframes", L["Colours"])
 options.Relayout()

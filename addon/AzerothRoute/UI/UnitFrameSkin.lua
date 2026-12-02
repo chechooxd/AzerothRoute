@@ -39,6 +39,21 @@ UFS.DEFAULT_COLORS = {
 	channel = { 0.24, 0.66, 0.88 },
 }
 
+UFS.AURA_SIZE = 21
+UFS.AURA_SIZE_MINE = 25
+UFS.AURA_GAP = 3
+UFS.AURA_GROUP_GAP = 4
+UFS.MAX_AURAS = 32
+
+UFS.DEBUFF_COLORS = {
+	Magic = { 0.20, 0.60, 1.00 },
+	Curse = { 0.60, 0.00, 1.00 },
+	Disease = { 0.60, 0.40, 0.00 },
+	Poison = { 0.00, 0.60, 0.00 },
+	default = { 0.80, 0.00, 0.00 },
+	stealable = { 1.00, 0.85, 0.20 },
+}
+
 -- Canonical dimensions per frame kind and style.
 UFS.SIZES = {
 	player = {
@@ -74,6 +89,8 @@ UFS.SIZES = {
 		simple = { w = 148, h = 30, portrait = 0, badge = 0 },
 	},
 	castbar = { w = 236, h = 24, icon = 24 },
+	targetCastbar = { w = 202, h = 20, icon = 20 },
+	focusCastbar = { w = 178, h = 18, icon = 18 },
 }
 
 local function media(name)
@@ -100,9 +117,9 @@ local function themeAccent()
 	return 0.95, 0.76, 0.30
 end
 
-local function skinBorder(frame, r, g, b, a, size)
+local function skinBorder(frame, r, g, b, a, size, layer)
 	if Theme and Theme.Border then
-		Theme.Border(frame, r, g, b, a or 1, nil, size or 1)
+		Theme.Border(frame, r, g, b, a or 1, layer, size or 1)
 	end
 end
 
@@ -158,6 +175,32 @@ end
 function UFS.NormalizeStyle(style)
 	if style == "flare" or style == "addon" then return style end
 	return "forever"
+end
+
+function UFS.NormalizeHealthText(mode)
+	if mode == "numeric" or mode == "both" or mode == "none" then return mode end
+	return "percent"
+end
+
+local function formatHealthNum(n)
+	if n >= 1000000 then return string.format("%.1fM", n / 1000000) end
+	if n >= 100000 then return string.format("%.0fK", n / 1000) end
+	return tostring(floor(n + 0.5))
+end
+
+function UFS.FormatHealthText(mode, hp, hpMax, hpPct)
+	mode = UFS.NormalizeHealthText(mode)
+	if mode == "none" then return "" end
+	local pct = type(hpPct) == "number" and hpPct
+		or (type(hp) == "number" and type(hpMax) == "number" and hpMax > 0 and (hp / hpMax * 100))
+		or 0
+	if mode == "percent" then return floor(pct + 0.5) .. "%" end
+	if type(hp) == "number" and type(hpMax) == "number" and hpMax > 0 then
+		local numStr = formatHealthNum(hp) .. " / " .. formatHealthNum(hpMax)
+		if mode == "numeric" then return numStr end
+		if mode == "both" then return numStr .. " (" .. floor(pct + 0.5) .. "%)" end
+	end
+	return floor(pct + 0.5) .. "%"
 end
 
 function UFS.SizeFor(kind, style, simple)
@@ -330,6 +373,46 @@ function UFS.BuildUnitFrame(frame, opts)
 	view.BadgeRing = bRing
 	view.LevelText = levelText
 
+	local iconOverlay = CreateFrame("Frame", nil, frame)
+	if iconOverlay.SetFrameLevel then iconOverlay:SetFrameLevel(barBox:GetFrameLevel() + 8) end
+	iconOverlay:SetAllPoints(frame)
+
+	local raidIcon = iconOverlay:CreateTexture(nil, "OVERLAY", nil, 3)
+	raidIcon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+	raidIcon:SetSize(16, 16)
+	raidIcon:SetPoint("CENTER", barBox, "TOP", 0, 2)
+	raidIcon:Hide()
+	view.RaidIcon = raidIcon
+
+	if view.kind == "player" then
+		local stateIcon = iconOverlay:CreateTexture(nil, "OVERLAY", nil, 3)
+		stateIcon:SetTexture("Interface\\CharacterFrame\\UI-StateIcon")
+		stateIcon:SetSize(16, 16)
+		stateIcon:SetPoint("TOPLEFT", frame, "TOPLEFT", -4, 4)
+		stateIcon:Hide()
+		view.StateIcon = stateIcon
+	end
+
+	if view.kind == "player" or view.kind == "party" then
+		local leaderIcon = iconOverlay:CreateTexture(nil, "OVERLAY", nil, 3)
+		leaderIcon:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
+		leaderIcon:SetSize(14, 14)
+		leaderIcon:SetPoint("TOPLEFT", barBox, "TOPLEFT", 2, 7)
+		leaderIcon:Hide()
+		view.LeaderIcon = leaderIcon
+	end
+
+	if opts.auras then
+		local auraBox = CreateFrame("Frame", nil, frame)
+		if auraBox.SetFrameLevel and barBox.GetFrameLevel then
+			auraBox:SetFrameLevel(barBox:GetFrameLevel() + 5)
+		end
+		view.AuraBox = auraBox
+		view.AuraButtons = {}
+		view._auraWidth = 200
+		view._auraUsedHeight = 0
+	end
+
 	frame.psUFView = view
 	UFS.ApplyStyle(view, view.style, opts)
 	UFS.PaintTheme(view)
@@ -382,6 +465,22 @@ function UFS.ApplyStyle(view, style, opts)
 	else
 		barBox:SetPoint("TOPLEFT", view.root, "TOPLEFT", barInset, -2)
 		barBox:SetPoint("BOTTOMRIGHT", view.root, "BOTTOMRIGHT", 0, 2)
+	end
+
+	if view.AuraBox then
+		view.AuraBox:ClearAllPoints()
+		if view.kind == "party" then
+			local step = UFS.AURA_SIZE + UFS.AURA_GAP
+			local auraW = step * 6 - UFS.AURA_GAP
+			view._auraWidth = auraW
+			view.AuraBox:SetPoint("TOPLEFT", view.root, "TOPRIGHT", 6, -4)
+			view.AuraBox:SetSize(auraW, UFS.AURA_SIZE)
+		else
+			local barW = max(120, w - barInset)
+			view._auraWidth = barW
+			view.AuraBox:SetPoint("TOPLEFT", barBox, "BOTTOMLEFT", 0, -6)
+			view.AuraBox:SetSize(barW, UFS.AURA_SIZE * 2 + UFS.AURA_GAP)
+		end
 	end
 
 	local innerH = max(20, h - 4)
@@ -595,6 +694,202 @@ function UFS.PaintTheme(view)
 	view.PowerText:SetTextColor(0.92, 0.94, 0.98, 1)
 	view.LevelText:SetTextColor(1, 0.92, 0.72, 1)
 	view.StatusText:SetTextColor(0.85, 0.85, 0.85, 1)
+
+	view._auraBorderR = borderR
+	view._auraBorderG = borderG
+	view._auraBorderB = borderB
+	view._auraBorderA = borderAlpha
+	if view.AuraButtons then
+		for _, btn in ipairs(view.AuraButtons) do
+			if btn.Count then applyFont(btn.Count, "small", 0.78 * ts) end
+			if not btn._isHarmful and not btn._isStealable then
+				UFS.PaintAuraBorder(btn, borderR, borderG, borderB, borderAlpha)
+			end
+		end
+	end
+end
+
+-- Aura border colour: debuff type colour, gold for stealable buffs, or active skin border.
+function UFS.AuraBorderColor(isHarmful, dispelName, isStealable, view)
+	if isHarmful then
+		local dtc = rawget(_G, "DebuffTypeColor")
+		local c = (type(dispelName) == "string" and dtc and dtc[dispelName])
+			or (type(dispelName) == "string" and UFS.DEBUFF_COLORS[dispelName])
+			or UFS.DEBUFF_COLORS.default
+		return c.r or c[1], c.g or c[2], c.b or c[3], 1
+	end
+	if isStealable == true then
+		local c = UFS.DEBUFF_COLORS.stealable
+		return c[1], c[2], c[3], 1
+	end
+	if view and view._auraBorderR then
+		return view._auraBorderR, view._auraBorderG, view._auraBorderB, view._auraBorderA or 0.9
+	end
+	return 0.35, 0.38, 0.44, 0.9
+end
+
+function UFS.PaintAuraBorder(btn, r, g, b, a)
+	if btn and btn.Overlay then
+		skinBorder(btn.Overlay, r, g, b, a or 1, 1, "OVERLAY")
+	end
+end
+
+function UFS.AcquireAuraButton(view, index)
+	if not (view and view.AuraBox) then return nil end
+	local existing = view.AuraButtons[index]
+	if existing then return existing end
+
+	local btn = CreateFrame("Button", nil, view.AuraBox)
+	btn:SetSize(UFS.AURA_SIZE, UFS.AURA_SIZE)
+	if btn.EnableMouse then btn:EnableMouse(true) end
+
+	local bg = btn:CreateTexture(nil, "BACKGROUND", nil, 0)
+	bg:SetTexture(media("white"))
+	bg:SetAllPoints(btn)
+	bg:SetVertexColor(0.04, 0.04, 0.05, 0.92)
+
+	local icon = btn:CreateTexture(nil, "ARTWORK", nil, 0)
+	icon:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+	icon:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
+	if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+
+	local okCd, cd = pcall(CreateFrame, "Cooldown", nil, btn, "CooldownFrameTemplate")
+	if not okCd or not cd then
+		cd = CreateFrame("Cooldown", nil, btn)
+	end
+	cd:SetAllPoints(icon)
+	if cd.SetReverse then cd:SetReverse(true) end
+	if cd.SetDrawEdge then cd:SetDrawEdge(false) end
+	if cd.SetDrawBling then cd:SetDrawBling(false) end
+	if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
+	cd.noCooldownCount = true
+	cd:Hide()
+
+	local overlay = CreateFrame("Frame", nil, btn)
+	overlay:SetAllPoints(btn)
+	if overlay.SetFrameLevel and cd.GetFrameLevel and btn.GetFrameLevel then
+		overlay:SetFrameLevel(max(cd:GetFrameLevel(), btn:GetFrameLevel()) + 2)
+	end
+
+	local count = overlay:CreateFontString(nil, "OVERLAY")
+	count:SetPoint("BOTTOMRIGHT", overlay, "BOTTOMRIGHT", -1, 1)
+	count:SetJustifyH("RIGHT")
+	applyFont(count, "small", 0.78 * (view.textScale or 1))
+	count:SetTextColor(1, 1, 1, 1)
+	count:Hide()
+
+	btn.Bg = bg
+	btn.Icon = icon
+	btn.Cooldown = cd
+	btn.Overlay = overlay
+	btn.Count = count
+	btn._isHarmful = false
+	btn._isStealable = false
+	btn._isMine = false
+	btn._auraSize = UFS.AURA_SIZE
+
+	UFS.PaintAuraBorder(btn, UFS.AuraBorderColor(false, nil, false, view))
+	view.AuraButtons[index] = btn
+	return btn
+end
+
+function UFS.LayoutAuraButtons(view, firstCount, secondCount)
+	if not (view and view.AuraBox and view.AuraButtons) then return end
+	local gap, ggap = UFS.AURA_GAP, UFS.AURA_GROUP_GAP
+	local maxW = max(UFS.AURA_SIZE_MINE, view._auraWidth or 202)
+
+	local function layoutGroup(startIdx, count, startY)
+		if count <= 0 then return startY, false end
+		local x, y, rowH = 0, startY, 0
+		for i = 0, count - 1 do
+			local btn = view.AuraButtons[startIdx + i]
+			if btn then
+				local sz = btn._auraSize or (btn._isMine and UFS.AURA_SIZE_MINE or UFS.AURA_SIZE)
+				if x > 0 and (x + sz) > maxW then
+					y = y + rowH + gap
+					x = 0
+					rowH = 0
+				end
+				btn:ClearAllPoints()
+				btn:SetPoint("TOPLEFT", view.AuraBox, "TOPLEFT", x, -y)
+				btn:Show()
+				x = x + sz + gap
+				rowH = max(rowH, sz)
+			end
+		end
+		return y + rowH, true
+	end
+
+	local firstEndY, hasFirst = layoutGroup(1, firstCount, 0)
+	local secondStartY = hasFirst and (firstEndY + ggap) or 0
+	local secondEndY, hasSecond = layoutGroup(firstCount + 1, secondCount, secondStartY)
+
+	local total = firstCount + secondCount
+	for i = total + 1, #view.AuraButtons do
+		view.AuraButtons[i]:Hide()
+	end
+
+	local usedH = hasSecond and secondEndY or (hasFirst and firstEndY or 0)
+	view._auraUsedHeight = usedH
+	if view.AuraBox.SetHeight then
+		view.AuraBox:SetHeight(max(1, usedH))
+	end
+end
+
+function UFS.ClearAuras(view)
+	if not (view and view.AuraButtons) then return end
+	local tt = rawget(_G, "GameTooltip")
+	for _, btn in ipairs(view.AuraButtons) do
+		if tt and tt.IsOwned and tt:IsOwned(btn) and tt.Hide then tt:Hide() end
+		btn:Hide()
+	end
+	view._auraUsedHeight = 0
+	if view.AuraBox and view.AuraBox.SetHeight then
+		view.AuraBox:SetHeight(1)
+	end
+end
+
+function UFS.ApplySampleAuras(view, samples)
+	if not (view and view.AuraBox) then return end
+	if type(samples) ~= "table" or #samples == 0 then
+		UFS.ClearAuras(view)
+		return
+	end
+	local buffs, debuffs = {}, {}
+	for _, s in ipairs(samples) do
+		if s.isHarmful then debuffs[#debuffs + 1] = s else buffs[#buffs + 1] = s end
+	end
+	local idx = 0
+	local function placeGroup(list, isHarmful)
+		for _, s in ipairs(list) do
+			if idx >= UFS.MAX_AURAS then break end
+			idx = idx + 1
+			local btn = UFS.AcquireAuraButton(view, idx)
+			btn._isHarmful = isHarmful
+			btn._isStealable = s.isStealable and true or false
+			btn._isMine = s.mine and true or false
+			local sz = btn._isMine and UFS.AURA_SIZE_MINE or UFS.AURA_SIZE
+			btn._auraSize = sz
+			if btn.SetSize then btn:SetSize(sz, sz) end
+			if s.icon and btn.Icon.SetTexture then btn.Icon:SetTexture(s.icon) end
+			UFS.PaintAuraBorder(btn, UFS.AuraBorderColor(isHarmful, s.dispelName, s.isStealable, view))
+			if btn.Cooldown then
+				if btn.Cooldown.Clear then btn.Cooldown:Clear() end
+				btn.Cooldown:Hide()
+			end
+			if type(s.applications) == "number" and s.applications > 1 then
+				btn.Count:SetText(tostring(floor(s.applications)))
+				btn.Count:Show()
+			else
+				btn.Count:SetText("")
+				btn.Count:Hide()
+			end
+		end
+	end
+	placeGroup(buffs, false)
+	local firstCount = idx
+	placeGroup(debuffs, true)
+	UFS.LayoutAuraButtons(view, firstCount, idx - firstCount)
 end
 
 function UFS.ApplySample(view, sample)
@@ -614,7 +909,15 @@ function UFS.ApplySample(view, sample)
 	view.HealthBar:SetValue(hpPct)
 	local hr, hg, hb = UFS.Color(sample.healthKey or "PALADIN")
 	view.HealthBar:SetStatusBarColor(hr, hg, hb, 1)
-	view.HealthText:SetText(sample.hpText or (floor(hpPct + 0.5) .. "%"))
+	local hpText
+	if sample.hpText ~= nil then
+		hpText = sample.hpText
+	elseif sample.healthTextMode ~= nil then
+		hpText = UFS.FormatHealthText(sample.healthTextMode, sample.hp or 3000, sample.hpMax or 4000, hpPct)
+	else
+		hpText = floor(hpPct + 0.5) .. "%"
+	end
+	view.HealthText:SetText(hpText)
 
 	local pwPct = sample.pwPct or 65
 	view.PowerBar:SetMinMaxValues(0, 100)
@@ -629,7 +932,7 @@ function UFS.ApplySample(view, sample)
 		view.HealthText:Hide()
 	else
 		view.StatusText:Hide()
-		view.HealthText:Show()
+		view.HealthText:SetShown(hpText ~= "")
 	end
 
 	if view.Portrait and view.Portrait.SetTexture then
@@ -754,15 +1057,24 @@ function UFS.PaintCastTheme(cb)
 
 	cb.IconBg:SetVertexColor(bgR, bgG, bgB, 0.95)
 	cb.Bg:SetVertexColor(bgR, bgG, bgB, 0.95)
-	skinBorder(cb.IconBox, edgeR, edgeG, edgeB, 0.85, edgeSize)
-	skinBorder(cb.BarBox, edgeR, edgeG, edgeB, 0.85, edgeSize)
+	if cb.notInterruptible == true then
+		skinBorder(cb.IconBox, 0.68, 0.70, 0.74, 0.95, edgeSize)
+		skinBorder(cb.BarBox, 0.68, 0.70, 0.74, 0.95, edgeSize)
+	else
+		skinBorder(cb.IconBox, edgeR, edgeG, edgeB, 0.85, edgeSize)
+		skinBorder(cb.BarBox, edgeR, edgeG, edgeB, 0.85, edgeSize)
+	end
 	setGradient(cb.Shade, 1, 1, 1, 0.14, 0, 0, 0, 0.24)
 	applyFont(cb.SpellText, "small", 0.92)
 	applyFont(cb.TimeText, "number", 0.88)
 	cb.SpellText:SetTextColor(1, 1, 1, 1)
 	cb.TimeText:SetTextColor(1, 1, 1, 1)
-	local cr, cg, cbCol = UFS.Color(cb.kind == "channel" and "channel" or "cast")
-	cb.Bar:SetStatusBarColor(cr, cg, cbCol, 1)
+	if cb.notInterruptible == true then
+		cb.Bar:SetStatusBarColor(0.52, 0.54, 0.58, 1)
+	else
+		local cr, cg, cbCol = UFS.Color(cb.kind == "channel" and "channel" or "cast")
+		cb.Bar:SetStatusBarColor(cr, cg, cbCol, 1)
+	end
 end
 
 function UFS.ApplyCastSample(cb, sample)

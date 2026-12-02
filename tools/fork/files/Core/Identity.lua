@@ -87,6 +87,7 @@ local ES = {
 		"Juegos ligeros propios de AzerothRoute. Esc los cierra y te esperan donde quedaron.",
 	["Your game is paused for the fight: type %s to go on."] = "Tu juego quedó en pausa por el combate: escribe %s para seguir.",
 	["Your game is paused."] = "Tu juego quedó en pausa.",
+	["Locked: landing in 10 seconds"] = "Bloqueado: aterrizaje en 10 segundos",
 	["Landed. Your game is paused: type %s to go on."] = "Aterrizaste. Tu juego quedó en pausa: escribe %s para seguir.",
 	["The games open after the fight."] = "Los juegos se abren después del combate.",
 	["Score %d   Best %d"] = "Puntos %d   Récord %d",
@@ -141,6 +142,9 @@ local ES = {
 		"Mármol blanco con vetas beige e hilos dorados, bordes dorados y tinta oscura.",
 	-- World objects that glow (QoL/ObjectGlow.lua and its settings).
 	["World objects"] = "Objetos del mundo",
+	["Quest item loot sparkles"] = "Destellos de botín en objetos de misión",
+	["Keeps the classic golden loot sparkles on quest objects on the ground, even when a graphics preset tries to turn them off. Sets the game's loot sparkle CVar on and disables object outlines while active, and turns sparkles back off (restoring your outline setting) when disabled. Turning it off may need a game restart to clear cached sparkles."] =
+		"Mantiene los destellos dorados clásicos de botín en los objetos de misión del suelo, incluso si un preajuste gráfico intenta desactivarlos. Activa la CVar de destellos de botín y desactiva el contorno de objetos mientras está activo, y los vuelve a desactivar (restaurando tu ajuste de contorno) al apagarlo. Al desactivarlo puede ser necesario reiniciar el juego para quitar los destellos en caché.",
 	["Make world objects glow"] = "Hacer brillar objetos del mundo",
 	["When you face an object a quest still needs, or a herb or ore vein, near you, it glows with an icon and its name. The game only tells addons about the nearest object in front of you, so that one glows. AzerothRoute turns on the game's interact targeting for objects while this is on and puts your own settings back when you turn it off."] =
 		"Cuando miras un objeto cercano que una misión todavía necesita, o una hierba o veta de mineral, brilla con un ícono y su nombre. El juego solo informa a los addons del objeto más cercano frente a ti, así que ese es el que brilla. Mientras esto está activo, AzerothRoute activa la selección de interacción del juego para objetos y devuelve tus ajustes al desactivarlo.",
@@ -194,12 +198,15 @@ local LOCALES = {
 		["Forever"] = "Forever",
 		["Clean circular portrait with level badge, dark nameplate and satin health bar."] =
 			"Retrato circular limpio con insignia de nivel, placa de nombre oscura y barra de salud satinada.",
-		["FlareUI"] = "FlareUI",
+		["Modern"] = "Moderno",
 		["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] =
 			"Marco moderno estilizado con nombre superpuesto, retrato solapado y barra de poder delgada.",
 		["Addon"] = "Addon",
 		["Compact flat bars without a portrait for maximum clarity."] =
 			"Barras planas compactas sin retrato para máxima claridad.",
+		["Target buffs & debuffs"] = "Bufos y debufos del objetivo",
+		["Show buffs and debuffs beneath the target frame."] =
+			"Muestra los beneficios y perjuicios debajo del marco del objetivo.",
 		["Full player names"] = "Nombres completos de jugador",
 		["Show surnames alongside character names on unit frames."] =
 			"Muestra los apellidos junto al nombre del personaje en los marcos de unidad.",
@@ -211,6 +218,13 @@ local LOCALES = {
 			"Usa una barra compacta sin retrato para el objetivo del objetivo.",
 		["Frame scale"] = "Escala de marcos",
 		["Scale of the custom unit frames."] = "Escala de los marcos de unidad personalizados.",
+		["Health text"] = "Texto de salud",
+		["Percentage"] = "Porcentaje",
+		["Numeric value"] = "Valor numérico",
+		["Both"] = "Ambos",
+		["None"] = "Ninguno",
+		["Choose how health is shown on unit frames: percentage, numeric value, both, or hidden."] =
+			"Elige cómo se muestra la salud en los marcos de unidad: porcentaje, valor numérico, ambos u oculto.",
 		["Move unit frames"] = "Mover marcos de unidad",
 		["Default health"] = "Salud predeterminada",
 		["Tapped / Offline"] = "Reclamado / Desconectado",
@@ -280,12 +294,15 @@ local LOCALES = {
 		["Forever"] = "Forever",
 		["Clean circular portrait with level badge, dark nameplate and satin health bar."] =
 			"Klares rundes Porträt mit Stufenplakette, dunklem Namensfeld und satinierter Gesundheitsleiste.",
-		["FlareUI"] = "FlareUI",
+		["Modern"] = "Modern",
 		["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] =
 			"Schlankes modernes Fenster mit eingeblendetem Namen, überlappendem Porträt und schmaler Ressourcenleiste.",
 		["Addon"] = "Addon",
 		["Compact flat bars without a portrait for maximum clarity."] =
 			"Kompakte flache Leisten ohne Porträt für maximale Übersicht.",
+		["Target buffs & debuffs"] = "Ziel-Stärkungs- & Schwächungszauber",
+		["Show buffs and debuffs beneath the target frame."] =
+			"Zeigt Stärkungs- und Schwächungszauber unter dem Zielfenster an.",
 		["Full player names"] = "Vollständige Spielernamen",
 		["Show surnames alongside character names on unit frames."] =
 			"Zeigt Nachnamen zusammen mit Charakternamen in Einheitenfenstern an.",
@@ -297,6 +314,13 @@ local LOCALES = {
 			"Verwendet eine kompakte Leiste ohne Porträt für das Ziel des Ziels.",
 		["Frame scale"] = "Fensterskalierung",
 		["Scale of the custom unit frames."] = "Skalierung der eigenen Einheitenfenster.",
+		["Health text"] = "Gesundheitstext",
+		["Percentage"] = "Prozentwert",
+		["Numeric value"] = "Numerischer Wert",
+		["Both"] = "Beides",
+		["None"] = "Keiner",
+		["Choose how health is shown on unit frames: percentage, numeric value, both, or hidden."] =
+			"Wählt aus, wie Gesundheit auf Einheitenfenstern angezeigt wird: Prozentwert, numerischer Wert, beides oder ausgeblendet.",
 		["Move unit frames"] = "Einheitenfenster verschieben",
 		["Default health"] = "Standardgesundheit",
 		["Tapped / Offline"] = "Markiert / Offline",
@@ -366,12 +390,15 @@ local LOCALES = {
 		["Forever"] = "Forever",
 		["Clean circular portrait with level badge, dark nameplate and satin health bar."] =
 			"Portrait circulaire épuré avec badge de niveau, plaque de nom sombre et barre de vie satinée.",
-		["FlareUI"] = "FlareUI",
+		["Modern"] = "Moderne",
 		["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] =
 			"Cadre moderne épuré avec nom superposé, portrait chevauchant et fine barre de ressource.",
 		["Addon"] = "Addon",
 		["Compact flat bars without a portrait for maximum clarity."] =
 			"Barres plates compactes sans portrait pour une lisibilité maximale.",
+		["Target buffs & debuffs"] = "Améliorations et affaiblissements de la cible",
+		["Show buffs and debuffs beneath the target frame."] =
+			"Affiche les améliorations et affaiblissements sous le cadre de la cible.",
 		["Full player names"] = "Noms complets des joueurs",
 		["Show surnames alongside character names on unit frames."] =
 			"Affiche les noms de famille avec les noms de personnage sur les cadres d'unité.",
@@ -383,6 +410,13 @@ local LOCALES = {
 			"Utilise une barre compacte sans portrait pour la cible de la cible.",
 		["Frame scale"] = "Échelle des cadres",
 		["Scale of the custom unit frames."] = "Échelle des cadres d'unité personnalisés.",
+		["Health text"] = "Texte de vie",
+		["Percentage"] = "Pourcentage",
+		["Numeric value"] = "Valeur numérique",
+		["Both"] = "Les deux",
+		["None"] = "Aucun",
+		["Choose how health is shown on unit frames: percentage, numeric value, both, or hidden."] =
+			"Choisissez comment la vie s'affiche sur les cadres d'unité : pourcentage, valeur numérique, les deux ou masqué.",
 		["Move unit frames"] = "Déplacer les cadres d'unité",
 		["Default health"] = "Vie par défaut",
 		["Tapped / Offline"] = "Engagé / Hors ligne",
@@ -452,12 +486,15 @@ local LOCALES = {
 		["Forever"] = "Forever",
 		["Clean circular portrait with level badge, dark nameplate and satin health bar."] =
 			"Retrato circular limpo com selo de nível, placa de nome escura e barra de vida acetinada.",
-		["FlareUI"] = "FlareUI",
+		["Modern"] = "Moderno",
 		["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] =
 			"Quadro moderno elegante com nome sobreposto, retrato encaixado e barra de poder fina.",
 		["Addon"] = "Addon",
 		["Compact flat bars without a portrait for maximum clarity."] =
 			"Barras planas compactas sem retrato para máxima clareza.",
+		["Target buffs & debuffs"] = "Bônus e penalidades do alvo",
+		["Show buffs and debuffs beneath the target frame."] =
+			"Mostra bônus e penalidades abaixo do quadro do alvo.",
 		["Full player names"] = "Nomes completos de jogador",
 		["Show surnames alongside character names on unit frames."] =
 			"Mostra sobrenomes junto aos nomes dos personagens nos quadros de unidade.",
@@ -469,6 +506,13 @@ local LOCALES = {
 			"Usa uma barra compacta sem retrato para o alvo do alvo.",
 		["Frame scale"] = "Escala dos quadros",
 		["Scale of the custom unit frames."] = "Escala dos quadros de unidade personalizados.",
+		["Health text"] = "Texto de vida",
+		["Percentage"] = "Porcentagem",
+		["Numeric value"] = "Valor numérico",
+		["Both"] = "Ambos",
+		["None"] = "Nenhum",
+		["Choose how health is shown on unit frames: percentage, numeric value, both, or hidden."] =
+			"Escolha como a vida é exibida nos quadros de unidade: porcentagem, valor numérico, ambos ou oculto.",
 		["Move unit frames"] = "Mover quadros de unidade",
 		["Default health"] = "Vida padrão",
 		["Tapped / Offline"] = "Marcado / Desconectado",
@@ -538,12 +582,15 @@ local LOCALES = {
 		["Forever"] = "Forever",
 		["Clean circular portrait with level badge, dark nameplate and satin health bar."] =
 			"Аккуратный круглый портрет со значком уровня, тёмной табличкой имени и гладкой полосой здоровья.",
-		["FlareUI"] = "FlareUI",
+		["Modern"] = "Современный",
 		["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] =
 			"Современная рамка с наложенным именем, перекрывающим портретом и тонкой полосой ресурса.",
 		["Addon"] = "Addon",
 		["Compact flat bars without a portrait for maximum clarity."] =
 			"Компактные плоские полосы без портрета для максимальной чёткости.",
+		["Target buffs & debuffs"] = "Баффы и дебаффы цели",
+		["Show buffs and debuffs beneath the target frame."] =
+			"Показывает баффы и дебаффы под рамкой цели.",
 		["Full player names"] = "Полные имена игроков",
 		["Show surnames alongside character names on unit frames."] =
 			"Показывать фамилии вместе с именами персонажей на рамках юнитов.",
@@ -555,6 +602,13 @@ local LOCALES = {
 			"Использовать компактную полосу без портрета для цели цели.",
 		["Frame scale"] = "Масштаб рамок",
 		["Scale of the custom unit frames."] = "Масштаб особых рамок юнитов.",
+		["Health text"] = "Текст здоровья",
+		["Percentage"] = "Проценты",
+		["Numeric value"] = "Числовое значение",
+		["Both"] = "Оба значения",
+		["None"] = "Нет",
+		["Choose how health is shown on unit frames: percentage, numeric value, both, or hidden."] =
+			"Выберите формат отображения здоровья на рамках юнитов: проценты, числовое значение, оба значения или скрыть.",
 		["Move unit frames"] = "Переместить рамки юнитов",
 		["Default health"] = "Здоровье по умолчанию",
 		["Tapped / Offline"] = "Занята / Не в сети",
@@ -624,12 +678,15 @@ local LOCALES = {
 		["Forever"] = "Forever",
 		["Clean circular portrait with level badge, dark nameplate and satin health bar."] =
 			"레벨 배지, 어두운 이름표 및 매끄러운 생명력 바가 있는 깔끔한 원형 초상화입니다.",
-		["FlareUI"] = "FlareUI",
+		["Modern"] = "모던",
 		["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] =
 			"겹쳐진 이름과 초상화, 슬림한 자원 바를 갖춘 세련된 현대식 프레임입니다.",
 		["Addon"] = "Addon",
 		["Compact flat bars without a portrait for maximum clarity."] =
 			"최고의 시인성을 위해 초상화가 없는 간결한 평면 바입니다.",
+		["Target buffs & debuffs"] = "대상 강화 및 약화 효과",
+		["Show buffs and debuffs beneath the target frame."] =
+			"대상 프레임 아래에 강화 및 약화 효과를 표시합니다.",
 		["Full player names"] = "전체 플레이어 이름",
 		["Show surnames alongside character names on unit frames."] =
 			"유닛 프레임에서 캐릭터 이름과 함께 성씨를 표시합니다.",
@@ -641,6 +698,13 @@ local LOCALES = {
 			"대상의 대상에 초상화가 없는 간결한 바를 사용합니다.",
 		["Frame scale"] = "프레임 크기",
 		["Scale of the custom unit frames."] = "사용자 지정 유닛 프레임의 배율입니다.",
+		["Health text"] = "생명력 표시",
+		["Percentage"] = "백분율",
+		["Numeric value"] = "수치",
+		["Both"] = "둘 다 표시",
+		["None"] = "표시 안 함",
+		["Choose how health is shown on unit frames: percentage, numeric value, both, or hidden."] =
+			"유닛 프레임에 생명력을 표시하는 방식을 선택합니다: 백분율, 수치, 둘 다 표시 또는 숨김.",
 		["Move unit frames"] = "유닛 프레임 이동",
 		["Default health"] = "기본 생명력",
 		["Tapped / Offline"] = "선점됨 / 오프라인",
@@ -710,12 +774,15 @@ local LOCALES = {
 		["Forever"] = "Forever",
 		["Clean circular portrait with level badge, dark nameplate and satin health bar."] =
 			"简洁的圆形头像配等级徽章、深色姓名栏与平滑生命条。",
-		["FlareUI"] = "FlareUI",
+		["Modern"] = "现代",
 		["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] =
 			"现代简洁风格，带叠加名称、交叠头像和纤细能量条。",
 		["Addon"] = "Addon",
 		["Compact flat bars without a portrait for maximum clarity."] =
 			"无头像的紧凑扁平条，清晰直观。",
+		["Target buffs & debuffs"] = "目标增益与减益",
+		["Show buffs and debuffs beneath the target frame."] =
+			"在目标框体下方显示增益和减益效果。",
 		["Full player names"] = "显示完整玩家姓名",
 		["Show surnames alongside character names on unit frames."] =
 			"在单位框体上同时显示角色名和姓氏。",
@@ -727,6 +794,13 @@ local LOCALES = {
 			"为目标的目标使用无头像的紧凑条形框体。",
 		["Frame scale"] = "框体缩放",
 		["Scale of the custom unit frames."] = "自定义单位框体的缩放比例。",
+		["Health text"] = "生命值文本",
+		["Percentage"] = "百分比",
+		["Numeric value"] = "数值",
+		["Both"] = "两者都显示",
+		["None"] = "无",
+		["Choose how health is shown on unit frames: percentage, numeric value, both, or hidden."] =
+			"选择单位框体上生命值的显示方式：百分比、数值、两者都显示或隐藏。",
 		["Move unit frames"] = "移动单位框体",
 		["Default health"] = "默认生命值",
 		["Tapped / Offline"] = "已被抢占 / 离线",
@@ -796,12 +870,15 @@ local LOCALES = {
 		["Forever"] = "Forever",
 		["Clean circular portrait with level badge, dark nameplate and satin health bar."] =
 			"簡潔的圓形頭像搭配等級徽章、深色名稱列與柔滑生命條。",
-		["FlareUI"] = "FlareUI",
+		["Modern"] = "現代",
 		["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] =
 			"現代簡潔風格，附帶疊加名稱、交疊頭像與纖細能量條。",
 		["Addon"] = "Addon",
 		["Compact flat bars without a portrait for maximum clarity."] =
 			"無頭像的精簡扁平條，清晰易讀。",
+		["Target buffs & debuffs"] = "目標增益與減益",
+		["Show buffs and debuffs beneath the target frame."] =
+			"在目標框架下方顯示增益與減益效果。",
 		["Full player names"] = "顯示完整玩家名稱",
 		["Show surnames alongside character names on unit frames."] =
 			"在單位框架上同時顯示角色名稱與姓氏。",
@@ -813,6 +890,13 @@ local LOCALES = {
 			"為目標的目標使用無頭像的精簡條形框架。",
 		["Frame scale"] = "框架縮放",
 		["Scale of the custom unit frames."] = "自訂單位框架的縮放比例。",
+		["Health text"] = "生命力文字",
+		["Percentage"] = "百分比",
+		["Numeric value"] = "數值",
+		["Both"] = "兩者皆顯示",
+		["None"] = "無",
+		["Choose how health is shown on unit frames: percentage, numeric value, both, or hidden."] =
+			"選擇單位框架上生命力的顯示方式：百分比、數值、兩者皆顯示或隱藏。",
 		["Move unit frames"] = "移動單位框架",
 		["Default health"] = "預設生命值",
 		["Tapped / Offline"] = "已被搶佔 / 離線",
@@ -1620,6 +1704,189 @@ local NATIVE_METER_LOCALES = {
 NATIVE_METER_LOCALES.esES = NATIVE_METER_LOCALES.es
 NATIVE_METER_LOCALES.esMX = NATIVE_METER_LOCALES.es
 
+local INSTALLER_LOCALES = {
+	es = {
+		["Interface"] = "Interfaz",
+		["Optional AzerothRoute frames and skins for your game interface."] =
+			"Marcos opcionales y skins de AzerothRoute para la interfaz de tu juego.",
+		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
+			"Resalta objetos de misión, hierbas y vetas de mineral cercanos cuando los miras.",
+		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
+			"Mantiene los destellos dorados clásicos de botín en objetos de misión del suelo, incluso si un ajuste gráfico intenta apagarlos.",
+		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
+			"Juega Rune Fall, Sky Patrol o Gem Bazaar en vuelos de más de un minuto, o cuando quieras con /ar arcade.",
+		["More looks"] = "Más aspectos",
+	},
+	deDE = {
+		["Interface"] = "Oberfläche",
+		["Optional AzerothRoute frames and skins for your game interface."] =
+			"Optionale AzerothRoute-Fenster und -Designs für deine Spieloberfläche.",
+		["Make world objects glow"] = "Weltobjekte hervorheben",
+		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
+			"Hebt nahe Questobjekte, Kräuter und Erzadern hervor, wenn du sie ansiehst.",
+		["Quest item loot sparkles"] = "Beutefunkeln für Questobjekte",
+		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
+			"Behält das klassische goldene Beutefunkeln auf Questobjekten am Boden bei, auch wenn eine Grafikeinstellung es ausschalten will.",
+		["Offer a game on long flights"] = "Spiel auf langen Flügen anbieten",
+		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
+			"Spiele Rune Fall, Sky Patrol oder Gem Bazaar auf Flügen über einer Minute oder jederzeit mit /ar arcade.",
+		["More looks"] = "Weitere Designs",
+	},
+	frFR = {
+		["Interface"] = "Interface",
+		["Optional AzerothRoute frames and skins for your game interface."] =
+			"Cadres et habillages optionnels d'AzerothRoute pour votre interface de jeu.",
+		["Make world objects glow"] = "Faire briller les objets du monde",
+		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
+			"Met en surbrillance les objets de quête, herbes et filons de minerai proches lorsque vous leur faites face.",
+		["Quest item loot sparkles"] = "Scintillement de butin sur les objets de quête",
+		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
+			"Conserve le scintillement doré classique sur les objets de quête au sol, même si un réglage graphique tente de le désactiver.",
+		["Offer a game on long flights"] = "Proposer un jeu sur les longs trajets",
+		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
+			"Jouez à Rune Fall, Sky Patrol ou Gem Bazaar sur les vols de plus d'une minute, ou à tout moment avec /ar arcade.",
+		["More looks"] = "Plus d'apparences",
+	},
+	ptBR = {
+		["Interface"] = "Interface",
+		["Optional AzerothRoute frames and skins for your game interface."] =
+			"Quadros e visuais opcionais do AzerothRoute para a interface do seu jogo.",
+		["Make world objects glow"] = "Fazer objetos do mundo brilharem",
+		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
+			"Destaca objetos de missão, ervas e veios de minério próximos quando você olha para eles.",
+		["Quest item loot sparkles"] = "Brilho clássico em itens de missão",
+		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
+			"Mantém o brilho dourado clássico nos objetos de missão no chão, mesmo que uma predefinição gráfica tente desativá-lo.",
+		["Offer a game on long flights"] = "Oferecer um jogo em voos longos",
+		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
+			"Jogue Rune Fall, Sky Patrol ou Gem Bazaar em voos com mais de um minuto, ou a qualquer momento com /ar arcade.",
+		["More looks"] = "Mais visuais",
+	},
+	ruRU = {
+		["Interface"] = "Интерфейс",
+		["Optional AzerothRoute frames and skins for your game interface."] =
+			"Необязательные рамки и оформление AzerothRoute для вашего игрового интерфейса.",
+		["Make world objects glow"] = "Подсвечивать объекты в мире",
+		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
+			"Подсвечивает ближайшие объекты заданий, траву и рудные жилы, когда вы смотрите на них.",
+		["Quest item loot sparkles"] = "Искры добычи на предметах заданий",
+		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
+			"Сохраняет классическое золотое мерцание на предметах заданий на земле, даже если настройки графики пытаются его отключить.",
+		["Offer a game on long flights"] = "Предлагать игру на долгих перелётах",
+		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
+			"Играйте в Rune Fall, Sky Patrol или Gem Bazaar во время перелётов дольше минуты или в любое время командой /ar arcade.",
+		["More looks"] = "Другие темы",
+	},
+	koKR = {
+		["Interface"] = "인터페이스",
+		["Optional AzerothRoute frames and skins for your game interface."] =
+			"게임 인터페이스를 위한 선택적 AzerothRoute 프레임과 스킨입니다.",
+		["Make world objects glow"] = "월드 오브젝트 강조 표시",
+		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
+			"바라보는 방향 근처의 퀘스트 오브젝트, 약초, 광맥을 강조 표시합니다.",
+		["Quest item loot sparkles"] = "퀘스트 아이템 전리품 반짝임",
+		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
+			"그래픽 설정이 끄려고 해도 바닥의 퀘스트 오브젝트에 클래식 황금빛 반짝임을 유지합니다.",
+		["Offer a game on long flights"] = "긴 비행 중 미니게임 제안",
+		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
+			"1분 이상 비행할 때나 /ar arcade 명령어로 언제든 Rune Fall, Sky Patrol, Gem Bazaar를 플레이하세요.",
+		["More looks"] = "추가 외형",
+	},
+	zhCN = {
+		["Interface"] = "界面",
+		["Optional AzerothRoute frames and skins for your game interface."] =
+			"为你的游戏界面提供可选的 AzerothRoute 框体与皮肤。",
+		["Make world objects glow"] = "高亮世界物体",
+		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
+			"当你面向附近的任务物体、草药或矿脉时将其高亮显示。",
+		["Quest item loot sparkles"] = "任务物品经典闪光",
+		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
+			"即使图形预设尝试关闭，也保留地面任务物体上的经典金色拾取闪光。",
+		["Offer a game on long flights"] = "长途飞行时推荐小游戏",
+		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
+			"在超过一分钟的飞行途中随时游玩 Rune Fall、Sky Patrol 或 Gem Bazaar，或使用 /ar arcade 打开。",
+		["More looks"] = "更多外观",
+	},
+	zhTW = {
+		["Interface"] = "介面",
+		["Optional AzerothRoute frames and skins for your game interface."] =
+			"為你的遊戲介面提供可選的 AzerothRoute 框架與外觀。",
+		["Make world objects glow"] = "高亮世界物件",
+		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
+			"當你面向附近的任務物件、草藥或礦脈時將其高亮顯示。",
+		["Quest item loot sparkles"] = "任務物品經典閃光",
+		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
+			"即使圖形預設嘗試關閉，也保留地面任務物件上的經典金色拾取閃光。",
+		["Offer a game on long flights"] = "長途飛行時推薦小遊戲",
+		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
+			"在超過一分鐘的飛行途中隨時遊玩 Rune Fall、Sky Patrol 或 Gem Bazaar，或使用 /ar arcade 開啟。",
+		["More looks"] = "更多外觀",
+	},
+}
+INSTALLER_LOCALES.esES = INSTALLER_LOCALES.es
+INSTALLER_LOCALES.esMX = INSTALLER_LOCALES.es
+
+local UF_CAST_LOCALES = {
+	es = {
+		["Target & focus cast bars"] = "Barras de lanzamiento de objetivo y foco",
+		["Show spell cast and channel bars beneath the target and focus frames."] =
+			"Muestra las barras de lanzamiento y canalización de hechizos debajo de los marcos de objetivo y foco.",
+		["Target cast bar"] = "Barra de lanzamiento del objetivo",
+		["Focus cast bar"] = "Barra de lanzamiento del foco",
+	},
+	deDE = {
+		["Target & focus cast bars"] = "Ziel- & Fokus-Zauberleisten",
+		["Show spell cast and channel bars beneath the target and focus frames."] =
+			"Zeigt Zauber- und Kanalisierungsleisten unter dem Ziel- und Fokusfenster an.",
+		["Target cast bar"] = "Ziel-Zauberleiste",
+		["Focus cast bar"] = "Fokus-Zauberleiste",
+	},
+	frFR = {
+		["Target & focus cast bars"] = "Barres d'incantation cible et focalisation",
+		["Show spell cast and channel bars beneath the target and focus frames."] =
+			"Affiche les barres d'incantation et de canalisation sous les cadres de cible et de focalisation.",
+		["Target cast bar"] = "Barre d'incantation de la cible",
+		["Focus cast bar"] = "Barre d'incantation de la focalisation",
+	},
+	ptBR = {
+		["Target & focus cast bars"] = "Barras de lançamento de alvo e foco",
+		["Show spell cast and channel bars beneath the target and focus frames."] =
+			"Mostra as barras de lançamento e canalização abaixo dos quadros de alvo e foco.",
+		["Target cast bar"] = "Barra de lançamento do alvo",
+		["Focus cast bar"] = "Barra de lançamento do foco",
+	},
+	ruRU = {
+		["Target & focus cast bars"] = "Полосы заклинаний цели и фокуса",
+		["Show spell cast and channel bars beneath the target and focus frames."] =
+			"Показывает полосы чтения и поддержания заклинаний под рамками цели и фокуса.",
+		["Target cast bar"] = "Полоса заклинаний цели",
+		["Focus cast bar"] = "Полоса заклинаний фокуса",
+	},
+	koKR = {
+		["Target & focus cast bars"] = "대상 및 주시 대상 시전 바",
+		["Show spell cast and channel bars beneath the target and focus frames."] =
+			"대상 및 주시 대상 프레임 아래에 주문 시전 및 정신 집중 바를 표시합니다.",
+		["Target cast bar"] = "대상 시전 바",
+		["Focus cast bar"] = "주시 대상 시전 바",
+	},
+	zhCN = {
+		["Target & focus cast bars"] = "目标与焦点施法条",
+		["Show spell cast and channel bars beneath the target and focus frames."] =
+			"在目标和焦点框体下方显示法术施放与引导条。",
+		["Target cast bar"] = "目标施法条",
+		["Focus cast bar"] = "焦点施法条",
+	},
+	zhTW = {
+		["Target & focus cast bars"] = "目標與專注目標施法條",
+		["Show spell cast and channel bars beneath the target and focus frames."] =
+			"在目標與專注目標框架下方顯示法術施放與引導條。",
+		["Target cast bar"] = "目標施法條",
+		["Focus cast bar"] = "專注目標施法條",
+	},
+}
+UF_CAST_LOCALES.esES = UF_CAST_LOCALES.es
+UF_CAST_LOCALES.esMX = UF_CAST_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -1632,4 +1899,10 @@ if loc and CHAT_METERS_LOCALES[loc] then
 end
 if loc and NATIVE_METER_LOCALES[loc] then
 	for k, v in pairs(NATIVE_METER_LOCALES[loc]) do L[k] = v end
+end
+if loc and INSTALLER_LOCALES[loc] then
+	for k, v in pairs(INSTALLER_LOCALES[loc]) do L[k] = v end
+end
+if loc and UF_CAST_LOCALES[loc] then
+	for k, v in pairs(UF_CAST_LOCALES[loc]) do L[k] = v end
 end
