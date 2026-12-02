@@ -458,7 +458,7 @@ local function registerMovers()
 			end,
 			enabled = isPlayerEnabled,
 			keys = { PREFIX .. "pos." .. id },
-			settings = "auras",
+			settings = "auras.playerEnabled",
 		})
 	end
 	reg("buffs", "auras_buffs", "Player buffs", function() return buffHolder end)

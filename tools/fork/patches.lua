@@ -1770,6 +1770,36 @@ ns.RegisterCommand("perf", function(rest)
 ]=],
         why = "the instance tracker's wait takes its own line where it does not fit beside the count",
     },
+    {
+        file = "AzerothRoute_Options/UI/Movers.lua",
+        find = "function M.Keys()\n",
+        replace = "function M.Spec(key)\n\treturn specs[key]\nend\n\nfunction M.Keys()\n",
+        why = "exposes M.Spec(key) for mover metadata inspection",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Movers.lua",
+        find = "\tunlocked, suspended = false, true\n\tns.RegisterEvent(\"PLAYER_REGEN_ENABLED\", onCombatEnd)\n",
+        replace = "\tunlocked, suspended = false, true\n\tif ns.Fire then ns.Fire(\"MOVERS_LOCKED\") end\n\tns.RegisterEvent(\"PLAYER_REGEN_ENABLED\", onCombatEnd)\n",
+        why = "notifies combat/unit frame previews to stand down on combat lockdown",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Movers.lua",
+        find = "\tbarAway(false)\n\troot:Show()\n\trefresh(true)\n\tif selected then selectBox(selected) end\n",
+        replace = "\tbarAway(false)\n\troot:Show()\n\trefresh(true)\n\tif ns.Fire then ns.Fire(\"MOVERS_UNLOCKED\") end\n\tif selected then selectBox(selected) end\n",
+        why = "restores mover live previews when combat ends",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Movers.lua",
+        find = "\t\tbarAway(false)\n\t\troot:Show()\n\t\trefresh(true)\n\t\tfirstCallout()\n",
+        replace = "\t\tbarAway(false)\n\t\troot:Show()\n\t\trefresh(true)\n\t\tif ns.Fire then ns.Fire(\"MOVERS_UNLOCKED\") end\n\t\tfirstCallout()\n",
+        why = "emits MOVERS_UNLOCKED so Boss/Raid/CombatAuras/Alerts/CDs/Resources show previews",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Movers.lua",
+        find = "\tif unlocked then standDown() end\n\tunlocked, suspended = false, false\n\tselectBox(nil)\n",
+        replace = "\tif unlocked then standDown() end\n\tunlocked, suspended = false, false\n\tif ns.Fire then ns.Fire(\"MOVERS_LOCKED\") end\n\tselectBox(nil)\n",
+        why = "emits MOVERS_LOCKED so mover previews restore live visibility",
+    },
 }
 
 for _, file in ipairs({ "colour_workspace.lua", "target_card.lua" }) do

@@ -591,6 +591,84 @@ function CA.RemoveCustomSpell(spellID)
 end
 
 local moversRegistered = false
+local previewing = false
+
+function CA.IsPreview()
+	return previewing
+end
+
+local function setLanePreview(lane, want, sz, gap, iconPaths)
+	if not lane then return end
+	if not want then
+		if lane._previewIcons then
+			for _, f in ipairs(lane._previewIcons) do f:Hide() end
+		end
+		return
+	end
+	lane:Show()
+	lane._previewIcons = lane._previewIcons or {}
+	for i, tex in ipairs(iconPaths) do
+		local f = lane._previewIcons[i]
+		if not f then
+			f = CreateFrame("Frame", nil, lane)
+			local bg = f:CreateTexture(nil, "BACKGROUND")
+			bg:SetAllPoints()
+			bg:SetColorTexture(0.05, 0.05, 0.06, 0.92)
+			local icon = f:CreateTexture(nil, "ARTWORK")
+			icon:SetPoint("TOPLEFT", 1, -1)
+			icon:SetPoint("BOTTOMRIGHT", -1, 1)
+			icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			f._icon = icon
+			lane._previewIcons[i] = f
+		end
+		f:SetSize(sz, sz)
+		f:ClearAllPoints()
+		f:SetPoint("LEFT", lane, "LEFT", (i - 1) * (sz + gap), 0)
+		f._icon:SetTexture(tex)
+		local ar, ag, ab = 0.85, 0.72, 0.35
+		if CC and CC.Accent then ar, ag, ab = CC.Accent() end
+		if CC and CC.Border then CC.Border(f, ar, ag, ab, 0.90, 1) end
+		f:Show()
+	end
+end
+
+function CA.SetPreview(on)
+	if inCombat() then return false end
+	if not on then
+		previewing = false
+		setLanePreview(buffsLane, false)
+		setLanePreview(dotsLane, false)
+		setLanePreview(missingLane, false)
+		refreshAll()
+		return true
+	end
+	if not isEnabled() then return false end
+	if not ensureLanes() then return false end
+	previewing = true
+	local sz, gap = laneSize()
+	local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
+	for id, f in pairs({ combatBuffs = buffsLane, combatDots = dotsLane, combatMissing = missingLane }) do
+		f:SetScale(scale)
+		applyPos(f, id)
+	end
+	if getSetting("combatShowBuffs", true) then
+		setLanePreview(buffsLane, true, sz, gap, { "Interface\\Icons\\Spell_Holy_PowerInfusion", "Interface\\Icons\\Spell_Nature_BloodLust" })
+	else
+		buffsLane:Hide()
+	end
+	if getSetting("combatShowDots", true) then
+		setLanePreview(dotsLane, true, sz, gap, { "Interface\\Icons\\Spell_Shadow_ShadowWordPain", "Interface\\Icons\\Spell_Shadow_AbominationExplosion" })
+	else
+		dotsLane:Hide()
+	end
+	if getSetting("combatShowMissing", true) then
+		setLanePreview(missingLane, true, sz, gap, { "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_GreaterBlessingofKings" })
+	else
+		missingLane:Hide()
+	end
+	return true
+end
+
 local function registerMovers()
 	if moversRegistered or not (ns.Movers and ns.Movers.Register) then return end
 	moversRegistered = true
@@ -620,7 +698,7 @@ local function registerMovers()
 			end,
 			enabled = function() return isEnabled() and getSetting(showKey, true) end,
 			keys = { PREFIX .. "pos." .. id },
-			settings = "auras",
+			settings = "auras.combatEnabled",
 		})
 	end
 	reg("combatBuffs", "auras_combat_buffs", "Combat buffs", function() return buffsLane end, "combatShowBuffs")
@@ -656,6 +734,8 @@ if ns.On then
 			refreshAll()
 		end
 	end)
+	ns.On("MOVERS_UNLOCKED", function() CA.SetPreview(true) end)
+	ns.On("MOVERS_LOCKED", function() CA.SetPreview(false) end)
 end
 registerMovers()
 

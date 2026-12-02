@@ -297,6 +297,73 @@ function CT.RemoveCustomCooldown(spellID)
 end
 
 local moversRegistered = false
+local previewing = false
+
+function CT.IsPreview()
+	return previewing
+end
+
+function CT.SetPreview(on)
+	if inCombat() then return false end
+	if not on then
+		previewing = false
+		refreshAll()
+		return true
+	end
+	if not isEnabled() then return false end
+	previewing = true
+	ensureFrame()
+	if not rootFrame then return false end
+	local sz = iconSize()
+	local gap = 4
+	local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
+	local samples = {
+		"Interface\\Icons\\Spell_Holy_AvengingWrath",
+		"Interface\\Icons\\Spell_Holy_SealOfMight",
+		"Interface\\Icons\\Spell_Holy_LayOnHands",
+	}
+	rootFrame:SetSize(#samples * sz + (#samples - 1) * gap, sz + 4)
+	rootFrame:SetScale(scale)
+	applyPos()
+	rootFrame:Show()
+	for i, tex in ipairs(samples) do
+		local btn = buttons[i]
+		if not btn then
+			btn = CreateFrame("Button", nil, rootFrame)
+			local bg = btn:CreateTexture(nil, "BACKGROUND")
+			bg:SetAllPoints()
+			bg:SetColorTexture(0.05, 0.05, 0.06, 0.94)
+			local icon = btn:CreateTexture(nil, "ARTWORK")
+			icon:SetPoint("TOPLEFT", 1, -1)
+			icon:SetPoint("BOTTOMRIGHT", -1, 1)
+			icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			local cd = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+			cd:SetAllPoints(icon)
+			cd:SetReverse(true)
+			local count = btn:CreateFontString(nil, "OVERLAY")
+			count:SetPoint("BOTTOMRIGHT", -1, 1)
+			count:SetJustifyH("RIGHT")
+			btn._arBg = bg
+			btn._arIcon = icon
+			btn._arCooldown = cd
+			btn._arCount = count
+			buttons[i] = btn
+		end
+		btn:SetSize(sz, sz)
+		local totalW = #samples * sz + (#samples - 1) * gap
+		btn:ClearAllPoints()
+		btn:SetPoint("LEFT", rootFrame, "CENTER", -totalW / 2 + (i - 1) * (sz + gap), 0)
+		btn._arIcon:SetTexture(tex)
+		btn._arIcon:SetVertexColor(1, 1, 1, 1)
+		local ar, ag, ab = 0.85, 0.72, 0.35
+		if CC and CC.Accent then ar, ag, ab = CC.Accent() end
+		if CC and CC.Border then CC.Border(btn, ar, ag, ab, 0.85, 1) end
+		if btn._arCount then btn._arCount:Hide() end
+		btn:Show()
+	end
+	return true
+end
+
 local function registerMover()
 	if moversRegistered or not (ns.Movers and ns.Movers.Register) then return end
 	moversRegistered = true
@@ -319,7 +386,7 @@ local function registerMover()
 		end,
 		enabled = isEnabled,
 		keys = { PREFIX .. "pos.cooldowns" },
-		settings = "combat",
+		settings = "combat.cooldownsEnabled",
 	})
 end
 
@@ -357,6 +424,8 @@ if ns.On then
 			refreshAll()
 		end
 	end)
+	ns.On("MOVERS_UNLOCKED", function() CT.SetPreview(true) end)
+	ns.On("MOVERS_LOCKED", function() CT.SetPreview(false) end)
 end
 registerMover()
 

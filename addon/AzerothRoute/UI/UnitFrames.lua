@@ -2273,7 +2273,7 @@ local moversRegistered = false
 local function registerMovers()
 	if moversRegistered or not (ns.Movers and ns.Movers.Register) then return end
 	moversRegistered = true
-	local function regMover(id, moverKey, labelKey, kind, ensureFn, enabledFn, sizeFn, applyFn)
+	local function regMover(id, moverKey, labelKey, kind, ensureFn, enabledFn, sizeFn, applyFn, settingsKey)
 		ns.Movers.Register({
 			key = moverKey,
 			label = L[labelKey],
@@ -2302,13 +2302,14 @@ local function registerMovers()
 			end,
 			enabled = enabledFn,
 			keys = { PREFIX .. "pos." .. id },
-			settings = "unitframes",
+			settings = settingsKey or "unitFrames.mainEnabled",
 		})
 	end
 
 	regMover("player", "uf_player", "Player frame", "player",
 		function() return ensureUnitEntry(UNIT_SPECS[1]) end,
-		function() return isEnabled("mainEnabled") end)
+		function() return isEnabled("mainEnabled") end,
+		nil, nil, "unitFrames.mainEnabled")
 	regMover("target", "uf_target", "Target frame", "target",
 		function() return ensureUnitEntry(UNIT_SPECS[2]) end,
 		function() return isEnabled("mainEnabled") end,
@@ -2316,21 +2317,21 @@ local function registerMovers()
 		function(obj)
 			applyPos(obj.frame, "target")
 			positionNativeHost("target")
-		end)
+		end, "unitFrames.mainEnabled")
 	regMover("pet", "uf_pet", "Pet frame", "pet",
 		function() return ensureUnitEntry(UNIT_SPECS[3]) end,
 		function() return isEnabled("mainEnabled") and isEnabled("petEnabled") end,
 		function()
 			local sz = UFS.SizeFor("pet", activeStyle(), isEnabled("simplePet"))
 			return sz.w, sz.h
-		end)
+		end, nil, "unitFrames.petEnabled")
 	regMover("targettarget", "uf_tot", "Target of Target frame", "targettarget",
 		function() return ensureUnitEntry(UNIT_SPECS[4]) end,
 		function() return isEnabled("mainEnabled") and isEnabled("targetOfTargetEnabled") end,
 		function()
 			local sz = UFS.SizeFor("targettarget", activeStyle(), isEnabled("simpleToT"))
 			return sz.w, sz.h
-		end)
+		end, nil, "unitFrames.targetOfTargetEnabled")
 	regMover("focus", "uf_focus", "Focus frame", "focus",
 		function() return ensureUnitEntry(UNIT_SPECS[5]) end,
 		function() return isEnabled("mainEnabled") and isEnabled("focusEnabled") end,
@@ -2338,21 +2339,21 @@ local function registerMovers()
 		function(obj)
 			applyPos(obj.frame, "focus")
 			positionNativeHost("focus")
-		end)
+		end, "unitFrames.focusEnabled")
 	regMover("party", "uf_party", "Party frames", "party",
 		ensurePartyFrames,
 		function() return isEnabled("partyEnabled") end,
 		function()
 			local sz = UFS.SizeFor("party", activeStyle())
 			return sz.w, sz.h * 4 + 24
-		end)
+		end, nil, "unitFrames.partyEnabled")
 	regMover("castbar", "uf_castbar", "Player cast bar", "castbar",
 		ensureCastBar,
 		function() return isEnabled("castBarEnabled") end,
 		function()
 			local sz = UFS.SIZES.castbar
 			return sz.w, sz.h
-		end)
+		end, nil, "unitFrames.castBarEnabled")
 	regMover("targetCastbar", "uf_target_castbar", "Target cast bar", "targetCastbar",
 		ensureTargetCastBar,
 		function() return isEnabled("mainEnabled") and isEnabled("targetCastBarEnabled") end,
@@ -2360,7 +2361,7 @@ local function registerMovers()
 			local sz = UFS.SIZES.targetCastbar
 			return sz.w, sz.h
 		end,
-		positionAttachedCastBar)
+		positionAttachedCastBar, "unitFrames.targetCastBarEnabled")
 	regMover("focusCastbar", "uf_focus_castbar", "Focus cast bar", "focusCastbar",
 		ensureFocusCastBar,
 		function() return isEnabled("mainEnabled") and isEnabled("focusEnabled") and isEnabled("targetCastBarEnabled") end,
@@ -2368,7 +2369,7 @@ local function registerMovers()
 			local sz = UFS.SIZES.focusCastbar
 			return sz.w, sz.h
 		end,
-		positionAttachedCastBar)
+		positionAttachedCastBar, "unitFrames.targetCastBarEnabled")
 end
 
 local function castEntryForUnit(u)

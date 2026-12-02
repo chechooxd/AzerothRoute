@@ -227,6 +227,62 @@ local function refreshAll()
 end
 
 local moversRegistered = false
+local previewing = false
+
+function BF.IsPreview()
+	return previewing
+end
+
+function BF.SetPreview(on)
+	if inCombat() then return false end
+	if not on then
+		previewing = false
+		refreshAll()
+		return true
+	end
+	if not isEnabled() then return false end
+	previewing = true
+	ensureBossFrames()
+	if not holder then return false end
+	holder:Show()
+	local style = activeStyle()
+	local healthTextMode = UFS.NormalizeHealthText(ns.Get and ns.Get(PREFIX .. "healthText"))
+	layoutBossFrames()
+	for i, tile in ipairs(tiles) do
+		if UnregisterUnitWatch then pcall(UnregisterUnitWatch, tile.frame) end
+		tile.frame:Show()
+		UFS.ApplySample(tile.view, {
+			style = style,
+			healthTextMode = healthTextMode,
+			name = "Boss " .. i,
+			level = "??",
+			hp = 75,
+			hpMax = 100,
+			hpPct = 75,
+			pwPct = 55,
+			powerText = "550",
+			healthKey = "hostile",
+			powerKey = "mana",
+		})
+		local cbEntry = castBars[tile.unit]
+		if cbEntry then
+			if i == 1 then
+				cbEntry.frame:Show()
+				UFS.ApplyCastSample(cbEntry.view, {
+					kind = "cast",
+					pct = 55,
+					label = L["Sample Cast"],
+					timeText = "1.2",
+					icon = "Interface\\Icons\\Spell_Fire_FireBolt02",
+				})
+			else
+				cbEntry.frame:Hide()
+			end
+		end
+	end
+	return true
+end
+
 local function registerMover()
 	if moversRegistered or not (ns.Movers and ns.Movers.Register) then return end
 	moversRegistered = true
@@ -249,7 +305,7 @@ local function registerMover()
 		end,
 		enabled = isEnabled,
 		keys = { PREFIX .. "pos.boss" },
-		settings = "unitframes",
+		settings = "unitFrames.bossEnabled",
 	})
 end
 
@@ -309,6 +365,8 @@ if ns.On then
 			refreshAll()
 		end
 	end)
+	ns.On("MOVERS_UNLOCKED", function() BF.SetPreview(true) end)
+	ns.On("MOVERS_LOCKED", function() BF.SetPreview(false) end)
 end
 registerMover()
 

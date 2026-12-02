@@ -272,6 +272,10 @@ function M.Register(spec)
 	return true
 end
 
+function M.Spec(key)
+	return specs[key]
+end
+
 function M.Keys()
 	local out = {}
 	for i = 1, #order do out[i] = order[i] end
@@ -1213,6 +1217,7 @@ function onCombat()
 	if not unlocked then return end
 	standDown()
 	unlocked, suspended = false, true
+	if ns.Fire then ns.Fire("MOVERS_LOCKED") end
 	ns.RegisterEvent("PLAYER_REGEN_ENABLED", onCombatEnd)
 	ns.Print(L["Unlock mode waits for the fight to end; what you moved is kept."])
 end
@@ -1224,6 +1229,7 @@ function onCombatEnd()
 	barAway(false)
 	root:Show()
 	refresh(true)
+	if ns.Fire then ns.Fire("MOVERS_UNLOCKED") end
 	if selected then selectBox(selected) end
 end
 
@@ -1253,6 +1259,7 @@ function M.Unlock(key, opts)
 		barAway(false)
 		root:Show()
 		refresh(true)
+		if ns.Fire then ns.Fire("MOVERS_UNLOCKED") end
 		firstCallout()
 	end
 	if opts and opts.back then session.back = opts.back end
@@ -1274,6 +1281,7 @@ function M.Lock()
 	if not (unlocked or suspended) then return end
 	if unlocked then standDown() end
 	unlocked, suspended = false, false
+	if ns.Fire then ns.Fire("MOVERS_LOCKED") end
 	selectBox(nil)
 	watch(false)
 	-- The first unlock's callout says its piece once.

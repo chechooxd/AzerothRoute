@@ -287,6 +287,40 @@ local function refreshAll()
 end
 
 local moversRegistered = false
+local previewing = false
+
+function CR.IsPreview()
+	return previewing
+end
+
+function CR.SetPreview(on)
+	if inCombat() then return false end
+	if not on then
+		previewing = false
+		refreshAll()
+		return true
+	end
+	if not isEnabled() then return false end
+	previewing = true
+	ensureUI()
+	if not rootFrame then return false end
+	local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
+	rootFrame:SetScale(scale)
+	applyPos()
+	rootFrame:Show()
+	for i, pip in ipairs(comboPips) do
+		pip:SetMinMaxValues(i - 1, i)
+		pip:SetValue(3)
+		pip:Show()
+	end
+	if fsrBar and getSetting("resourcesShowFSR", true) then
+		fsrBar:SetMinMaxValues(0, FSR_DURATION)
+		fsrBar:SetValue(FSR_DURATION * 0.6)
+		fsrBar:Show()
+	end
+	return true
+end
+
 local function registerMover()
 	if moversRegistered or not (ns.Movers and ns.Movers.Register) then return end
 	moversRegistered = true
@@ -306,7 +340,7 @@ local function registerMover()
 		end,
 		enabled = isEnabled,
 		keys = { PREFIX .. "pos.resources" },
-		settings = "combat",
+		settings = "combat.resourcesEnabled",
 	})
 end
 
@@ -353,6 +387,8 @@ if ns.On then
 			refreshAll()
 		end
 	end)
+	ns.On("MOVERS_UNLOCKED", function() CR.SetPreview(true) end)
+	ns.On("MOVERS_LOCKED", function() CR.SetPreview(false) end)
 end
 registerMover()
 

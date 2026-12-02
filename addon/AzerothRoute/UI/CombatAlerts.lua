@@ -288,6 +288,52 @@ local function refreshAll()
 end
 
 local moversRegistered = false
+local previewing = false
+
+function CA.IsPreview()
+	return previewing
+end
+
+function CA.SetPreview(on)
+	if inCombat() then return false end
+	if not on then
+		previewing = false
+		refreshAll()
+		return true
+	end
+	if not isEnabled() then return false end
+	previewing = true
+	ensureUI()
+	if not rootFrame then return false end
+	local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
+	rootFrame:SetScale(scale)
+	applyPos()
+	rootFrame:Show()
+	local sz = iconSize()
+	local slot = procSlots[1]
+	if not slot then
+		slot = CreateFrame("Frame", nil, rootFrame)
+		local bg = slot:CreateTexture(nil, "BACKGROUND")
+		bg:SetAllPoints()
+		bg:SetColorTexture(0.06, 0.06, 0.08, 0.92)
+		local icon = slot:CreateTexture(nil, "ARTWORK")
+		icon:SetPoint("TOPLEFT", 1, -1)
+		icon:SetPoint("BOTTOMRIGHT", -1, 1)
+		icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		slot._icon = icon
+		procSlots[1] = slot
+	end
+	slot:SetSize(sz, sz)
+	slot:ClearAllPoints()
+	slot:SetPoint("CENTER", rootFrame, "CENTER", 0, 0)
+	slot._icon:SetTexture("Interface\\Icons\\Spell_Holy_AvengingWrath")
+	if CC and CC.Border then CC.Border(slot, 1.0, 0.80, 0.25, 0.95, 1) end
+	slot:Show()
+	if executeHolder then executeHolder:SetAlpha(getSetting("alertsExecute", true) and 1 or 0) end
+	if lowManaHolder then lowManaHolder:SetAlpha(getSetting("alertsLowMana", true) and 1 or 0) end
+	return true
+end
+
 local function registerMover()
 	if moversRegistered or not (ns.Movers and ns.Movers.Register) then return end
 	moversRegistered = true
@@ -310,7 +356,7 @@ local function registerMover()
 		end,
 		enabled = isEnabled,
 		keys = { PREFIX .. "pos.alerts" },
-		settings = "combat",
+		settings = "combat.alertsEnabled",
 	})
 end
 
@@ -364,6 +410,8 @@ if ns.On then
 			refreshAll()
 		end
 	end)
+	ns.On("MOVERS_UNLOCKED", function() CA.SetPreview(true) end)
+	ns.On("MOVERS_LOCKED", function() CA.SetPreview(false) end)
 end
 registerMover()
 

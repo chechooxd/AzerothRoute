@@ -243,6 +243,53 @@ local function refreshAll()
 end
 
 local moversRegistered = false
+local previewing = false
+local SAMPLE_CLASSES = { "WARRIOR", "PALADIN", "PRIEST", "MAGE", "ROGUE", "HUNTER", "WARLOCK", "DRUID", "SHAMAN", "PALADIN" }
+
+function RF.IsPreview()
+	return previewing
+end
+
+function RF.SetPreview(on)
+	if inCombat() then return false end
+	if not on then
+		previewing = false
+		refreshAll()
+		return true
+	end
+	if not isEnabled() then return false end
+	previewing = true
+	ensureRaidFrames()
+	if not holder then return false end
+	holder:Show()
+	local style = activeStyle()
+	local healthTextMode = UFS.NormalizeHealthText(ns.Get and ns.Get(PREFIX .. "healthText"))
+	layoutRaidFrames()
+	for i, tile in ipairs(tiles) do
+		if UnregisterUnitWatch then pcall(UnregisterUnitWatch, tile.frame) end
+		if i <= 10 then
+			local cls = SAMPLE_CLASSES[i] or "WARRIOR"
+			tile.frame:Show()
+			UFS.ApplySample(tile.view, {
+				style = style,
+				healthTextMode = healthTextMode,
+				name = "Raid " .. i,
+				level = 60,
+				hp = 85,
+				hpMax = 100,
+				hpPct = 85,
+				pwPct = 70,
+				healthKey = cls,
+				powerKey = "mana",
+				classToken = cls,
+			})
+		else
+			tile.frame:Hide()
+		end
+	end
+	return true
+end
+
 local function registerMover()
 	if moversRegistered or not (ns.Movers and ns.Movers.Register) then return end
 	moversRegistered = true
@@ -265,7 +312,7 @@ local function registerMover()
 		end,
 		enabled = isEnabled,
 		keys = { PREFIX .. "pos.raid" },
-		settings = "unitframes",
+		settings = "unitFrames.raidEnabled",
 	})
 end
 
@@ -335,6 +382,8 @@ if ns.On then
 			refreshAll()
 		end
 	end)
+	ns.On("MOVERS_UNLOCKED", function() RF.SetPreview(true) end)
+	ns.On("MOVERS_LOCKED", function() RF.SetPreview(false) end)
 end
 registerMover()
 
