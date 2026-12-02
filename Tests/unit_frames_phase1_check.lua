@@ -166,6 +166,21 @@ makeBlizzFrame("TargetFrameToT")
 makeBlizzFrame("PartyFrame")
 makeBlizzFrame("CompactPartyFrame")
 makeBlizzFrame("PlayerCastingBarFrame")
+makeBlizzFrame("BossTargetFrameContainer")
+for i = 1, 5 do makeBlizzFrame("Boss" .. i .. "TargetFrame") end
+local blizzRaidContainer = makeBlizzFrame("CompactRaidFrameContainer")
+makeBlizzFrame("CompactRaidFrameManager")
+local blizzRaidFrames = {}
+for i = 1, 5 do
+	local rf = origCreateFrame("Frame", "CompactRaidFrame" .. i, blizzRaidContainer)
+	_G["CompactRaidFrame" .. i] = rf
+	rf:RegisterEvent("UNIT_HEALTH")
+	rf.onUpdateFrame = origCreateFrame("Frame", nil, rf)
+	rf.onUpdateFrame:SetScript("OnUpdate", function() end)
+	blizzRaidFrames[i] = rf
+end
+local inRaid = false
+_G.IsInRaid = function() return inRaid end
 
 local inCombat = false
 _G.InCombatLockdown = function() return inCombat end
@@ -418,3 +433,127 @@ do
 end
 
 print("unit_frames_phase1_check (T1.1 + T1.2): indicators, fadeHolders, range fade, threat, trail, low-HP curve passed")
+
+-- T1.3: UnitFrameTile, BossFrames (boss1..5), RaidFrames (raid1..40 + GroupQuiet), 10 locales, mirrors
+do
+	local Tile = assert(ns.UnitFrameTile, "ns.UnitFrameTile required")
+	local BF = assert(ns.BossFrames, "ns.BossFrames required")
+	local RF = assert(ns.RaidFrames, "ns.RaidFrames required")
+
+	-- 1. Opt-in defaults leave Blizzard Boss & Raid frames untouched
+	assert(Boss1TargetFrame:GetParent() == UIParent, "Boss1TargetFrame untouched when bossEnabled=false")
+	assert(blizzRaidContainer:GetParent() == UIParent, "CompactRaidFrameContainer untouched when raidEnabled=false")
+	assert(CompactRaidFrame1:IsEventRegistered("UNIT_HEALTH"), "CompactRaidFrame1 keeps events while raidEnabled=false")
+
+	-- 2. BossFrames (boss1..5)
+	unitState.boss1 = { exists = true, isPlayer = false, name = "Vaelastrasz", class = "WARRIOR", level = -1, hp = 6000, hpMax = 10000, pw = 50, pwMax = 100, pwType = 1, attackable = true, friend = false, reaction = 2 }
+	ns.Set("unitFrames.bossEnabled", true)
+	mock:RunTimers(2)
+
+	assert(Boss1TargetFrame:GetParent() == AzerothRouteUnitFrameHider, "Boss1TargetFrame hidden when bossEnabled=true")
+	assert(BossTargetFrameContainer:GetParent() == AzerothRouteUnitFrameHider, "BossTargetFrameContainer hidden")
+	local b1 = assert(BF._tiles()[1], "Boss1 tile created")
+	assert(b1.unit == "boss1" and _G.ClickCastFrames[b1.frame] == true, "Boss1 registered in ClickCastFrames")
+	assert(b1.view.HealthText:GetText() == "60%", "Boss1 displays initial health %")
+
+	unitState.boss1.hp = 4500
+	mock:Fire("UNIT_HEALTH", "boss1")
+	mock:RunTimers(1)
+	if b1._dirtyFlush then b1._dirtyFlush() end
+	assert(b1.view.HealthText:GetText() == "45%", "Boss1 updates on UNIT_HEALTH")
+
+	local function findMover(key)
+		if not (ns.Movers and ns.Movers.pending) then return nil end
+		for _, spec in ipairs(ns.Movers.pending) do
+			if spec.key == key then return spec end
+		end
+	end
+
+	-- Mover uf_boss registered
+	assert(findMover("uf_boss") ~= nil, "uf_boss mover registered")
+
+	-- Combat deferral on disable
+	inCombat = true
+	ns.Set("unitFrames.bossEnabled", false)
+	mock:RunTimers(2)
+	assert(Boss1TargetFrame:GetParent() == AzerothRouteUnitFrameHider, "Boss disable deferred in combat")
+	inCombat = false
+	mock:Fire("PLAYER_REGEN_ENABLED")
+	assert(Boss1TargetFrame:GetParent() == UIParent, "Boss frames restored after PLAYER_REGEN_ENABLED")
+
+	-- 3. RaidFrames (raid1..40) + GroupQuiet non-mutating silencing
+	local keyCountsBefore = {}
+	for i = 1, 5 do
+		local cnt = 0
+		for _ in pairs(blizzRaidFrames[i]) do cnt = cnt + 1 end
+		keyCountsBefore[i] = cnt
+	end
+
+	inRaid = true
+	unitState.raid1 = { exists = true, isPlayer = true, name = "Thrall", class = "SHAMAN", level = 60, hp = 3000, hpMax = 4000, pw = 1000, pwMax = 2000, pwType = 0, attackable = false, friend = true }
+	ns.Set("unitFrames.raidEnabled", true)
+	mock:RunTimers(2)
+
+	assert(blizzRaidContainer:GetParent() == AzerothRouteUnitFrameHider, "CompactRaidFrameContainer hidden when raidEnabled=true")
+	assert(CompactRaidFrameManager:GetParent() == AzerothRouteUnitFrameHider, "CompactRaidFrameManager hidden")
+	for i = 1, 5 do
+		assert(not blizzRaidFrames[i]:IsEventRegistered("UNIT_HEALTH"), "CompactRaidFrame" .. i .. " silenced by GroupQuiet")
+		assert(blizzRaidFrames[i].onUpdateFrame:GetScript("OnUpdate") == nil, "CompactRaidFrame" .. i .. " onUpdate cleared")
+		local cnt = 0
+		for _ in pairs(blizzRaidFrames[i]) do cnt = cnt + 1 end
+		assert(cnt == keyCountsBefore[i], "GroupQuiet must NEVER write fields onto Blizzard raid frames")
+	end
+
+	local headers = RF._headers()
+	assert(#headers == 8, "RaidFrames creates 8 SecureGroupHeaderTemplate group headers")
+	local raidTiles = RF._tiles()
+	assert(#raidTiles >= 1, "RaidFrames initializes unit tiles")
+	assert(findMover("uf_raid") ~= nil, "uf_raid mover registered")
+
+	-- Staggered range batching runs cleanly
+	RF._runNextRangeBatch()
+
+	ns.Set("unitFrames.raidEnabled", false)
+	mock:RunTimers(2)
+	assert(blizzRaidContainer:GetParent() == UIParent, "CompactRaidFrameContainer restored when raidEnabled=false")
+	inRaid = false
+
+	-- 4. 10-locale completeness for new Phase 1 strings
+	local NEW_KEYS = {
+		"Boss frames", "Custom frames for boss encounters.",
+		"Raid frames", "Custom frames for your raid group.",
+		"Low-health tint", "Only my debuffs",
+	}
+	local origGetLocale = GetLocale
+	for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
+		local Lloc = setmetatable({}, { __index = function(_, k) return k end })
+		GetLocale = function() return loc end
+		assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", { L = Lloc })
+		for _, key in ipairs(NEW_KEYS) do
+			assert(rawget(Lloc, key) ~= nil, string.format("Locale %s missing Phase 1 key '%s'", loc, key))
+		end
+	end
+	GetLocale = origGetLocale
+
+	-- 5. Byte-for-byte fork mirror parity
+	local function readAll(path)
+		local f = assert(io.open(path, "rb"))
+		local s = f:read("*a")
+		f:close()
+		return s
+	end
+	for _, pair in ipairs({
+		{ "addon/AzerothRoute/UI/CombatCore.lua", "tools/fork/files/UI/CombatCore.lua" },
+		{ "addon/AzerothRoute/UI/UnitFrameSkin.lua", "tools/fork/files/UI/UnitFrameSkin.lua" },
+		{ "addon/AzerothRoute/UI/UnitFrames.lua", "tools/fork/files/UI/UnitFrames.lua" },
+		{ "addon/AzerothRoute/UI/UnitFramesDebug.lua", "tools/fork/files/UI/UnitFramesDebug.lua" },
+		{ "addon/AzerothRoute/UI/UnitFrameTile.lua", "tools/fork/files/UI/UnitFrameTile.lua" },
+		{ "addon/AzerothRoute/UI/BossFrames.lua", "tools/fork/files/UI/BossFrames.lua" },
+		{ "addon/AzerothRoute/UI/RaidFrames.lua", "tools/fork/files/UI/RaidFrames.lua" },
+		{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
+	}) do
+		assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
+	end
+end
+
+print("unit_frames_phase1_check (T1.1 + T1.2 + T1.3): full Phase 1 suite passed")

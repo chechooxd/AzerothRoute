@@ -363,6 +363,18 @@ end]=],
         why = "adds /ar ufdebug and /ar ufdump slash diagnostics for unit frames",
     },
     {
+        file = "AzerothRoute/UI/UnitFrameTile.lua", create = true, replace = read("UI/UnitFrameTile.lua"),
+        why = "adds shared secure unit tile kit for boss and raid frames",
+    },
+    {
+        file = "AzerothRoute/UI/BossFrames.lua", create = true, replace = read("UI/BossFrames.lua"),
+        why = "adds opt-in custom boss1..5 frames",
+    },
+    {
+        file = "AzerothRoute/UI/RaidFrames.lua", create = true, replace = read("UI/RaidFrames.lua"),
+        why = "adds opt-in custom raid frames and GroupQuiet silencing",
+    },
+    {
         file = "AzerothRoute/UI/Chat.lua", create = true, replace = read("UI/Chat.lua"),
         why = "adds the opt-in cleaner chat styling, formatting, and copy dialog",
     },
@@ -373,8 +385,8 @@ end]=],
     {
         file = "AzerothRoute/UI/UI.xml",
         find = '\t<Script file="NameTargets.lua"/>\n',
-        replace = '\t<Script file="NameTargets.lua"/>\n\t<Script file="CombatCore.lua"/>\n\t<Script file="UnitFrameSkin.lua"/>\n\t<Script file="UnitFrames.lua"/>\n\t<Script file="UnitFramesDebug.lua"/>\n\t<Script file="Chat.lua"/>\n\t<Script file="Meters.lua"/>\n',
-        why = "loads combat core, unit frames, cleaner chat, and combat meters",
+        replace = '\t<Script file="NameTargets.lua"/>\n\t<Script file="CombatCore.lua"/>\n\t<Script file="UnitFrameSkin.lua"/>\n\t<Script file="UnitFrames.lua"/>\n\t<Script file="UnitFramesDebug.lua"/>\n\t<Script file="UnitFrameTile.lua"/>\n\t<Script file="BossFrames.lua"/>\n\t<Script file="RaidFrames.lua"/>\n\t<Script file="Chat.lua"/>\n\t<Script file="Meters.lua"/>\n',
+        why = "loads combat core, unit frames, boss/raid frames, cleaner chat, and combat meters",
     },
     {
         file = "AzerothRoute_Options/UI/Looks/UnitFrames.lua", create = true, replace = read("UI/UnitFrameOptions.lua"),

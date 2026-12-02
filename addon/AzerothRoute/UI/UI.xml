@@ -8,6 +8,9 @@
 	<Script file="UnitFrameSkin.lua"/>
 	<Script file="UnitFrames.lua"/>
 	<Script file="UnitFramesDebug.lua"/>
+	<Script file="UnitFrameTile.lua"/>
+	<Script file="BossFrames.lua"/>
+	<Script file="RaidFrames.lua"/>
 	<Script file="Chat.lua"/>
 	<Script file="Meters.lua"/>
 	<Script file="GuideFrame.lua"/>
