@@ -1034,6 +1034,10 @@ if ns.On then
 	ns.On("MOVERS_LOCKED", function() AE.SetPreview(false) end)
 end
 
+if ns.RegisterCommand then
+	ns.RegisterCommand("auras", function() ns.Fire("SHOW_OPTIONS", "aurastudio") end, L["Open the Aura Studio editor"])
+end
+
 AE._itemFrame = function(id) return nodes[id] and nodes[id].frame or nil end
 AE._groupFrame = function(id) return groupFrames[id] end
 AE._rebuildAll = rebuildAll

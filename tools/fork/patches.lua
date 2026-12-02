@@ -429,6 +429,10 @@ end]=],
         why = "adds Combat & Auras settings page with live preview, presets, and class resource controls",
     },
     {
+        file = "AzerothRoute_Options/UI/Looks/AuraStudio.lua", create = true, replace = read("UI/AuraStudioOptions.lua"),
+        why = "adds visual Aura Studio editor (/ar auras) with spellbook picker and live preview",
+    },
+    {
         file = "AzerothRoute_Options/UI/Looks/Chat.lua", create = true, replace = read("UI/ChatOptions.lua"),
         why = "adds cleaner chat settings and live preview",
     },
@@ -439,8 +443,8 @@ end]=],
     {
         file = "AzerothRoute_Options/AzerothRoute_Options.toc",
         find = "UI\\Looks\\Theme.lua\r\n",
-        replace = "UI\\Looks\\Theme.lua\r\nUI\\Looks\\UnitFrames.lua\r\nUI\\Looks\\Combat.lua\r\nUI\\Looks\\Chat.lua\r\nUI\\Looks\\Meters.lua\r\n",
-        why = "loads unit-frame, combat & auras, chat, and meter settings pages",
+        replace = "UI\\Looks\\Theme.lua\r\nUI\\Looks\\UnitFrames.lua\r\nUI\\Looks\\Combat.lua\r\nUI\\Looks\\AuraStudio.lua\r\nUI\\Looks\\Chat.lua\r\nUI\\Looks\\Meters.lua\r\n",
+        why = "loads unit-frame, combat & auras, aura studio, chat, and meter settings pages",
     },
     -- World objects that glow (user, 2026-11-22: "cuando se trate de misiones de interactuar con cosas del
     -- mundo ... estos objetos brillen como en wow retail y que esa opcion se pueda activar o no"): the object

@@ -51,6 +51,7 @@ UI\Profiles.lua
 UI\Looks\Theme.lua
 UI\Looks\UnitFrames.lua
 UI\Looks\Combat.lua
+UI\Looks\AuraStudio.lua
 UI\Looks\Chat.lua
 UI\Looks\Meters.lua
 UI\Looks\GuideWindow.lua

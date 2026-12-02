@@ -16,7 +16,7 @@
 
 - [x] **T1** (`S1`, `S4`, route: inline) — Phase A1: Created `UI/AuraSpellIndex.lua` + `Tests/aura_studio_engine_check.lua` (multi-rank resolution, `C_SpellBook` scan ignoring passives/off-spec, passive OOC `UNIT_AURA` learner with secret guard; commit `9ad8842`).
 - [x] **T2** (`S1`, `S4`, route: inline) — Phase A2: Created `UI/AuraEngine.lua` (declarative Icons + Bars, 5 triggers, Dynamic Groups, 9-class localized multi-rank starter templates, Movers + `SetPreview`), wired `UI.xml` + `tools/fork/` (`aura_studio_engine_check` + all 10 existing LuaJIT suites + `patches.lua` + SHA-256 mirrors passed; Risk: `item 3` — new `auraStudio` defaults namespace & `UI/UI.xml`).
-- [ ] **T3** (`S2`, `S4`, route: inline) — Phase B: Build visual Aura Studio editor (`/ar auras`) in `AzerothRoute_Options` with live preview and spellbook picker.
+- [x] **T3** (`S2`, `S4`, route: inline) — Phase B: Built visual Aura Studio editor (`/ar auras`) in `UI/Looks/AuraStudio.lua` with group/aura tree, `+ New aura`, `+ Class template`, spellbook picker + resolved multi-rank inspector, Icon/Progress Bar live preview, swatches, group/growth controls, duplicate/delete, 10 locales, and `tools/fork/` parity (`aura_studio_ui_check` + all 12 LuaJIT suites + `patches.lua` + SHA-256 mirrors passed; Risk: `item 3` — `Core/Identity.lua`, `UI/AuraEngine.lua`, and `AzerothRoute_Options.toc`).
 - [ ] **T4** (`S3`, `S4`, route: inline) — Phase C1: Add Aura/Group text export & import.
 - [ ] **T5** (`S3`, `S4`, route: inline) — Phase C2: Remove legacy rigid combat/cooldown lanes, wire 10 locales, sync `tools/fork/`, and run full verification.
 
