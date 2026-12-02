@@ -158,19 +158,18 @@ assert(O.PresetOf(ufPresetsCtrl.presets) == "compact_addon", "PresetOf should ma
 O.ApplyPreset(ufPresetsCtrl.presets, "default")
 assert(O.PresetOf(ufPresetsCtrl.presets) == "default", "Applying default preset should restore defaults")
 
--- 2. Combat & Auras Options page: 2 streamlined tabs, Aura Studio integration, live preview, 4 presets
+-- 2. Combat HUD Options page: 2 clean tabs (Player auras, Cooldowns & resources), live preview, 4 HUD presets
 ns.UI.ShowOptions("combatauras")
 assert(O.page and O.page.key == "combatauras", "combatauras options page missing")
-assert(#O.page.tabs == 2, "combatauras should have 2 tabs (Auras, Cooldowns & resources)")
+assert(#O.page.tabs == 2, "combatauras should have 2 tabs (Player auras, Cooldowns & resources)")
 for _, key in ipairs({
 	"auras.playerEnabled", "auras.iconSize", "auras.perRow", "auras.spacing", "auras.showTimers", "auras.showEnchants",
-	"auraStudio.enabled",
 	"combat.cdmSkinEnabled",
 	"combat.resourcesEnabled", "combat.resourcesShowCombo", "combat.resourcesShowShiftMana", "combat.resourcesShowFSR", "combat.resourcesShowManaCost",
 }) do
-	assert(O.ControlByKey(key), "Combat & Auras options missing control for " .. key)
+	assert(O.ControlByKey(key), "Combat HUD options missing control for " .. key)
 end
-local combatPreview = assert(O.view and O.view.PreviewHost and O.view.PreviewHost.Frame, "Combat & Auras live preview missing")
+local combatPreview = assert(O.view and O.view.PreviewHost and O.view.PreviewHost.Frame, "Combat HUD live preview missing")
 assert(type(combatPreview.Layout) == "function", "Combat preview must define Layout(width)")
 local ph = combatPreview:Layout(580)
 assert(type(ph) == "number" and ph > 0, "Combat preview Layout must return positive height")
@@ -185,16 +184,16 @@ for _, sec in ipairs(O.page.tabs[1].sections) do
 	end
 	if combatPresetsCtrl then break end
 end
-assert(combatPresetsCtrl, "Combat & Auras Tab 1 must include a PresetCards control")
-assert(O.PresetOf(combatPresetsCtrl.presets) == "default", "initial Combat preset should match default")
-O.ApplyPreset(combatPresetsCtrl.presets, "classic_combat")
-assert(ns.Get("auras.playerEnabled") == true and ns.Get("auraStudio.enabled") == true and ns.Get("combat.cdmSkinEnabled") == false and ns.Get("combat.resourcesEnabled") == true)
-assert(O.PresetOf(combatPresetsCtrl.presets) == "classic_combat")
-O.ApplyPreset(combatPresetsCtrl.presets, "blizzard_cdm")
-assert(ns.Get("auraStudio.enabled") == false and ns.Get("combat.cdmSkinEnabled") == true and ns.Get("combat.resourcesEnabled") == true)
-assert(O.PresetOf(combatPresetsCtrl.presets) == "blizzard_cdm")
+assert(combatPresetsCtrl, "Combat HUD Tab 1 must include a PresetCards control")
+assert(O.PresetOf(combatPresetsCtrl.presets) == "default", "initial Combat HUD preset should match default")
+O.ApplyPreset(combatPresetsCtrl.presets, "full_hud")
+assert(ns.Get("auras.playerEnabled") == true and ns.Get("combat.cdmSkinEnabled") == true and ns.Get("combat.resourcesEnabled") == true)
+assert(O.PresetOf(combatPresetsCtrl.presets) == "full_hud")
+O.ApplyPreset(combatPresetsCtrl.presets, "player_auras")
+assert(ns.Get("auras.playerEnabled") == true and ns.Get("combat.cdmSkinEnabled") == false and ns.Get("combat.resourcesEnabled") == false)
+assert(O.PresetOf(combatPresetsCtrl.presets) == "player_auras")
 O.ApplyPreset(combatPresetsCtrl.presets, "resources_only")
-assert(ns.Get("auras.playerEnabled") == false and ns.Get("auraStudio.enabled") == false and ns.Get("combat.cdmSkinEnabled") == false and ns.Get("combat.resourcesEnabled") == true)
+assert(ns.Get("auras.playerEnabled") == false and ns.Get("combat.cdmSkinEnabled") == false and ns.Get("combat.resourcesEnabled") == true)
 assert(O.PresetOf(combatPresetsCtrl.presets) == "resources_only")
 O.ApplyPreset(combatPresetsCtrl.presets, "default")
 assert(O.PresetOf(combatPresetsCtrl.presets) == "default")
@@ -279,19 +278,18 @@ WEL.Hide()
 
 -- 6. All 9 non-English locales translate Phase 4 + streamlined Phase C UI keys
 local phase4LocaleKeys = {
-	"Combat & auras",
-	"Auras",
+	"Combat HUD",
+	"Player auras",
 	"Player buffs & debuffs",
 	"Cooldowns & resources",
 	"Cooldowns",
 	"Forever Clean",
 	"Modern Raid",
 	"Compact Bars",
-	"Aura Studio + Player Auras",
-	"Blizzard Cooldowns",
+	"Full Combat HUD",
+	"Player Auras Only",
 	"Resources Only",
 	"Enable Aura Studio",
-	"Open Aura Studio",
 	"Only my debuffs on target",
 	"Damage trail",
 	"Low-health warning tint",

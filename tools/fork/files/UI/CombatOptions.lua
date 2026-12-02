@@ -1,6 +1,5 @@
--- AzerothRoute Combat & Auras settings page: live multi-lane preview,
--- one-click combat presets, and controls for Player Auras, Combat Auras,
--- Combat Alerts, Cooldown Tracker, Blizzard CooldownManager Skin, and Class Resources (GPL-3.0-only).
+-- AzerothRoute Combat HUD settings page: live preview, one-click HUD presets,
+-- and controls for Player Auras, Blizzard CooldownManager Skin, and Class Resources (GPL-3.0-only).
 local ns = AzerothRoute
 local Theme, W, L = ns.Theme, ns.Widgets, ns.L
 local UI = ns.UI
@@ -8,7 +7,7 @@ local O = UI and UI.Options
 if not ns.RegisterOptions then return end
 
 local floor, max, min = math.floor, math.max, math.min
-local PAGE = L["Combat & auras"]
+local PAGE = L["Combat HUD"]
 local KEY = "combatauras"
 
 local function px(v) return string.format(L["%d px"], floor((tonumber(v) or 0) + 0.5)) end
@@ -21,30 +20,15 @@ local function buildCombatPreview(host)
 	box.psEdgeNow = true
 	Theme.Skin(box, "window")
 
-	local alertBadge = CreateFrame("Frame", nil, box)
-	alertBadge:SetSize(44, 44)
-	local abBg = alertBadge:CreateTexture(nil, "BACKGROUND")
-	abBg:SetAllPoints()
-	abBg:SetColorTexture(0.16, 0.04, 0.04, 0.92)
-	local abIcon = alertBadge:CreateTexture(nil, "ARTWORK")
-	abIcon:SetPoint("TOPLEFT", 2, -2)
-	abIcon:SetPoint("BOTTOMRIGHT", -2, 2)
-	abIcon:SetTexture("Interface\\Icons\\Spell_Holy_AvengingWrath")
-	abIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	local abText = alertBadge:CreateFontString(nil, "OVERLAY")
-	abText:SetPoint("BOTTOM", alertBadge, "BOTTOM", 0, 2)
-	Theme.Font(abText, "small")
-	abText:SetText("PROC")
-
 	local tiles = {}
 	local tileSpecs = {
-		{ icon = "Interface\\Icons\\Spell_Holy_PowerInfusion", label = "BUFF", r = 0.85, g = 0.72, b = 0.35 },
-		{ icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain", label = "4.2", r = 0.95, g = 0.30, b = 0.25 },
-		{ icon = "Interface\\Icons\\Spell_Holy_WordFortitude", label = "MISS", r = 0.95, g = 0.78, b = 0.22 },
+		{ icon = "Interface\\Icons\\Spell_Holy_WordFortitude", label = "28m", r = 0.28, g = 0.68, b = 0.96 },
+		{ icon = "Interface\\Icons\\Spell_Holy_MagicalSentry", label = "14m", r = 0.28, g = 0.80, b = 0.42 },
+		{ icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain", label = "12s", r = 0.92, g = 0.28, b = 0.24 },
 	}
 	for i, sp in ipairs(tileSpecs) do
 		local t = CreateFrame("Frame", nil, box)
-		t:SetSize(32, 32)
+		t:SetSize(30, 30)
 		local bg = t:CreateTexture(nil, "BACKGROUND")
 		bg:SetAllPoints()
 		bg:SetColorTexture(0.06, 0.06, 0.08, 0.92)
@@ -59,11 +43,27 @@ local function buildCombatPreview(host)
 		bar:SetPoint("BOTTOMLEFT", 0, 0)
 		bar:SetPoint("BOTTOMRIGHT", 0, 0)
 		local fs = t:CreateFontString(nil, "OVERLAY")
-		fs:SetPoint("CENTER", t, "CENTER", 0, 0)
+		fs:SetPoint("TOP", t, "BOTTOM", 0, -2)
 		Theme.Font(fs, "small")
 		fs:SetText(sp.label)
+		t.Timer = fs
 		tiles[i] = t
 	end
+
+	local cdmBadge = CreateFrame("Frame", nil, box)
+	cdmBadge:SetSize(34, 34)
+	local cdBg = cdmBadge:CreateTexture(nil, "BACKGROUND")
+	cdBg:SetAllPoints()
+	cdBg:SetColorTexture(0.06, 0.09, 0.14, 0.92)
+	local cdIcon = cdmBadge:CreateTexture(nil, "ARTWORK")
+	cdIcon:SetPoint("TOPLEFT", 2, -2)
+	cdIcon:SetPoint("BOTTOMRIGHT", -2, 2)
+	cdIcon:SetTexture("Interface\\Icons\\Spell_Holy_AvengingWrath")
+	cdIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	local cdText = cdmBadge:CreateFontString(nil, "OVERLAY")
+	cdText:SetPoint("BOTTOM", cdmBadge, "BOTTOM", 0, 2)
+	Theme.Font(cdText, "small")
+	cdText:SetText("CDM")
 
 	local pips = {}
 	for i = 1, 5 do
@@ -85,21 +85,20 @@ local function buildCombatPreview(host)
 
 	local function paint()
 		if Theme.Repaint then Theme.Repaint(box) end
-		local studioOn = ns.Get("auraStudio.enabled") and true or false
 		local playerOn = ns.Get("auras.playerEnabled") and true or false
+		local showTimers = ns.Get("auras.showTimers") ~= false
 		local resOn = ns.Get("combat.resourcesEnabled") and true or false
 		local cdOn = ns.Get("combat.cdmSkinEnabled") and true or false
 
-		local iconSz = max(24, min(44, floor((tonumber(ns.Get("auras.iconSize")) or 30) + 0.5)))
-		alertBadge:SetSize(38, 38)
-		alertBadge:SetAlpha((studioOn or cdOn) and 1 or 0.35)
+		local iconSz = max(22, min(40, floor((tonumber(ns.Get("auras.iconSize")) or 30) + 0.5)))
+		for _, t in ipairs(tiles) do
+			t:SetSize(iconSz, iconSz)
+			t:SetAlpha(playerOn and 1 or 0.30)
+			if t.Timer then t.Timer:SetShown(showTimers) end
+		end
 
-		tiles[1]:SetSize(iconSz, iconSz)
-		tiles[2]:SetSize(iconSz, iconSz)
-		tiles[3]:SetSize(iconSz, iconSz)
-		tiles[1]:SetAlpha((studioOn or playerOn) and 1 or 0.30)
-		tiles[2]:SetAlpha(studioOn and 1 or 0.30)
-		tiles[3]:SetAlpha(studioOn and 1 or 0.30)
+		cdmBadge:SetSize(34, 34)
+		cdmBadge:SetAlpha(cdOn and 1 or 0.30)
 
 		for i, pip in ipairs(pips) do
 			pip:SetAlpha((resOn and ns.Get("combat.resourcesShowCombo") ~= false) and 1 or 0.30)
@@ -119,15 +118,19 @@ local function buildCombatPreview(host)
 		box:SetPoint("TOPLEFT", self, "TOPLEFT", pad, -pad)
 		box:SetSize(boxW, boxH)
 
-		alertBadge:ClearAllPoints()
-		alertBadge:SetPoint("LEFT", box, "LEFT", 14, 14)
-
-		local prev = alertBadge
+		local prev
 		for i, t in ipairs(tiles) do
 			t:ClearAllPoints()
-			t:SetPoint("LEFT", prev, "RIGHT", i == 1 and 14 or 6, 0)
+			if i == 1 then
+				t:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -14)
+			else
+				t:SetPoint("LEFT", prev, "RIGHT", 6, 0)
+			end
 			prev = t
 		end
+
+		cdmBadge:ClearAllPoints()
+		cdmBadge:SetPoint("LEFT", prev, "RIGHT", 16, 0)
 
 		for i, pip in ipairs(pips) do
 			pip:ClearAllPoints()
@@ -143,14 +146,14 @@ local function buildCombatPreview(host)
 	end
 
 	ns.On("SETTING_CHANGED", function(path)
-		if type(path) == "string" and (path == "" or path == "auras" or path == "combat" or path == "auraStudio"
-			or path:match("^auras%.") or path:match("^combat%.") or path:match("^auraStudio%.")) then
+		if type(path) == "string" and (path == "" or path == "auras" or path == "combat"
+			or path:match("^auras%.") or path:match("^combat%.")) then
 			paint()
 		end
 	end)
 
 	panel.box = box
-	panel.alertBadge = alertBadge
+	panel.cdmBadge = cdmBadge
 	panel.tiles = tiles
 	panel.pips = pips
 	panel.fsrBar = fsrBar
@@ -183,41 +186,38 @@ end
 local function playerAurasOff() return not ns.Get("auras.playerEnabled") end
 local function resourcesOff() return not ns.Get("combat.resourcesEnabled") end
 
-local aurasTab = L["Auras"]
+local aurasTab = L["Player auras"]
 local combatTab = L["Cooldowns & resources"]
 
 local specs = {
-	-- Tab 1: Auras (Presets + Player Auras + Aura Studio launcher)
+	-- Tab 1: Player auras (Presets + Player buffs & debuffs)
 	(O and O.PresetCards) and {
 		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
 		tab = aurasTab, lead = true, section = L["Presets"],
 		preview = buildCombatPreview, previewBeside = true,
 		controls = {
 			O.PresetCards({
-				search = "combat auras preset default aura studio blizzard cooldowns resources only",
+				search = "combat hud preset default full player auras blizzard cooldowns resources only",
 				presets = {
 					{ value = "default", label = L["Default"], set = {},
 						draw = drawPresetCard({ { 0.45, 0.45, 0.50 }, { 0.45, 0.45, 0.50 }, { 0.45, 0.45, 0.50 } }) },
-					{ value = "classic_combat", label = L["Aura Studio + Player Auras"],
+					{ value = "full_hud", label = L["Full Combat HUD"],
 						set = {
 							["auras.playerEnabled"] = true,
-							["auraStudio.enabled"] = true,
-							["combat.cdmSkinEnabled"] = false,
-							["combat.resourcesEnabled"] = true,
-						},
-						draw = drawPresetCard({ { 0.95, 0.78, 0.20 }, { 0.92, 0.30, 0.25 }, { 0.35, 0.75, 0.98 } }) },
-					{ value = "blizzard_cdm", label = L["Blizzard Cooldowns"],
-						set = {
-							["auras.playerEnabled"] = true,
-							["auraStudio.enabled"] = false,
 							["combat.cdmSkinEnabled"] = true,
 							["combat.resourcesEnabled"] = true,
 						},
 						draw = drawPresetCard({ { 0.32, 0.68, 0.98 }, { 0.95, 0.78, 0.20 }, { 0.40, 0.85, 0.55 } }) },
+					{ value = "player_auras", label = L["Player Auras Only"],
+						set = {
+							["auras.playerEnabled"] = true,
+							["combat.cdmSkinEnabled"] = false,
+							["combat.resourcesEnabled"] = false,
+						},
+						draw = drawPresetCard({ { 0.28, 0.68, 0.96 }, { 0.28, 0.80, 0.42 }, { 0.50, 0.50, 0.56 } }) },
 					{ value = "resources_only", label = L["Resources Only"],
 						set = {
 							["auras.playerEnabled"] = false,
-							["auraStudio.enabled"] = false,
 							["combat.cdmSkinEnabled"] = false,
 							["combat.resourcesEnabled"] = true,
 						},
@@ -253,22 +253,6 @@ local specs = {
 			{ kind = "toggle", key = "auras.showEnchants", label = L["Weapon enchants"], disabled = playerAurasOff,
 				search = "weapon enchant poison oil stone timer",
 				help = L["Show timed main-hand and off-hand weapon enchants."] },
-		},
-	},
-	{
-		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
-		tab = aurasTab, section = L["Aura Studio"],
-		controls = {
-			{ kind = "toggle", key = "auraStudio.enabled", label = L["Enable Aura Studio"],
-				search = "aura studio buffs debuffs missing cooldowns procs icons bars",
-				help = L["Custom multi-rank buffs, debuffs, missing buffs, cooldowns and procs with icons and progress bars."] },
-			{ kind = "button", label = L["Open the Aura Studio editor"], button = L["Open Aura Studio"],
-				search = "open aura studio editor /ar auras",
-				help = L["Build custom buffs, debuffs, missing-buff warnings, cooldowns and procs with multi-rank detection, icons and progress bars."],
-				onClick = function()
-					if O and O.Open then O.Open("aurastudio")
-					elseif ns.RunCommand then ns.RunCommand("auras") end
-				end },
 		},
 	},
 

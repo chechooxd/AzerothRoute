@@ -1106,5 +1106,8 @@ ns.RegisterOptions({
 	subtitle = L["Build custom buffs, debuffs, missing-buff warnings, cooldowns and procs with multi-rank detection, icons and progress bars."],
 	search = "aura studio buff debuff bar icon tracker cooldown proc pandemic multi rank",
 	custom = AS.Build,
-	controls = {},
+	controls = {
+		{ kind = "toggle", key = "auraStudio.enabled", label = L["Enable Aura Studio"],
+			search = "aura studio buff debuff bar icon tracker cooldown proc pandemic multi rank" },
+	},
 })
