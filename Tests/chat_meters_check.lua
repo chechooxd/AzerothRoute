@@ -51,11 +51,14 @@ CreateFrame = function(...)
 	f.GetHeight = function(self) return self._height or self._h or 20 end
 	f.SetSize = function(self, w, h) self._w = w; self._h = h; self._height = h end
 	f.GetWidth = function(self) return self._w or 20 end
+	f.SetScale = function(self, s) self._scale = s end
+	f.GetScale = function(self) return self._scale or 1 end
 	f.ClearAllPoints = function(self) self._points = {} end
 	f.SetPoint = function(self, ...)
 		self._points = self._points or {}
 		self._points[#self._points + 1] = { ... }
 	end
+	f.GetNumPoints = function(self) return self._points and #self._points or 0 end
 	f.GetPoint = function(self, idx)
 		local pt = self._points and self._points[idx or 1]
 		if pt then return unpack(pt) end
@@ -68,6 +71,9 @@ CreateFrame = function(...)
 	local origTex = f.CreateTexture
 	f.CreateTexture = function(self, ...)
 		local t = origTex(self, ...)
+		t.SetSize = function(tex, w, h) tex._w = w; tex._h = h end
+		t.GetWidth = function(tex) return tex._w or 16 end
+		t.GetHeight = function(tex) return tex._h or 16 end
 		local origVC = t.SetVertexColor
 		t.SetVertexColor = function(tex, r, g, b, a)
 			assert(type(r) == "number" and type(g) == "number" and type(b) == "number",
@@ -93,6 +99,17 @@ CreateFrame = function(...)
 			assert(s._fontSet, "FontString:SetText() called before SetFont()")
 			return origSetText(s, txt)
 		end
+		fs.ClearAllPoints = function(s) s._points = {} end
+		fs.SetPoint = function(s, ...)
+			s._points = s._points or {}
+			s._points[#s._points + 1] = { ... }
+		end
+		fs.GetNumPoints = function(s) return s._points and #s._points or 0 end
+		fs.GetPoint = function(s, idx)
+			local pt = s._points and s._points[idx or 1]
+			if pt then return unpack(pt) end
+			return nil
+		end
 		return fs
 	end
 	return f
@@ -111,12 +128,23 @@ ChatFrame1.GetFont = function() return "Fonts\\FRIZQT__.TTF", 13, "" end
 ChatFrame1.SetFont = function(self, p, sz, f) self._fontSz = sz end
 ChatFrame1.GetNumMessages = function() return #chatMsgs end
 ChatFrame1.GetMessageInfo = function(_, i) return chatMsgs[i] end
-ChatFrame1.ScrollToBottom = function(self) self._scrolledBottom = true end
+ChatFrame1.ScrollToBottom = function(self) self._scrolledBottom = true; self._scrollOff = 0 end
+ChatFrame1._scrollMax = 20
+ChatFrame1._scrollOff = 10
+ChatFrame1.GetMaxScrollRange = function(self) return self._scrollMax or 0 end
+ChatFrame1.GetScrollOffset = function(self) return self._scrollOff or 0 end
 ChatFrame1.AddMessage = function(_, text) addedMessages[#addedMessages + 1] = text end
 ChatFrame1.StartSizing = function(self, edge) self._sizing = edge end
 ChatFrame1.StopMovingOrSizing = function(self) self._stoppedSizing = true end
 ChatFrame1.ScrollBar = CreateFrame("Slider", nil, ChatFrame1)
 ChatFrame1.ScrollToBottomButton = CreateFrame("Button", nil, ChatFrame1)
+ChatFrame1.ResizeButton = CreateFrame("Button", nil, ChatFrame1)
+ChatFrame1.Selection = CreateFrame("Frame", nil, ChatFrame1)
+ChatFrame1.Selection:SetPoint("TOPLEFT", ChatFrame1, "TOPLEFT", -34, 62)
+ChatFrame1.Selection:SetPoint("BOTTOMRIGHT", ChatFrame1, "BOTTOMRIGHT", 26, -32)
+GeneralDockManager = CreateFrame("Frame", "GeneralDockManager", UIParent)
+GeneralDockManager:SetPoint("BOTTOMLEFT", ChatFrame1, "TOPLEFT", 0, 3)
+GeneralDockManager:SetPoint("BOTTOMRIGHT", ChatFrame1, "TOPRIGHT", 0, 3)
 CHAT_WHISPER_GET = "%s susurra: "
 CHAT_WHISPER_INFORM_GET = "Para %s: "
 ChatFrame1Tab = CreateFrame("Button", "ChatFrame1Tab", UIParent)
@@ -128,9 +156,57 @@ ChatFrame1Tab.Text.SetTextColor = function(self, r, g, b, a) self._tc = { r, g, 
 ChatFrame1Tab.Text.GetTextColor = function(self) if self._tc then return unpack(self._tc) end return 1, 1, 1, 1 end
 ChatFrame1ButtonFrame = CreateFrame("Frame", "ChatFrame1ButtonFrame", UIParent)
 ChatFrame1EditBox = CreateFrame("EditBox", "ChatFrame1EditBox", UIParent)
-ChatFrameMenuButton = CreateFrame("Button", "ChatFrameMenuButton", UIParent)
-ChatFrameChannelButton = CreateFrame("Button", "ChatFrameChannelButton", UIParent)
+local function attachMockBtnArt(b)
+	local nt = b:CreateTexture(nil, "ARTWORK")
+	nt:SetAlpha(1)
+	b._normalTex = nt
+	b.GetNormalTexture = function(s) return s._normalTex end
+end
+ChatFrameMenuButton = CreateFrame("Button", "ChatFrameMenuButton", ChatFrame1ButtonFrame)
+ChatFrameMenuButton:SetSize(26, 26)
+ChatFrameMenuButton:SetScale(1)
+ChatFrameMenuButton:SetAlpha(1)
+ChatFrameMenuButton:SetPoint("BOTTOM", ChatFrame1ButtonFrame, "BOTTOM", 0, 2)
+attachMockBtnArt(ChatFrameMenuButton)
+ChatFrameChannelButton = CreateFrame("Button", "ChatFrameChannelButton", ChatFrame1ButtonFrame)
+ChatFrameChannelButton:SetSize(26, 26)
+ChatFrameChannelButton:SetScale(1)
+ChatFrameChannelButton:SetAlpha(1)
+ChatFrameChannelButton:SetPoint("BOTTOM", ChatFrameMenuButton, "TOP", 0, 2)
+attachMockBtnArt(ChatFrameChannelButton)
 QuickJoinToastButton = CreateFrame("Button", "QuickJoinToastButton", UIParent)
+QuickJoinToastButton:SetSize(26, 30)
+QuickJoinToastButton:SetScale(1)
+QuickJoinToastButton:SetAlpha(1)
+QuickJoinToastButton:SetPoint("BOTTOMLEFT", ChatFrame1ButtonFrame, "TOPLEFT", 0, 4)
+attachMockBtnArt(QuickJoinToastButton)
+QuickJoinToastButton.FriendCount = QuickJoinToastButton:CreateFontString(nil, "OVERLAY")
+QuickJoinToastButton.FriendCount:SetFont("Fonts\\FRIZQT__.TTF", 10, "")
+QuickJoinToastButton.FriendCount:SetText("19")
+QuickJoinToastButton.FriendCount:SetTextColor(1, 0.82, 0, 1)
+QuickJoinToastButton.FriendCount:SetPoint("BOTTOM", QuickJoinToastButton, "BOTTOM", 0, 2)
+
+CombatLogQuickButtonFrame_Custom = CreateFrame("Frame", "CombatLogQuickButtonFrame_Custom", UIParent)
+CombatLogQuickButtonFrame_Custom:SetHeight(24)
+CombatLogQuickButtonFrame_Custom:SetPoint("BOTTOMLEFT", UIParent, "TOPLEFT", 0, 0)
+CombatLogQuickButtonFrame_CustomTexture = CombatLogQuickButtonFrame_Custom:CreateTexture(nil, "BACKGROUND")
+CombatLogQuickButtonFrame_CustomTexture:SetAlpha(1)
+CombatLogQuickButtonFrame_Custom.GetRegions = function() return CombatLogQuickButtonFrame_CustomTexture end
+local function makeCombatLogBtn(label, checked)
+	local b = CreateFrame("Button", nil, CombatLogQuickButtonFrame_Custom)
+	attachMockBtnArt(b)
+	local fs = b:CreateFontString(nil, "OVERLAY")
+	fs:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+	fs:SetText(label)
+	fs:SetTextColor(checked and 1 or 0.6, checked and 1 or 0.6, checked and 1 or 0.6, 1)
+	b._fs = fs
+	b.GetFontString = function(s) return s._fs end
+	b.GetChecked = function() return checked end
+	return b
+end
+local clBtn1 = makeCombatLogBtn("Mis acciones", false)
+local clBtn2 = makeCombatLogBtn("Me afecta", true)
+CombatLogQuickButtonFrame_Custom.GetChildren = function() return clBtn1, clBtn2 end
 SELECTED_CHAT_FRAME = ChatFrame1
 NUM_CHAT_WINDOWS = 1
 FCFTab_UpdateAlpha = function(tab) if tab and tab.SetAlpha then tab:SetAlpha(0.2) end end
@@ -167,7 +243,12 @@ local function makeBlizzEntry(nameText, valText)
 	bar.SetHeight = function(self, h) self._setHeight = h end
 	local origTex = "Interface\\TargetingFrame\\UI-StatusBar"
 	local curTex = origTex
-	bar.GetStatusBarTexture = function() return { GetTexture = function() return curTex end } end
+	local fillTexObj = {
+		GetTexture = function() return curTex end,
+		SetTexture = function(_, t) curTex = t; bar._lastTex = t end,
+		SetAtlas = function(_, a) curTex = a; bar._lastTex = a end,
+	}
+	bar.GetStatusBarTexture = function() return fillTexObj end
 	bar.SetStatusBarTexture = function(_, t) curTex = t; bar._lastTex = t end
 	local bgTex = bar:CreateTexture(nil, "BACKGROUND")
 	bgTex:SetAlpha(0.75)
@@ -242,6 +323,7 @@ scrollBox.ForEachFrame = function(_, fn)
 	for _, e in ipairs(visibleEntries) do fn(e) end
 end
 scrollBox.Update = function() end
+scrollBox.Layout = function() end
 scrollBox.GetView = function()
 	return {
 		SetElementExtent = function() error("must NOT call Blizzard ScrollBox view SetElementExtent (causes EditMode taint)") end,
@@ -261,6 +343,78 @@ DamageMeterSessionWindowMixin = {
 }
 DamageMeterEntryMixin = { Init = function() end }
 
+-- Mock Blizzard_Menu (Menu.GetManager) with pooled root menu + nested submenu.
+local rootMenu = CreateFrame("Frame", "BlizzPooledMenu1", UIParent)
+rootMenu:Hide()
+rootMenu.NineSlice = rootMenu:CreateTexture(nil, "BACKGROUND")
+rootMenu.NineSlice:SetAlpha(1)
+local function wrapCompositorFontString(fs)
+	fs.SetFont = nil
+	local prevMeta = getmetatable(fs)
+	setmetatable(fs, {
+		__index = function(t, k)
+			if k == "SetFont" then
+				error("Use of function 'SetFont' is disallowed. (Index)")
+			end
+			if prevMeta and prevMeta.__index then
+				if type(prevMeta.__index) == "function" then
+					return prevMeta.__index(t, k)
+				end
+				return prevMeta.__index[k]
+			end
+			return nil
+		end,
+	})
+end
+
+local activeItemFS = rootMenu:CreateFontString(nil, "OVERLAY")
+activeItemFS:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+activeItemFS:SetText("DPS")
+activeItemFS:SetTextColor(1, 1, 1, 1)
+wrapCompositorFontString(activeItemFS)
+local disabledItemFS = rootMenu:CreateFontString(nil, "OVERLAY")
+disabledItemFS:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+disabledItemFS:SetText("Eliminar ventana")
+disabledItemFS:SetTextColor(0.5, 0.5, 0.5, 1)
+wrapCompositorFontString(disabledItemFS)
+rootMenu.GetRegions = function() return rootMenu.NineSlice, activeItemFS, disabledItemFS end
+
+local subMenu = CreateFrame("Frame", "BlizzPooledSubMenu1", rootMenu)
+subMenu:Hide()
+subMenu.Background = subMenu:CreateTexture(nil, "BACKGROUND")
+subMenu.Background:SetAlpha(1)
+local subItemFS = subMenu:CreateFontString(nil, "OVERLAY")
+subItemFS:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+subItemFS:SetText("Daño infligido")
+subItemFS:SetTextColor(1, 1, 1, 1)
+subMenu.GetRegions = function() return subMenu.Background, subItemFS end
+rootMenu.GetChildren = function() return subMenu end
+
+local unrelatedBtn = CreateFrame("Button", "UnrelatedPlayerBtn", UIParent)
+local menuMgr = {
+	_open = nil,
+	GetOpenMenu = function(self) return self._open end,
+	OpenMenu = function(self, owner)
+		self._open = rootMenu
+		rootMenu:Show()
+		if owner == win.DamageMeterTypeDropdown then
+			subMenu:Show()
+		else
+			subMenu:Hide()
+		end
+		return rootMenu
+	end,
+	CloseMenu = function(self)
+		self._open = nil
+		subMenu:Hide()
+		rootMenu:Hide()
+		if rootMenu._scripts and rootMenu._scripts.OnHide then
+			rootMenu._scripts.OnHide(rootMenu)
+		end
+	end,
+}
+Menu = { GetManager = function() return menuMgr end }
+
 local ns = {}
 loadPack("AzerothRoute", ns)
 mock:Fire("ADDON_LOADED", "AzerothRoute")
@@ -279,18 +433,96 @@ assert(CH._backdrop() == nil, "Chat backdrop must not show while opt-in is off")
 assert(rawget(_G, "AzerothRouteMeterFrame") == nil, "must NOT create a separate standalone meter window")
 assert(winBgTex:GetAlpha() == 0.65 and hdrBgTex:GetAlpha() == 0.85, "Blizzard DamageMeter remains untouched when opt-in is off")
 
--- 2. Enable Chat: backdrop strata, non-fading tabs, focus-only EditBox skin, chrome hiding, secret safety, and clean restore.
+-- 2. Enable Chat: backdrop strata, non-fading tabs, focus-only EditBox skin, chrome hiding, skinned utility dock & combat log bar, slim scrollbar, secret safety, and clean restore.
+local utilKeysBefore = {}
+for _, b in ipairs({ QuickJoinToastButton, ChatFrameChannelButton, ChatFrameMenuButton, ChatFrame1.Selection, CombatLogQuickButtonFrame_Custom }) do
+	utilKeysBefore[b] = {}
+	for k in pairs(b) do utilKeysBefore[b][k] = true end
+end
+
 ns.Set("chat.enabled", true)
 assert(CH._backdrop() and CH._backdrop():IsShown(), "Chat backdrop shown when enabled")
 assert(CH._backdrop().psSkin ~= nil, "Chat backdrop uses Theme.Skin window engine")
 assert(CH._backdrop().psLight == true, "Chat backdrop uses lightweight psLight panel framing")
 assert(CH._backdrop():GetFrameStrata() == "BACKGROUND" and CH._backdrop():GetFrameLevel() == 2, "Chat backdrop sits in BACKGROUND strata behind tabs")
-assert(ChatFrame1Tab.Left.alpha == 0 and ChatFrameMenuButton:GetAlpha() == 0, "Blizzard noisy tab/menu chrome hidden")
+local bdP1, bdR1, bdRP1, bdX1, bdY1 = CH._backdrop():GetPoint(1)
+local bdP2, bdR2, bdRP2, bdX2, bdY2 = CH._backdrop():GetPoint(2)
+assert(bdP1 == "TOPLEFT" and bdR1 == ChatFrame1 and bdRP1 == "TOPLEFT" and bdX1 == -10 and bdY1 == 32, "Chat backdrop wraps tightly on ChatFrame1 TOPLEFT")
+assert(bdP2 == "BOTTOMRIGHT" and bdR2 == ChatFrame1 and bdRP2 == "BOTTOMRIGHT" and bdX2 == 14 and bdY2 == -10, "Chat backdrop wraps tightly on ChatFrame1 BOTTOMRIGHT")
+for k in pairs(ChatFrame1.Selection) do
+	assert(utilKeysBefore[ChatFrame1.Selection][k], "must NOT write custom fields onto ChatFrame1.Selection: " .. tostring(k))
+end
+local gdmP1, gdmR1, gdmRP1, gdmX1, gdmY1 = GeneralDockManager:GetPoint(1)
+local gdmP2, gdmR2, gdmRP2, gdmX2, gdmY2 = GeneralDockManager:GetPoint(2)
+assert(gdmP1 == "BOTTOMLEFT" and gdmR1 == CH._backdrop() and gdmRP1 == "TOPLEFT" and gdmX1 == 6 and gdmY1 == -27, "GeneralDockManager left anchors inside backdrop header")
+assert(gdmP2 == "BOTTOMRIGHT" and gdmR2 == CH._backdrop() and gdmRP2 == "TOPRIGHT" and gdmX2 == -76 and gdmY2 == -27, "GeneralDockManager right stops before header tools")
+assert(ChatFrame1Tab.Left.alpha == 0 and ChatFrame1ButtonFrame:GetAlpha() == 0, "Blizzard noisy tab/button-rail chrome hidden")
 assert(ChatFrame1.ScrollBar:GetAlpha() == 0 and ChatFrame1.ScrollToBottomButton:GetAlpha() == 0, "Mainline ScrollBar and ScrollToBottomButton hidden cleanly")
 ChatFrame1.ScrollBar:Show()
 ChatFrame1.ScrollBar:SetAlpha(1)
-assert(not ChatFrame1.ScrollBar:IsShown() and ChatFrame1.ScrollBar:GetAlpha() == 0, "ScrollBar Show/SetAlpha hooks prevent Blizzard chrome from reappearing while enabled")
+ChatFrame1.ScrollBar:SetShown(true)
+ChatFrame1.ResizeButton:SetShown(true)
+assert(not ChatFrame1.ScrollBar:IsShown() and not ChatFrame1.ResizeButton:IsShown() and ChatFrame1.ScrollBar:GetAlpha() == 0, "ScrollBar/ResizeButton Show/SetShown/SetAlpha hooks prevent Blizzard chrome from reappearing while enabled")
 assert(ChatFrame1._fontSz == 13)
+
+-- Slim built-in scroll indicator displays when scroll history > 0 and hides when maxRange == 0.
+local sTrack, sThumb = CH._scrollIndicator()
+assert(sTrack and sThumb and sTrack:IsShown() and sThumb:IsShown(), "slim scroll indicator shown when chat has scroll range")
+ChatFrame1._scrollMax = 0
+CH._refresh()
+assert(not sTrack:IsShown() and not sThumb:IsShown(), "slim scroll indicator hides when chat has no scroll range")
+ChatFrame1._scrollMax = 20
+CH._refresh()
+assert(sTrack:IsShown() and sThumb:IsShown(), "slim scroll indicator reappears when scroll range > 0")
+
+-- Compact top-left utility dock skins Blizzard's 3 chat utility buttons with flat vector icons without taint.
+local utilDock = assert(CH._utilityDock(), "Chat utility dock must exist when enabled")
+assert(utilDock:IsShown(), "utility dock shown when Chat is enabled")
+assert(utilDock.psSkin ~= nil and utilDock.psLight == true, "utility dock uses lightweight Theme.Skin window framing")
+assert(utilDock:GetFrameStrata() == "LOW", "utility dock sits on LOW strata")
+local dockPt, dockRel, dockRelPt, dockX, dockY = utilDock:GetPoint(1)
+assert(dockPt == "BOTTOMLEFT" and dockRel == CH._backdrop() and dockRelPt == "TOPLEFT" and dockX == 0 and dockY == 4, "utility dock anchors 4px above top-left of Chat backdrop")
+for _, b in ipairs({ QuickJoinToastButton, ChatFrameChannelButton, ChatFrameMenuButton }) do
+	assert(b:GetParent() == utilDock, "utility button reparented to dock")
+	assert(b:IsShown() and b:GetAlpha() == 1, "utility button remains visible and full alpha")
+	assert(math.abs(b:GetScale() - 1) < 0.001, "skinned utility button runs at clean 1.0 scale")
+	assert(b:GetHeight() == 22, "skinned utility button uses uniform 22px height")
+	assert(b._normalTex:GetAlpha() == 0, "Blizzard raw metallic normal texture dimmed cleanly")
+	local uSkin = CH._utilitySkinState[b]
+	assert(uSkin and uSkin.icon and uSkin.icon:IsShown(), "utility button displays themed flat vector icon overlay")
+	for k in pairs(b) do
+		assert(utilKeysBefore[b][k], "must NOT write custom fields onto Blizzard utility button: " .. tostring(k))
+	end
+end
+assert(QuickJoinToastButton:GetWidth() == 36 and ChatFrameChannelButton:GetWidth() == 22 and ChatFrameMenuButton:GetWidth() == 22, "QuickJoinToastButton accommodates FriendCount while Channel/Menu are 22x22")
+local fcPt, fcRel, fcRP = QuickJoinToastButton.FriendCount:GetPoint(1)
+assert(fcPt == "LEFT" and fcRel == CH._utilitySkinState[QuickJoinToastButton].icon and fcRP == "RIGHT", "FriendCount repositions cleanly beside flat friends icon")
+
+local qPt, qRel, qRelPt = QuickJoinToastButton:GetPoint(1)
+local cPt, cRel, cRelPt = ChatFrameChannelButton:GetPoint(1)
+local mPt, mRel, mRelPt = ChatFrameMenuButton:GetPoint(1)
+assert(qPt == "LEFT" and qRel == utilDock and qRelPt == "LEFT", "QuickJoinToastButton anchors to dock left")
+assert(cPt == "LEFT" and cRel == QuickJoinToastButton and cRelPt == "RIGHT", "ChatFrameChannelButton chains right of QuickJoinToastButton")
+assert(mPt == "LEFT" and mRel == ChatFrameChannelButton and mRelPt == "RIGHT", "ChatFrameMenuButton chains right of ChatFrameChannelButton")
+
+-- Anti-reset SetPoint hook snaps utility buttons back to the dock if Blizzard tries to move them.
+QuickJoinToastButton:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
+local snapPt, snapRel = QuickJoinToastButton:GetPoint(1)
+assert(snapPt == "LEFT" and snapRel == utilDock, "SetPoint hook prevents Blizzard from moving docked utility buttons away")
+
+-- Combat log sub-bar (Mis acciones | Me afecta) is skinned edge-to-edge without taint.
+local clState = CH._combatLogState[CombatLogQuickButtonFrame_Custom]
+assert(clState and clState.bg:IsShown() and clState.rule:IsShown(), "CombatLog bar skinned with themed backdrop and bottom rule")
+assert(CombatLogQuickButtonFrame_CustomTexture:GetAlpha() == 0, "Blizzard pitch-black CombatLog bar texture dimmed")
+assert(clBtn1._normalTex:GetAlpha() == 0 and clBtn2._normalTex:GetAlpha() == 0, "CombatLog child button chrome dimmed")
+local clP1, clR1, clRP1, clX1, clY1 = CombatLogQuickButtonFrame_Custom:GetPoint(1)
+local clP2, clR2, clRP2, clX2, clY2 = CombatLogQuickButtonFrame_Custom:GetPoint(2)
+assert(clP1 == "TOPLEFT" and clR1 == CH._backdrop() and clRP1 == "TOPLEFT" and clX1 == 4 and clY1 == -29, "CombatLog bar left edge aligns inside Chat backdrop")
+assert(clP2 == "TOPRIGHT" and clR2 == CH._backdrop() and clRP2 == "TOPRIGHT" and clX2 == -4 and clY2 == -29, "CombatLog bar right edge aligns inside Chat backdrop")
+assert(CombatLogQuickButtonFrame_Custom:GetHeight() == 22, "CombatLog bar uses clean 22px height")
+for k in pairs(CombatLogQuickButtonFrame_Custom) do
+	assert(utilKeysBefore[CombatLogQuickButtonFrame_Custom][k], "must NOT write custom fields onto CombatLogQuickButtonFrame_Custom: " .. tostring(k))
+end
 
 -- Bottom-right resize handle is shown when enabled and resizes ChatFrame1 cleanly.
 local resizeGrip = assert(CH._resizeHandle(), "Chat resize handle must exist")
@@ -341,12 +573,65 @@ assert(addedMessages[#addedMessages] == secret, "secret AddMessage line passes t
 
 CH.OpenCopy(ChatFrame1)
 assert(AzerothRouteChatCopyFrame and AzerothRouteChatCopyFrame:IsShown())
+assert(AzerothRouteChatCopyFrame.Well and AzerothRouteChatCopyFrame.Scroll and AzerothRouteChatCopyFrame.Box, "copy dialog has clipped Well, Scroll, and Box")
+assert(AzerothRouteChatCopyFrame.Scroll.Child == AzerothRouteChatCopyFrame.Box or AzerothRouteChatCopyFrame.Box:GetParent() == AzerothRouteChatCopyFrame.Scroll,
+	"copy Box is the scroll child of Scroll")
 assert(AzerothRouteChatCopyFrame.Box:GetText() == "First readable line\nSecond readable line")
+local origGetNum, origGetMsg = ChatFrame1.GetNumMessages, ChatFrame1.GetMessageInfo
+local lastScroll = 0
+local origSetScroll = AzerothRouteChatCopyFrame.Scroll.SetVerticalScroll
+AzerothRouteChatCopyFrame.Scroll.SetVerticalScroll = function(self, v)
+	lastScroll = v or 0
+	if origSetScroll then return origSetScroll(self, v) end
+end
+ChatFrame1.GetNumMessages = function() return 60 end
+ChatFrame1.GetMessageInfo = function(_, idx) return "Line " .. idx end
+CH.OpenCopy(ChatFrame1)
+assert(AzerothRouteChatCopyFrame.Box:GetHeight() >= 60 * 18, "copy Box height grows inside ScrollFrame for 60 lines")
+assert(lastScroll > 0, "copy ScrollFrame scrolls to most recent lines at bottom")
+ChatFrame1.GetNumMessages, ChatFrame1.GetMessageInfo = origGetNum, origGetMsg
 AzerothRouteChatCopyFrame:Hide()
+do
+	local function readAll(path)
+		local f = assert(io.open(path, "rb"))
+		local s = f:read("*a")
+		f:close()
+		return s
+	end
+	assert(readAll("addon/AzerothRoute/UI/Chat.lua") == readAll("tools/fork/files/UI/Chat.lua"),
+		"addon/AzerothRoute/UI/Chat.lua and tools/fork/files/UI/Chat.lua must match byte-for-byte")
+end
 
 ns.Set("chat.enabled", false)
-assert(not CH._backdrop():IsShown() and not resizeGrip:IsShown() and ChatFrame1Tab.Left.alpha == 1, "disabling Chat restores Blizzard tabs and hides resize grip")
+assert(not CH._backdrop():IsShown() and not utilDock:IsShown() and not resizeGrip:IsShown() and not sTrack:IsShown() and not sThumb:IsShown() and ChatFrame1Tab.Left.alpha == 1, "disabling Chat restores Blizzard tabs and hides utility dock, scrollbar indicator, and resize grip")
 assert(ChatFrame1.ScrollBar:GetAlpha() == 1 and ChatFrame1.ScrollToBottomButton:GetAlpha() == 1, "disabling Chat restores ScrollBar and ScrollToBottomButton")
+assert(QuickJoinToastButton:GetParent() == UIParent and ChatFrameChannelButton:GetParent() == ChatFrame1ButtonFrame and ChatFrameMenuButton:GetParent() == ChatFrame1ButtonFrame, "disabling Chat restores utility button parents")
+assert(math.abs(QuickJoinToastButton:GetScale() - 1) < 0.001 and math.abs(ChatFrameChannelButton:GetScale() - 1) < 0.001 and math.abs(ChatFrameMenuButton:GetScale() - 1) < 0.001, "disabling Chat restores utility button scale")
+assert(QuickJoinToastButton:GetWidth() == 26 and QuickJoinToastButton:GetHeight() == 30 and ChatFrameChannelButton:GetWidth() == 26 and ChatFrameMenuButton:GetWidth() == 26, "disabling Chat restores utility button original dimensions")
+for _, b in ipairs({ QuickJoinToastButton, ChatFrameChannelButton, ChatFrameMenuButton }) do
+	assert(b._normalTex:GetAlpha() == 1, "disabling Chat restores Blizzard utility button normal texture")
+	assert(not CH._utilitySkinState[b].icon:IsShown(), "disabling Chat hides themed utility icon overlay")
+end
+local fcRestPt, fcRestRel, fcRestRP = QuickJoinToastButton.FriendCount:GetPoint(1)
+assert(fcRestPt == "BOTTOM" and fcRestRel == QuickJoinToastButton and fcRestRP == "BOTTOM", "disabling Chat restores FriendCount anchor")
+assert(not clState.bg:IsShown() and not clState.rule:IsShown() and CombatLogQuickButtonFrame_CustomTexture:GetAlpha() == 1 and clBtn1._normalTex:GetAlpha() == 1, "disabling Chat restores CombatLog bar chrome")
+local clRestPt, clRestRel = CombatLogQuickButtonFrame_Custom:GetPoint(1)
+assert(clRestPt == "BOTTOMLEFT" and clRestRel == UIParent, "disabling Chat restores CombatLog bar anchor")
+local rPt, rRel, rRelPt, rX, rY = ChatFrameMenuButton:GetPoint(1)
+assert(rPt == "BOTTOM" and rRel == ChatFrame1ButtonFrame and rRelPt == "BOTTOM" and rX == 0 and rY == 2, "disabling Chat restores utility button anchor")
+local grP1, grR1, grRP1, grX1, grY1 = GeneralDockManager:GetPoint(1)
+local grP2, grR2, grRP2, grX2, grY2 = GeneralDockManager:GetPoint(2)
+assert(grP1 == "BOTTOMLEFT" and grR1 == ChatFrame1 and grRP1 == "TOPLEFT" and grX1 == 0 and grY1 == 3, "disabling Chat restores GeneralDockManager left anchor")
+assert(grP2 == "BOTTOMRIGHT" and grR2 == ChatFrame1 and grRP2 == "TOPRIGHT" and grX2 == 0 and grY2 == 3, "disabling Chat restores GeneralDockManager right anchor")
+
+-- Combat deferral for utility button docking.
+inCombat = true
+ns.Set("chat.enabled", true)
+assert(QuickJoinToastButton:GetParent() == UIParent and not utilDock:IsShown(), "must NOT reparent or dock Blizzard utility buttons during combat")
+inCombat = false
+mock:Fire("PLAYER_REGEN_ENABLED")
+assert(utilDock:IsShown() and QuickJoinToastButton:GetParent() == utilDock, "PLAYER_REGEN_ENABLED docks deferred utility buttons")
+ns.Set("chat.enabled", false)
 
 -- 3. Enable native DamageMeter skinning: taint-free weak tables, satin bars, borders, secret entries, and clean restore.
 local keysBefore = {}
@@ -368,6 +653,69 @@ assert(winBgTex:GetAlpha() == 0 and winHdrTex:GetAlpha() == 0, "SetAlpha hook pr
 for k in pairs(win) do
 	assert(keysBefore[k], "must NOT write custom fields onto Blizzard DamageMeterSessionWindow1: " .. tostring(k))
 end
+
+-- Minimizing/collapsing collapses the backdrop to the header bar, updates minimize icon (- -> +), and hides the divider rule, even in combat.
+local minIcon = winState.btnIcons[win.CloseButton]
+assert(minIcon and minIcon:GetTexture():find("white", 1, true) and minIcon:GetWidth() == 10 and minIcon:GetHeight() == 2, "expanded minimize button shows minus bar instead of close X")
+assert(winState.minimized == false and winState.rule:IsShown(), "expanded DamageMeter shows rule and full backdrop")
+local expP1, expR1, expRP1, expX1, expY1 = winState.bd:GetPoint(1)
+local expP2, expR2, expRP2, expX2, expY2 = winState.bd:GetPoint(2)
+assert(expP1 == "TOPLEFT" and expR1 == win and expRP1 == "TOPLEFT" and expX1 == -2 and expY1 == 2)
+assert(expP2 == "BOTTOMRIGHT" and expR2 == win and expRP2 == "BOTTOMRIGHT" and expX2 == 2 and expY2 == -2)
+scrollBox:Hide()
+assert(winState.minimized == true and not winState.rule:IsShown(), "minimizing DamageMeter via ScrollBox:Hide collapses state and hides rule")
+assert(minIcon:GetTexture():find("plus", 1, true) and minIcon:GetWidth() == 11 and minIcon:GetHeight() == 11, "minimized button flips icon to +")
+local colP1, colR1, colRP1, colX1, colY1 = winState.bd:GetPoint(1)
+local colP2, colR2, colRP2, colX2, colY2 = winState.bd:GetPoint(2)
+local colP3, colR3, colRP3, colX3, colY3 = winState.bd:GetPoint(3)
+local colP4, colR4, colRP4, colX4, colY4 = winState.bd:GetPoint(4)
+assert(colP1 == "LEFT" and colR1 == win and colRP1 == "LEFT" and colX1 == -2 and colY1 == 0)
+assert(colP2 == "RIGHT" and colR2 == win and colRP2 == "RIGHT" and colX2 == 2 and colY2 == 0)
+assert(colP3 == "TOP" and colR3 == win and colRP3 == "TOP" and colX3 == 0 and colY3 == 2)
+assert(colP4 == "BOTTOM" and colR4 == hdr and colRP4 == "BOTTOM" and colX4 == 0 and colY4 == -2, "collapsed backdrop stops cleanly at header bottom")
+scrollBox:Show()
+assert(winState.minimized == false and winState.rule:IsShown(), "expanding DamageMeter via ScrollBox:Show restores full backdrop and rule")
+assert(minIcon:GetTexture():find("white", 1, true) and minIcon:GetWidth() == 10 and minIcon:GetHeight() == 2, "expanding flips icon back to -")
+inCombat = true
+scrollBox:SetShown(false)
+assert(winState.minimized == true and not winState.rule:IsShown(), "minimizing works immediately during combat via addon-owned backdrop")
+scrollBox:SetShown(true)
+assert(winState.minimized == false and winState.rule:IsShown(), "expanding works immediately during combat via addon-owned backdrop")
+inCombat = false
+
+-- Blizzard_Menu dropdown & nested submenu skinning + pooled menu restoration.
+local menuKeysBefore, subMenuKeysBefore = {}, {}
+for k in pairs(rootMenu) do menuKeysBefore[k] = true end
+for k in pairs(subMenu) do subMenuKeysBefore[k] = true end
+
+menuMgr:OpenMenu(win.DamageMeterTypeDropdown)
+local mState = MT._skinnedMenus[rootMenu]
+local smState = MT._skinnedMenus[subMenu]
+assert(mState and mState.bd:IsShown() and mState.bd.psMenu == true and mState.bd.psSkin ~= nil, "DamageMeter dropdown menu receives Theme.Skin panel with psMenu")
+assert(rootMenu.NineSlice:GetAlpha() == 0, "Blizzard NineSlice on DamageMeter menu dimmed")
+assert(smState and smState.bd:IsShown() and subMenu.Background:GetAlpha() == 0, "nested DamageMeter submenu also skinned cleanly")
+local actR, actG, actB = activeItemFS:GetTextColor()
+local dr, dg, db = disabledItemFS:GetTextColor()
+assert(dr < actR and dg < actG and db < actB, string.format("disabled menu item keeps dimmed color (disabled=%.2f,%.2f,%.2f active=%.2f,%.2f,%.2f)", dr, dg, db, actR, actG, actB))
+for k in pairs(rootMenu) do
+	assert(menuKeysBefore[k], "must NOT write custom fields onto Blizzard pooled menu frame: " .. tostring(k))
+end
+for k in pairs(subMenu) do
+	assert(subMenuKeysBefore[k], "must NOT write custom fields onto Blizzard pooled submenu frame: " .. tostring(k))
+end
+
+-- Pooled menu opened by non-DamageMeter owner restores Blizzard chrome cleanly.
+menuMgr:OpenMenu(unrelatedBtn)
+assert(not mState.bd:IsShown() and rootMenu.NineSlice:GetAlpha() == 1, "pooled menu opened by unrelated UI restores Blizzard chrome")
+
+-- Opening again from DamageMeter skins it, and disabling meters.enabled restores it.
+menuMgr:OpenMenu(win.SettingsDropdown)
+assert(mState.bd:IsShown() and rootMenu.NineSlice:GetAlpha() == 0, "SettingsDropdown opens themed menu")
+ns.Set("meters.enabled", false)
+assert(not mState.bd:IsShown() and rootMenu.NineSlice:GetAlpha() == 1, "disabling Meters restores open DamageMeter menu")
+menuMgr:CloseMenu()
+ns.Set("meters.enabled", true)
+winState = MT._skinnedWindows[win]
 
 local eState1 = MT._skinnedEntries[entry1]
 local eStateSec = MT._skinnedEntries[entrySecret]
@@ -395,27 +743,49 @@ ns.Set("meters.cleanHeader", true)
 ns.Set("meters.satinBars", true)
 ns.Set("meters.showBorders", true)
 
--- Bar height updates via pure C-side sizing, ScrollBox:Update preservation, and combat deferral.
+-- Bar height updates via pure C-side sizing, anti-reset hooks (SetHeight/SetSize/SetAtlas/Layout), and combat deferral.
 ns.Set("meters.barHeight", 30)
 assert(entry1:GetHeight() == 30 and entry1._bar._setHeight == 30 and entry1.Icon:GetWidth() == 30, "barHeight slider updates live entry, bar, and icon C-side sizes")
 scrollBox:Update()
 assert(entry1:GetHeight() == 30 and select(2, entrySecret:GetPoint(1)) == entry1, "ScrollBox:Update preserves C-side bar height and row chaining")
+
+entry1:SetHeight(16)
+assert(entry1:GetHeight() == 30 and entry1._bar._setHeight == 30, "entry SetHeight anti-reset hook keeps configured barHeight")
+entry1:SetSize(260, 16)
+assert(entry1:GetHeight() == 30 and entry1.Icon:GetWidth() == 30, "entry SetSize anti-reset hook keeps configured barHeight")
+entry1._bar:SetHeight(16)
+assert(entry1._bar._setHeight == 30, "bar SetHeight anti-reset hook keeps configured barHeight")
+entry1._bar:GetStatusBarTexture():SetAtlas("DamageMeter-Bar-Fill")
+assert(entry1._bar._lastTex:find("white", 1, true), "fill texture SetAtlas hook preserves flat satin white texture")
+entrySecret:ClearAllPoints()
+entrySecret:SetPoint("TOPLEFT", scrollBox, "TOPLEFT", 0, -24)
+scrollBox:Layout()
+assert(select(2, entrySecret:GetPoint(1)) == entry1, "ScrollBox:Layout hook re-chains row spacing immediately")
+
 inCombat = true
 ns.Set("meters.barHeight", 28)
 assert(entry1:GetHeight() == 30, "must NOT resize Blizzard DamageMeter bars during combat")
+entry1:SetHeight(16)
+assert(entry1:GetHeight() == 16, "entry SetHeight hook defers cleanly during combat lockdown")
 inCombat = false
 mock:Fire("PLAYER_REGEN_ENABLED")
 assert(entry1:GetHeight() == 28 and entry1._bar._setHeight == 28, "PLAYER_REGEN_ENABLED applies deferred barHeight")
 
--- Combat deferral for new unskinned window.
+-- Combat deferral for new unskinned window + headerless minimize fallback.
 local win2 = CreateFrame("Frame", "DamageMeterSessionWindow2", UIParent)
+win2.ScrollBox = CreateFrame("Frame", nil, win2)
 DamageMeterSessionWindow2 = win2
 inCombat = true
 ns.Set("meters.bgAlpha", 0.75)
 assert(MT._skinnedWindows[win2] == nil, "must NOT create new skin frames on unskinned Blizzard windows during combat")
 inCombat = false
 mock:Fire("PLAYER_REGEN_ENABLED")
-assert(MT._skinnedWindows[win2] and MT._skinnedWindows[win2].bd:IsShown(), "PLAYER_REGEN_ENABLED skins deferred window")
+local win2State = MT._skinnedWindows[win2]
+assert(win2State and win2State.bd:IsShown(), "PLAYER_REGEN_ENABLED skins deferred window")
+win2.ScrollBox:Hide()
+assert(win2State.minimized == true and not win2State.rule:IsShown() and win2State.bd:GetHeight() == 30, "headerless window falls back to 30px header height when minimized")
+win2.ScrollBox:Show()
+assert(win2State.minimized == false and win2State.rule:IsShown(), "headerless window restores full backdrop when expanded")
 
 -- 4 active skins across Chat and DamageMeter.
 ns.Set("chat.enabled", true)
@@ -423,7 +793,9 @@ for _, skin in ipairs({ "classicwow", "marble", "terminal", "polestar" }) do
 	ns.Set("ui.skin", skin)
 	assert(ns.Theme.SkinId() == skin)
 	local chatBd = CH._backdrop()
+	local chatDock = CH._utilityDock()
 	assert(chatBd.TextWell:IsShown() == (skin == "marble"), "Marble shows readable dark TextWell for bright chat colors, dark skins keep native ground")
+	assert(chatDock and chatDock.psSkin and chatDock.psSkin.skin == (skin == "polestar" and "polestar" or (skin .. "/polestar")), "Chat utility dock repaints for skin " .. skin)
 	assert(winState.bd.psSkin and winState.bd.psSkin.skin == (skin == "polestar" and "polestar" or (skin .. "/polestar")), "DamageMeter backdrop repaints for skin " .. skin)
 	if skin == "classicwow" then
 		assert(win.SettingsDropdown._bg:GetAlpha() == 0.85, "Classic DamageMeter preserves native Blizzard header buttons")
