@@ -15,6 +15,8 @@
 	<Script file="CombatAuras.lua"/>
 	<Script file="CombatAlerts.lua"/>
 	<Script file="CooldownTracker.lua"/>
+	<Script file="CooldownManagerSkin.lua"/>
+	<Script file="ClassResources.lua"/>
 	<Script file="Chat.lua"/>
 	<Script file="Meters.lua"/>
 	<Script file="GuideFrame.lua"/>

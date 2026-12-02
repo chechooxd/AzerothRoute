@@ -139,6 +139,76 @@ local function findMover(ns, key)
 	end
 end
 
+-- Mock Blizzard CooldownViewer frames + Class/Power/Time state for T3.2
+local fakeNow = 1000.0
+_G.GetTime = function() return fakeNow end
+
+local playerClassVal = "PALADIN"
+_G.UnitClass = function() return playerClassVal, playerClassVal end
+local playerPwType, playerMana, playerManaMax, playerCombo = 0, secretMana, 2400, 0
+_G.UnitPowerType = function() return playerPwType end
+_G.UnitPower = function(_, pt)
+	if pt == 4 then return playerCombo end
+	if pt == 0 then return playerMana end
+	return 100
+end
+_G.UnitPowerMax = function(_, pt)
+	if pt == 4 then return 5 end
+	if pt == 0 then return playerManaMax end
+	return 100
+end
+
+local playerCast = nil
+_G.UnitCastingInfo = function(u)
+	if u == "player" and playerCast then return unpack(playerCast) end
+end
+
+local cdmCVarEnabled = true
+_G.C_CooldownViewer = {}
+local origGetCVarBool = _G.GetCVarBool
+_G.GetCVarBool = function(name)
+	if name == "cooldownViewerEnabled" then return cdmCVarEnabled end
+	return origGetCVarBool(name)
+end
+
+local function makeViewer(name, isBar)
+	local v = origCreateFrame("Frame", name, UIParent)
+	local items = {}
+	local item = origCreateFrame("Frame", nil, v)
+	if isBar then
+		item.Bar = origCreateFrame("StatusBar", nil, item)
+		item.Bar.BarBG = item.Bar:CreateTexture(nil, "BACKGROUND")
+		item.Bar.Pip = item.Bar:CreateTexture(nil, "OVERLAY")
+		item.Bar.Name = item.Bar:CreateFontString(nil, "OVERLAY")
+		item.Bar.Duration = item.Bar:CreateFontString(nil, "OVERLAY")
+		item.Icon = origCreateFrame("Frame", nil, item)
+		item.Icon.Icon = item.Icon:CreateTexture(nil, "ARTWORK")
+	else
+		item.Icon = item:CreateTexture(nil, "ARTWORK")
+		item.Applications = origCreateFrame("Frame", nil, item)
+		item.Applications.Applications = item.Applications:CreateFontString(nil, "OVERLAY")
+	end
+	items[1] = item
+	v.itemFramePool = {
+		EnumerateActive = function()
+			local i = 0
+			return function()
+				i = i + 1
+				return items[i]
+			end
+		end,
+	}
+	v.RefreshLayout = function() end
+	v.RefreshData = function() end
+	_G[name] = v
+	return v, item
+end
+
+local essViewer, essItem = makeViewer("EssentialCooldownViewer", false)
+local utilViewer, utilItem = makeViewer("UtilityCooldownViewer", false)
+local buffIconViewer, buffIconItem = makeViewer("BuffIconCooldownViewer", false)
+local buffBarViewer, buffBarItem = makeViewer("BuffBarCooldownViewer", true)
+
 local ns = {}
 loadPack("AzerothRoute", ns)
 mock:Fire("ADDON_LOADED", "AzerothRoute")
@@ -250,3 +320,118 @@ ns.Set("combat.cooldownsEnabled", false)
 mock:RunTimers(1)
 
 print("combat_alerts_check (T3.1): CombatAlerts and CooldownTracker passed")
+
+-- T3.2: CooldownManagerSkin + ClassResources (Combo, Druid Shift Mana, 5SR, Mana Cost Preview) + 10 locales + mirrors
+do
+	local CMS = assert(ns.CooldownManagerSkin, "ns.CooldownManagerSkin required")
+	local CR = assert(ns.ClassResources, "ns.ClassResources required")
+
+	-- 1. CooldownManagerSkin: weak-table in-place skinning with ZERO fields written to Blizzard frames
+	local function countKeys(t)
+		local n = 0
+		for _ in pairs(t) do n = n + 1 end
+		return n
+	end
+	local essBefore = countKeys(essItem)
+	local barBefore = countKeys(buffBarItem)
+
+	ns.Set("combat.cdmSkinEnabled", true)
+	mock:RunTimers(2)
+
+	assert(countKeys(essItem) == essBefore, "CooldownManagerSkin must NEVER write fields to EssentialCooldownViewer item")
+	assert(countKeys(buffBarItem) == barBefore, "CooldownManagerSkin must NEVER write fields to BuffBarCooldownViewer item")
+	assert(CMS._pieces(essItem) ~= nil and CMS._pieces(essItem).border ~= nil, "EssentialCooldownViewer item skinned in weak table")
+	assert(CMS._pieces(buffBarItem) ~= nil and CMS._pieces(buffBarItem).barBorder ~= nil, "BuffBarCooldownViewer item skinned in weak table")
+
+	-- Gamepad / CVar off stands aside cleanly
+	cdmCVarEnabled = false
+	assert(CMS.IsActive() == false, "CooldownManagerSkin stands aside when cooldownViewerEnabled CVar is false")
+	cdmCVarEnabled = true
+	ns.Set("combat.cdmSkinEnabled", false)
+
+	-- 2. ClassResources: Combo Points, Druid Shift Mana, 5-Second Rule (no secret mana read!), Mana Cost Preview
+	playerClassVal = "DRUID"
+	playerPwType = 3 -- Energy (Cat Form)
+	playerMana = secretMana
+	playerCombo = 3
+	ns.Set("combat.resourcesEnabled", true)
+	mock:RunTimers(2)
+
+	local crFrame = assert(CR._frame(), "AzerothRouteClassResources created")
+	assert(crFrame:IsShown(), "ClassResources shown when enabled")
+	local pips = CR._comboPips()
+	assert(#pips == 5 and pips[1]:IsShown(), "5 segmented Combo Point pips shown for Druid")
+	local shiftBar = assert(CR._shiftManaBar(), "ShiftManaBar created")
+	assert(shiftBar:IsShown() == true, "ShiftManaBar shown in Druid Cat Form (powerType ~= 0)")
+
+	playerPwType = 0 -- Caster Form
+	mock:Fire("UNIT_DISPLAYPOWER", "player")
+	assert(shiftBar:IsShown() == false, "ShiftManaBar hidden in Caster Form (powerType == 0)")
+
+	-- 5-Second Rule: zero-cost spell does NOT trigger 5SR
+	spellCosts[100] = { { type = 0, cost = 0 } }
+	mock:Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-1", 100)
+	local _, _, fsrActive0 = CR.GetFSRState()
+	assert(fsrActive0 == false, "Zero-mana spell must NOT trigger 5-Second Rule")
+
+	-- Mana-cost spell triggers 5.0s 5SR and detaches OnUpdate once expired
+	spellCosts[19750] = { { type = 0, cost = 140 } }
+	mock:Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-2", 19750)
+	local fsrDur, fsrExp, fsrActive = CR.GetFSRState()
+	local fsrBar = CR._fsrBar()
+	assert(fsrActive == true and fsrDur == 5 and fsrExp == 1005.0, "Mana spell starts 5-Second Rule (5.0s)")
+	assert(fsrBar:IsShown() == true and type(fsrBar:GetScript("OnUpdate")) == "function", "5SR bar shown with active driver")
+
+	fakeNow = 1005.1
+	fsrBar:GetScript("OnUpdate")(fsrBar, 0.1)
+	local _, _, fsrActiveAfter = CR.GetFSRState()
+	assert(fsrActiveAfter == false and not fsrBar:IsShown() and fsrBar:GetScript("OnUpdate") == nil,
+		"5SR bar hides and detaches OnUpdate immediately after 5s")
+
+	-- Mana Cost Preview on UNIT_SPELLCAST_START -> hides on STOP
+	playerCast = { "Flash of Light", "Flash of Light", 135907, 1000000, 1001500, false, nil, false, 19750 }
+	mock:Fire("UNIT_SPELLCAST_START", "player")
+	local costBar = assert(CR._manaCostBar(), "ManaCostBar created")
+	assert(costBar:IsShown() == true, "ManaCostBar shown on mana-cost cast start")
+	playerCast = nil
+	mock:Fire("UNIT_SPELLCAST_STOP", "player")
+	assert(costBar:IsShown() == false, "ManaCostBar hidden on cast stop")
+
+	assert(findMover(ns, "combat_resources") ~= nil, "combat_resources mover registered")
+	ns.Set("combat.resourcesEnabled", false)
+
+	-- 3. 10-locale completeness for Phase 3 keys
+	local COMBAT_KEYS = {
+		"Combat alerts", "Cooldown tracker", "Class resources",
+		"Cooldown Manager skin", "In combat", "Out of combat",
+	}
+	local origGetLocale = GetLocale
+	for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
+		local Lloc = setmetatable({}, { __index = function(_, k) return k end })
+		GetLocale = function() return loc end
+		assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", { L = Lloc })
+		for _, key in ipairs(COMBAT_KEYS) do
+			assert(rawget(Lloc, key) ~= nil, string.format("Locale %s missing Phase 3 key '%s'", loc, key))
+		end
+	end
+	GetLocale = origGetLocale
+
+	-- 4. Mirror parity
+	local function readAll(path)
+		local f = assert(io.open(path, "rb"))
+		local s = f:read("*a")
+		f:close()
+		return s
+	end
+	for _, pair in ipairs({
+		{ "addon/AzerothRoute/UI/CombatAlerts.lua", "tools/fork/files/UI/CombatAlerts.lua" },
+		{ "addon/AzerothRoute/UI/CooldownTracker.lua", "tools/fork/files/UI/CooldownTracker.lua" },
+		{ "addon/AzerothRoute/UI/CooldownManagerSkin.lua", "tools/fork/files/UI/CooldownManagerSkin.lua" },
+		{ "addon/AzerothRoute/UI/ClassResources.lua", "tools/fork/files/UI/ClassResources.lua" },
+		{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
+	}) do
+		assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
+	end
+end
+
+print("combat_alerts_check (T3.1 + T3.2): full Phase 3 suite passed")

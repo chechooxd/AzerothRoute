@@ -383,6 +383,22 @@ end]=],
         why = "adds 3-lane CombatAuras monitor with Pandemic curves and missing-buff clip",
     },
     {
+        file = "AzerothRoute/UI/CombatAlerts.lua", create = true, replace = read("UI/CombatAlerts.lua"),
+        why = "adds opt-in procs, execute/low-mana curves, and combat enter/leave alerts",
+    },
+    {
+        file = "AzerothRoute/UI/CooldownTracker.lua", create = true, replace = read("UI/CooldownTracker.lua"),
+        why = "adds DurationObject cooldown tracker with 9-class presets and range/usability tinting",
+    },
+    {
+        file = "AzerothRoute/UI/CooldownManagerSkin.lua", create = true, replace = read("UI/CooldownManagerSkin.lua"),
+        why = "adds opt-in weak-table in-place skin for Blizzard CooldownViewer frames",
+    },
+    {
+        file = "AzerothRoute/UI/ClassResources.lua", create = true, replace = read("UI/ClassResources.lua"),
+        why = "adds Classic+ combo points, Druid shift mana, 5-Second Rule, and mana cost preview",
+    },
+    {
         file = "AzerothRoute/UI/Chat.lua", create = true, replace = read("UI/Chat.lua"),
         why = "adds the opt-in cleaner chat styling, formatting, and copy dialog",
     },
@@ -393,8 +409,8 @@ end]=],
     {
         file = "AzerothRoute/UI/UI.xml",
         find = '\t<Script file="NameTargets.lua"/>\n',
-        replace = '\t<Script file="NameTargets.lua"/>\n\t<Script file="CombatCore.lua"/>\n\t<Script file="UnitFrameSkin.lua"/>\n\t<Script file="UnitFrames.lua"/>\n\t<Script file="UnitFramesDebug.lua"/>\n\t<Script file="UnitFrameTile.lua"/>\n\t<Script file="BossFrames.lua"/>\n\t<Script file="RaidFrames.lua"/>\n\t<Script file="PlayerAuras.lua"/>\n\t<Script file="CombatAuras.lua"/>\n\t<Script file="Chat.lua"/>\n\t<Script file="Meters.lua"/>\n',
-        why = "loads combat core, unit frames, boss/raid frames, player/combat auras, cleaner chat, and combat meters",
+        replace = '\t<Script file="NameTargets.lua"/>\n\t<Script file="CombatCore.lua"/>\n\t<Script file="UnitFrameSkin.lua"/>\n\t<Script file="UnitFrames.lua"/>\n\t<Script file="UnitFramesDebug.lua"/>\n\t<Script file="UnitFrameTile.lua"/>\n\t<Script file="BossFrames.lua"/>\n\t<Script file="RaidFrames.lua"/>\n\t<Script file="PlayerAuras.lua"/>\n\t<Script file="CombatAuras.lua"/>\n\t<Script file="CombatAlerts.lua"/>\n\t<Script file="CooldownTracker.lua"/>\n\t<Script file="CooldownManagerSkin.lua"/>\n\t<Script file="ClassResources.lua"/>\n\t<Script file="Chat.lua"/>\n\t<Script file="Meters.lua"/>\n',
+        why = "loads combat core, unit frames, boss/raid frames, auras, combat alerts/CDs/resources, cleaner chat, and combat meters",
     },
     {
         file = "AzerothRoute_Options/UI/Looks/UnitFrames.lua", create = true, replace = read("UI/UnitFrameOptions.lua"),
