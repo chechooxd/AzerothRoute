@@ -189,6 +189,26 @@ ns.Widgets.ShellLayout(O.frame)
 assert(O.frame.Search:GetParent() == O.frame.GroupBar, "Search must return to GroupBar when widened back")
 assert(O.frame.Wordmark:IsShown(), "Wordmark must restore when widened back")
 
+-- 1c. Minimap / Launcher context menu exposes Aura Studio shortcut
+do
+	ns.UI.ShowOptions("combatauras")
+	assert(O.page.key == "combatauras")
+	local origShowMenu, origMenuShown = ns.Widgets.ShowMenu, ns.Widgets.MenuShown
+	local capturedItems
+	ns.Widgets.MenuShown = function() return false end
+	ns.Widgets.ShowMenu = function(_, items) capturedItems = items end
+	ns.Maps.ShowMenu(O.frame)
+	ns.Widgets.ShowMenu, ns.Widgets.MenuShown = origShowMenu, origMenuShown
+	assert(type(capturedItems) == "table", "Maps.ShowMenu must build context items")
+	local studioEntry
+	for _, it in ipairs(capturedItems) do
+		if it.text == ns.L["Aura Studio"] then studioEntry = it; break end
+	end
+	assert(studioEntry and type(studioEntry.onClick) == "function", "Minimap/Launcher menu must include Aura Studio entry")
+	studioEntry.onClick()
+	assert(O.page and O.page.key == "aurastudio", "Clicking Aura Studio menu entry must open aurastudio")
+end
+
 -- 2. Enable toggle & Class template load
 assert(not AE.IsEnabled(), "Aura Studio must start disabled")
 v.EnableBtn:Click("LeftButton")

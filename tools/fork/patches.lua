@@ -437,6 +437,12 @@ end]=],
         why = "adds visual Aura Studio editor (/ar auras) with spellbook picker and live preview",
     },
     {
+        file = "AzerothRoute/Maps/MinimapButton.lua",
+        find = '\titems[#items + 1] = { text = L["Lookup"], icon = "search", onClick = open("SHOW_LOOKUP") }\n\titems[#items + 1] = { text = L["Settings"], icon = "sliders", onClick = open("SHOW_OPTIONS") }\n',
+        replace = '\titems[#items + 1] = { text = L["Lookup"], icon = "search", onClick = open("SHOW_LOOKUP") }\n\titems[#items + 1] = { text = L["Aura Studio"], icon = "bolt", onClick = function()\n\t\tns.SetHidden(false)\n\t\tif ns.UI and ns.UI.ShowOptions then ns.UI.ShowOptions("aurastudio")\n\t\telse ns.Fire("SHOW_OPTIONS") end\n\tend }\n\titems[#items + 1] = { text = L["Settings"], icon = "sliders", onClick = open("SHOW_OPTIONS") }\n',
+        why = "adds Aura Studio shortcut to minimap and launcher context menu",
+    },
+    {
         file = "AzerothRoute_Options/UI/Looks/Chat.lua", create = true, replace = read("UI/ChatOptions.lua"),
         why = "adds cleaner chat settings and live preview",
     },
