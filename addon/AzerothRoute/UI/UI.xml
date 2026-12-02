@@ -11,6 +11,7 @@
 	<Script file="UnitFrameTile.lua"/>
 	<Script file="BossFrames.lua"/>
 	<Script file="RaidFrames.lua"/>
+	<Script file="PlayerAuras.lua"/>
 	<Script file="Chat.lua"/>
 	<Script file="Meters.lua"/>
 	<Script file="GuideFrame.lua"/>
