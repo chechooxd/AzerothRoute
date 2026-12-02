@@ -689,6 +689,10 @@ function W.IconButton(parent, icon, size, tip, onClick, glyphSize)
 	end)
 	b:SetScript("OnMouseDown", function(self) if self:IsEnabled() then self.Icon:SetPoint("CENTER", self, "CENTER", 0, -1) end end)
 	b:SetScript("OnMouseUp", function(self) self.Icon:SetPoint("CENTER", self, "CENTER", 0, 0) end)
+	b:HookScript("OnHide", function(self)
+		self.Icon:SetPoint("CENTER", self, "CENTER", 0, 0)
+		W.Color(self.Icon, self.psActive and "accent" or "icon", self:IsEnabled() and 1 or 0.35)
+	end)
 	if onClick then b:SetScript("OnClick", onClick) end
 	return b
 end
@@ -806,15 +810,15 @@ function W.Button(parent, text, onClick, opts)
 	b:SetScript("OnMouseDown", function(self)
 		if self:IsEnabled() then
 			self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, -1)
-			if not self.psGhost then self.psPressed = true; Theme.Repaint(self) end
+			if not self.psGhost then self.psPressed = true; W.RepaintButton(self) end
 		end
 	end)
 	b:SetScript("OnMouseUp", function(self)
 		self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, 0)
-		if self.psPressed then self.psPressed = nil; Theme.Repaint(self) end
+		if self.psPressed then self.psPressed = nil; W.RepaintButton(self) end
 	end)
 	b:HookScript("OnHide", function(self)
-		if self.psPressed then self.psPressed = nil; Theme.Repaint(self) end
+		if self.psPressed then self.psPressed = nil; W.RepaintButton(self) end
 	end)
 	b:SetScript("OnEnter", simpleTip)
 	b:SetScript("OnLeave", hideTip)
@@ -4113,10 +4117,11 @@ function W.ShellFooter(f, left, right)
 	end
 end
 
--- Re-run a button's paint (after toggling psPrimary).
+-- Re-run a button's paint (after toggling psPrimary or psPressed).
 function W.RepaintButton(b)
 	local fn = painters[b]
 	if fn then
+		if not b.psGhost then Theme.Repaint(b) end
 		if not b.psPrimary then W.Color(b.Label, b.psDanger and "danger" or (b.psGhost and "textDim" or "buttonText")) end
 		fn(b)
 	end

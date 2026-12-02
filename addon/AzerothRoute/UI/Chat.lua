@@ -201,10 +201,12 @@ local utilitySkinState = setmetatable({}, { __mode = "k" })
 local combatLogState = setmetatable({}, { __mode = "k" })
 local savedDockManagerPoints = setmetatable({}, { __mode = "k" })
 local hookedUtility = setmetatable({}, { __mode = "k" })
+local hookedFriendCount = setmetatable({}, { __mode = "k" })
 local positioningUtility = setmetatable({}, { __mode = "k" })
 local dimmedTex = setmetatable({}, { __mode = "k" })
 local hookedDimAlpha = setmetatable({}, { __mode = "k" })
 local guardDimAlpha = false
+local layingOutUtility = false
 local pendingUtilitySync = false
 local authorClass = {}
 local hookedTabFuncs = false
@@ -689,12 +691,15 @@ local function makeHeaderBtn(parent, iconName, tipText, onClick)
 			GameTooltip:Show()
 		end
 	end)
-	b:SetScript("OnLeave", function(self)
+	local function resetHeaderHover(self)
 		if self.HoverBg then self.HoverBg:Hide() end
 		local r, g, bCol = themeColor("icon", 0.82, 0.80, 0.75, 0.78)
 		self.Icon:SetVertexColor(r, g, bCol, 0.78)
 		if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end
-	end)
+	end
+	b:SetScript("OnLeave", resetHeaderHover)
+	b:SetScript("OnMouseDown", resetHeaderHover)
+	b:HookScript("OnHide", resetHeaderHover)
 	local r, g, bCol = themeColor("icon", 0.82, 0.80, 0.75, 0.78)
 	tex:SetVertexColor(r, g, bCol, 0.78)
 	headerButtons[#headerButtons + 1] = b
@@ -930,23 +935,28 @@ local function ensureUtilityButtonSkin(btn, iconName)
 				st.icon:SetVertexColor(hr, hg, hb, 1)
 			end
 		end)
-		pcall(btn.HookScript, btn, "OnLeave", function()
+		local function clearUtilHover()
 			if st.hoverBg then st.hoverBg:Hide() end
 			if st.icon and get("enabled") then
 				local r, g, bCol = themeColor("icon", 0.82, 0.80, 0.75, 0.82)
 				st.icon:SetVertexColor(r, g, bCol, 0.82)
 			end
-		end)
+		end
+		pcall(btn.HookScript, btn, "OnLeave", clearUtilHover)
+		pcall(btn.HookScript, btn, "OnMouseDown", clearUtilHover)
+		pcall(btn.HookScript, btn, "OnHide", clearUtilHover)
 	end
 	return st
 end
 
 local function layoutUtilityButtons()
+	if layingOutUtility then return end
 	if not (get("enabled") and backdrop) then return end
 	if inCombat() then
 		pendingUtilitySync = true
 		return
 	end
+	layingOutUtility = true
 	pendingUtilitySync = false
 
 	local dock = ensureUtilityDock(backdrop)
@@ -968,19 +978,33 @@ local function layoutUtilityButtons()
 	local totalW = 0
 	local dockedCount = 0
 
+	local function onBlizzUtilityTouch(self)
+		if layingOutUtility or positioningUtility[self] or not get("enabled") then return end
+		if inCombat() then
+			pendingUtilitySync = true
+			return
+		end
+		layoutUtilityButtons()
+	end
+
 	for _, entry in ipairs(UTILITY_BUTTONS) do
 		local globalName, iconName = entry[1], entry[2]
 		local isQuickJoin = (globalName == "QuickJoinToastButton")
 		local btn = rawget(_G, globalName)
 		if btn then
 			saveUtilityState(btn, isQuickJoin)
-			if not hookedUtility[btn] and hooksecurefunc and type(btn.SetPoint) == "function" then
+			if not hookedUtility[btn] then
 				hookedUtility[btn] = true
-				hooksecurefunc(btn, "SetPoint", function(self)
-					if not positioningUtility[self] and get("enabled") and not inCombat() then
-						layoutUtilityButtons()
+				if hooksecurefunc then
+					for _, method in ipairs({ "SetPoint", "SetSize" }) do
+						if type(btn[method]) == "function" then
+							hooksecurefunc(btn, method, onBlizzUtilityTouch)
+						end
 					end
-				end)
+				end
+				if type(btn.HookScript) == "function" then
+					pcall(btn.HookScript, btn, "OnShow", onBlizzUtilityTouch)
+				end
 			end
 
 			local st = ensureUtilityButtonSkin(btn, iconName)
@@ -1007,7 +1031,10 @@ local function layoutUtilityButtons()
 				else
 					st.icon:SetPoint("CENTER", btn, "CENTER", 0, 0)
 				end
-				st.icon:SetVertexColor(icR, icG, icB, 0.82)
+				if not (btn.IsMouseOver and btn:IsMouseOver()) then
+					if st.hoverBg then st.hoverBg:Hide() end
+					st.icon:SetVertexColor(icR, icG, icB, 0.82)
+				end
 				st.icon:Show()
 			end
 			if countFS then
@@ -1016,6 +1043,12 @@ local function layoutUtilityButtons()
 				if st.icon and countFS.ClearAllPoints and countFS.SetPoint then
 					countFS:ClearAllPoints()
 					countFS:SetPoint("LEFT", st.icon, "RIGHT", 3, 0)
+				end
+				if not hookedFriendCount[countFS] and hooksecurefunc and type(countFS.SetPoint) == "function" then
+					hookedFriendCount[countFS] = true
+					hooksecurefunc(countFS, "SetPoint", function()
+						onBlizzUtilityTouch(btn)
+					end)
 				end
 			end
 
@@ -1042,6 +1075,7 @@ local function layoutUtilityButtons()
 	else
 		dock:Hide()
 	end
+	layingOutUtility = false
 end
 
 local function dockUtilityButtons(enable)

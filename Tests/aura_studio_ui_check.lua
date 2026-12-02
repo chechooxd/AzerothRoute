@@ -272,6 +272,30 @@ assert(item.group == "grp_dots", "GroupBtns.grp_dots must assign group")
 local grp = AE.GetGroup("grp_dots")
 assert(grp and grp.grow == "UP", "GrowBtns.UP must update group growth direction")
 
+-- 4b. Sticky button color regression: switching Grow pills resets previous pill fill back to base control
+do
+	v.GrowBtns.RIGHT:Click("LeftButton")
+	local prevBG = v.GrowBtns.UP.psSkin and v.GrowBtns.UP.psSkin.bg
+	local curBG = v.GrowBtns.RIGHT.psSkin and v.GrowBtns.RIGHT.psSkin.bg
+	assert(v.GrowBtns.UP.psPrimary == false and v.GrowBtns.RIGHT.psPrimary == true, "Grow pill psPrimary state must flip cleanly")
+	local cr, cg, cb = ns.Theme.Color("control")
+	local pr, pg, pb = prevBG:GetVertexColor()
+	assert(math.abs(pr - cr) < 0.02 and math.abs(pg - cg) < 0.02 and math.abs(pb - cb) < 0.02,
+		("unselected Grow pill must reset fill back to control (got %.2f,%.2f,%.2f vs %.2f,%.2f,%.2f)"):format(pr, pg, pb, cr, cg, cb))
+	local ar, ag, ab = (ns.Theme.PrimaryFill or ns.Theme.Accent)()
+	local nr, ng, nb = curBG:GetVertexColor()
+	assert(math.abs(nr - ar) < 0.02 and math.abs(ng - ag) < 0.02 and math.abs(nb - ab) < 0.02,
+		"selected Grow pill must carry primary/accent fill")
+	-- Pressing and releasing a primary button must preserve its primary fill
+	local md = v.GrowBtns.RIGHT:GetScript("OnMouseDown")
+	local mu = v.GrowBtns.RIGHT:GetScript("OnMouseUp")
+	if md then md(v.GrowBtns.RIGHT) end
+	if mu then mu(v.GrowBtns.RIGHT) end
+	local r2, g2, b2 = curBG:GetVertexColor()
+	assert(math.abs(r2 - ar) < 0.02 and math.abs(g2 - ag) < 0.02 and math.abs(b2 - ab) < 0.02,
+		"OnMouseDown/Up must preserve psPrimary fill")
+end
+
 -- 5. Duplicate & Delete
 local beforeDup = #AE.GetItems()
 v.DupBtn:Click("LeftButton")

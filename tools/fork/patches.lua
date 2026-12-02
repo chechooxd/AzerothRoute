@@ -597,6 +597,67 @@ function Mark.Fill(bar) return type(bar.StatusBar) == "table" and bar.StatusBar 
 			if Theme.SkinKey() == "polestar" and not self.psGhost and not Theme.Battlenet then]=],
         why = "primary buttons in Battle.net blue with white text",
     },
+    {
+        file = "AzerothRoute/Theme/Widgets.lua",
+        find = [=[	b:SetScript("OnMouseDown", function(self) if self:IsEnabled() then self.Icon:SetPoint("CENTER", self, "CENTER", 0, -1) end end)
+	b:SetScript("OnMouseUp", function(self) self.Icon:SetPoint("CENTER", self, "CENTER", 0, 0) end)]=],
+        replace = [=[	b:SetScript("OnMouseDown", function(self) if self:IsEnabled() then self.Icon:SetPoint("CENTER", self, "CENTER", 0, -1) end end)
+	b:SetScript("OnMouseUp", function(self) self.Icon:SetPoint("CENTER", self, "CENTER", 0, 0) end)
+	b:HookScript("OnHide", function(self)
+		self.Icon:SetPoint("CENTER", self, "CENTER", 0, 0)
+		W.Color(self.Icon, self.psActive and "accent" or "icon", self:IsEnabled() and 1 or 0.35)
+	end)]=],
+        why = "resets IconButton offset and icon tint on hide",
+    },
+    {
+        file = "AzerothRoute/Theme/Widgets.lua",
+        find = [=[	b:SetScript("OnMouseDown", function(self)
+		if self:IsEnabled() then
+			self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, -1)
+			if not self.psGhost then self.psPressed = true; Theme.Repaint(self) end
+		end
+	end)
+	b:SetScript("OnMouseUp", function(self)
+		self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, 0)
+		if self.psPressed then self.psPressed = nil; Theme.Repaint(self) end
+	end)
+	b:HookScript("OnHide", function(self)
+		if self.psPressed then self.psPressed = nil; Theme.Repaint(self) end
+	end)]=],
+        replace = [=[	b:SetScript("OnMouseDown", function(self)
+		if self:IsEnabled() then
+			self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, -1)
+			if not self.psGhost then self.psPressed = true; W.RepaintButton(self) end
+		end
+	end)
+	b:SetScript("OnMouseUp", function(self)
+		self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, 0)
+		if self.psPressed then self.psPressed = nil; W.RepaintButton(self) end
+	end)
+	b:HookScript("OnHide", function(self)
+		if self.psPressed then self.psPressed = nil; W.RepaintButton(self) end
+	end)]=],
+        why = "preserves primary/danger button fills through mouse press and release",
+    },
+    {
+        file = "AzerothRoute/Theme/Widgets.lua",
+        find = [=[function W.RepaintButton(b)
+	local fn = painters[b]
+	if fn then
+		if not b.psPrimary then W.Color(b.Label, b.psDanger and "danger" or (b.psGhost and "textDim" or "buttonText")) end
+		fn(b)
+	end
+end]=],
+        replace = [=[function W.RepaintButton(b)
+	local fn = painters[b]
+	if fn then
+		if not b.psGhost then Theme.Repaint(b) end
+		if not b.psPrimary then W.Color(b.Label, b.psDanger and "danger" or (b.psGhost and "textDim" or "buttonText")) end
+		fn(b)
+	end
+end]=],
+        why = "repaints base control background before clearing psPrimary so old selected pills never keep accent fill",
+    },
     -- The target button and its list: common mobs in the accent gold, not red (user, 2026-11-21: "corrige esos
     -- colores, son horribles y no pega con el azul"); elites stay quest blue, NPCs green, far items red.
     {

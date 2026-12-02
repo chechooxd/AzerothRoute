@@ -377,7 +377,12 @@ disabledItemFS:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
 disabledItemFS:SetText("Eliminar ventana")
 disabledItemFS:SetTextColor(0.5, 0.5, 0.5, 1)
 wrapCompositorFontString(disabledItemFS)
-rootMenu.GetRegions = function() return rootMenu.NineSlice, activeItemFS, disabledItemFS end
+local goldItemFS = rootMenu:CreateFontString(nil, "OVERLAY")
+goldItemFS:SetFont("Fonts\\FRIZQT__.TTF", 12, "")
+goldItemFS:SetText("Sanación")
+goldItemFS:SetTextColor(1, 0.82, 0, 1)
+wrapCompositorFontString(goldItemFS)
+rootMenu.GetRegions = function() return rootMenu.NineSlice, activeItemFS, disabledItemFS, goldItemFS end
 
 local subMenu = CreateFrame("Frame", "BlizzPooledSubMenu1", rootMenu)
 subMenu:Hide()
@@ -505,10 +510,37 @@ assert(qPt == "LEFT" and qRel == utilDock and qRelPt == "LEFT", "QuickJoinToastB
 assert(cPt == "LEFT" and cRel == QuickJoinToastButton and cRelPt == "RIGHT", "ChatFrameChannelButton chains right of QuickJoinToastButton")
 assert(mPt == "LEFT" and mRel == ChatFrameChannelButton and mRelPt == "RIGHT", "ChatFrameMenuButton chains right of ChatFrameChannelButton")
 
--- Anti-reset SetPoint hook snaps utility buttons back to the dock if Blizzard tries to move them.
-QuickJoinToastButton:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
-local snapPt, snapRel = QuickJoinToastButton:GetPoint(1)
-assert(snapPt == "LEFT" and snapRel == utilDock, "SetPoint hook prevents Blizzard from moving docked utility buttons away")
+-- Anti-reset SetPoint / SetSize / SetParent / FriendCount hooks snap utility buttons back cleanly.
+do
+	QuickJoinToastButton:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
+	local snapPt, snapRel = QuickJoinToastButton:GetPoint(1)
+	assert(snapPt == "LEFT" and snapRel == utilDock, "SetPoint hook prevents Blizzard from moving docked utility buttons away")
+	QuickJoinToastButton:SetSize(44, 44)
+	assert(QuickJoinToastButton:GetWidth() == 36 and QuickJoinToastButton:GetHeight() == 22, "SetSize hook preserves docked button dimensions")
+	QuickJoinToastButton:SetParent(UIParent)
+	local onUtilShow = QuickJoinToastButton:GetScript("OnShow")
+	if onUtilShow then onUtilShow(QuickJoinToastButton) end
+	assert(QuickJoinToastButton:GetParent() == utilDock, "OnShow hook keeps utility button reparented in dock")
+	QuickJoinToastButton.FriendCount:ClearAllPoints()
+	QuickJoinToastButton.FriendCount:SetPoint("BOTTOM", QuickJoinToastButton, "BOTTOM", 0, -10)
+	local fcSnapPt, fcSnapRel = QuickJoinToastButton.FriendCount:GetPoint(1)
+	assert(fcSnapPt == "LEFT" and fcSnapRel == CH._utilitySkinState[QuickJoinToastButton].icon, "FriendCount SetPoint hook keeps counter anchored beside icon")
+end
+
+-- Hover background on chat header & utility buttons clears cleanly on OnMouseDown / OnHide.
+do
+	local utilSt = CH._utilitySkinState[QuickJoinToastButton]
+	local onEnter = QuickJoinToastButton:GetScript("OnEnter")
+	local onDown = QuickJoinToastButton:GetScript("OnMouseDown")
+	local onHide = QuickJoinToastButton:GetScript("OnHide")
+	if onEnter then onEnter(QuickJoinToastButton) end
+	assert(utilSt.hoverBg:IsShown(), "Chat utility button shows hoverBg on OnEnter")
+	if onDown then onDown(QuickJoinToastButton) end
+	assert(not utilSt.hoverBg:IsShown(), "Chat utility button clears hoverBg on OnMouseDown")
+	if onEnter then onEnter(QuickJoinToastButton) end
+	if onHide then onHide(QuickJoinToastButton) end
+	assert(not utilSt.hoverBg:IsShown(), "Chat utility button clears hoverBg on OnHide")
+end
 
 -- Combat log sub-bar (Mis acciones | Me afecta) is skinned edge-to-edge without taint.
 local clState = CH._combatLogState[CombatLogQuickButtonFrame_Custom]
@@ -694,9 +726,27 @@ local smState = MT._skinnedMenus[subMenu]
 assert(mState and mState.bd:IsShown() and mState.bd.psMenu == true and mState.bd.psSkin ~= nil, "DamageMeter dropdown menu receives Theme.Skin panel with psMenu")
 assert(rootMenu.NineSlice:GetAlpha() == 0, "Blizzard NineSlice on DamageMeter menu dimmed")
 assert(smState and smState.bd:IsShown() and subMenu.Background:GetAlpha() == 0, "nested DamageMeter submenu also skinned cleanly")
-local actR, actG, actB = activeItemFS:GetTextColor()
-local dr, dg, db = disabledItemFS:GetTextColor()
-assert(dr < actR and dg < actG and db < actB, string.format("disabled menu item keeps dimmed color (disabled=%.2f,%.2f,%.2f active=%.2f,%.2f,%.2f)", dr, dg, db, actR, actG, actB))
+do
+	local actR, actG, actB = activeItemFS:GetTextColor()
+	local dr, dg, db = disabledItemFS:GetTextColor()
+	local gr, gg, gb = goldItemFS:GetTextColor()
+	assert(dr < actR and dg < actG and db < actB, string.format("disabled menu item keeps dimmed color (disabled=%.2f,%.2f,%.2f active=%.2f,%.2f,%.2f)", dr, dg, db, actR, actG, actB))
+	assert(math.abs(gr - actR) > 0.05 or math.abs(gg - actG) > 0.05 or math.abs(gb - actB) > 0.05,
+		"DamageMeter menu preserves gold/accent color distinctly from normal menu items")
+end
+
+-- Hovering menu items or clicking/opening dropdowns does not overwrite colors or leave stuck btnHovers.
+do
+	local sd = win.SettingsDropdown
+	local sHover = winState.btnHovers[sd]
+	assert(sHover ~= nil, "SettingsDropdown must have hoverBg texture")
+	local onEnter = sd:GetScript("OnEnter")
+	local onDown = sd:GetScript("OnMouseDown")
+	if onEnter then onEnter(sd) end
+	assert(sHover:IsShown(), "Meter button shows hoverBg on OnEnter")
+	if onDown then onDown(sd) end
+	assert(not sHover:IsShown(), "Meter button clears hoverBg on OnMouseDown so popup does not leave stuck glow")
+end
 for k in pairs(rootMenu) do
 	assert(menuKeysBefore[k], "must NOT write custom fields onto Blizzard pooled menu frame: " .. tostring(k))
 end

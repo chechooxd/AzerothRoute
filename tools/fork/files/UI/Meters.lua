@@ -669,6 +669,11 @@ local function skinHeaderButton(st, btn, iconName, enable, cleanHdr, icR, icG, i
 		hoverBg:Hide()
 		st.btnHovers[btn] = hoverBg
 		if type(btn.HookScript) == "function" then
+			local function clearHover()
+				if st.btnHovers and st.btnHovers[btn] then
+					st.btnHovers[btn]:Hide()
+				end
+			end
 			pcall(btn.HookScript, btn, "OnEnter", function()
 				if get("enabled") and st.stripHdr and st.btnHovers and st.btnHovers[btn] then
 					local hr, hg, hb = accentRGB()
@@ -676,13 +681,12 @@ local function skinHeaderButton(st, btn, iconName, enable, cleanHdr, icR, icG, i
 					st.btnHovers[btn]:Show()
 				end
 			end)
-			pcall(btn.HookScript, btn, "OnLeave", function()
-				if st.btnHovers and st.btnHovers[btn] then
-					st.btnHovers[btn]:Hide()
-				end
-			end)
+			pcall(btn.HookScript, btn, "OnLeave", clearHover)
+			pcall(btn.HookScript, btn, "OnMouseDown", clearHover)
+			pcall(btn.HookScript, btn, "OnClick", clearHover)
+			pcall(btn.HookScript, btn, "OnHide", clearHover)
 		end
-	elseif hoverBg and not (enable and cleanHdr) then
+	elseif hoverBg and not (enable and cleanHdr and btn.IsMouseOver and btn:IsMouseOver()) then
 		hoverBg:Hide()
 	end
 
@@ -890,7 +894,7 @@ local function isMenuChildFrame(child, skipBd)
 	return rawget(child, "NineSlice") ~= nil or rawget(child, "Background") ~= nil or rawget(child, "Bg") ~= nil
 end
 
-local function styleMenuFontStrings(node, depth, st, light, tr, tg, tb, dr, dg, db)
+local function styleMenuFontStrings(node, depth, st, light, tr, tg, tb, dr, dg, db, ar, ag, ab)
 	if type(node) ~= "table" or node == st.bd or depth > 4 then return end
 	if depth > 0 and isMenuChildFrame(node, st.bd) then return end
 	local getRegions = safeIndex(node, "GetRegions")
@@ -899,21 +903,27 @@ local function styleMenuFontStrings(node, depth, st, light, tr, tg, tb, dr, dg, 
 		if okR and type(regions) == "table" then
 			for _, r in ipairs(regions) do
 				if isFontString(r) then
-					local getTC = safeIndex(r, "GetTextColor")
-					if not st.origTextColor[r] and type(getTC) == "function" then
-						local okTC, cr, cg, cb, ca = pcall(getTC, r)
-						if okTC and type(cr) == "number" then
-							st.origTextColor[r] = { cr, cg, cb, ca or 1 }
+					local alreadyStyled = st.origTextColor[r] ~= nil
+					if not alreadyStyled then
+						local getTC = safeIndex(r, "GetTextColor")
+						if type(getTC) == "function" then
+							local okTC, cr, cg, cb, ca = pcall(getTC, r)
+							if okTC and type(cr) == "number" then
+								st.origTextColor[r] = { cr, cg, cb, ca or 1 }
+							end
 						end
-					end
-					local c0 = st.origTextColor[r]
-					local isDisabled = c0 and c0[1] <= 0.62 and c0[2] <= 0.62 and c0[3] <= 0.62
-					local setTC = safeIndex(r, "SetTextColor")
-					if type(setTC) == "function" then
-						if isDisabled then
-							pcall(setTC, r, dr, dg, db, 1)
-						else
-							pcall(setTC, r, tr, tg, tb, 1)
+						local c0 = st.origTextColor[r]
+						local isDisabled = c0 and c0[1] <= 0.62 and c0[2] <= 0.62 and c0[3] <= 0.62
+						local isGold = c0 and c0[1] >= 0.90 and c0[2] >= 0.70 and c0[3] <= 0.30
+						local setTC = safeIndex(r, "SetTextColor")
+						if type(setTC) == "function" then
+							if isDisabled then
+								pcall(setTC, r, dr, dg, db, 1)
+							elseif isGold and ar then
+								pcall(setTC, r, ar, ag, ab, 1)
+							else
+								pcall(setTC, r, tr, tg, tb, 1)
+							end
 						end
 					end
 					local setSO = safeIndex(r, "SetShadowOffset")
@@ -935,7 +945,7 @@ local function styleMenuFontStrings(node, depth, st, light, tr, tg, tb, dr, dg, 
 			local okC, children = pcall(function() return { getChildren(node) } end)
 			if okC and type(children) == "table" then
 				for _, child in ipairs(children) do
-					styleMenuFontStrings(child, depth + 1, st, light, tr, tg, tb, dr, dg, db)
+					styleMenuFontStrings(child, depth + 1, st, light, tr, tg, tb, dr, dg, db, ar, ag, ab)
 				end
 			end
 		end
@@ -956,6 +966,15 @@ local function restoreMenu(menu, st)
 				end
 			end
 			st.origTextColor[fs] = nil
+		end
+	end
+	for _, wst in pairs(skinnedWindows) do
+		if wst.btnHovers then
+			for b, tex in pairs(wst.btnHovers) do
+				if tex and tex.Hide and not (type(b) == "table" and b.IsMouseOver and b:IsMouseOver()) then
+					tex:Hide()
+				end
+			end
 		end
 	end
 	if type(menu) == "table" then
@@ -1037,9 +1056,10 @@ skinMenuFrame = function(menu, enable, depth)
 	end
 
 	local light = isLightGround()
+	local ar, ag, ab = accentRGB()
 	local tr, tg, tb = themeColor("text", 0.94, 0.91, 0.84, 1)
 	local dr, dg, db = themeColor("textMuted", 0.55, 0.54, 0.52, 1)
-	styleMenuFontStrings(menu, 0, st, light, tr, tg, tb, dr, dg, db)
+	styleMenuFontStrings(menu, 0, st, light, tr, tg, tb, dr, dg, db, ar, ag, ab)
 
 	if menu.GetChildren then
 		for _, child in ipairs({ menu:GetChildren() }) do
