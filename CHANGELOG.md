@@ -12,7 +12,12 @@ To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-02
+
 ### Added
+- Unit frames in combat: with the custom target and focus frames, Blizzard's own buffs, debuffs and cast bars are hosted under them (only the frame chrome is hidden), so they stay visible in combat on WoW Forever. Target and focus cast bars, raid, leader and state icons, elite and rare tags, and ally debuffs on party and pet frames. Auras you cast are drawn larger (25 px against 21 px). `/ar ufdebug` prints what the frames read.
+- Installer: a new Interface page (unit frames, chat, meters), plus switches for object glow, loot sparkles and flight games, and the built-in skins grouped.
+
 - Games on long flights: with a minute or more of flight left, a card under the flight timer offers two light
   games of AzerothRoute's own, Rune Fall (a falling runestones puzzle) and Sky Patrol (a gryphon rider shooting
   bats and harpies), once per flight, then a row to play. 10 seconds before landing, on landing and in a fight the
@@ -40,6 +45,7 @@ To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.
   back when you turn it off.
 
 ### Changed
+- The in-game notes and the installer no longer link to an external site.
 - New AzerothRoute logo: the gold compass "A" with a blue route and map pins, on the minimap button, the floating
   launcher, the update card and the AddOns list. The same emblem in colour replaces the gold glyph wherever the brand
   stands: the guide center and options header (and the Battle.net bar), setup, What's new, the guide end, the route
@@ -55,6 +61,7 @@ To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.
   are no longer shipped: only AzerothRoute's own look is offered. install.sh deletes old copies.
 
 ### Fixed
+- The Copy chat window keeps long text inside its frame and scrolls.
 - The guide's level mark ("Guide: 14 (2 levels)") and completed quest XP now show on a classic-style XP bar
   (MainMenuExpBar) and on a UI addon's own XP bar, not only on the game's tracking bars.
 - The instance tracker no longer draws the wait over the count ("1/5 esta hora" under "la más antigua expira en

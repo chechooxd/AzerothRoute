@@ -48,8 +48,22 @@ end
 -- theme's colours when shown), and the setting it is about when it has one
 -- (`setting`, a settings key: the note opens the settings on it).
 -- AzerothRoute: its own release notes (Polestar's history is not AzerothRoute's).
--- The newest release says 0.6.0 (from VERSION); older ones keep their number.
+-- The newest release says 0.7.0 (from VERSION); older ones keep their number.
 local NOTES = {
+	{
+		version = "0.7.0",
+		notes = {
+			{ glyph = "qol-target", color = "accent", head = L["Unit frames in combat"], text = function()
+				return L["Target and focus buffs, debuffs and cast bars stay visible in combat, and the ones you cast are larger."]
+			end },
+			{ glyph = "sliders", color = "accent", head = L["More in the installer"], text = function()
+				return L["A new Interface page, plus switches for object glow, loot sparkles and flight games."]
+			end },
+			{ glyph = "check", color = "success", head = L["Copy chat fix"], text = function()
+				return L["The copy window keeps long chat inside its frame and scrolls."]
+			end },
+		},
+	},
 	{
 		version = "0.6.0",
 		notes = {

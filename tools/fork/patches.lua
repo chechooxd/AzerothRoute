@@ -1432,6 +1432,20 @@ local NOTES = {
 	{
 		version = "@VERSION@",
 		notes = {
+			{ glyph = "qol-target", color = "accent", head = L["Unit frames in combat"], text = function()
+				return L["Target and focus buffs, debuffs and cast bars stay visible in combat, and the ones you cast are larger."]
+			end },
+			{ glyph = "sliders", color = "accent", head = L["More in the installer"], text = function()
+				return L["A new Interface page, plus switches for object glow, loot sparkles and flight games."]
+			end },
+			{ glyph = "check", color = "success", head = L["Copy chat fix"], text = function()
+				return L["The copy window keeps long chat inside its frame and scrolls."]
+			end },
+		},
+	},
+	{
+		version = "0.6.0",
+		notes = {
 			{ glyph = "palette", color = "accent", head = L["A new look"], text = function()
 				return L["Rounded windows and buttons, a flat header, blue buttons and switches, and Continue guide at the foot of the menu, in the style of the Battle.net app."]
 			end },
