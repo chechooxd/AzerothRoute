@@ -12,8 +12,8 @@
 -- for objects, their icon, their nameplate, the range in qol.objectGlowRange). The player's own values are
 -- kept in AzerothRouteDB.objectGlowCVars and put back when the option goes off. Out of combat only.
 --
--- Settings (Options > Questing > Quests > World objects): qol.objectGlow, qol.objectGlowQuest,
--- qol.objectGlowGather, qol.objectGlowRange. Original AzerothRoute code (GPL-3.0-only).
+-- Settings (Options > Questing > Quests > World objects): qol.lootSparkles, qol.objectGlow,
+-- qol.objectGlowQuest, qol.objectGlowGather, qol.objectGlowRange. Original AzerothRoute code (GPL-3.0-only).
 
 local ADDON, ns = ...
 local Compat, L = ns.Compat, ns.L
@@ -27,7 +27,7 @@ end
 local Glow = {}
 ns.ObjectGlow = Glow
 
-ns.RegisterDefaults("qol", { objectGlow = true, objectGlowQuest = true, objectGlowGather = true, objectGlowRange = 15 })
+ns.RegisterDefaults("qol", { objectGlow = true, objectGlowQuest = true, objectGlowGather = true, objectGlowRange = 15, lootSparkles = true })
 
 local HERBALISM, MINING = 182, 186
 Glow.COLORS = { quest = "quest", herb = "success", ore = { 0.85, 0.55, 0.25 } }
@@ -96,8 +96,107 @@ local function apply()
 	end
 end
 Glow.Apply = apply
+---------------------------------------------------------------------------
+-- Native WoW Forever loot sparkles (outlineModeShowLootEffectWhenDisabled)
+---------------------------------------------------------------------------
+
+local SPARKLE_CVARS = {
+	graphicsOutlineMode = "0",
+	outlineModeShowLootEffectWhenDisabled = "1",
+}
+Glow.SPARKLE_CVARS = SPARKLE_CVARS
+
+local SPARKLE_WATCH = {
+	outlinemodeshowlooteffectwhendisabled = true,
+	graphicsoutlinemode = true,
+	graphicsquality = true,
+	outline_mode_show_loot_effect_when_disabled = true,
+	graphics_outline_mode = true,
+	graphics_quality = true,
+}
+
+local function sparkleWanted() return ns.Get("qol.lootSparkles") == true end
+
+local sparkleWaiting = false
+local sparkleForceOff = false
+local applyingSparkles = false
+local sparklePending = false
+
+local function applySparklesWork(explicitOff)
+	local db = store()
+	if not db then return end
+	if sparkleWanted() then
+		db.lootSparklesCVars = db.lootSparklesCVars or {}
+		local saved = db.lootSparklesCVars
+		local order = { "graphicsOutlineMode", "outlineModeShowLootEffectWhenDisabled" }
+		for i = 1, #order do
+			local name = order[i]
+			local want = SPARKLE_CVARS[name]
+			local now = getCVar(name)
+			if now ~= nil then
+				if saved[name] == nil then saved[name] = now end
+				if now ~= want then setCVar(name, want) end
+			end
+		end
+	elseif explicitOff or db.lootSparklesCVars ~= nil then
+		local now = getCVar("outlineModeShowLootEffectWhenDisabled")
+		if now ~= nil and now ~= "0" then setCVar("outlineModeShowLootEffectWhenDisabled", "0") end
+		local orig = db.lootSparklesCVars and db.lootSparklesCVars.graphicsOutlineMode
+		if orig ~= nil then
+			local cur = getCVar("graphicsOutlineMode")
+			if cur ~= nil and cur ~= orig then setCVar("graphicsOutlineMode", orig) end
+		end
+		db.lootSparklesCVars = nil
+	end
+end
+
+local function applySparkles(forceOff)
+	if InCombatLockdown and InCombatLockdown() then
+		sparkleWaiting = true
+		if forceOff then sparkleForceOff = true end
+		return
+	end
+	sparkleWaiting = false
+	local explicitOff = forceOff or sparkleForceOff
+	sparkleForceOff = false
+	if applyingSparkles then return end
+	applyingSparkles = true
+	local ok, err = pcall(applySparklesWork, explicitOff)
+	applyingSparkles = false
+	if not ok then error(err) end
+end
+Glow.ApplySparkles = applySparkles
+
+local function scheduleSparkles()
+	if sparklePending or not sparkleWanted() then return end
+	if C_Timer and C_Timer.After then
+		sparklePending = true
+		C_Timer.After(0.5, function()
+			sparklePending = false
+			if sparkleWanted() then applySparkles() end
+		end)
+	else
+		applySparkles()
+	end
+end
+
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	if waiting then apply() end
+	if sparkleWaiting then applySparkles() end
+end)
+
+ns.RegisterEvent("CVAR_UPDATE", function(_, cvar)
+	if applyingSparkles or not sparkleWanted() then return end
+	cvar = readable(cvar)
+	if type(cvar) == "string" and SPARKLE_WATCH[cvar:lower()] then scheduleSparkles() end
+end)
+
+ns.RegisterEvent("GX_RESTARTED", function()
+	if sparkleWanted() then scheduleSparkles() end
+end)
+
+ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
+	if sparkleWanted() then applySparkles() end
 end)
 
 ---------------------------------------------------------------------------
@@ -290,7 +389,13 @@ end)
 if ns.On then
 	ns.On("SETTING_CHANGED", function(path)
 		if path == "qol.objectGlow" or path == "qol.objectGlowRange" or path == "qol" or path == "" then apply() end
+		if path == "qol.lootSparkles" or path == "qol" or path == "" then applySparkles(not sparkleWanted()) end
 		if type(path) == "string" and (path:find("^qol%.objectGlow") or path == "qol" or path == "") then Glow.Refresh() end
 	end)
 end
-if ns.OnLogin then ns.OnLogin(apply) end
+if ns.OnLogin then
+	ns.OnLogin(function()
+		apply()
+		applySparkles()
+	end)
+end

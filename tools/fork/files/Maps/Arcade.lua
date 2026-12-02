@@ -62,6 +62,7 @@ function Arcade.PutAway()
     local G = games()
     if not (G and G.IsOpen()) then return false, false end
     local closed = G.Close()
+    if launcher and launcher:IsShown() then Arcade.UpdateLauncher() end
     return closed, closed
 end
 
@@ -80,7 +81,7 @@ local function timer() return _G.AzerothRouteFlightTimer end
 -- One button per game in a row frame, laid left to right; returns the row's width.
 local function gameButtons(parent, list, primary)
     local W = ns.Widgets
-    parent.Buttons = parent.Buttons or {}
+    parent.Buttons = rawget(parent, "Buttons") or {}
     local G = games()
     local x = 0
     for i, def in ipairs(G and G.List() or {}) do
@@ -205,6 +206,119 @@ function Arcade.ShowCard(mode) show(mode) end
 function Arcade.Card() return card end
 
 ---------------------------------------------------------------------------
+-- The joystick button beside the flight timer
+---------------------------------------------------------------------------
+
+local LAUNCHER_GAP = 6
+local launcher
+
+local function lockReason(left)
+    if type(left) == "number" and left <= LANDING then return "landing" end
+    if ns.Compat and ns.Compat.InCombat and ns.Compat.InCombat() then return "combat" end
+    return nil
+end
+
+local function buildLauncher()
+    local W, Theme, parent = ns.Widgets, ns.Theme, timer()
+    if not (W and Theme and parent) then return nil end
+    local f = CreateFrame("Frame", "AzerothRouteArcadeButton", ns.UIParent)
+    f:SetFrameStrata(parent:GetFrameStrata())
+    f:SetFrameLevel(parent:GetFrameLevel() or 1)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f.psLight = true
+    Theme.Skin(f, "window")
+    f:Hide()
+
+    local btn = W.IconButton(f, "gamepad", 28, L["Play a game"], function() Arcade.LauncherClick() end, 18)
+    btn:SetPoint("CENTER", f, "CENTER", 0, 0)
+    if btn.SetMotionScriptsWhileDisabled then btn:SetMotionScriptsWhileDisabled(true) end
+    f.Button = btn
+
+    local lock = W.Tex(f, "OVERLAY", "lock", "textDim")
+    lock:SetSize(10, 10)
+    lock:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 3)
+    lock:Hide()
+    f.Lock = lock
+
+    function f.Layout(self)
+        local h = floor(max(24, parent:GetHeight() or 34) + 0.5)
+        self:SetScale(parent:GetScale())
+        self:SetAlpha(parent:GetAlpha())
+        self:SetFrameStrata(parent:GetFrameStrata())
+        self:SetFrameLevel(parent:GetFrameLevel() or 1)
+        self:SetSize(h, h)
+        local bsize = max(20, h - 4)
+        btn:SetSize(bsize, bsize)
+        local gsize = floor(h * 0.52 + 0.5)
+        btn.Icon:SetSize(gsize, gsize)
+        self:ClearAllPoints()
+        self:SetPoint("LEFT", parent, "RIGHT", LAUNCHER_GAP, 0)
+    end
+
+    parent:HookScript("OnShow", function() Arcade.UpdateLauncher() end)
+    parent:HookScript("OnHide", function() f:Hide() end)
+    parent:HookScript("OnSizeChanged", function() if f:IsShown() then f:Layout() end end)
+    if Theme.OnChanged then Theme.OnChanged(function() if f:IsShown() then f:Layout() end end) end
+    return f
+end
+
+function Arcade.Launcher() return launcher end
+
+function Arcade.LauncherLocked()
+    local _, left = Maps.GetFlight()
+    local reason = lockReason(left)
+    return reason ~= nil, reason
+end
+
+function Arcade.UpdateLauncher(left, hasLeft)
+    if not hasLeft then
+        local _, l = Maps.GetFlight()
+        left = l
+    end
+    local parent = timer()
+    if not (Arcade.Available() and parent and parent:IsShown()) then
+        if launcher then launcher:Hide() end
+        return
+    end
+    if not launcher then launcher = buildLauncher() end
+    if not launcher then return end
+    local reason = lockReason(left)
+    local locked = reason ~= nil
+    launcher.locked = locked
+    launcher.lockReason = reason
+    local W = ns.Widgets
+    if W and W.SetIconState then W.SetIconState(launcher.Button, (not locked) and Arcade.IsOpen(), not locked) end
+    launcher.Lock:SetShown(locked)
+    if reason == "landing" then
+        launcher.Button.psTip = L["Locked: landing in 10 seconds"]
+    elseif reason == "combat" then
+        launcher.Button.psTip = L["The games open after the fight."]
+    else
+        launcher.Button.psTip = L["Play a game"]
+    end
+    launcher:Layout()
+    launcher:Show()
+end
+
+function Arcade.LauncherClick()
+    local locked = Arcade.LauncherLocked()
+    if locked or (launcher and launcher.locked) then
+        Arcade.UpdateLauncher()
+        return false
+    end
+    hide()
+    if Arcade.IsOpen() then
+        Arcade.PutAway()
+        Arcade.UpdateLauncher()
+        return false
+    end
+    local ok = Arcade.Open()
+    Arcade.UpdateLauncher()
+    return ok
+end
+
+---------------------------------------------------------------------------
 -- The flight
 ---------------------------------------------------------------------------
 
@@ -232,16 +346,22 @@ local function onFight()
     if Arcade.IsOpen() and Arcade.PutAway() then
         ns.Print(L["Your game is paused for the fight: type %s to go on."]:format(Arcade.ResumeCommand()))
     end
+    Arcade.UpdateLauncher()
+end
+
+local function onFightEnd()
+    if trip then Arcade.UpdateLauncher() end
 end
 
 function Arcade.Tick()
     if not trip then return end
     -- Off with nothing of ours to put away: the flight is none of our business.
-    if not ns.Get("maps.flightArcade") and not trip.closedByUs and not Arcade.IsOpen() then
+    if not Arcade.Available() and not trip.closedByUs and not Arcade.IsOpen() then
         stopTrip()
         return
     end
     local _, left = Maps.GetFlight()
+    Arcade.UpdateLauncher(left, true)
     if left and left <= LANDING then
         hide()
         if not trip.warned then
@@ -271,6 +391,7 @@ end
 
 local function startTrip(asked)
     trip = { asked = asked or false, warned = false, closedByUs = false }
+    if not launcher and Arcade.Available() then launcher = buildLauncher() end
     if not driver then
         driver = CreateFrame("Frame")
         driver:SetScript("OnUpdate", ns.Safe(function(_, dt)
@@ -283,13 +404,16 @@ local function startTrip(asked)
     acc = TICK
     driver:Show()
     ns.RegisterEvent("PLAYER_REGEN_DISABLED", onFight)
+    ns.RegisterEvent("PLAYER_REGEN_ENABLED", onFightEnd)
 end
 
 function stopTrip()
     trip = nil
     if driver then driver:Hide() end
     ns.UnregisterEvent("PLAYER_REGEN_DISABLED", onFight)
+    ns.UnregisterEvent("PLAYER_REGEN_ENABLED", onFightEnd)
     hide()
+    if launcher then launcher:Hide() end
 end
 
 -- Opens a game (never closes it): true when it is open after. Opened on a flight (whatever opened it),
@@ -297,6 +421,7 @@ end
 function Arcade.Open(id)
     local ok = openGame(id)
     if ok and not trip and Maps.GetFlight() then startTrip(true) end
+    if launcher and launcher:IsShown() then Arcade.UpdateLauncher() end
     return ok
 end
 
@@ -317,7 +442,7 @@ function Arcade.NotNow()
 end
 
 ns.On("FLIGHT_STARTED", function()
-    if ns.Get("maps.flightArcade") then startTrip(false) end
+    if Arcade.Available() then startTrip(not ns.Get("maps.flightArcade")) end
 end)
 
 -- Landed (or a loading screen ended the flight): a game still open is put away, whenever it was opened.
@@ -332,12 +457,15 @@ ns.On("FLIGHT_ENDED", function()
 end)
 
 ns.On("SETTING_CHANGED", function(path)
-    if not (path == "maps.flightArcade" or path == "maps" or path == "") then return end
+    local relevant = path == "maps.flightArcade" or path == "maps.flightTimer" or path == "maps" or path == ""
+        or path == "trackers" or (type(path) == "string" and path:sub(1, 15) == "trackers.flight")
+    if not relevant then return end
     if trip then
         Arcade.Tick()
-    elseif ns.Get("maps.flightArcade") and Maps.GetFlight() then
-        startTrip(false)
+    elseif Arcade.Available() and Maps.GetFlight() then
+        startTrip(not ns.Get("maps.flightArcade"))
     end
+    if launcher and launcher:IsShown() then Arcade.UpdateLauncher() end
 end)
 
 -- For the tests: this flight's state.
