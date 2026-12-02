@@ -264,24 +264,30 @@ end
 -- 5. Base Methods & Event Silencing
 ---------------------------------------------------------------------------
 
+local function hasRealMethod(frame, name)
+	if not frame then return false end
+	local fn = frame[name]
+	return type(fn) == "function" and fn == frame[name]
+end
+
 function CC.HideBase(frame)
 	if not frame then return end
-	if frame.HideBase then frame:HideBase() elseif frame.Hide then frame:Hide() end
+	if hasRealMethod(frame, "HideBase") then frame:HideBase() elseif frame.Hide then frame:Hide() end
 end
 
 function CC.ShowBase(frame)
 	if not frame then return end
-	if frame.ShowBase then frame:ShowBase() elseif frame.Show then frame:Show() end
+	if hasRealMethod(frame, "ShowBase") then frame:ShowBase() elseif frame.Show then frame:Show() end
 end
 
 function CC.ClearAllPointsBase(frame)
 	if not frame then return end
-	if frame.ClearAllPointsBase then frame:ClearAllPointsBase() elseif frame.ClearAllPoints then frame:ClearAllPoints() end
+	if hasRealMethod(frame, "ClearAllPointsBase") then frame:ClearAllPointsBase() elseif frame.ClearAllPoints then frame:ClearAllPoints() end
 end
 
 function CC.SetPointBase(frame, ...)
 	if not frame then return end
-	if frame.SetPointBase then frame:SetPointBase(...) elseif frame.SetPoint then frame:SetPoint(...) end
+	if hasRealMethod(frame, "SetPointBase") then frame:SetPointBase(...) elseif frame.SetPoint then frame:SetPoint(...) end
 end
 
 local SILENCE_CHILDREN = { "healthbar", "manabar", "spellbar", "HealthBar", "PowerBar", "CastBar" }

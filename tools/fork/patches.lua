@@ -347,12 +347,20 @@ end]=],
         why = "the Marble skin",
     },
     {
+        file = "AzerothRoute/UI/CombatCore.lua", create = true, replace = read("UI/CombatCore.lua"),
+        why = "adds shared Forever 16001 combat, curve, duration, and animation primitives",
+    },
+    {
         file = "AzerothRoute/UI/UnitFrameSkin.lua", create = true, replace = read("UI/UnitFrameSkin.lua"),
         why = "adds the shared unit-frame and cast-bar visual engine",
     },
     {
         file = "AzerothRoute/UI/UnitFrames.lua", create = true, replace = read("UI/UnitFrames.lua"),
         why = "adds the opt-in custom secure unit frames and player cast bar",
+    },
+    {
+        file = "AzerothRoute/UI/UnitFramesDebug.lua", create = true, replace = read("UI/UnitFramesDebug.lua"),
+        why = "adds /ar ufdebug and /ar ufdump slash diagnostics for unit frames",
     },
     {
         file = "AzerothRoute/UI/Chat.lua", create = true, replace = read("UI/Chat.lua"),
@@ -365,8 +373,8 @@ end]=],
     {
         file = "AzerothRoute/UI/UI.xml",
         find = '\t<Script file="NameTargets.lua"/>\n',
-        replace = '\t<Script file="NameTargets.lua"/>\n\t<Script file="UnitFrameSkin.lua"/>\n\t<Script file="UnitFrames.lua"/>\n\t<Script file="Chat.lua"/>\n\t<Script file="Meters.lua"/>\n',
-        why = "loads unit frames, cleaner chat, and combat meters",
+        replace = '\t<Script file="NameTargets.lua"/>\n\t<Script file="CombatCore.lua"/>\n\t<Script file="UnitFrameSkin.lua"/>\n\t<Script file="UnitFrames.lua"/>\n\t<Script file="UnitFramesDebug.lua"/>\n\t<Script file="Chat.lua"/>\n\t<Script file="Meters.lua"/>\n',
+        why = "loads combat core, unit frames, cleaner chat, and combat meters",
     },
     {
         file = "AzerothRoute_Options/UI/Looks/UnitFrames.lua", create = true, replace = read("UI/UnitFrameOptions.lua"),

@@ -4,6 +4,7 @@
 -- across all 3 frame styles (forever, flare, addon) and all 4 active skins.
 local _, ns = ...
 local Theme = ns.Theme
+local CC = ns.CombatCore
 
 local UFS = {}
 ns.UnitFrameSkin = UFS
@@ -94,6 +95,7 @@ UFS.SIZES = {
 }
 
 local function media(name)
+	if CC and CC.Media then return CC.Media(name) end
 	if Theme and Theme.Media then
 		local m = Theme.Media(name)
 		if m then return m end
@@ -102,6 +104,7 @@ local function media(name)
 end
 
 local function themeColor(token, fr, fg, fb, fa)
+	if CC and CC.Color then return CC.Color(token, fr, fg, fb, fa) end
 	if Theme and Theme.Color then
 		local r, g, b, a = Theme.Color(token)
 		if type(r) == "number" then return r, g, b, a or 1 end
@@ -110,6 +113,7 @@ local function themeColor(token, fr, fg, fb, fa)
 end
 
 local function themeAccent()
+	if CC and CC.Accent then return CC.Accent() end
 	if Theme and Theme.Accent then
 		local r, g, b = Theme.Accent()
 		if type(r) == "number" then return r, g, b end
@@ -118,12 +122,14 @@ local function themeAccent()
 end
 
 local function skinBorder(frame, r, g, b, a, size, layer)
+	if CC and CC.Border then CC.Border(frame, r, g, b, a, size, layer) return end
 	if Theme and Theme.Border then
 		Theme.Border(frame, r, g, b, a or 1, layer, size or 1)
 	end
 end
 
 local function applyFont(fs, role, scale, outline)
+	if CC and CC.ApplyFont then CC.ApplyFont(fs, role, scale, outline) return end
 	if not fs then return end
 	if Theme and Theme.Font then Theme.Font(fs, role or "label") end
 	if fs.GetFont and fs.SetFont then

@@ -1200,6 +1200,133 @@ do
 	mock:Fire("PLAYER_ENTERING_WORLD")
 end
 
+-- 9b. Phase 0 regression tests: granular events, power dedup, zero-idle castbar, debug commands.
+do
+	ns.Set("unitFrames.mainEnabled", true)
+	ns.Set("unitFrames.castBarEnabled", true)
+	ns.Set("unitFrames.healthText", "numeric")
+	mock:RunTimers(2)
+
+	local pf = assert(UF._frames.player)
+	local tf = assert(UF._frames.target)
+	local cb = assert(UF._castEntry())
+
+	-- Zero-idle castbar when not casting
+	assert(cb.frame:GetScript("OnUpdate") == nil, "idle castbar must have no OnUpdate script")
+
+	-- Granular event dispatch: UNIT_HEALTH and UNIT_POWER_UPDATE must NOT trigger SetPortraitTexture or aura rebuilds
+	local portraitCalls, auraLayoutCalls = 0, 0
+	local origPortrait = _G.SetPortraitTexture
+	_G.SetPortraitTexture = function(tex, unit)
+		portraitCalls = portraitCalls + 1
+		if origPortrait then origPortrait(tex, unit) end
+	end
+	local origLayoutAura = UFS.LayoutAuraButtons
+	UFS.LayoutAuraButtons = function(...)
+		auraLayoutCalls = auraLayoutCalls + 1
+		return origLayoutAura(...)
+	end
+
+	unitState.player.hp = 2500
+	mock:Fire("UNIT_HEALTH", "player")
+	assert(pf.view.HealthText:GetText() == "2500 / 4000", "UNIT_HEALTH updates health text")
+	assert(portraitCalls == 0, "UNIT_HEALTH must not re-run SetPortraitTexture (was " .. portraitCalls .. ")")
+	assert(auraLayoutCalls == 0, "UNIT_HEALTH must not rebuild auras")
+
+	unitState.target.hp = 500
+	mock:Fire("UNIT_HEALTH", "target")
+	assert(tf.view.HealthText:GetText() == "500 / 1000", "UNIT_HEALTH updates target health text")
+	assert(portraitCalls == 0, "target UNIT_HEALTH must not re-run SetPortraitTexture")
+	assert(auraLayoutCalls == 0, "target UNIT_HEALTH must not rebuild target auras")
+
+	unitState.player.pw = 1234
+	mock:Fire("UNIT_POWER_UPDATE", "player")
+	assert(pf.view.PowerText:GetText() == "1234", "UNIT_POWER_UPDATE updates power text")
+	assert(portraitCalls == 0 and auraLayoutCalls == 0, "UNIT_POWER_UPDATE must not touch portrait or auras")
+
+	mock:Fire("UNIT_PORTRAIT_UPDATE", "player")
+	assert(portraitCalls == 1, "UNIT_PORTRAIT_UPDATE updates portrait")
+	assert(auraLayoutCalls == 0, "UNIT_PORTRAIT_UPDATE must not rebuild auras")
+
+	mock:Fire("UNIT_AURA", "target")
+	assert(auraLayoutCalls == 1 and portraitCalls == 1, "UNIT_AURA updates only auras")
+
+	-- Same-frame UNIT_POWER_FREQUENT + UNIT_POWER_UPDATE deduplication
+	local origGetTime = _G.GetTime
+	local fakeNow = 2000.0
+	_G.GetTime = function() return fakeNow end
+	local powerBarSets = 0
+	local origPowerSetValue = pf.view.PowerBar.SetValue
+	pf.view.PowerBar.SetValue = function(self, v, ...)
+		powerBarSets = powerBarSets + 1
+		if origPowerSetValue then return origPowerSetValue(self, v, ...) end
+	end
+
+	unitState.player.pw = 1500
+	mock:Fire("UNIT_POWER_FREQUENT", "player")
+	mock:Fire("UNIT_POWER_UPDATE", "player")
+	assert(powerBarSets == 1, "same-frame UNIT_POWER_UPDATE after UNIT_POWER_FREQUENT must be deduplicated (got " .. powerBarSets .. ")")
+
+	fakeNow = 2000.1
+	unitState.player.pw = 1600
+	mock:Fire("UNIT_POWER_UPDATE", "player")
+	assert(powerBarSets == 2, "UNIT_POWER_UPDATE on later frame updates power bar")
+
+	pf.view.PowerBar.SetValue = origPowerSetValue
+
+	-- Zero-idle castbar lifecycle (numeric timestamps -> OnUpdate attached, stop -> detached)
+	castInfo = { "Holy Light", "Holy Light", 135920, 2000000, 2002500, false, nil, false }
+	mock:Fire("UNIT_SPELLCAST_START", "player")
+	assert(cb.active == true and type(cb.frame:GetScript("OnUpdate")) == "function",
+		"numeric cast attaches OnUpdate while active")
+	castInfo = nil
+	mock:Fire("UNIT_SPELLCAST_STOP", "player")
+	assert(cb.active == false and cb.frame:GetScript("OnUpdate") == nil,
+		"stopCast detaches castbar OnUpdate")
+
+	-- DurationObject + C_DurationUtil.CreateDurationTextBinding (zero OnUpdate!)
+	local origCastDur = _G.UnitCastingDuration
+	local origDurUtil = _G.C_DurationUtil
+	local bindCount, unbindCount = 0, 0
+	local fakeDurObj = { GetRemainingDuration = function() return 1.8 end }
+	_G.UnitCastingDuration = function(u) return u == "player" and fakeDurObj or nil end
+	_G.C_DurationUtil = {
+		CreateDurationTextBinding = function()
+			bindCount = bindCount + 1
+			return { Unbind = function() unbindCount = unbindCount + 1 end }
+		end,
+	}
+	castInfo = { "Flash of Light", "Flash of Light", 135907, secret, secret, false, nil, false }
+	mock:Fire("UNIT_SPELLCAST_START", "player")
+	assert(bindCount == 1, "secret cast duration binds via C_DurationUtil.CreateDurationTextBinding")
+	assert(cb.frame:GetScript("OnUpdate") == nil, "bound DurationObject castbar runs with ZERO OnUpdate")
+	castInfo = nil
+	mock:Fire("UNIT_SPELLCAST_STOP", "player")
+	assert(unbindCount == 1, "stopCast unbinds C_DurationUtil text binding")
+
+	-- Debug commands remain registered and runnable
+	local origPrint = ns.Print
+	local debugLines = {}
+	ns.Print = function(msg) debugLines[#debugLines + 1] = tostring(msg) end
+	ns.RunCommand("ufdebug")
+	assert(#debugLines >= 3, "/ar ufdebug prints diagnostic summary")
+	debugLines = {}
+	ns.RunCommand("ufdump")
+	assert(#debugLines >= 1, "/ar ufdump prints frame dump")
+	ns.Print = origPrint
+
+	_G.UnitCastingDuration = origCastDur
+	_G.C_DurationUtil = origDurUtil
+	_G.GetTime = origGetTime
+	_G.SetPortraitTexture = origPortrait
+	UFS.LayoutAuraButtons = origLayoutAura
+
+	ns.Set("unitFrames.mainEnabled", false)
+	ns.Set("unitFrames.castBarEnabled", false)
+	ns.Set("unitFrames.healthText", "percent")
+	mock:RunTimers(2)
+end
+
 -- 10. Multi-language coverage across all 9 non-English locales.
 local REQUIRED_TRANSLATED = {
 	"Unit frames", "Frames", "Colours", "Enable frames", "Frame style", "Look",
@@ -1246,7 +1373,9 @@ local function readAll(path)
 	return s
 end
 for _, pair in ipairs({
+	{ "addon/AzerothRoute/UI/CombatCore.lua", "tools/fork/files/UI/CombatCore.lua" },
 	{ "addon/AzerothRoute/UI/UnitFrames.lua", "tools/fork/files/UI/UnitFrames.lua" },
+	{ "addon/AzerothRoute/UI/UnitFramesDebug.lua", "tools/fork/files/UI/UnitFramesDebug.lua" },
 	{ "addon/AzerothRoute/UI/UnitFrameSkin.lua", "tools/fork/files/UI/UnitFrameSkin.lua" },
 	{ "addon/AzerothRoute_Options/UI/Looks/UnitFrames.lua", "tools/fork/files/UI/UnitFrameOptions.lua" },
 	{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
