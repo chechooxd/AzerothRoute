@@ -6,6 +6,7 @@ local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
 local L = ns.L
 local AE = ns.AuraEngine
 local SI = ns.AuraSpellIndex
+local AStr = ns.AuraStrings
 if not (AE and ns.RegisterOptions) then return end
 
 local AS = {}
@@ -58,6 +59,7 @@ local selectedID
 local searchFilter = ""
 local showSuggestions = false
 local settingSpellBox = false
+local shareOpen = false
 local builtView
 
 local function safeVisible(o)
@@ -199,6 +201,78 @@ function AS.Build(view)
 	view.MoveBtn = W.Button(bar, L["Move frames"], function()
 		if ns.Movers and ns.Movers.Unlock then ns.Movers.Unlock() end
 	end, { height = 28 })
+
+	view.ShareBtn = W.Button(bar, L["Import / Export"], function()
+		shareOpen = not shareOpen
+		relayout()
+	end, { height = 28 })
+
+	local sp = CreateFrame("Frame", nil, view)
+	Theme.Skin(sp, "panel")
+	sp:Hide()
+	view.SharePanel = sp
+
+	local function showShareText(str, count)
+		if str then
+			view.ShareBox:SetText(str)
+			if view.ShareBox.HighlightText then view.ShareBox:HighlightText() end
+			view.ShareStatus:SetText((L["Exported %d aura(s)."] or "Exported %d aura(s)."):format(count or 0))
+		else
+			view.ShareStatus:SetText(L["Invalid or damaged Aura Studio string."] or "Invalid or damaged Aura Studio string.")
+		end
+	end
+
+	view.ExportItemBtn = W.Button(sp, L["Export aura"], function()
+		if not AStr then return end
+		local cur = currentItem()
+		if not cur then
+			showShareText(nil, 0)
+			return
+		end
+		showShareText(AStr.ExportItem(cur.id))
+	end, { height = 24 })
+
+	view.ExportGroupBtn = W.Button(sp, L["Export group"], function()
+		if not AStr then return end
+		local cur = currentItem()
+		if not (cur and cur.group ~= "") then
+			showShareText(nil, 0)
+			return
+		end
+		showShareText(AStr.ExportGroup(cur.group))
+	end, { height = 24 })
+
+	view.ExportAllBtn = W.Button(sp, L["Export all"], function()
+		if not AStr then return end
+		showShareText(AStr.ExportAll())
+	end, { height = 24 })
+
+	local sbox = CreateFrame("EditBox", nil, sp)
+	Theme.Skin(sbox, "editbox")
+	Theme.Font(sbox, "small")
+	sbox:SetAutoFocus(false)
+	sbox:SetHeight(24)
+	sbox:SetText("")
+	if sbox.SetScript then
+		sbox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	end
+	view.ShareBox = sbox
+
+	view.ImportBtn = W.Button(sp, L["Import"], function()
+		if not AStr then return end
+		local ok, res, err = AStr.Import(sbox:GetText() or "")
+		if ok and res then
+			if res.itemIDs and res.itemIDs[1] then selectedID = res.itemIDs[1] end
+			view.ShareStatus:SetText((L["Imported %d aura(s)."] or "Imported %d aura(s)."):format(res.count or 0))
+			relayout()
+		else
+			view.ShareStatus:SetText(err or L["Invalid or damaged Aura Studio string."] or "Invalid or damaged Aura Studio string.")
+		end
+	end, { height = 24, primary = true })
+
+	view.ShareStatus = W.Text(sp, "small", "textDim")
+	view.ShareStatus:SetJustifyH("LEFT")
+	view.ShareStatus:SetText(L["Paste an !AR1:... string to import, or export above."])
 
 	-- Left Panel: Groups & Auras Tree
 	local leftPanel = CreateFrame("Frame", nil, view)
@@ -606,14 +680,44 @@ function AS.Build(view)
 		W.SetButtonText(view.EnableBtn, AE.IsEnabled() and L["Aura Studio: On"] or L["Aura Studio: Off"])
 		stylePill(view.EnableBtn, AE.IsEnabled())
 		stylePill(view.PreviewBtn, AE.IsPreview())
+		stylePill(view.ShareBtn, shareOpen)
+		local bx, by = 0, 2
+		for _, b in ipairs({ view.EnableBtn, view.NewBtn, view.TemplateBtn, view.PreviewBtn, view.MoveBtn, view.ShareBtn }) do
+			local bw = max(80, b:GetWidth() or 95)
+			if bx > 0 and bx + bw > w then
+				bx = 0
+				by = by + 32
+			end
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", bar, "TOPLEFT", bx, -by)
+			bx = bx + bw + 6
+		end
+		local barH = by + 30
 		bar:ClearAllPoints()
 		bar:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -4)
-		bar:SetSize(w, 32)
-		local bx = 0
-		for _, b in ipairs({ view.EnableBtn, view.NewBtn, view.TemplateBtn, view.PreviewBtn, view.MoveBtn }) do
-			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", bar, "TOPLEFT", bx, -2)
-			bx = bx + max(80, b:GetWidth() or 95) + 6
+		bar:SetSize(w, barH)
+
+		local topY = 4 + barH + 8
+		if shareOpen then
+			view.SharePanel:Show()
+			view.SharePanel:ClearAllPoints()
+			view.SharePanel:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -topY)
+			view.SharePanel:SetSize(w, 96)
+			local sx = 10
+			for _, b in ipairs({ view.ExportItemBtn, view.ExportGroupBtn, view.ExportAllBtn, view.ImportBtn }) do
+				b:ClearAllPoints()
+				b:SetPoint("TOPLEFT", view.SharePanel, "TOPLEFT", sx, -10)
+				sx = sx + max(72, b:GetWidth() or 86) + 6
+			end
+			view.ShareBox:ClearAllPoints()
+			view.ShareBox:SetPoint("TOPLEFT", view.SharePanel, "TOPLEFT", 10, -40)
+			view.ShareBox:SetWidth(max(120, w - 20))
+			view.ShareStatus:ClearAllPoints()
+			view.ShareStatus:SetPoint("TOPLEFT", view.SharePanel, "TOPLEFT", 10, -70)
+			view.ShareStatus:SetPoint("TOPRIGHT", view.SharePanel, "TOPRIGHT", -10, -70)
+			topY = topY + 96 + 8
+		else
+			view.SharePanel:Hide()
 		end
 
 		local stacked = w < 620
@@ -691,7 +795,7 @@ function AS.Build(view)
 		end
 		local leftH = max(220, ty + 8)
 		leftPanel:ClearAllPoints()
-		leftPanel:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -42)
+		leftPanel:SetPoint("TOPLEFT", view, "TOPLEFT", 0, -topY)
 		leftPanel:SetSize(leftW, leftH)
 
 		-- Right Panel: Inspector & Live Preview
@@ -979,13 +1083,13 @@ function AS.Build(view)
 		if stacked then
 			rightPanel:SetPoint("TOPLEFT", leftPanel, "BOTTOMLEFT", 0, -14)
 			rightPanel:SetSize(rightW, rightH)
-			return 42 + leftH + 14 + rightH + 16
+			return topY + leftH + 14 + rightH + 16
 		else
 			rightPanel:SetPoint("TOPLEFT", leftPanel, "TOPRIGHT", 14, 0)
 			local colH = max(leftH, rightH)
 			leftPanel:SetHeight(colH)
 			rightPanel:SetSize(rightW, colH)
-			return 42 + colH + 16
+			return topY + colH + 16
 		end
 	end
 

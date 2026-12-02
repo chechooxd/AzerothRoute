@@ -14,6 +14,7 @@
 	<Script file="PlayerAuras.lua"/>
 	<Script file="AuraSpellIndex.lua"/>
 	<Script file="AuraEngine.lua"/>
+	<Script file="AuraStrings.lua"/>
 	<Script file="CombatAuras.lua"/>
 	<Script file="CombatAlerts.lua"/>
 	<Script file="CooldownTracker.lua"/>
