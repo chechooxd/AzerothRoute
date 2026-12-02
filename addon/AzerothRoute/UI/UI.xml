@@ -13,6 +13,8 @@
 	<Script file="RaidFrames.lua"/>
 	<Script file="PlayerAuras.lua"/>
 	<Script file="CombatAuras.lua"/>
+	<Script file="CombatAlerts.lua"/>
+	<Script file="CooldownTracker.lua"/>
 	<Script file="Chat.lua"/>
 	<Script file="Meters.lua"/>
 	<Script file="GuideFrame.lua"/>
