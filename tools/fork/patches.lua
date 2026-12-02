@@ -649,12 +649,89 @@ function Mark.Fill(bar) return type(bar.StatusBar) == "table" and bar.StatusBar 
 	if fs.HasFocus and fs:HasFocus() then return end
 	local text = fs.GetText and fs:GetText()
 	if text and text ~= "" then]=],
-        replace = [=[local function textAgain(fs)
+        replace = [=[local function safeVisible(o)
+	if not (o and o.IsVisible) then return false end
+	local v = o:IsVisible()
+	if issecretvalue and issecretvalue(v) then return false end
+	return v and true or false
+end
+
+local function safeShown(o)
+	if not (o and o.IsShown) then return true end
+	local v = o:IsShown()
+	if issecretvalue and issecretvalue(v) then return true end
+	return v and true or false
+end
+
+local function textAgain(fs)
 	if fs.HasFocus and fs:HasFocus() then return end
 	local text = fs.GetText and fs:GetText()
 	if issecretvalue and issecretvalue(text) then return end
 	if text and text ~= "" then]=],
-        why = "skip font-refresh text re-application on secret strings",
+        why = "skip font-refresh text re-application on secret strings and define safeVisible/safeShown helpers",
+    },
+    {
+        file = "AzerothRoute/Theme/Theme.lua",
+        find = [=[			local shown = p.IsShown
+			if shown and not shown(p) then]=],
+        replace = [=[			if p.IsShown and not safeShown(p) then]=],
+        why = "guard secret IsShown booleans while walking parent visibility",
+    },
+    {
+        file = "AzerothRoute/Theme/Theme.lua",
+        find = [=[			if not (h and not h:IsShown() and waitParent[frame] == frame:GetParent()) then paintWhenShown(frame, kind) end]=],
+        replace = [=[			if not (h and not safeShown(h) and waitParent[frame] == frame:GetParent()) then paintWhenShown(frame, kind) end]=],
+        why = "guard secret IsShown booleans on waitOn frames",
+    },
+    {
+        file = "AzerothRoute/Theme/Theme.lua",
+        find = [=[local function repaintShown(changed)
+	for sky in pairs(bands) do
+		if sky:IsVisible() then paintBand(sky) end
+	end
+	for frame, kind in pairs(skinned) do
+		if frame:IsVisible() then paint(frame, kind) end
+	end
+	if changed.shade then
+		for fs in pairs(fonted) do
+			if fs:IsVisible() then paintShadow(fs) end
+		end
+	end
+end]=],
+        replace = [=[local function repaintShown(changed)
+	for sky in pairs(bands) do
+		if safeVisible(sky) then paintBand(sky) end
+	end
+	for frame, kind in pairs(skinned) do
+		if safeVisible(frame) then paint(frame, kind) end
+	end
+	if changed.shade then
+		for fs in pairs(fonted) do
+			if safeVisible(fs) then paintShadow(fs) end
+		end
+	end
+end]=],
+        why = "guard secret IsVisible booleans during live Theme repaints",
+    },
+    {
+        file = "AzerothRoute/Theme/Theme.lua",
+        find = [=[function Theme.LiveHidden(frame) return liveChanged ~= nil and not frame:IsVisible() end]=],
+        replace = [=[function Theme.LiveHidden(frame) return liveChanged ~= nil and not safeVisible(frame) end]=],
+        why = "guard secret IsVisible booleans in Theme.LiveHidden",
+    },
+    {
+        file = "AzerothRoute/Theme/Theme.lua",
+        find = [=[		if not frame:IsVisible() then return end
+		for fs in pairs(fonted) do
+			-- Font strings only: an edit box's text set again would run its search.
+			if fs:GetObjectType() == "FontString" and fs:IsVisible() and within(fs, frame) then textAgain(fs) end
+		end]=],
+        replace = [=[		if not safeVisible(frame) then return end
+		for fs in pairs(fonted) do
+			-- Font strings only: an edit box's text set again would run its search.
+			if fs:GetObjectType() == "FontString" and within(fs, frame) and safeVisible(fs) then textAgain(fs) end
+		end]=],
+        why = "guard secret IsVisible booleans in Theme.RetextLater",
     },
     -- Gathering routes (Core/Routes.lua, UI/Routes.lua): every spot of a zone from the gather data.
     {

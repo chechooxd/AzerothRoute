@@ -2950,6 +2950,20 @@ local liveChanged -- the palette names the live repaint running changed
 -- not, is painted when that frame next shows (its OnShow), as Widgets' full
 -- pass waits with its colours and painters. One hidden itself under frames
 -- that show is painted at once: its paint may be what a later Show relies on.
+local function safeVisible(o)
+	if not (o and o.IsVisible) then return false end
+	local v = o:IsVisible()
+	if issecretvalue and issecretvalue(v) then return false end
+	return v and true or false
+end
+
+local function safeShown(o)
+	if not (o and o.IsShown) then return true end
+	local v = o:IsShown()
+	if issecretvalue and issecretvalue(v) then return true end
+	return v and true or false
+end
+
 local repaintAll
 do
 	local paintWhenShown
@@ -2957,14 +2971,14 @@ do
 	local stale = setmetatable({}, weak) -- hiding frame -> { [skinned frame] = true }
 	local hooked = setmetatable({}, weak)
 	local walked -- while a refresh runs: frame -> its hider (false: none)
+
 	local function hider(o)
 		local up = o.GetParent
 		local p = up and up(o)
 		if not p then return false end
 		local r = walked and walked[p]
 		if r == nil then
-			local shown = p.IsShown
-			if shown and not shown(p) then
+			if p.IsShown and not safeShown(p) then
 				r = p.HookScript and p or true
 			else
 				r = hider(p)
@@ -3005,7 +3019,7 @@ do
 	local function paintSkinned()
 		for frame, kind in pairs(skinned) do
 			local h = waitOn[frame]
-			if not (h and not h:IsShown() and waitParent[frame] == frame:GetParent()) then paintWhenShown(frame, kind) end
+			if not (h and not safeShown(h) and waitParent[frame] == frame:GetParent()) then paintWhenShown(frame, kind) end
 		end
 	end
 	function repaintAll()
@@ -3065,14 +3079,14 @@ end
 
 local function repaintShown(changed)
 	for sky in pairs(bands) do
-		if sky:IsVisible() then paintBand(sky) end
+		if safeVisible(sky) then paintBand(sky) end
 	end
 	for frame, kind in pairs(skinned) do
-		if frame:IsVisible() then paint(frame, kind) end
+		if safeVisible(frame) then paint(frame, kind) end
 	end
 	if changed.shade then
 		for fs in pairs(fonted) do
-			if fs:IsVisible() then paintShadow(fs) end
+			if safeVisible(fs) then paintShadow(fs) end
 		end
 	end
 end
@@ -3120,7 +3134,7 @@ function Theme.LiveChanged() return liveChanged end
 
 -- Whether a listener passes `frame` by on this repaint: a live one paints
 -- what shows, and the full refresh the change settles with the rest.
-function Theme.LiveHidden(frame) return liveChanged ~= nil and not frame:IsVisible() end
+function Theme.LiveHidden(frame) return liveChanged ~= nil and not safeVisible(frame) end
 
 -- A live change's repaint waits for the next frame update, so the changes
 -- made within one frame repaint once; a full refresh before it stands in.
@@ -3160,10 +3174,10 @@ function Theme.RetextLater(frame)
 	retextFrames[frame] = true
 	ns.After(0, function()
 		retextFrames[frame] = nil
-		if not frame:IsVisible() then return end
+		if not safeVisible(frame) then return end
 		for fs in pairs(fonted) do
 			-- Font strings only: an edit box's text set again would run its search.
-			if fs:GetObjectType() == "FontString" and fs:IsVisible() and within(fs, frame) then textAgain(fs) end
+			if fs:GetObjectType() == "FontString" and within(fs, frame) and safeVisible(fs) then textAgain(fs) end
 		end
 	end)
 end

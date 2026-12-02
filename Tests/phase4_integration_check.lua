@@ -325,4 +325,56 @@ for _, pair in ipairs(mirrors) do
 end
 assert(loadfile("tools/fork/patches.lua"), "tools/fork/patches.lua failed to compile")
 
-print("phase4_integration_check: options, presets, mover previews, Welcome, 10 locales, and fork parity passed")
+-- 8. Theme.lua secret-boolean guard for IsVisible / IsShown (WoW Forever 16001)
+do
+	local origIsSecret = _G.issecretvalue
+	local secretBool = {}
+	_G.issecretvalue = function(v)
+		if v == secretBool then return true end
+		return origIsSecret and origIsSecret(v) or false
+	end
+
+	local host = CreateFrame("Frame", "AzerothRouteSecretRetextHost", UIParent)
+	host.IsVisible = function() return true end
+
+	local normalFS = host:CreateFontString(nil, "OVERLAY")
+	local normalTouches = 0
+	normalFS._text = "Normal"
+	normalFS.IsVisible = function() return true end
+	normalFS.GetText = function(self) return self._text end
+	normalFS.SetText = function(self, txt)
+		self._text = txt
+		normalTouches = normalTouches + 1
+	end
+	ns.Theme.Font(normalFS, "body")
+
+	local secretHolder = CreateFrame("Frame", nil, host)
+	local secretFS = secretHolder:CreateFontString(nil, "OVERLAY")
+	local secretTouches = 0
+	secretFS._text = "Secret"
+	secretFS.IsVisible = function() return secretBool end
+	secretFS.GetText = function(self) return self._text end
+	secretFS.SetText = function(self, txt)
+		self._text = txt
+		secretTouches = secretTouches + 1
+	end
+	ns.Theme.Font(secretFS, "body")
+
+	-- Reset counters after Font() setup
+	normalTouches, secretTouches = 0, 0
+	ns.Theme.RetextLater(host)
+	mock:RunTimers(2)
+	assert(normalTouches >= 1, "normal visible FontString must still be retexted")
+	assert(secretTouches == 0, "FontString returning secret IsVisible() must be skipped by Theme.RetextLater")
+
+	-- Skinned frame under ancestor returning secret IsShown() must refresh cleanly
+	local ancestor = CreateFrame("Frame", nil, UIParent)
+	ancestor.IsShown = function() return secretBool end
+	local child = CreateFrame("Frame", nil, ancestor)
+	ns.Theme.Skin(child, "panel")
+	ns.Theme.Refresh()
+
+	_G.issecretvalue = origIsSecret
+end
+
+print("phase4_integration_check: options, presets, mover previews, Welcome, 10 locales, secret Theme guards, and fork parity passed")
