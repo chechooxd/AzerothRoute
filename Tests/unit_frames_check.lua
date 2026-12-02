@@ -851,6 +851,12 @@ do
 	local dfMain = CreateFrame("Frame", nil, dfContent)
 	local dfCtx = CreateFrame("Frame", nil, dfContent)
 	dfCtx.QuestIcon = CreateFrame("Frame", nil, dfCtx)
+	dfCtx.PvpBackgroundIcon = CreateFrame("Frame", nil, dfCtx)
+	dfCtx.PingIconFrame = CreateFrame("Frame", nil, dfCtx)
+	dfCtx.Auras = CreateFrame("Frame", nil, dfCtx)
+	dfCtx.Auras._ignoreParentAlpha = false
+	dfCtx.Auras.SetIgnoreParentAlpha = function(self, v) self._ignoreParentAlpha = v and true or false end
+	dfCtx.Auras:SetAlpha(0)
 	dfContent.TargetFrameContentMain = dfMain
 	dfContent.TargetFrameContentContextual = dfCtx
 	blizzTarget.TargetFrameContainer = dfContainer
@@ -899,6 +905,10 @@ do
 	assert(dfCtx:GetAlpha() == 1, "TargetFrameContentContextual stays alpha 1")
 	assert(dfMain:GetAlpha() == 0, "TargetFrameContentMain body hidden via alpha 0")
 	assert(dfCtx.QuestIcon:GetAlpha() == 0, "Contextual QuestIcon chrome hidden via alpha 0")
+	assert(dfCtx.PvpBackgroundIcon:GetAlpha() == 0, "Contextual PvpBackgroundIcon chrome hidden via alpha 0")
+	assert(dfCtx.PingIconFrame:GetAlpha() == 0, "Contextual PingIconFrame chrome hidden via alpha 0")
+	assert(dfCtx.Auras._ignoreParentAlpha == true and dfCtx.Auras:GetAlpha() == 1,
+		"hosted TargetFrameContentContextual.Auras stays visible")
 	assert(aura1._ignoreParentAlpha == true and aura1:GetAlpha() == 1, "hosted aura button keeps full alpha")
 	assert(sb2._ignoreParentAlpha == true and sb2:GetAlpha() == 1, "hosted TargetFrameSpellBar keeps full alpha")
 
@@ -906,10 +916,20 @@ do
 	assert(activeBtns[2] and activeBtns[2]._ignoreParentAlpha == true and activeBtns[2]:GetAlpha() == 1,
 		"UpdateAuras hook keeps newly pooled aura buttons visible")
 
+	ns.Set("unitFrames.targetAuras", false)
+	UF._refreshAll()
+	assert(dfCtx.Auras:GetAlpha() == 0 and dfCtx.Auras._ignoreParentAlpha == false,
+		"TargetFrameContentContextual.Auras hidden when targetAuras=false")
+	ns.Set("unitFrames.targetAuras", true)
+
 	ns.Set("unitFrames.mainEnabled", false)
 	UF._refreshAll()
 	assert(dfMain:GetAlpha() == 1, "TargetFrameContentMain restored on unhost")
 	assert(dfCtx.QuestIcon:GetAlpha() == 1, "QuestIcon restored on unhost")
+	assert(dfCtx.PvpBackgroundIcon:GetAlpha() == 1, "PvpBackgroundIcon restored on unhost")
+	assert(dfCtx.PingIconFrame:GetAlpha() == 1, "PingIconFrame restored on unhost")
+	assert(dfCtx.Auras:GetAlpha() == 1 and dfCtx.Auras._ignoreParentAlpha == false,
+		"TargetFrameContentContextual.Auras restored on unhost")
 	assert(aura1._ignoreParentAlpha == false, "aura button SetIgnoreParentAlpha restored on unhost")
 	assert(activeBtns[2]._ignoreParentAlpha == false, "second aura button SetIgnoreParentAlpha restored on unhost")
 	assert(sb2._ignoreParentAlpha == false, "TargetFrameSpellBar SetIgnoreParentAlpha restored on unhost")
@@ -999,6 +1019,185 @@ do
 	C_UnitAuras = origCUnitAuras
 	UnitIsFriend = origUnitIsFriend
 	UnitCanAttack = origUnitCanAttack
+end
+
+-- 9i. Heal prediction, damage/heal absorbs, over-absorb glows, and WoW 12.0 calculator path.
+do
+	local function spyBars(view)
+		local origMM, origVal = {}, {}
+		for _, k in ipairs({ "MyHealBar", "OtherHealBar", "AbsorbBar", "HealAbsorbBar" }) do
+			local b = assert(view[k], "missing prediction bar: " .. k)
+			origMM[k] = b.SetMinMaxValues
+			origVal[k] = b.SetValue
+			b.SetMinMaxValues = function(self, lo, hi)
+				self._min, self._max = lo, hi
+				if origMM[k] then return origMM[k](self, lo, hi) end
+			end
+			b.SetValue = function(self, v)
+				self._val = v
+				if origVal[k] then return origVal[k](self, v) end
+			end
+		end
+		return function()
+			for _, k in ipairs({ "MyHealBar", "OtherHealBar", "AbsorbBar", "HealAbsorbBar" }) do
+				view[k].SetMinMaxValues = origMM[k]
+				view[k].SetValue = origVal[k]
+			end
+		end
+	end
+
+	-- Structural checks & width sync across style changes.
+	assert(pf.view.HealthClip and pf.view.OverAbsorbGlow and pf.view.OverHealAbsorbGlow,
+		"player frame must build HealthClip and over-absorb glow textures")
+	local origCreateFrame = CreateFrame
+	local reverseCalled = false
+	CreateFrame = function(kind, name, parent, template)
+		local f = origCreateFrame(kind, name, parent, template)
+		if kind == "StatusBar" then
+			f.SetReverseFill = function(self, v) if v == true then reverseCalled = true end end
+		end
+		return f
+	end
+	local scratchFrame = origCreateFrame("Frame", nil, UIParent)
+	UFS.BuildUnitFrame(scratchFrame, { kind = "player" })
+	CreateFrame = origCreateFrame
+	assert(reverseCalled, "HealAbsorbBar configures SetReverseFill(true)")
+
+	local seenW = nil
+	local origSetW = pf.view.MyHealBar.SetWidth
+	pf.view.MyHealBar.SetWidth = function(self, w)
+		seenW = w
+		if origSetW then return origSetW(self, w) end
+	end
+	ns.Set("unitFrames.style", "addon")
+	assert(seenW == UFS.SIZES.player.addon.w - 2, "addon style syncs prediction bar width to full inner width")
+	ns.Set("unitFrames.style", "forever")
+	pf.view.MyHealBar.SetWidth = origSetW
+
+	local restorePf = spyBars(pf.view)
+	local restoreTf = spyBars(tf.view)
+
+	-- Legacy API path (UnitGetIncomingHeals / UnitGetTotalAbsorbs / UnitGetTotalHealAbsorbs).
+	local origInc, origAbs, origHAbs =
+		rawget(_G, "UnitGetIncomingHeals"), rawget(_G, "UnitGetTotalAbsorbs"), rawget(_G, "UnitGetTotalHealAbsorbs")
+	local mockIncMy, mockIncAll, mockAbs, mockHAbs = 600, 900, 500, 200
+	_G.UnitGetIncomingHeals = function(u, caster)
+		if u ~= "player" then return 0 end
+		return caster == "player" and mockIncMy or mockIncAll
+	end
+	_G.UnitGetTotalAbsorbs = function(u) return u == "player" and mockAbs or 0 end
+	_G.UnitGetTotalHealAbsorbs = function(u) return u == "player" and mockHAbs or 0 end
+
+	mock:Fire("UNIT_HEAL_PREDICTION", "player")
+	mock:Fire("UNIT_ABSORB_AMOUNT_CHANGED", "player")
+	mock:Fire("UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "player")
+	assert(pf.view.MyHealBar._max == 4000 and pf.view.MyHealBar._val == 600, "MyHealBar receives player incoming heals")
+	assert(pf.view.OtherHealBar._val == 300, "OtherHealBar receives remaining incoming heals (all - player)")
+	assert(pf.view.AbsorbBar._val == 500, "AbsorbBar receives total damage absorbs")
+	assert(pf.view.HealAbsorbBar._val == 200, "HealAbsorbBar receives total heal absorbs")
+	assert(pf.view.OverAbsorbGlow:GetAlpha() == 1, "OverAbsorbGlow shows when hp + heals + absorbs exceeds max")
+	assert(pf.view.OverHealAbsorbGlow:GetAlpha() == 0, "OverHealAbsorbGlow stays hidden when heal absorb <= hp")
+
+	-- Over-heal-absorb threshold.
+	mockHAbs = 3500
+	mock:Fire("UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "player")
+	assert(pf.view.OverHealAbsorbGlow:GetAlpha() == 1, "OverHealAbsorbGlow shows when heal absorb exceeds current hp")
+
+	-- Dead unit clears prediction bars and glows.
+	unitState.player.dead = true
+	mock:Fire("PLAYER_DEAD")
+	assert(pf.view.MyHealBar._val == 0 and pf.view.OtherHealBar._val == 0
+		and pf.view.AbsorbBar._val == 0 and pf.view.HealAbsorbBar._val == 0,
+		"dead unit clears all heal prediction and absorb bars")
+	assert(pf.view.OverAbsorbGlow:GetAlpha() == 0 and pf.view.OverHealAbsorbGlow:GetAlpha() == 0,
+		"dead unit clears over-absorb glows")
+	unitState.player.dead = nil
+	mock:Fire("PLAYER_ALIVE")
+
+	-- Secret values on legacy prediction API must not throw.
+	mockIncMy, mockIncAll, mockAbs, mockHAbs = secret, secret, secret, secret
+	mock:Fire("UNIT_HEAL_PREDICTION", "player")
+	assert(pf.view.MyHealBar._val == secret and pf.view.OtherHealBar._val == 0
+		and pf.view.AbsorbBar._val == secret and pf.view.HealAbsorbBar._val == secret,
+		"secret legacy prediction values pass safely without arithmetic")
+
+	-- WoW 12.0 / Forever native calculator path (CreateUnitHealPredictionCalculator + UnitGetDetailedHealPrediction).
+	local origCreateCalc = rawget(_G, "CreateUnitHealPredictionCalculator")
+	local origGetDetailed = rawget(_G, "UnitGetDetailedHealPrediction")
+	local origEnum = rawget(_G, "Enum")
+	local origIsSecret = issecretvalue
+	local secretDmgBool, secretHealAbsBool = {}, {}
+	issecretvalue = function(v) return v == secret or v == secretDmgBool or v == secretHealAbsBool end
+
+	local clampSeen = {}
+	local detailCalls = {}
+	local calcObj = {
+		SetIncomingHealClampMode = function(_, m) clampSeen.inc = m end,
+		SetDamageAbsorbClampMode = function(_, m) clampSeen.dmg = m end,
+		SetHealAbsorbClampMode = function(_, m) clampSeen.heal = m end,
+		GetMaximumHealth = function() return secret end,
+		GetIncomingHeals = function() return secret, secret, secret, secret end,
+		GetDamageAbsorbs = function() return secret, secretDmgBool end,
+		GetHealAbsorbs = function() return secret, secretHealAbsBool end,
+	}
+	_G.Enum = {
+		UnitIncomingHealClampMode = { MissingHealth = 1 },
+		UnitDamageAbsorbClampMode = { MissingHealth = 2 },
+		UnitHealAbsorbClampMode = { CurrentHealth = 3 },
+	}
+	_G.CreateUnitHealPredictionCalculator = function() return calcObj end
+	_G.UnitGetDetailedHealPrediction = function(u, healer, calc)
+		detailCalls[#detailCalls + 1] = { u, healer, calc }
+	end
+
+	local glowCalls = {}
+	for _, pair in ipairs({
+		{ pf.view.OverAbsorbGlow, "player_dmg" },
+		{ pf.view.OverHealAbsorbGlow, "player_heal" },
+		{ tf.view.OverAbsorbGlow, "target_dmg" },
+		{ tf.view.OverHealAbsorbGlow, "target_heal" },
+	}) do
+		local tex, tag = pair[1], pair[2]
+		tex._origSetAlphaFromBoolean = tex.SetAlphaFromBoolean
+		tex.SetAlphaFromBoolean = function(_, flag, aTrue, aFalse)
+			glowCalls[tag] = { flag, aTrue, aFalse }
+		end
+	end
+
+	UF._resetHealCalc()
+	inCombat = true
+	mock:Fire("UNIT_HEAL_PREDICTION", "player")
+	mock:Fire("UNIT_HEAL_PREDICTION", "target")
+	inCombat = false
+
+	assert(#detailCalls == 2 and detailCalls[1][1] == "player" and detailCalls[1][2] == "player" and detailCalls[1][3] == calcObj,
+		"UnitGetDetailedHealPrediction invoked with unit, player, and calculator")
+	assert(clampSeen.inc == 1 and clampSeen.dmg == 2 and clampSeen.heal == 3,
+		"heal prediction calculator configures MissingHealth/CurrentHealth clamp modes")
+	assert(pf.view.MyHealBar._max == secret and pf.view.MyHealBar._val == secret
+		and pf.view.OtherHealBar._val == secret and pf.view.AbsorbBar._val == secret
+		and pf.view.HealAbsorbBar._val == secret,
+		"calculator secret health/heal/absorb values route straight to StatusBars")
+	assert(tf.view.MyHealBar._val == secret and tf.view.AbsorbBar._val == secret,
+		"target frame also receives native calculator prediction values")
+	assert(glowCalls.player_dmg and glowCalls.player_dmg[1] == secretDmgBool and glowCalls.player_dmg[2] == 1 and glowCalls.player_dmg[3] == 0,
+		"OverAbsorbGlow routes secret clamped boolean through SetAlphaFromBoolean")
+	assert(glowCalls.player_heal and glowCalls.player_heal[1] == secretHealAbsBool and glowCalls.player_heal[2] == 1 and glowCalls.player_heal[3] == 0,
+		"OverHealAbsorbGlow routes secret clamped boolean through SetAlphaFromBoolean")
+
+	for _, tex in ipairs({ pf.view.OverAbsorbGlow, pf.view.OverHealAbsorbGlow, tf.view.OverAbsorbGlow, tf.view.OverHealAbsorbGlow }) do
+		tex.SetAlphaFromBoolean = tex._origSetAlphaFromBoolean
+		tex._origSetAlphaFromBoolean = nil
+	end
+	issecretvalue = origIsSecret
+	_G.CreateUnitHealPredictionCalculator = origCreateCalc
+	_G.UnitGetDetailedHealPrediction = origGetDetailed
+	_G.Enum = origEnum
+	UF._resetHealCalc()
+	_G.UnitGetIncomingHeals, _G.UnitGetTotalAbsorbs, _G.UnitGetTotalHealAbsorbs = origInc, origAbs, origHAbs
+	restorePf()
+	restoreTf()
+	mock:Fire("PLAYER_ENTERING_WORLD")
 end
 
 -- 10. Multi-language coverage across all 9 non-English locales.

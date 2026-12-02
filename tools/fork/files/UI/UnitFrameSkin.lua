@@ -230,6 +230,28 @@ local function newBar(parent, layerLevel)
 	return sb
 end
 
+local function syncPredictionWidths(view, width)
+	if not view then return end
+	local w = type(width) == "number" and width > 0 and width
+		or (view.HealthBar and view.HealthBar.GetWidth and view.HealthBar:GetWidth())
+	if type(w) ~= "number" or w <= 0 then return end
+	for _, bar in ipairs({ view.MyHealBar, view.OtherHealBar, view.AbsorbBar, view.HealAbsorbBar }) do
+		if bar and bar.SetWidth then bar:SetWidth(w) end
+	end
+end
+
+function UFS.ClearHealthPrediction(view)
+	if not view then return end
+	for _, bar in ipairs({ view.MyHealBar, view.OtherHealBar, view.AbsorbBar, view.HealAbsorbBar }) do
+		if bar then
+			if bar.SetMinMaxValues then bar:SetMinMaxValues(0, 1) end
+			if bar.SetValue then bar:SetValue(0) end
+		end
+	end
+	if view.OverAbsorbGlow and view.OverAbsorbGlow.SetAlpha then view.OverAbsorbGlow:SetAlpha(0) end
+	if view.OverHealAbsorbGlow and view.OverHealAbsorbGlow.SetAlpha then view.OverHealAbsorbGlow:SetAlpha(0) end
+end
+
 -- Build all child regions once; ApplyStyle and PaintTheme reposition/recolor cleanly.
 function UFS.BuildUnitFrame(frame, opts)
 	opts = opts or {}
@@ -284,6 +306,66 @@ function UFS.BuildUnitFrame(frame, opts)
 	view.HealthBar = healthBar
 	view.HealthShade = healthShade
 
+	local healthClip = CreateFrame("Frame", nil, barBox)
+	if healthClip.SetClipsChildren then healthClip:SetClipsChildren(true) end
+	if healthClip.SetFrameLevel and healthBar.GetFrameLevel then
+		healthClip:SetFrameLevel(healthBar:GetFrameLevel() + 1)
+	end
+	healthClip:SetAllPoints(healthBar)
+	view.HealthClip = healthClip
+
+	local healthTex = healthBar.GetStatusBarTexture and healthBar:GetStatusBarTexture()
+	local myHealBar = newBar(healthClip, 0)
+	myHealBar:SetValue(0)
+	myHealBar:SetStatusBarColor(0.00, 0.82, 0.72, 0.78)
+	if healthTex then
+		myHealBar:SetPoint("TOPLEFT", healthTex, "TOPRIGHT", 0, 0)
+		myHealBar:SetPoint("BOTTOMLEFT", healthTex, "BOTTOMRIGHT", 0, 0)
+	end
+
+	local myHealTex = myHealBar.GetStatusBarTexture and myHealBar:GetStatusBarTexture()
+	local otherHealBar = newBar(healthClip, 0)
+	otherHealBar:SetValue(0)
+	otherHealBar:SetStatusBarColor(0.18, 0.85, 0.38, 0.72)
+	if myHealTex then
+		otherHealBar:SetPoint("TOPLEFT", myHealTex, "TOPRIGHT", 0, 0)
+		otherHealBar:SetPoint("BOTTOMLEFT", myHealTex, "BOTTOMRIGHT", 0, 0)
+	end
+
+	local otherHealTex = otherHealBar.GetStatusBarTexture and otherHealBar:GetStatusBarTexture()
+	local absorbBar = newBar(healthClip, 0)
+	absorbBar:SetValue(0)
+	absorbBar:SetStatusBarColor(0.72, 0.88, 1.00, 0.65)
+	if otherHealTex then
+		absorbBar:SetPoint("TOPLEFT", otherHealTex, "TOPRIGHT", 0, 0)
+		absorbBar:SetPoint("BOTTOMLEFT", otherHealTex, "BOTTOMRIGHT", 0, 0)
+	end
+	local absorbOverlay = absorbBar:CreateTexture(nil, "OVERLAY", nil, 1)
+	absorbOverlay:SetTexture("Interface\\RaidFrame\\Shield-Overlay", "REPEAT", "REPEAT")
+	if absorbOverlay.SetHorizTile then absorbOverlay:SetHorizTile(true); absorbOverlay:SetVertTile(true) end
+	local absorbTex = absorbBar.GetStatusBarTexture and absorbBar:GetStatusBarTexture()
+	if absorbTex then absorbOverlay:SetAllPoints(absorbTex) end
+	absorbOverlay:SetAlpha(0.55)
+
+	local healAbsorbBar = newBar(healthClip, 1)
+	if healAbsorbBar.SetReverseFill then healAbsorbBar:SetReverseFill(true) end
+	healAbsorbBar:SetValue(0)
+	healAbsorbBar:SetStatusBarColor(0.55, 0.10, 0.42, 0.78)
+	if healthTex then
+		healAbsorbBar:SetPoint("TOPRIGHT", healthTex, "TOPRIGHT", 0, 0)
+		healAbsorbBar:SetPoint("BOTTOMRIGHT", healthTex, "BOTTOMRIGHT", 0, 0)
+	end
+
+	view.MyHealBar = myHealBar
+	view.OtherHealBar = otherHealBar
+	view.AbsorbBar = absorbBar
+	view.AbsorbOverlay = absorbOverlay
+	view.HealAbsorbBar = healAbsorbBar
+
+	if healthBar.SetScript then
+		healthBar:SetScript("OnSizeChanged", function(_, w) syncPredictionWidths(view, w) end)
+	end
+
 	local powerTrack = barBox:CreateTexture(nil, "BACKGROUND", nil, 1)
 	powerTrack:SetTexture(media("white"))
 	view.PowerTrack = powerTrack
@@ -328,6 +410,24 @@ function UFS.BuildUnitFrame(frame, opts)
 	rim:SetPoint("TOPLEFT", barBox, "TOPLEFT", 1, -1)
 	rim:SetPoint("TOPRIGHT", barBox, "TOPRIGHT", -1, -1)
 	view.Rim = rim
+
+	local overAbsorbGlow = textOverlay:CreateTexture(nil, "ARTWORK", nil, 2)
+	overAbsorbGlow:SetTexture("Interface\\RaidFrame\\Shield-Overshield")
+	if overAbsorbGlow.SetBlendMode then overAbsorbGlow:SetBlendMode("ADD") end
+	overAbsorbGlow:SetWidth(8)
+	overAbsorbGlow:SetPoint("TOPRIGHT", healthBar, "TOPRIGHT", 3, 0)
+	overAbsorbGlow:SetPoint("BOTTOMRIGHT", healthBar, "BOTTOMRIGHT", 3, 0)
+	overAbsorbGlow:SetAlpha(0)
+	view.OverAbsorbGlow = overAbsorbGlow
+
+	local overHealAbsorbGlow = textOverlay:CreateTexture(nil, "ARTWORK", nil, 2)
+	overHealAbsorbGlow:SetTexture("Interface\\RaidFrame\\Absorb-Overabsorb")
+	if overHealAbsorbGlow.SetBlendMode then overHealAbsorbGlow:SetBlendMode("ADD") end
+	overHealAbsorbGlow:SetWidth(8)
+	overHealAbsorbGlow:SetPoint("TOPLEFT", healthBar, "TOPLEFT", -3, 0)
+	overHealAbsorbGlow:SetPoint("BOTTOMLEFT", healthBar, "BOTTOMLEFT", -3, 0)
+	overHealAbsorbGlow:SetAlpha(0)
+	view.OverHealAbsorbGlow = overHealAbsorbGlow
 
 	-- Circular portrait + overlapping level badge.
 	local pBox = CreateFrame("Frame", nil, frame)
@@ -567,6 +667,11 @@ function UFS.ApplyStyle(view, style, opts)
 	end
 
 	view.HealthTrack:SetAllPoints(healthBar)
+	if view.HealthClip then
+		view.HealthClip:ClearAllPoints()
+		view.HealthClip:SetAllPoints(healthBar)
+	end
+	syncPredictionWidths(view, max(1, w - barInset - pad * 2))
 	view.PowerTrack:SetAllPoints(powerBar)
 	view.PowerDiv:SetPoint("BOTTOMLEFT", powerBar, "TOPLEFT", 0, 0)
 	view.PowerDiv:SetPoint("BOTTOMRIGHT", powerBar, "TOPRIGHT", 0, 0)
@@ -907,6 +1012,23 @@ function UFS.ApplySample(view, sample)
 	local hpPct = sample.hpPct or 75
 	view.HealthBar:SetMinMaxValues(0, 100)
 	view.HealthBar:SetValue(hpPct)
+	UFS.ClearHealthPrediction(view)
+	if sample.myHealPct and view.MyHealBar then
+		view.MyHealBar:SetMinMaxValues(0, 100)
+		view.MyHealBar:SetValue(sample.myHealPct)
+	end
+	if sample.otherHealPct and view.OtherHealBar then
+		view.OtherHealBar:SetMinMaxValues(0, 100)
+		view.OtherHealBar:SetValue(sample.otherHealPct)
+	end
+	if sample.absorbPct and view.AbsorbBar then
+		view.AbsorbBar:SetMinMaxValues(0, 100)
+		view.AbsorbBar:SetValue(sample.absorbPct)
+	end
+	if sample.healAbsorbPct and view.HealAbsorbBar then
+		view.HealAbsorbBar:SetMinMaxValues(0, 100)
+		view.HealAbsorbBar:SetValue(sample.healAbsorbPct)
+	end
 	local hr, hg, hb = UFS.Color(sample.healthKey or "PALADIN")
 	view.HealthBar:SetStatusBarColor(hr, hg, hb, 1)
 	local hpText

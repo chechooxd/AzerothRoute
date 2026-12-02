@@ -157,8 +157,9 @@ local BLIZZ_CHROME_FIELDS = {
 
 local BLIZZ_CONTEXTUAL_CHROME_FIELDS = {
 	"QuestIcon", "LeaderIcon", "GuideIcon", "RaidTargetIcon", "PetBattleIcon",
-	"PrestigeBadge", "PrestigePortrait", "PvpIcon", "HighLevelTexture",
-	"NumericalThreat", "BossIcon", "ThreatIndicator", "HitIndicator", "RoleIcon",
+	"PrestigeBadge", "PrestigePortrait", "PvpIcon", "PvpBackgroundIcon",
+	"PingIconFrame", "HighLevelTexture", "NumericalThreat", "BossIcon",
+	"ThreatIndicator", "HitIndicator", "RoleIcon",
 }
 
 local function isFrameObj(obj)
@@ -293,8 +294,13 @@ local function forEachNativeAuraButton(blizz, blizzName, fn)
 	scanChildren(blizz)
 	if type(blizz.TargetFrameContent) == "table" then
 		scanChildren(blizz.TargetFrameContent)
-		if type(blizz.TargetFrameContent.TargetFrameContentContextual) == "table" then
-			scanChildren(blizz.TargetFrameContent.TargetFrameContentContextual)
+		local ctx = blizz.TargetFrameContent.TargetFrameContentContextual
+		if type(ctx) == "table" then
+			scanChildren(ctx)
+			if type(ctx.Auras) == "table" then
+				visit(ctx.Auras)
+				scanChildren(ctx.Auras)
+			end
 		end
 	end
 end
@@ -920,6 +926,157 @@ local function updateAuras(entry)
 	if entry.id == "focus" and focusCastEntry then positionAttachedCastBar(focusCastEntry) end
 end
 
+local healCalc = nil
+
+local function getHealCalculator()
+	local createFn = rawget(_G, "CreateUnitHealPredictionCalculator")
+	local detailFn = rawget(_G, "UnitGetDetailedHealPrediction")
+	if type(createFn) ~= "function" or type(detailFn) ~= "function" then
+		return nil
+	end
+	if healCalc then return healCalc end
+	local ok, calc = pcall(createFn)
+	if not ok or not calc then return nil end
+	local enumTbl = rawget(_G, "Enum")
+	if type(enumTbl) == "table" then
+		local incMode = enumTbl.UnitIncomingHealClampMode
+		if type(incMode) == "table" and incMode.MissingHealth ~= nil and calc.SetIncomingHealClampMode then
+			pcall(calc.SetIncomingHealClampMode, calc, incMode.MissingHealth)
+		end
+		local dmgMode = enumTbl.UnitDamageAbsorbClampMode
+		if type(dmgMode) == "table" and dmgMode.MissingHealth ~= nil and calc.SetDamageAbsorbClampMode then
+			pcall(calc.SetDamageAbsorbClampMode, calc, dmgMode.MissingHealth)
+		end
+		local healMode = enumTbl.UnitHealAbsorbClampMode
+		if type(healMode) == "table" and healMode.CurrentHealth ~= nil and calc.SetHealAbsorbClampMode then
+			pcall(calc.SetHealAbsorbClampMode, calc, healMode.CurrentHealth)
+		end
+	end
+	healCalc = calc
+	return healCalc
+end
+
+local function setBarPrediction(bar, maxVal, val)
+	if not bar then return end
+	pcall(bar.SetMinMaxValues, bar, 0, maxVal)
+	pcall(bar.SetValue, bar, val ~= nil and val or 0)
+end
+
+local function setGlowFromBool(tex, flag)
+	if not tex then return end
+	if flag == nil then
+		if tex.SetAlpha then tex:SetAlpha(0) end
+		return
+	end
+	if isSecret(flag) then
+		if tex.SetAlphaFromBoolean then
+			pcall(tex.SetAlphaFromBoolean, tex, flag, 1, 0)
+		elseif tex.SetAlpha then
+			tex:SetAlpha(0)
+		end
+		return
+	end
+	if tex.SetAlpha then tex:SetAlpha(flag == true and 1 or 0) end
+end
+
+local function updateHealthPrediction(entry, hp, hpMax, status)
+	if not (entry and entry.enabled and entry.view and entry.view.MyHealBar) then return end
+	local unit, view = entry.unit, entry.view
+	if UnitExists and readable(UnitExists(unit)) == false then
+		UFS.ClearHealthPrediction(view)
+		return
+	end
+	if status == nil then status = unitStatus(unit) end
+	if status then
+		UFS.ClearHealthPrediction(view)
+		return
+	end
+
+	local maxVal = hpMax or (UnitHealthMax and UnitHealthMax(unit))
+	local myHeal, otherHeals, damageAbsorb, healAbsorb = 0, 0, 0, 0
+	local overAbsorb, overHealAbsorb = false, false
+	local usedCalc = false
+
+	local calc = getHealCalculator()
+	local detailFn = rawget(_G, "UnitGetDetailedHealPrediction")
+	if calc and type(detailFn) == "function" then
+		local ok = pcall(detailFn, unit, "player", calc)
+		if ok then
+			usedCalc = true
+			if calc.GetMaximumHealth then
+				local okM, cm = pcall(calc.GetMaximumHealth, calc)
+				if okM and cm ~= nil then maxVal = cm end
+			end
+			if calc.GetIncomingHeals then
+				local okH, allHeal, playerHeal, otherHeal = pcall(calc.GetIncomingHeals, calc)
+				if okH then
+					myHeal = playerHeal
+					otherHeals = otherHeal
+					if myHeal == nil and otherHeals == nil and allHeal ~= nil then
+						otherHeals = allHeal
+					end
+				end
+			end
+			if calc.GetDamageAbsorbs then
+				local okA, dmgAbs, dmgClamped = pcall(calc.GetDamageAbsorbs, calc)
+				if okA then
+					damageAbsorb = dmgAbs
+					overAbsorb = dmgClamped
+				end
+			end
+			if calc.GetHealAbsorbs then
+				local okHA, hAbs, hAbsClamped = pcall(calc.GetHealAbsorbs, calc)
+				if okHA then
+					healAbsorb = hAbs
+					overHealAbsorb = hAbsClamped
+				end
+			end
+		end
+	end
+
+	if not usedCalc then
+		local incFn = rawget(_G, "UnitGetIncomingHeals")
+		local absFn = rawget(_G, "UnitGetTotalAbsorbs")
+		local healAbsFn = rawget(_G, "UnitGetTotalHealAbsorbs")
+		local incMy = incFn and incFn(unit, "player") or 0
+		local incAll = incFn and incFn(unit) or 0
+		local rMy, rAll = readable(incMy), readable(incAll)
+		if type(rMy) == "number" and type(rAll) == "number" then
+			myHeal = max(0, rMy)
+			otherHeals = max(0, rAll - myHeal)
+		else
+			myHeal = incMy or 0
+			otherHeals = 0
+		end
+		damageAbsorb = (absFn and absFn(unit)) or 0
+		healAbsorb = (healAbsFn and healAbsFn(unit)) or 0
+
+		local curHp = hp ~= nil and hp or (UnitHealth and UnitHealth(unit))
+		local rHp, rMax = readable(curHp), readable(maxVal)
+		local rAbs, rHAbs = readable(damageAbsorb), readable(healAbsorb)
+		if type(rHp) == "number" and type(rMax) == "number" and rMax > 0 then
+			if type(rAbs) == "number" then
+				local incNum = type(rAll) == "number" and max(0, rAll) or 0
+				overAbsorb = (rAbs > 0) and ((rHp + incNum + rAbs) > rMax) or false
+			end
+			if type(rHAbs) == "number" then
+				overHealAbsorb = (rHAbs > 0) and (rHAbs > rHp) or false
+			end
+		end
+	end
+
+	if maxVal == nil then
+		UFS.ClearHealthPrediction(view)
+		return
+	end
+	setBarPrediction(view.MyHealBar, maxVal, myHeal)
+	setBarPrediction(view.OtherHealBar, maxVal, otherHeals)
+	setBarPrediction(view.AbsorbBar, maxVal, damageAbsorb)
+	setBarPrediction(view.HealAbsorbBar, maxVal, healAbsorb)
+	setGlowFromBool(view.OverAbsorbGlow, overAbsorb)
+	setGlowFromBool(view.OverHealAbsorbGlow, overHealAbsorb)
+end
+
 local function updateUnit(entry)
 	if not (entry and entry.enabled and entry.view) then return end
 	local unit, view = entry.unit, entry.view
@@ -928,6 +1085,7 @@ local function updateUnit(entry)
 			UFS.ClearAuras(view)
 			view.AuraBox:Hide()
 		end
+		UFS.ClearHealthPrediction(view)
 		return
 	end
 
@@ -951,6 +1109,7 @@ local function updateUnit(entry)
 	local status = unitStatus(unit)
 	local hr, hg, hb = unitHealthColor(unit, status)
 	view.HealthBar:SetStatusBarColor(hr, hg, hb, 1)
+	updateHealthPrediction(entry, hp, hpMax, status)
 
 	if status then
 		view.StatusText:SetText(status)
@@ -1482,6 +1641,12 @@ for _, event in ipairs({
 }) do
 	events:RegisterEvent(event)
 end
+for _, event in ipairs({
+	"UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED",
+	"UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_MAX_HEALTH_MODIFIERS_CHANGED",
+}) do
+	pcall(events.RegisterEvent, events, event)
+end
 
 local moversRegistered = false
 local function registerMovers()
@@ -1630,6 +1795,17 @@ events:SetScript("OnEvent", function(_, event, unit)
 		local entry = unit and frames[unit]
 		if entry and entry.view and entry.view.AuraBox then updateAuras(entry) end
 		return
+	elseif event == "UNIT_HEAL_PREDICTION" or event == "UNIT_ABSORB_AMOUNT_CHANGED"
+		or event == "UNIT_HEAL_ABSORB_AMOUNT_CHANGED" then
+		if type(unit) == "string" then
+			if WATCHED_UNITS[unit] then updateHealthPrediction(frames[unit]) end
+			local tot = frames.targettarget
+			if tot and tot.enabled and UnitIsUnit then
+				local okSame, same = pcall(UnitIsUnit, unit, "targettarget")
+				if okSame and readable(same) == true then updateHealthPrediction(tot) end
+			end
+		end
+		return
 	elseif event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
 		updateUnit(frames.player)
 		return
@@ -1767,10 +1943,15 @@ if ns.RegisterCommand then
 		if type(tf) ~= "table" then out("UF dump: no TargetFrame") return end
 		local lines = 0
 		local function emit(msg)
-			if lines < 90 then
+			if lines < 60 then
 				lines = lines + 1
 				out(msg)
 			end
+		end
+		local function safeName(o)
+			if type(o) ~= "table" or type(o.GetName) ~= "function" then return "nil" end
+			local okN, n = pcall(o.GetName, o)
+			return okN and tostring(n) or "?"
 		end
 		local function describe(o)
 			local function try(fn, ...)
@@ -1779,67 +1960,90 @@ if ns.RegisterCommand then
 				if not ok then return "err" end
 				return tostring(readable(v))
 			end
-			return string.format("%s shown=%s a=%s eff=%s w=%s",
+			local hid = nativeChromeHidden[o] ~= nil and " hidden=true" or ""
+			return string.format("%s shown=%s a=%s eff=%s w=%s%s",
 				try(o.GetObjectType, o), try(o.IsShown, o), try(o.GetAlpha, o),
-				try(o.GetEffectiveAlpha, o), try(o.GetWidth, o))
+				try(o.GetEffectiveAlpha, o), try(o.GetWidth, o), hid)
 		end
-		local keys = {}
-		for k, v in pairs(tf) do
-			if type(k) == "string" and (type(v) == "table") then keys[#keys + 1] = k end
-		end
-		table.sort(keys)
-		emit("UF dump: TargetFrame table keys: " .. table.concat(keys, ","))
-		for _, k in ipairs(keys) do
-			local v = tf[k]
-			if type(v) == "table" and type(v.GetObjectType) == "function" then
-				emit(string.format("  .%s %s", k, describe(v)))
+		local function dumpChain(label, obj)
+			local cur, depth = obj, 0
+			while type(cur) == "table" and depth < 6 do
+				emit(string.format("%s[%d] %s %s", label, depth, safeName(cur), describe(cur)))
+				local okP, p = pcall(cur.GetParent, cur)
+				cur = okP and p or nil
+				depth = depth + 1
 			end
 		end
-		local kids = { pcall(function() return { tf:GetChildren() } end) }
-		if kids[1] and type(kids[2]) == "table" then
-			emit("UF dump: TargetFrame children=" .. #kids[2])
-			for i, c in ipairs(kids[2]) do
-				local nm = "?"
-				if type(c.GetName) == "function" then
-					local okN, n = pcall(c.GetName, c)
-					nm = okN and tostring(n) or "?"
+		local tt = rawget(_G, "GameTooltip")
+		if type(tt) == "table" and tt.IsShown and tt:IsShown() and tt.GetOwner then
+			local okO, owner = pcall(tt.GetOwner, tt)
+			if okO and type(owner) == "table" then dumpChain("ttOwner", owner) end
+		end
+		local fociFn = rawget(_G, "GetMouseFoci")
+		if type(fociFn) == "function" then
+			local okF, foci = pcall(fociFn)
+			if okF and type(foci) == "table" then
+				local wf = rawget(_G, "WorldFrame")
+				for _, f in ipairs(foci) do
+					if type(f) == "table" and f ~= wf then
+						dumpChain("mouse", f)
+						break
+					end
 				end
-				emit(string.format("  [%d] %s %s", i, nm, describe(c)))
+			end
+		end
+		local function dumpSubtree(label, frame)
+			if type(frame) ~= "table" then emit("UF dump: " .. label .. "=nil") return end
+			local fk = {}
+			for k, v in pairs(frame) do
+				if type(k) == "string" and type(v) == "table" then fk[#fk + 1] = k end
+			end
+			table.sort(fk)
+			emit(string.format("UF dump: %s %s keys=%s", label, describe(frame), table.concat(fk, ",")))
+			if type(frame.GetChildren) ~= "function" then return end
+			local okC, kids = pcall(function() return { frame:GetChildren() } end)
+			if not okC or type(kids) ~= "table" then return end
+			emit(string.format("  %s children=%d", label, #kids))
+			for i, c in ipairs(kids) do
+				local extra = ""
+				if type(c.GetChildren) == "function" then
+					local okG, gc = pcall(function() return { c:GetChildren() } end)
+					if okG and type(gc) == "table" and #gc > 0 then
+						local gs = {}
+						for j = 1, math.min(3, #gc) do gs[#gs + 1] = describe(gc[j]) end
+						extra = string.format(" kids=%d [%s]", #gc, table.concat(gs, "; "))
+					end
+				end
+				emit(string.format("  %s[%d] %s %s%s", label, i, safeName(c), describe(c), extra))
 			end
 		end
 		local content = tf.TargetFrameContent
-		if type(content) == "table" and content.GetChildren then
+		dumpSubtree("Container", tf.TargetFrameContainer)
+		local main = type(content) == "table" and content.TargetFrameContentMain or nil
+		local ctx = type(content) == "table" and content.TargetFrameContentContextual or nil
+		if main or ctx then
+			dumpSubtree("Main", main)
+			dumpSubtree("Contextual", ctx)
+		elseif type(content) == "table" and content.GetChildren then
 			local ok2, kids2 = pcall(function() return { content:GetChildren() } end)
-			if ok2 then
-				emit("UF dump: TargetFrameContent children=" .. #kids2)
-				for i, c in ipairs(kids2) do
-					emit(string.format("  c[%d] %s", i, describe(c)))
-					local ck = {}
-					for k, v in pairs(c) do
-						if type(k) == "string" and type(v) == "table" then ck[#ck + 1] = k end
-					end
-					table.sort(ck)
-					emit(string.format("    c[%d] keys: %s", i, table.concat(ck, ",")))
-					local ok3, kids3 = pcall(function() return { c:GetChildren() } end)
-					if ok3 then
-						for j, g in ipairs(kids3) do
-							emit(string.format("    c[%d][%d] %s", i, j, describe(g)))
-						end
-					end
+			if ok2 and type(kids2) == "table" then
+				for i, c in ipairs(kids2) do dumpSubtree("Content[" .. i .. "]", c) end
+			end
+		end
+		local gHits = {}
+		for k, v in pairs(_G) do
+			if type(k) == "string" and k:match("^Target") and (k:find("Buff", 1, true) or k:find("Debuff", 1, true) or k:find("Aura", 1, true)) then
+				if type(v) == "table" and type(v.GetObjectType) == "function" then
+					gHits[#gHits + 1] = k
 				end
 			end
 		end
-		local ck = {}
-		for k, v in pairs(content or {}) do
-			if type(k) == "string" and type(v) == "table" then ck[#ck + 1] = k end
-		end
-		table.sort(ck)
-		emit("UF dump: TargetFrameContent keys: " .. table.concat(ck, ","))
-		for _, g in ipairs({ "BuffFrame", "DebuffFrame", "AuraFrame" }) do
-			local o = rawget(_G, "Target" .. g) or rawget(_G, g)
-			if type(o) == "table" and type(o.GetObjectType) == "function" then
-				emit(string.format("UF dump: _G %s %s", g, describe(o)))
-			end
+		table.sort(gHits)
+		for i = 1, math.min(10, #gHits) do
+			local k = gHits[i]
+			local v = _G[k]
+			local pName = type(v.GetParent) == "function" and safeName(select(2, pcall(v.GetParent, v))) or "?"
+			emit(string.format("UF dump: _G.%s %s parent=%s", k, describe(v), pName))
 		end
 	end, "Dump Blizzard TargetFrame structure to locate its aura buttons")
 end
@@ -1853,3 +2057,5 @@ UF._partyGroup = function() return partyGroup end
 UF._refreshAll = refreshAll
 UF._updateUnit = updateUnit
 UF._updateAuras = updateAuras
+UF._updateHealthPrediction = updateHealthPrediction
+UF._resetHealCalc = function() healCalc = nil end
