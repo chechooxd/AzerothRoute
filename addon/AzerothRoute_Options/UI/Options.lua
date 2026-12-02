@@ -3070,6 +3070,7 @@ local pageByKey
 local GROUPS = {
 	{ key = "guiding", label = L["Guiding"] },
 	{ key = "look", label = L["Look"] },
+	{ key = "auras", label = L["Aura Studio"], solo = true },
 	{ key = "setup", label = L["Setup"] },
 	{ key = "about", label = L["About"] },
 }
@@ -3177,7 +3178,7 @@ local function navItems()
 		local list = byGroup[g.key]
 		if list then
 			local fold = false -- AzerothRoute: groups are top bar tabs, never folded
-			items[#items + 1] = { group = true, key = GROUP_PREFIX .. g.key, label = g.label, folded = fold }
+			items[#items + 1] = { group = true, key = GROUP_PREFIX .. g.key, label = g.label, folded = fold, solo = g.solo or nil }
 			for _, p in ipairs(list) do
 				-- A folded group still shows the page on screen.
 				if not fold or p == current then

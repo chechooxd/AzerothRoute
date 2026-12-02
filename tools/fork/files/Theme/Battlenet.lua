@@ -378,6 +378,7 @@ local function groupBar(f)
 	if ns.DragWindow then ns.DragWindow(bar, f) end
 	f.GroupBar = bar
 	f.psTopBar = TOP
+	f.psBaseSidebar = f.psSidebar or SH.sidebar
 	f.psGroupBar = true
 	f.groupButtons = {}
 	f:SetHeight(f:GetHeight() + TOP)
@@ -486,6 +487,30 @@ end
 -- The groups (items with `group`) become the bar's tabs; the side list keeps the pages of the group
 -- holding the open page (else the first group's). A tab opens its group's first page. Lists without
 -- groups (search results) pass through. -> the items for the side list
+local function setSoloSidebar(f, solo)
+	solo = solo and true or false
+	local wasSolo = rawget(f, "psSoloSidebar") and true or false
+	if wasSolo == solo then return end
+	f.psSoloSidebar = solo
+	local side, main = rawget(f, "Sidebar"), rawget(f, "Main")
+	if side and main then
+		if solo then
+			side:Hide()
+			f.psSidebar = 0
+			main:ClearAllPoints()
+			main:SetPoint("TOPLEFT", f, "TOPLEFT", 1 + (f.psRail or 0), -1 - B.TOP)
+			main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+		else
+			side:Show()
+			f.psSidebar = rawget(f, "psBaseSidebar") or W.SHELL.sidebar
+			main:ClearAllPoints()
+			main:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
+			main:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+		end
+	end
+	if W.ShellLayout then W.ShellLayout(f) end
+end
+
 local function groupNav(f, items, active, onSelect)
 	local groups, cur = {}, nil
 	for _, it in ipairs(items) do
@@ -497,7 +522,10 @@ local function groupNav(f, items, active, onSelect)
 		end
 	end
 	for _, b in ipairs(f.groupButtons) do b:Hide() end
-	if #groups == 0 then return items end
+	if #groups == 0 then
+		setSoloSidebar(f, false)
+		return items
+	end
 	local open = groups[1]
 	for _, g in ipairs(groups) do
 		for _, p in ipairs(g.pages) do if p.key == active then open = g end end
@@ -506,6 +534,8 @@ local function groupNav(f, items, active, onSelect)
 		for _, g in ipairs(groups) do if g.item.key == f.psOpenGroup then open = g end end
 	end
 	f.psOpenGroup = open.item.key
+	local solo = (open.item and open.item.solo and #open.pages == 1) and true or false
+	setSoloSidebar(f, solo)
 	local x = 10 + 32 + 4 + 140 + 16
 	for i, g in ipairs(groups) do
 		local b = groupTab(f, i)
@@ -535,6 +565,9 @@ local function groupNav(f, items, active, onSelect)
 	if f.psGroupEnd ~= x then
 		f.psGroupEnd = x
 		B.ToolsToBar(f)
+	end
+	if rawget(f, "psSoloSidebar") then
+		return {}
 	end
 	local out = {}
 	for _, p in ipairs(open.pages) do

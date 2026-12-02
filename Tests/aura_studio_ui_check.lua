@@ -145,10 +145,20 @@ local O = assert(ns.UI and ns.UI.Options, "UI.Options required")
 local AE = assert(ns.AuraEngine, "ns.AuraEngine required")
 local AS = assert(ns.UI and ns.UI.AuraStudio, "ns.UI.AuraStudio required")
 
--- 1. Slash command /ar auras opens Studio page
+-- 1. Slash command /ar auras opens Studio page in its own solo top-bar group (no left submenu)
+assert(O.GroupOf("aurastudio") == "auras", "aurastudio must belong to standalone 'auras' top-bar group")
 ns.RunCommand("auras")
 assert(O.page and O.page.key == "aurastudio", "/ar auras must open aurastudio page")
 local v = assert(AS.view, "AS.view must be built when page opens")
+assert(O.frame.Sidebar and not O.frame.Sidebar:IsShown(), "Sidebar must be hidden on solo Aura Studio page")
+assert(O.frame.psSidebar == 0, "psSidebar must collapse to 0 on solo Aura Studio page")
+local soloBodyW = O.frame.BodyWidth
+ns.UI.ShowOptions("combatauras")
+assert(O.frame.Sidebar:IsShown() == true and O.frame.psSidebar > 0, "Sidebar must restore on normal grouped page")
+assert(soloBodyW > O.frame.BodyWidth, "Aura Studio solo view must expand BodyWidth wider than grouped pages")
+ns.RunCommand("auras")
+assert(O.frame.Sidebar and not O.frame.Sidebar:IsShown(), "Sidebar must hide again when returning to Aura Studio")
+v = assert(AS.view, "AS.view must still be active")
 
 -- 2. Enable toggle & Class template load
 assert(not AE.IsEnabled(), "Aura Studio must start disabled")
@@ -295,6 +305,7 @@ local function readAll(path)
 end
 local mirrors = {
 	{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
+	{ "addon/AzerothRoute/Theme/Battlenet.lua", "tools/fork/files/Theme/Battlenet.lua" },
 	{ "addon/AzerothRoute/UI/AuraEngine.lua", "tools/fork/files/UI/AuraEngine.lua" },
 	{ "addon/AzerothRoute_Options/UI/Looks/AuraStudio.lua", "tools/fork/files/UI/AuraStudioOptions.lua" },
 }

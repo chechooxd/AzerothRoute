@@ -120,6 +120,18 @@ local REQUIRED = { AzerothRoute_Guides = true, AzerothRoute_Codex = true, Azerot
         why = "settings groups are never folded",
     },
     {
+        file = "AzerothRoute_Options/UI/Options.lua",
+        find = '\t{ key = "look", label = L["Look"] },\n',
+        replace = '\t{ key = "look", label = L["Look"] },\n\t{ key = "auras", label = L["Aura Studio"], solo = true },\n',
+        why = "gives Aura Studio its own top-bar section without a left submenu",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Options.lua",
+        find = "\t\t\titems[#items + 1] = { group = true, key = GROUP_PREFIX .. g.key, label = g.label, folded = fold }\n",
+        replace = "\t\t\titems[#items + 1] = { group = true, key = GROUP_PREFIX .. g.key, label = g.label, folded = fold, solo = g.solo or nil }\n",
+        why = "forwards solo-group metadata to Battlenet groupNav",
+    },
+    {
         -- The top bar's search is global (Theme/Battlenet.lua): typed outside a section with its own search,
         -- it looks the text up in Lookup (guides, items, mounts, NPCs, quests, places) instead of the guide list.
         file = "AzerothRoute/UI/Picker.lua",
