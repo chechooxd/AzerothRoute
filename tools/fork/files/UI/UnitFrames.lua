@@ -1767,7 +1767,7 @@ if ns.RegisterCommand then
 		if type(tf) ~= "table" then out("UF dump: no TargetFrame") return end
 		local lines = 0
 		local function emit(msg)
-			if lines < 40 then
+			if lines < 90 then
 				lines = lines + 1
 				out(msg)
 			end
@@ -1814,7 +1814,31 @@ if ns.RegisterCommand then
 				emit("UF dump: TargetFrameContent children=" .. #kids2)
 				for i, c in ipairs(kids2) do
 					emit(string.format("  c[%d] %s", i, describe(c)))
+					local ck = {}
+					for k, v in pairs(c) do
+						if type(k) == "string" and type(v) == "table" then ck[#ck + 1] = k end
+					end
+					table.sort(ck)
+					emit(string.format("    c[%d] keys: %s", i, table.concat(ck, ",")))
+					local ok3, kids3 = pcall(function() return { c:GetChildren() } end)
+					if ok3 then
+						for j, g in ipairs(kids3) do
+							emit(string.format("    c[%d][%d] %s", i, j, describe(g)))
+						end
+					end
 				end
+			end
+		end
+		local ck = {}
+		for k, v in pairs(content or {}) do
+			if type(k) == "string" and type(v) == "table" then ck[#ck + 1] = k end
+		end
+		table.sort(ck)
+		emit("UF dump: TargetFrameContent keys: " .. table.concat(ck, ","))
+		for _, g in ipairs({ "BuffFrame", "DebuffFrame", "AuraFrame" }) do
+			local o = rawget(_G, "Target" .. g) or rawget(_G, g)
+			if type(o) == "table" and type(o.GetObjectType) == "function" then
+				emit(string.format("UF dump: _G %s %s", g, describe(o)))
 			end
 		end
 	end, "Dump Blizzard TargetFrame structure to locate its aura buttons")
