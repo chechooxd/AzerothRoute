@@ -23,19 +23,9 @@ ns.RegisterDefaults("auras", {
 	spacing = 4,
 	showTimers = true,
 	showEnchants = true,
-	combatEnabled = false,
-	combatShowBuffs = true,
-	combatShowDots = true,
-	combatShowMissing = true,
-	combatSounds = true,
-	combatIconSize = 34,
-	combatCustomSpells = {},
 	pos = {
 		buffs = false,
 		debuffs = false,
-		combatBuffs = false,
-		combatDots = false,
-		combatMissing = false,
 	},
 })
 

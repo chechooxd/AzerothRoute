@@ -247,110 +247,13 @@ mock:Fire("PLAYER_LOGIN")
 mock:Fire("PLAYER_ENTERING_WORLD", true, false)
 mock:RunTimers(3)
 
--- T3.1: CombatAlerts + CooldownTracker
-local CA = assert(ns.CombatAlerts, "ns.CombatAlerts required")
-local CT = assert(ns.CooldownTracker, "ns.CooldownTracker required")
+-- T3.1: Legacy CombatAlerts + CooldownTracker retired in favor of Aura Studio
+assert(ns.CombatAlerts == nil, "ns.CombatAlerts must be retired")
+assert(ns.CooldownTracker == nil, "ns.CooldownTracker must be retired")
 
--- 1. Opt-in defaults
-assert(ns.Get("combat.alertsEnabled") == false, "combat.alertsEnabled defaults to false")
-assert(ns.Get("combat.cooldownsEnabled") == false, "combat.cooldownsEnabled defaults to false")
+-- Opt-in defaults kept on CooldownManagerSkin & ClassResources
 assert(ns.Get("combat.cdmSkinEnabled") == false, "combat.cdmSkinEnabled defaults to false")
 assert(ns.Get("combat.resourcesEnabled") == false, "combat.resourcesEnabled defaults to false")
-
--- 2. CombatAlerts: Proc overlay glow, Execute, Low-Mana, Combat state banner
-ns.Set("combat.alertsEnabled", true)
-mock:RunTimers(2)
-
-local alertsFrame = assert(CA._frame(), "AzerothRouteCombatAlerts created")
-assert(alertsFrame:IsShown(), "CombatAlerts shown when enabled")
-
-mock:Fire("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 17941)
-local procSlots = CA._procSlots()
-local activeProc = nil
-for _, s in ipairs(procSlots) do
-	if s:IsShown() and s._spellID == 17941 then activeProc = s break end
-end
-assert(activeProc ~= nil, "Proc slot shown on SPELL_ACTIVATION_OVERLAY_GLOW_SHOW")
-assert(ns.CombatCore.Glow.IsShown(activeProc), "0-CPU Glow active on proc slot")
-
-mock:Fire("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", 17941)
-assert(not activeProc:IsShown() and not ns.CombatCore.Glow.IsShown(activeProc),
-	"Proc slot and Glow hidden on SPELL_ACTIVATION_OVERLAY_GLOW_HIDE")
-
--- Execute alert via UnitHealthPercent curve
-targetHealthCurveVal = 1
-mock:Fire("UNIT_HEALTH", "target")
-assert(CA._executeHolder():GetAlpha() == 1, "Execute holder alpha=1 when curve evaluates 1")
-targetHealthCurveVal = 0
-mock:Fire("UNIT_HEALTH", "target")
-assert(CA._executeHolder():GetAlpha() == 0, "Execute holder alpha=0 when curve evaluates 0")
-
--- Low-Mana alert via UnitPowerPercent curve
-playerManaCurveVal = 1
-mock:Fire("UNIT_POWER_UPDATE", "player")
-assert(CA._lowManaHolder():GetAlpha() == 1, "Low-Mana holder alpha=1 when curve evaluates 1")
-playerManaCurveVal = 0
-mock:Fire("UNIT_POWER_UPDATE", "player")
-assert(CA._lowManaHolder():GetAlpha() == 0, "Low-Mana holder alpha=0 when curve evaluates 0")
-
--- Combat enter/leave banner
-mock:Fire("PLAYER_REGEN_DISABLED")
-assert(CA._banner():IsShown() == true, "Combat banner shown on PLAYER_REGEN_DISABLED")
-mock:RunTimers(2)
-assert(CA._banner():IsShown() == false, "Combat banner auto-hides after timer")
-
-assert(findMover(ns, "combat_alerts") ~= nil, "combat_alerts mover registered")
-
--- 3. CooldownTracker: 9-class presets, DurationObject, DisplayCount, Range Tint, Custom CDs
-for _, cls in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
-	local p = assert(CT.GetClassPreset(cls), "cooldown preset required for " .. cls)
-	assert(type(p) == "table" and #p >= 4, cls .. " preset must have at least 4 cooldowns")
-end
-
-displayCounts[642] = "2"
-spellInRangeState[853] = secretFalse
-ns.Set("combat.cooldownsEnabled", true)
-mock:RunTimers(2)
-
-local cdFrame = assert(CT._frame(), "AzerothRouteCooldowns created")
-assert(cdFrame:IsShown(), "CooldownTracker shown when enabled")
-local btns = CT._buttons()
-assert(#btns >= 5, "CooldownTracker builds preset buttons for player class")
-assert(#cdSetCalls >= 5, "CooldownTracker feeds DurationObject via SetCooldownFromDurationObject")
-
-local found642, found853 = nil, nil
-for _, b in ipairs(btns) do
-	if b._spellID == 642 then found642 = b end
-	if b._spellID == 853 then found853 = b end
-end
-assert(found642 and found642._arCount:GetText() == "2", "DisplayCount rendered on cooldown button")
-local vcR, vcG, vcB = found853._arIcon:GetVertexColor()
--- Note: on secretFalse without SetVertexColorFromBoolean mock on texture, ensure secret route works when hooked
-local vcSecretCalls = 0
-found853._arIcon.SetVertexColorFromBoolean = function() vcSecretCalls = vcSecretCalls + 1 end
-mock:Fire("PLAYER_TARGET_CHANGED")
-assert(vcSecretCalls >= 1, "Out-of-range secret boolean routes through SetVertexColorFromBoolean")
-
-CT.AddCustomCooldown(20271)
-local foundCustom = false
-for _, b in ipairs(CT._buttons()) do
-	if b:IsShown() and b._spellID == 20271 then foundCustom = true end
-end
-assert(foundCustom, "AddCustomCooldown adds spell 20271 button")
-CT.RemoveCustomCooldown(20271)
-local stillCustom = false
-for _, b in ipairs(CT._buttons()) do
-	if b:IsShown() and b._spellID == 20271 then stillCustom = true end
-end
-assert(not stillCustom, "RemoveCustomCooldown hides/removes spell 20271")
-
-assert(findMover(ns, "combat_cooldowns") ~= nil, "combat_cooldowns mover registered")
-
-ns.Set("combat.alertsEnabled", false)
-ns.Set("combat.cooldownsEnabled", false)
-mock:RunTimers(1)
-
-print("combat_alerts_check (T3.1): CombatAlerts and CooldownTracker passed")
 
 -- T3.2: CooldownManagerSkin + ClassResources (Combo, Druid Shift Mana, 5SR, Mana Cost Preview) + 10 locales + mirrors
 do
@@ -455,8 +358,6 @@ do
 		return s
 	end
 	for _, pair in ipairs({
-		{ "addon/AzerothRoute/UI/CombatAlerts.lua", "tools/fork/files/UI/CombatAlerts.lua" },
-		{ "addon/AzerothRoute/UI/CooldownTracker.lua", "tools/fork/files/UI/CooldownTracker.lua" },
 		{ "addon/AzerothRoute/UI/CooldownManagerSkin.lua", "tools/fork/files/UI/CooldownManagerSkin.lua" },
 		{ "addon/AzerothRoute/UI/ClassResources.lua", "tools/fork/files/UI/ClassResources.lua" },
 		{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },

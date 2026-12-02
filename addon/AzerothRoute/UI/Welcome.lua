@@ -2683,8 +2683,8 @@ local function interfaceShown()
 		or ns.GetDefault("unitFrames.partyEnabled") ~= nil
 		or ns.GetDefault("unitFrames.raidEnabled") ~= nil
 		or ns.GetDefault("unitFrames.castBarEnabled") ~= nil
-		or ns.GetDefault("auras.combatEnabled") ~= nil
-		or ns.GetDefault("combat.alertsEnabled") ~= nil
+		or ns.GetDefault("auraStudio.enabled") ~= nil
+		or ns.GetDefault("combat.resourcesEnabled") ~= nil
 		or ns.GetDefault("chat.enabled") ~= nil
 		or ns.GetDefault("meters.enabled") ~= nil
 end
@@ -2718,10 +2718,10 @@ PAGES[#PAGES + 1] = {
 				}
 			end,
 		})
-		F.CombatAuras = toggleRow(p, L["Combat aura monitor"], "auras.combatEnabled",
-			L["Dynamic buff, DoT and missing-buff combat monitor."])
-		F.CombatAlerts = toggleRow(p, L["Combat alerts"], "combat.alertsEnabled",
-			L["Proc highlights, execute warnings and combat banners."])
+		F.AuraStudio = toggleRow(p, L["Aura Studio"], "auraStudio.enabled",
+			L["Custom multi-rank buffs, debuffs, missing buffs, cooldowns and procs with icons and progress bars."])
+		F.ClassResources = toggleRow(p, L["Class resources"], "combat.resourcesEnabled",
+			L["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."])
 		F.ChatStyle = toggleRow(p, L["Style chat window"], "chat.enabled",
 			L["Dark framed chat window with clean flat tabs, mousewheel scroll, and hidden button clutter."])
 		F.MetersStyle = toggleRow(p, L["Style Blizzard damage meter"], "meters.enabled",
@@ -2741,9 +2741,9 @@ PAGES[#PAGES + 1] = {
 		local hasStyle = ns.GetDefault("unitFrames.style") ~= nil
 		y = layGroup(F.UnitFrameStyle, (hasStyle and y > 0) and y + 12 or y, hasStyle)
 		if hasStyle then y = y + 10 end
-		y = layRows({ F.CombatAuras, F.CombatAlerts, F.ChatStyle, F.MetersStyle }, y, function(row)
-			if row == F.CombatAuras then return ns.GetDefault("auras.combatEnabled") ~= nil end
-			if row == F.CombatAlerts then return ns.GetDefault("combat.alertsEnabled") ~= nil end
+		y = layRows({ F.AuraStudio, F.ClassResources, F.ChatStyle, F.MetersStyle }, y, function(row)
+			if row == F.AuraStudio then return ns.GetDefault("auraStudio.enabled") ~= nil end
+			if row == F.ClassResources then return ns.GetDefault("combat.resourcesEnabled") ~= nil end
 			if row == F.ChatStyle then return ns.GetDefault("chat.enabled") ~= nil end
 			if row == F.MetersStyle then return ns.GetDefault("meters.enabled") ~= nil end
 			return false

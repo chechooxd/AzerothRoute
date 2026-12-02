@@ -10,6 +10,18 @@ ns.CooldownManagerSkin = CMS
 local PREFIX = "combat."
 local max = math.max
 
+ns.RegisterDefaults("combat", {
+	cdmSkinEnabled = false,
+	resourcesEnabled = false,
+	resourcesShowCombo = true,
+	resourcesShowShiftMana = true,
+	resourcesShowFSR = true,
+	resourcesShowManaCost = true,
+	pos = {
+		resources = false,
+	},
+})
+
 local pieces = setmetatable({}, { __mode = "k" })
 local hookedViewers = setmetatable({}, { __mode = "k" })
 local styleRun = 0

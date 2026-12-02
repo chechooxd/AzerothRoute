@@ -85,22 +85,21 @@ local function buildCombatPreview(host)
 
 	local function paint()
 		if Theme.Repaint then Theme.Repaint(box) end
-		local alertsOn = ns.Get("combat.alertsEnabled") and true or false
-		local combatOn = ns.Get("auras.combatEnabled") and true or false
+		local studioOn = ns.Get("auraStudio.enabled") and true or false
+		local playerOn = ns.Get("auras.playerEnabled") and true or false
 		local resOn = ns.Get("combat.resourcesEnabled") and true or false
-		local cdOn = (ns.Get("combat.cooldownsEnabled") or ns.Get("combat.cdmSkinEnabled")) and true or false
+		local cdOn = ns.Get("combat.cdmSkinEnabled") and true or false
 
-		local iconSz = max(24, min(44, floor((tonumber(ns.Get("auras.combatIconSize")) or 34) * 0.90 + 0.5)))
-		local aSz = max(28, min(48, floor((tonumber(ns.Get("combat.alertsIconSize")) or 40) * 0.92 + 0.5)))
-		alertBadge:SetSize(aSz, aSz)
-		alertBadge:SetAlpha((alertsOn or cdOn) and 1 or 0.35)
+		local iconSz = max(24, min(44, floor((tonumber(ns.Get("auras.iconSize")) or 30) + 0.5)))
+		alertBadge:SetSize(38, 38)
+		alertBadge:SetAlpha((studioOn or cdOn) and 1 or 0.35)
 
 		tiles[1]:SetSize(iconSz, iconSz)
 		tiles[2]:SetSize(iconSz, iconSz)
 		tiles[3]:SetSize(iconSz, iconSz)
-		tiles[1]:SetAlpha((combatOn and ns.Get("auras.combatShowBuffs") ~= false) and 1 or 0.30)
-		tiles[2]:SetAlpha((combatOn and ns.Get("auras.combatShowDots") ~= false) and 1 or 0.30)
-		tiles[3]:SetAlpha((combatOn and ns.Get("auras.combatShowMissing") ~= false) and 1 or 0.30)
+		tiles[1]:SetAlpha((studioOn or playerOn) and 1 or 0.30)
+		tiles[2]:SetAlpha(studioOn and 1 or 0.30)
+		tiles[3]:SetAlpha(studioOn and 1 or 0.30)
 
 		for i, pip in ipairs(pips) do
 			pip:SetAlpha((resOn and ns.Get("combat.resourcesShowCombo") ~= false) and 1 or 0.30)
@@ -144,7 +143,8 @@ local function buildCombatPreview(host)
 	end
 
 	ns.On("SETTING_CHANGED", function(path)
-		if type(path) == "string" and (path == "" or path == "auras" or path == "combat" or path:match("^auras%.") or path:match("^combat%.")) then
+		if type(path) == "string" and (path == "" or path == "auras" or path == "combat" or path == "auraStudio"
+			or path:match("^auras%.") or path:match("^combat%.") or path:match("^auraStudio%.")) then
 			paint()
 		end
 	end)
@@ -181,33 +181,27 @@ local function drawPresetCard(colors)
 end
 
 local function playerAurasOff() return not ns.Get("auras.playerEnabled") end
-local function combatAurasOff() return not ns.Get("auras.combatEnabled") end
-local function alertsOff() return not ns.Get("combat.alertsEnabled") end
-local function cooldownsOff() return not ns.Get("combat.cooldownsEnabled") end
 local function resourcesOff() return not ns.Get("combat.resourcesEnabled") end
 
 local aurasTab = L["Auras"]
-local combatTab = L["Combat & cooldowns"]
-local resourcesTab = L["Class resources"]
+local combatTab = L["Cooldowns & resources"]
 
 local specs = {
-	-- Tab 1: Auras
+	-- Tab 1: Auras (Presets + Player Auras + Aura Studio launcher)
 	(O and O.PresetCards) and {
 		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
 		tab = aurasTab, lead = true, section = L["Presets"],
 		preview = buildCombatPreview, previewBeside = true,
 		controls = {
 			O.PresetCards({
-				search = "combat auras preset default classic blizzard cooldowns minimal alerts",
+				search = "combat auras preset default aura studio blizzard cooldowns resources only",
 				presets = {
 					{ value = "default", label = L["Default"], set = {},
 						draw = drawPresetCard({ { 0.45, 0.45, 0.50 }, { 0.45, 0.45, 0.50 }, { 0.45, 0.45, 0.50 } }) },
-					{ value = "classic_combat", label = L["Classic Combat"],
+					{ value = "classic_combat", label = L["Aura Studio + Player Auras"],
 						set = {
 							["auras.playerEnabled"] = true,
-							["auras.combatEnabled"] = true,
-							["combat.alertsEnabled"] = true,
-							["combat.cooldownsEnabled"] = true,
+							["auraStudio.enabled"] = true,
 							["combat.cdmSkinEnabled"] = false,
 							["combat.resourcesEnabled"] = true,
 						},
@@ -215,24 +209,17 @@ local specs = {
 					{ value = "blizzard_cdm", label = L["Blizzard Cooldowns"],
 						set = {
 							["auras.playerEnabled"] = true,
-							["auras.combatEnabled"] = true,
-							["combat.alertsEnabled"] = true,
-							["combat.cooldownsEnabled"] = false,
+							["auraStudio.enabled"] = false,
 							["combat.cdmSkinEnabled"] = true,
 							["combat.resourcesEnabled"] = true,
 						},
 						draw = drawPresetCard({ { 0.32, 0.68, 0.98 }, { 0.95, 0.78, 0.20 }, { 0.40, 0.85, 0.55 } }) },
-					{ value = "minimal_alerts", label = L["Minimal Alerts"],
+					{ value = "resources_only", label = L["Resources Only"],
 						set = {
 							["auras.playerEnabled"] = false,
-							["auras.combatEnabled"] = true,
-							["auras.combatShowBuffs"] = false,
-							["auras.combatShowDots"] = true,
-							["auras.combatShowMissing"] = true,
-							["combat.alertsEnabled"] = true,
-							["combat.cooldownsEnabled"] = false,
+							["auraStudio.enabled"] = false,
 							["combat.cdmSkinEnabled"] = false,
-							["combat.resourcesEnabled"] = false,
+							["combat.resourcesEnabled"] = true,
 						},
 						draw = drawPresetCard({ { 0.92, 0.30, 0.25 }, { 0.95, 0.78, 0.20 }, { 0.55, 0.55, 0.60 } }) },
 				},
@@ -270,79 +257,35 @@ local specs = {
 	},
 	{
 		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
-		tab = aurasTab, section = L["Combat aura lanes"], move = "auras_combat_buffs",
+		tab = aurasTab, section = L["Aura Studio"],
 		controls = {
-			{ kind = "toggle", key = "auras.combatEnabled", label = L["Combat aura monitor"],
-				search = "combat aura monitor buffs dots pandemic missing buff",
-				help = L["Three dynamic aura lanes for active procs/buffs, target DoTs with Pandemic timers, and missing raid/class buffs."] },
-			{ kind = "toggle", key = "auras.combatShowBuffs", label = L["Show active buffs"], disabled = combatAurasOff,
-				search = "combat active buffs procs lane",
-				help = L["Show active rotational buffs and procs lane."] },
-			{ kind = "toggle", key = "auras.combatShowDots", label = L["Show target DoTs"], disabled = combatAurasOff,
-				search = "target dots pandemic timer curve",
-				help = L["Show your active DoTs on the current target with Pandemic coloring."] },
-			{ kind = "toggle", key = "auras.combatShowMissing", label = L["Show missing buffs"], disabled = combatAurasOff,
-				search = "missing buffs raid shout fortitude aura alert",
-				help = L["Alert when required class buffs are missing."] },
-			{ kind = "toggle", key = "auras.combatSounds", label = L["Aura alert sounds"], disabled = combatAurasOff,
-				search = "aura sound cue audio trigger",
-				help = L["Play Blizzard-native aura audio cues when tracked buffs apply."] },
-			{ kind = "slider", key = "auras.combatIconSize", label = L["Icon size"], disabled = combatAurasOff,
-				min = 24, max = 48, step = 2, format = px,
-				search = "combat aura icon size",
-				help = L["Size of tracked icons across combat aura lanes."] },
+			{ kind = "toggle", key = "auraStudio.enabled", label = L["Enable Aura Studio"],
+				search = "aura studio buffs debuffs missing cooldowns procs icons bars",
+				help = L["Custom multi-rank buffs, debuffs, missing buffs, cooldowns and procs with icons and progress bars."] },
+			{ kind = "button", label = L["Open the Aura Studio editor"], button = L["Open Aura Studio"],
+				search = "open aura studio editor /ar auras",
+				help = L["Build custom buffs, debuffs, missing-buff warnings, cooldowns and procs with multi-rank detection, icons and progress bars."],
+				onClick = function()
+					if O and O.Open then O.Open("aurastudio")
+					elseif ns.RunCommand then ns.RunCommand("auras") end
+				end },
 		},
 	},
 
-	-- Tab 2: Combat & cooldowns
+	-- Tab 2: Cooldowns & resources
 	{
 		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
-		tab = combatTab, section = L["Combat alerts"], move = "combat_alerts",
+		tab = combatTab, section = L["Cooldowns"],
 		preview = buildCombatPreview, previewBeside = true,
 		controls = {
-			{ kind = "toggle", key = "combat.alertsEnabled", label = L["Enable combat alerts"],
-				search = "combat alerts procs execute low mana banner",
-				help = L["Display spell procs, target execute warnings, low-mana alerts and combat state banners."] },
-			{ kind = "toggle", key = "combat.alertsProcs", label = L["Proc highlights"], disabled = alertsOff,
-				search = "spell activation overlay proc glow",
-				help = L["Show reactive spell proc icons with animated border glow."] },
-			{ kind = "toggle", key = "combat.alertsExecute", label = L["Execute range warning"], disabled = alertsOff,
-				search = "execute threshold target below 20 percent",
-				help = L["Warn when your attackable target drops below 20% health."] },
-			{ kind = "toggle", key = "combat.alertsLowMana", label = L["Low-mana warning"], disabled = alertsOff,
-				search = "low mana warning caster threshold",
-				help = L["Warn when your mana drops below 20%."] },
-			{ kind = "toggle", key = "combat.alertsCombatState", label = L["Combat enter/leave banner"], disabled = alertsOff,
-				search = "in combat out of combat banner",
-				help = L["Flash a short banner when entering or leaving combat."] },
-			{ kind = "slider", key = "combat.alertsIconSize", label = L["Icon size"], disabled = alertsOff,
-				min = 28, max = 56, step = 2, format = px,
-				search = "combat alerts icon size",
-				help = L["Size of proc and warning icons."] },
-		},
-	},
-	{
-		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
-		tab = combatTab, section = L["Cooldowns"], move = "combat_cooldowns",
-		controls = {
-			{ kind = "toggle", key = "combat.cooldownsEnabled", label = L["Enable cooldown tracker"],
-				search = "cooldown tracker class spells charges range usability",
-				help = L["Track key class cooldowns and charges with secret-safe range and usability tinting."] },
-			{ kind = "slider", key = "combat.cooldownIconSize", label = L["Icon size"], disabled = cooldownsOff,
-				min = 24, max = 48, step = 2, format = px,
-				search = "cooldown tracker icon size",
-				help = L["Size of cooldown tracker icons."] },
 			{ kind = "toggle", key = "combat.cdmSkinEnabled", label = L["Cooldown Manager skin"],
 				search = "blizzard cooldown manager viewer skin essential utility buff bar",
 				help = L["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."] },
 		},
 	},
-
-	-- Tab 3: Class resources
 	{
 		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
-		tab = resourcesTab, section = L["Class resources"], move = "combat_resources",
-		preview = buildCombatPreview, previewBeside = true,
+		tab = combatTab, section = L["Class resources"], move = "combat_resources",
 		controls = {
 			{ kind = "toggle", key = "combat.resourcesEnabled", label = L["Show class resources"],
 				search = "class resources combo points druid shift mana five second rule",

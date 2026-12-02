@@ -49,9 +49,7 @@ local function posFor()
 	if type(saved) == "table" and type(saved[1]) == "string" and type(saved[3]) == "number" and type(saved[4]) == "number" then
 		return saved[1], saved[2] or saved[1], saved[3], saved[4]
 	end
-	local def = ns.CombatAlerts and ns.CombatAlerts.DEFAULT_POS and ns.CombatAlerts.DEFAULT_POS.resources
-		or { "CENTER", "CENTER", 0, -182 }
-	return def[1], def[2], def[3], def[4]
+	return "CENTER", "CENTER", 0, -182
 end
 
 local function applyPos()

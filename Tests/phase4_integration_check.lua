@@ -158,15 +158,14 @@ assert(O.PresetOf(ufPresetsCtrl.presets) == "compact_addon", "PresetOf should ma
 O.ApplyPreset(ufPresetsCtrl.presets, "default")
 assert(O.PresetOf(ufPresetsCtrl.presets) == "default", "Applying default preset should restore defaults")
 
--- 2. Combat & Auras Options page: 3 tabs, 23 settings, live preview, 4 presets
+-- 2. Combat & Auras Options page: 2 streamlined tabs, Aura Studio integration, live preview, 4 presets
 ns.UI.ShowOptions("combatauras")
 assert(O.page and O.page.key == "combatauras", "combatauras options page missing")
-assert(#O.page.tabs == 3, "combatauras should have 3 tabs (Auras, Combat & cooldowns, Class resources)")
+assert(#O.page.tabs == 2, "combatauras should have 2 tabs (Auras, Cooldowns & resources)")
 for _, key in ipairs({
 	"auras.playerEnabled", "auras.iconSize", "auras.perRow", "auras.spacing", "auras.showTimers", "auras.showEnchants",
-	"auras.combatEnabled", "auras.combatShowBuffs", "auras.combatShowDots", "auras.combatShowMissing", "auras.combatSounds", "auras.combatIconSize",
-	"combat.alertsEnabled", "combat.alertsProcs", "combat.alertsExecute", "combat.alertsLowMana", "combat.alertsCombatState", "combat.alertsIconSize",
-	"combat.cooldownsEnabled", "combat.cooldownIconSize", "combat.cdmSkinEnabled",
+	"auraStudio.enabled",
+	"combat.cdmSkinEnabled",
 	"combat.resourcesEnabled", "combat.resourcesShowCombo", "combat.resourcesShowShiftMana", "combat.resourcesShowFSR", "combat.resourcesShowManaCost",
 }) do
 	assert(O.ControlByKey(key), "Combat & Auras options missing control for " .. key)
@@ -189,30 +188,30 @@ end
 assert(combatPresetsCtrl, "Combat & Auras Tab 1 must include a PresetCards control")
 assert(O.PresetOf(combatPresetsCtrl.presets) == "default", "initial Combat preset should match default")
 O.ApplyPreset(combatPresetsCtrl.presets, "classic_combat")
-assert(ns.Get("auras.playerEnabled") == true and ns.Get("combat.cooldownsEnabled") == true and ns.Get("combat.cdmSkinEnabled") == false)
+assert(ns.Get("auras.playerEnabled") == true and ns.Get("auraStudio.enabled") == true and ns.Get("combat.cdmSkinEnabled") == false and ns.Get("combat.resourcesEnabled") == true)
 assert(O.PresetOf(combatPresetsCtrl.presets) == "classic_combat")
 O.ApplyPreset(combatPresetsCtrl.presets, "blizzard_cdm")
-assert(ns.Get("combat.cooldownsEnabled") == false and ns.Get("combat.cdmSkinEnabled") == true)
+assert(ns.Get("auraStudio.enabled") == false and ns.Get("combat.cdmSkinEnabled") == true and ns.Get("combat.resourcesEnabled") == true)
 assert(O.PresetOf(combatPresetsCtrl.presets) == "blizzard_cdm")
-O.ApplyPreset(combatPresetsCtrl.presets, "minimal_alerts")
-assert(ns.Get("auras.combatEnabled") == true and ns.Get("combat.alertsEnabled") == true and ns.Get("combat.resourcesEnabled") == false)
-assert(O.PresetOf(combatPresetsCtrl.presets) == "minimal_alerts")
+O.ApplyPreset(combatPresetsCtrl.presets, "resources_only")
+assert(ns.Get("auras.playerEnabled") == false and ns.Get("auraStudio.enabled") == false and ns.Get("combat.cdmSkinEnabled") == false and ns.Get("combat.resourcesEnabled") == true)
+assert(O.PresetOf(combatPresetsCtrl.presets) == "resources_only")
 O.ApplyPreset(combatPresetsCtrl.presets, "default")
 assert(O.PresetOf(combatPresetsCtrl.presets) == "default")
 
--- 3. All 19 Phase 1-3 Movers have valid spec.settings control keys resolvable by O.ControlByKey
+-- 3. Active Movers have valid spec.settings control keys resolvable by O.ControlByKey
 assert(type(M.Spec) == "function", "Movers.Spec(key) accessor required")
 local moverKeys = {
 	"uf_player", "uf_target", "uf_pet", "uf_tot", "uf_focus", "uf_party",
 	"uf_castbar", "uf_target_castbar", "uf_focus_castbar", "uf_boss", "uf_raid",
-	"auras_buffs", "auras_debuffs", "auras_combat_buffs", "auras_combat_dots", "auras_combat_missing",
-	"combat_alerts", "combat_cooldowns", "combat_resources",
+	"auras_buffs", "auras_debuffs", "combat_resources",
 }
 for _, mk in ipairs(moverKeys) do
 	local spec = assert(M.Spec(mk), "missing mover spec: " .. mk)
 	assert(type(spec.settings) == "string" and spec.settings ~= "", mk .. " missing spec.settings")
 	assert(O.ControlByKey(spec.settings), ("mover %s spec.settings %q must resolve in O.ControlByKey"):format(mk, spec.settings))
 end
+assert(O.ControlByKey("auraStudio.enabled"), "auraStudio.enabled must resolve in O.ControlByKey")
 
 -- 4. Mover unlock/lock preview mode (respects enabled flags and combat lockdown)
 local unlockEvents, lockEvents = 0, 0
@@ -224,9 +223,7 @@ M.Unlock()
 assert(unlockEvents >= 1, "Unlock must fire MOVERS_UNLOCKED")
 assert(not ns.BossFrames.IsPreview(), "disabled BossFrames must not enter preview")
 assert(not ns.RaidFrames.IsPreview(), "disabled RaidFrames must not enter preview")
-assert(not ns.CombatAuras.IsPreview(), "disabled CombatAuras must not enter preview")
-assert(not ns.CombatAlerts.IsPreview(), "disabled CombatAlerts must not enter preview")
-assert(not ns.CooldownTracker.IsPreview(), "disabled CooldownTracker must not enter preview")
+assert(not ns.AuraEngine.IsPreview(), "disabled AuraEngine must not enter preview")
 assert(not ns.ClassResources.IsPreview(), "disabled ClassResources must not enter preview")
 M.Lock()
 assert(lockEvents >= 1, "Lock must fire MOVERS_LOCKED")
@@ -234,8 +231,7 @@ assert(lockEvents >= 1, "Lock must fire MOVERS_LOCKED")
 -- Enable modules and verify live preview on Unlock and cleanup on Lock
 for _, key in ipairs({
 	"unitFrames.bossEnabled", "unitFrames.raidEnabled",
-	"auras.combatEnabled",
-	"combat.alertsEnabled", "combat.cooldownsEnabled", "combat.resourcesEnabled",
+	"auraStudio.enabled", "combat.resourcesEnabled",
 }) do
 	ns.Set(key, true)
 end
@@ -245,41 +241,32 @@ assert(ns.BossFrames.IsPreview() == true, "enabled BossFrames should enter previ
 assert(ns.BossFrames._tiles()[1].frame:IsShown(), "Boss tile 1 should be visible in preview")
 assert(ns.RaidFrames.IsPreview() == true, "enabled RaidFrames should enter preview on Unlock")
 assert(ns.RaidFrames._tiles()[1].frame:IsShown(), "Raid tile 1 should be visible in preview")
-assert(ns.CombatAuras.IsPreview() == true, "enabled CombatAuras should enter preview on Unlock")
-assert(ns.CombatAuras._buffsLane():IsShown(), "CombatAuras buffs lane should be visible in preview")
-assert(ns.CombatAlerts.IsPreview() == true, "enabled CombatAlerts should enter preview on Unlock")
-assert(ns.CombatAlerts._frame():IsShown() and ns.CombatAlerts._procSlots()[1]:IsShown(), "CombatAlerts proc preview should show")
-assert(ns.CooldownTracker.IsPreview() == true, "enabled CooldownTracker should enter preview on Unlock")
-assert(ns.CooldownTracker._buttons()[1]:IsShown(), "CooldownTracker preview slots should show")
+assert(ns.AuraEngine.IsPreview() == true, "enabled AuraEngine should enter preview on Unlock")
 assert(ns.ClassResources.IsPreview() == true, "enabled ClassResources should enter preview on Unlock")
 assert(ns.ClassResources._comboPips()[1]:IsShown(), "ClassResources preview pips should show")
 
 M.Lock()
 assert(ns.BossFrames.IsPreview() == false, "BossFrames should exit preview on Lock")
 assert(ns.RaidFrames.IsPreview() == false, "RaidFrames should exit preview on Lock")
-assert(ns.CombatAuras.IsPreview() == false, "CombatAuras should exit preview on Lock")
-assert(ns.CombatAlerts.IsPreview() == false, "CombatAlerts should exit preview on Lock")
-assert(ns.CooldownTracker.IsPreview() == false, "CooldownTracker should exit preview on Lock")
+assert(ns.AuraEngine.IsPreview() == false, "AuraEngine should exit preview on Lock")
 assert(ns.ClassResources.IsPreview() == false, "ClassResources should exit preview on Lock")
 
 -- Combat lockdown safety on SetPreview
 inCombat = true
 assert(ns.BossFrames.SetPreview(true) == false and not ns.BossFrames.IsPreview(), "BossFrames SetPreview must refuse in combat")
 assert(ns.RaidFrames.SetPreview(true) == false and not ns.RaidFrames.IsPreview(), "RaidFrames SetPreview must refuse in combat")
-assert(ns.CombatAuras.SetPreview(true) == false and not ns.CombatAuras.IsPreview(), "CombatAuras SetPreview must refuse in combat")
-assert(ns.CombatAlerts.SetPreview(true) == false and not ns.CombatAlerts.IsPreview(), "CombatAlerts SetPreview must refuse in combat")
-assert(ns.CooldownTracker.SetPreview(true) == false and not ns.CooldownTracker.IsPreview(), "CooldownTracker SetPreview must refuse in combat")
+assert(ns.AuraEngine.SetPreview(true) == false and not ns.AuraEngine.IsPreview(), "AuraEngine SetPreview must refuse in combat")
 assert(ns.ClassResources.SetPreview(true) == false and not ns.ClassResources.IsPreview(), "ClassResources SetPreview must refuse in combat")
 inCombat = false
 
--- 5. Welcome.lua Interface page includes new Phase 1-3 toggles
+-- 5. Welcome.lua Interface page includes active toggles
 local WEL = assert(ns.UI.Welcome, "UI.Welcome required")
 WEL.Show("interface")
 local WF = assert(WEL.frame, "Welcome frame required")
 for _, item in ipairs({
 	{ row = WF.UnitFramesRaid, key = "unitFrames.raidEnabled" },
-	{ row = WF.CombatAuras, key = "auras.combatEnabled" },
-	{ row = WF.CombatAlerts, key = "combat.alertsEnabled" },
+	{ row = WF.AuraStudio, key = "auraStudio.enabled" },
+	{ row = WF.ClassResources, key = "combat.resourcesEnabled" },
 }) do
 	assert(item.row and item.row:IsShown(), item.key .. " toggle missing on Welcome interface page")
 	local before = ns.Get(item.key) and true or false
@@ -290,27 +277,25 @@ for _, item in ipairs({
 end
 WEL.Hide()
 
--- 6. All 9 non-English locales translate new Phase 4 UI keys
+-- 6. All 9 non-English locales translate Phase 4 + streamlined Phase C UI keys
 local phase4LocaleKeys = {
 	"Combat & auras",
 	"Auras",
 	"Player buffs & debuffs",
-	"Combat aura lanes",
-	"Combat & cooldowns",
+	"Cooldowns & resources",
 	"Cooldowns",
 	"Forever Clean",
 	"Modern Raid",
 	"Compact Bars",
-	"Classic Combat",
+	"Aura Studio + Player Auras",
 	"Blizzard Cooldowns",
-	"Minimal Alerts",
+	"Resources Only",
+	"Enable Aura Studio",
+	"Open Aura Studio",
 	"Only my debuffs on target",
 	"Damage trail",
 	"Low-health warning tint",
 	"Replace player auras",
-	"Combat aura monitor",
-	"Enable combat alerts",
-	"Enable cooldown tracker",
 	"Show class resources",
 	"Five-Second Rule timer",
 	"Spell mana cost preview",
@@ -343,13 +328,14 @@ local mirrors = {
 	{ "addon/AzerothRoute/UI/BossFrames.lua", "tools/fork/files/UI/BossFrames.lua" },
 	{ "addon/AzerothRoute/UI/RaidFrames.lua", "tools/fork/files/UI/RaidFrames.lua" },
 	{ "addon/AzerothRoute/UI/PlayerAuras.lua", "tools/fork/files/UI/PlayerAuras.lua" },
-	{ "addon/AzerothRoute/UI/CombatAuras.lua", "tools/fork/files/UI/CombatAuras.lua" },
-	{ "addon/AzerothRoute/UI/CombatAlerts.lua", "tools/fork/files/UI/CombatAlerts.lua" },
-	{ "addon/AzerothRoute/UI/CooldownTracker.lua", "tools/fork/files/UI/CooldownTracker.lua" },
+	{ "addon/AzerothRoute/UI/AuraSpellIndex.lua", "tools/fork/files/UI/AuraSpellIndex.lua" },
+	{ "addon/AzerothRoute/UI/AuraEngine.lua", "tools/fork/files/UI/AuraEngine.lua" },
+	{ "addon/AzerothRoute/UI/AuraStrings.lua", "tools/fork/files/UI/AuraStrings.lua" },
 	{ "addon/AzerothRoute/UI/CooldownManagerSkin.lua", "tools/fork/files/UI/CooldownManagerSkin.lua" },
 	{ "addon/AzerothRoute/UI/ClassResources.lua", "tools/fork/files/UI/ClassResources.lua" },
 	{ "addon/AzerothRoute_Options/UI/Looks/UnitFrames.lua", "tools/fork/files/UI/UnitFrameOptions.lua" },
 	{ "addon/AzerothRoute_Options/UI/Looks/Combat.lua", "tools/fork/files/UI/CombatOptions.lua" },
+	{ "addon/AzerothRoute_Options/UI/Looks/AuraStudio.lua", "tools/fork/files/UI/AuraStudioOptions.lua" },
 }
 for _, pair in ipairs(mirrors) do
 	assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
