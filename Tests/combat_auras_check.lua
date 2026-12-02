@@ -89,7 +89,14 @@ _G.CreateFrame = function(kind, name, parent, template)
 		f.SetFlowLayoutAxis = function(self, axis) self._axis = axis end
 		f.SetFlowLayoutSpacing = function(self, x, y) self._spacing = { x, y } end
 		f.AddAuraGroup = function(self, key, filter, opts)
-			self._groups[key] = { filter = filter, opts = opts, enabled = true, max = opts and opts.maxFrameCount or 16, candidates = opts and opts.candidateFilters }
+			self._groups[key] = {
+				filter = filter,
+				opts = opts,
+				enabled = true,
+				max = opts and opts.maxFrameCount or 16,
+				candidates = opts and opts.candidateFilters,
+				sort = opts and opts.sortMethod and { opts.sortMethod, opts.sortDirection } or nil,
+			}
 			if opts and opts.initializeFrame then
 				local btn = origCreateFrame("Button", nil, self)
 				btn.SetCancelAuraButtons = function(b, mouseBtn) b._cancelBtn = mouseBtn end
@@ -252,3 +259,127 @@ assert(blizzBuffFrame:GetParent() == UIParent and blizzDebuffFrame:GetParent() =
 assert(next(privateAnchors) == nil, "private aura anchors removed on disable")
 
 print("combat_auras_check (T2.1): PlayerAuras, weapon enchants, private anchors, combat deferral, and movers passed")
+
+-- T2.2: CombatAuras (9-class presets, 3 dynamic lanes, Pandemic curves/ticks, missing-buff clip, AddAuraSound)
+do
+	local CA = assert(ns.CombatAuras, "ns.CombatAuras required")
+
+	-- 1. All 9 Classic/Forever class presets exist and are non-empty across buffs, dots, missing
+	for _, cls in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
+		local p = assert(CA.GetClassPreset(cls), "preset required for " .. cls)
+		assert(type(p.buffs) == "table" and #p.buffs > 0, cls .. " preset needs buffs")
+		assert(type(p.dots) == "table" and #p.dots > 0, cls .. " preset needs dots")
+		assert(type(p.missing) == "table" and #p.missing > 0, cls .. " preset needs missing")
+	end
+
+	-- 2. Opt-in default keeps CombatAuras disabled and registers 0 AddAuraSound handles
+	assert(ns.Get("auras.combatEnabled") == false, "auras.combatEnabled defaults to false")
+	assert(next(activeSounds) == nil, "no AddAuraSound registered while combatEnabled=false")
+
+	-- 3. Enable CombatAuras (player is PALADIN in mock_wow)
+	forceSecretNextSound = true -- verify secret sound ID is rejected and removed safely
+	ns.Set("auras.combatEnabled", true)
+	mock:RunTimers(2)
+
+	local buffsLane = assert(CA._buffsLane(), "AzerothRouteCombatBuffs created")
+	local dotsLane = assert(CA._dotsLane(), "AzerothRouteCombatDots created")
+	local missingLane = assert(CA._missingLane(), "AzerothRouteCombatMissing created")
+	assert(buffsLane:IsShown() and dotsLane:IsShown() and missingLane:IsShown(), "3 combat lanes shown when enabled")
+
+	local bGroup = buffsLane._auraContainer._groups["combat_buffs#1"]
+	assert(bGroup and bGroup.filter == "HELPFUL" and type(bGroup.candidates) == "table" and #bGroup.candidates.includeSpellIDs > 0,
+		"Lane 1 configures HELPFUL + includeSpellIDs")
+	assert(bGroup.sort and bGroup.sort[1] == Enum.AuraContainerSortMethod.ExpirationOnly,
+		"Lane 1 sorts by ExpirationOnly")
+
+	local dGroup = dotsLane._auraContainer._groups["combat_dots#1"]
+	assert(dGroup and dGroup.filter == "HARMFUL|PLAYER" and type(dGroup.candidates) == "table" and #dGroup.candidates.includeSpellIDs > 0,
+		"Lane 2 configures HARMFUL|PLAYER + includeSpellIDs")
+
+	-- Pandemic ColorCurve & hidden-StatusBar Tick
+	local pCurve = assert(CA.PandemicColorCurve(5), "PandemicColorCurve returns Step ColorCurve")
+	assert(pCurve._type == Enum.LuaCurveType.Step and #pCurve._points == 2, "PandemicColorCurve has 2 Step points")
+
+	local sampleBar = origCreateFrame("StatusBar", nil, UIParent)
+	local fakeDurObj = { GetRemainingDuration = function() return 3.2 end }
+	local tickFrame = assert(CA.BuildPandemicTick(sampleBar, fakeDurObj, 0.3), "BuildPandemicTick creates hidden StatusBar tick")
+	assert(tickFrame._posBar ~= nil and tickFrame._mark ~= nil, "PandemicTick uses hidden StatusBar + mark texture")
+
+	-- Lane 3: Missing-Buff 1px vs W+1px clip geometry + 0-CPU glow
+	local missSlots = CA._missingSlots()
+	assert(#missSlots >= 1, "Lane 3 builds missing-buff slots")
+	local ms = missSlots[1]
+	assert(ms._container ~= nil and ms._clipFrame ~= nil and ms._icon ~= nil, "Missing slot has container, clipFrame, and icon")
+	local gCount = 0
+	local gOnly = nil
+	for _, g in pairs(ms._container._groups) do gCount = gCount + 1; gOnly = g end
+	assert(gCount == 1 and gOnly.max == 1 and gOnly.filter == "HELPFUL", "Missing slot container uses maxFrameCount=1 HELPFUL")
+	assert(ns.CombatCore.Glow.IsShown(ms._clipFrame), "Missing clipFrame displays 0-CPU Glow")
+
+	-- 4. Custom Spell API
+	CA.AddCustomSpell({ spellID = 12345, lane = "dots", pandemic = 4 })
+	local foundCustom = false
+	for _, id in ipairs(dotsLane._auraContainer._groups["combat_dots#1"].candidates.includeSpellIDs) do
+		if id == 12345 then foundCustom = true end
+	end
+	assert(foundCustom, "AddCustomSpell adds SpellID 12345 to dots lane filter")
+	CA.RemoveCustomSpell(12345)
+	local stillCustom = false
+	for _, id in ipairs(dotsLane._auraContainer._groups["combat_dots#1"].candidates.includeSpellIDs) do
+		if id == 12345 then stillCustom = true end
+	end
+	assert(not stillCustom, "RemoveCustomSpell removes SpellID 12345 from dots lane filter")
+
+	-- 5. Combat-Safe Audio (AddAuraSound / RemoveAuraSound + secret ID rejection)
+	assert(removedSounds[secretSoundId] == true, "secret sound ID from AddAuraSound is immediately removed")
+	local soundCount = 0
+	for _ in pairs(activeSounds) do soundCount = soundCount + 1 end
+	assert(soundCount >= 1, "non-secret AddAuraSound handles retained when combatSounds=true")
+
+	ns.Set("auras.combatSounds", false)
+	mock:RunTimers(1)
+	assert(next(activeSounds) == nil, "all AddAuraSound handles removed when combatSounds=false")
+
+	ns.Set("auras.combatSounds", true)
+	ns.Set("auras.combatEnabled", false)
+	mock:RunTimers(1)
+	assert(next(activeSounds) == nil, "all AddAuraSound handles removed when combatEnabled=false")
+
+	-- 6. Movers registered
+	assert(findMover(ns, "auras_combat_buffs") ~= nil, "auras_combat_buffs mover registered")
+	assert(findMover(ns, "auras_combat_dots") ~= nil, "auras_combat_dots mover registered")
+	assert(findMover(ns, "auras_combat_missing") ~= nil, "auras_combat_missing mover registered")
+
+	-- 7. 10-locale completeness for Phase 2 strings
+	local AURA_KEYS = {
+		"Player buffs", "Player debuffs",
+		"Combat buffs", "Target DoTs", "Missing buffs",
+	}
+	local origGetLocale = GetLocale
+	for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
+		local Lloc = setmetatable({}, { __index = function(_, k) return k end })
+		GetLocale = function() return loc end
+		assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", { L = Lloc })
+		for _, key in ipairs(AURA_KEYS) do
+			assert(rawget(Lloc, key) ~= nil, string.format("Locale %s missing Phase 2 key '%s'", loc, key))
+		end
+	end
+	GetLocale = origGetLocale
+
+	-- 8. Mirror parity
+	local function readAll(path)
+		local f = assert(io.open(path, "rb"))
+		local s = f:read("*a")
+		f:close()
+		return s
+	end
+	for _, pair in ipairs({
+		{ "addon/AzerothRoute/UI/PlayerAuras.lua", "tools/fork/files/UI/PlayerAuras.lua" },
+		{ "addon/AzerothRoute/UI/CombatAuras.lua", "tools/fork/files/UI/CombatAuras.lua" },
+		{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
+	}) do
+		assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
+	end
+end
+
+print("combat_auras_check (T2.1 + T2.2): full Phase 2 suite passed")
