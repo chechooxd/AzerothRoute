@@ -116,6 +116,7 @@ end
 local hider
 local savedParents = {}
 local pendingRefresh = false
+local previewing = false
 
 local function getHider()
 	if not hider and CreateFrame then
@@ -138,7 +139,9 @@ local function setBlizzHidden(globalName, hide)
 		end
 		local h = getHider()
 		if h and blizz:GetParent() ~= h then blizz:SetParent(h) end
+		if CC and CC.HideHardened then CC.HideHardened(blizz, true) end
 	elseif savedParents[blizz] then
+		if CC and CC.HideHardened then CC.HideHardened(blizz, false) end
 		blizz:SetParent(savedParents[blizz])
 		savedParents[blizz] = nil
 	end
@@ -1552,6 +1555,7 @@ local function updateDamageTrail(entry, rHp, rMax, status, smooth)
 end
 
 local function updateHealth(entry, smooth)
+	if previewing then return end
 	if not (entry and entry.enabled and entry.view) then return end
 	local unit, view = entry.unit, entry.view
 	if not unitExists(unit) then
@@ -1636,6 +1640,7 @@ local function updateHealth(entry, smooth)
 end
 
 local function updatePower(entry, smooth)
+	if previewing then return end
 	if not (entry and entry.enabled and entry.view) then return end
 	local unit, view = entry.unit, entry.view
 	if not unitExists(unit) then return end
@@ -1689,6 +1694,7 @@ local function updateIndicators(entry)
 end
 
 local function updateUnit(entry)
+	if previewing then return end
 	if not (entry and entry.enabled and entry.view) then return end
 	if not unitExists(entry.unit) then
 		if entry.view.AuraBox then
@@ -2124,6 +2130,7 @@ end
 
 local function refreshAll()
 	pendingRefresh = false
+	if previewing then return end
 	local mainOn = isEnabled("mainEnabled")
 	local partyOn = isEnabled("partyEnabled")
 	local castOn = isEnabled("castBarEnabled")
@@ -2246,6 +2253,62 @@ local function scheduleRefresh()
 		scheduled = false
 		refreshAll()
 	end
+end
+
+---------------------------------------------------------------------------
+-- Mover / Edit Mode live preview: the real frames on screen with sample
+-- data, so a move shows what is being moved (UF.SetPreview, S6).
+---------------------------------------------------------------------------
+
+local function sampleFor(spec)
+	local class = "PALADIN"
+	if UnitClass then
+		local _, token = UnitClass("player")
+		token = readable(token)
+		if type(token) == "string" and token ~= "" then class = token end
+	end
+	local name = unitDisplayName(spec.unit)
+	if name == "" then name = spec.id:gsub("^%a", string.upper) end
+	return {
+		style = activeStyle(),
+		healthTextMode = UFS.NormalizeHealthText(ns.Get and ns.Get(PREFIX .. "healthText")),
+		name = name,
+		level = unitLevelText(spec.unit),
+		hp = 3000,
+		hpMax = 4000,
+		hpPct = 75,
+		pwPct = 65,
+		powerText = "2600",
+		healthKey = spec.id == "target" and "hostile" or class,
+		powerKey = "mana",
+	}
+end
+
+function UF.IsPreview()
+	return previewing
+end
+
+function UF.SetPreview(on)
+	if inCombat() then return false end
+	if not on then
+		if not previewing then return true end
+		previewing = false
+		refreshAll()
+		return true
+	end
+	if not isEnabled("mainEnabled") then return false end
+	previewing = true
+	refreshLayoutAndVisuals()
+	for _, spec in ipairs(UNIT_SPECS) do
+		local entry = ensureUnitEntry(spec)
+		if entry then
+			setUnitWatch(entry.frame, spec.unit, false)
+			applyPos(entry.frame, spec.id)
+			UFS.ApplySample(entry.view, sampleFor(spec))
+			entry.frame:Show()
+		end
+	end
+	return true
 end
 
 local WATCHED_UNITS = { player = true, target = true, pet = true, targettarget = true, focus = true,
@@ -2587,6 +2650,8 @@ if ns.On then
 			refreshAll()
 		end
 	end)
+	ns.On("MOVERS_UNLOCKED", function() UF.SetPreview(true) end)
+	ns.On("MOVERS_LOCKED", function() UF.SetPreview(false) end)
 end
 
 -- Register frames with AzerothRoute's Mover / Edit Mode (UI/Movers.lua).

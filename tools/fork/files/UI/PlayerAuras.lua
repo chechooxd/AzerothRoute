@@ -35,6 +35,7 @@ local readable = (CC and CC.Readable) or (Compat and Compat.Readable) or functio
 local hider
 local savedBlizzParents = {}
 local pendingRefresh = false
+local previewing = false
 local buffHolder, debuffHolder
 local enchantButtons = {}
 local fallbackBuffButtons, fallbackDebuffButtons = {}, {}
@@ -81,7 +82,9 @@ local function setBlizzAurasHidden(hide)
 				end
 				local h = getHider()
 				if h and f:GetParent() ~= h then f:SetParent(h) end
+				if CC and CC.HideHardened then CC.HideHardened(f, true) end
 			elseif savedBlizzParents[f] then
+				if CC and CC.HideHardened then CC.HideHardened(f, false) end
 				f:SetParent(savedBlizzParents[f])
 				savedBlizzParents[f] = nil
 			end
@@ -398,6 +401,7 @@ end
 
 local function refreshAll()
 	pendingRefresh = false
+	if previewing then return end
 	local on = isPlayerEnabled()
 	setBlizzAurasHidden(on)
 	if on and not buffHolder then ensureHolders() end
@@ -417,6 +421,45 @@ local function refreshAll()
 		clearPrivateAnchors()
 		for _, btn in ipairs(enchantButtons) do btn:Hide() end
 	end
+end
+
+---------------------------------------------------------------------------
+-- Mover / Edit Mode live preview: the holders on screen at their real place
+-- and scale, with the player's live auras (PA.SetPreview, S6).
+---------------------------------------------------------------------------
+
+function PA.IsPreview()
+	return previewing
+end
+
+function PA.SetPreview(on)
+	if inCombat() then return false end
+	if not on then
+		if not previewing then return true end
+		previewing = false
+		refreshAll()
+		return true
+	end
+	if not isPlayerEnabled() then return false end
+	previewing = true
+	ensureHolders()
+	if not (buffHolder and debuffHolder) then
+		previewing = false
+		return false
+	end
+	local _, _, _, w, h = holderDimensions()
+	local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
+	buffHolder:SetSize(w, h)
+	debuffHolder:SetSize(w, h)
+	buffHolder:SetScale(scale)
+	debuffHolder:SetScale(scale)
+	applyPos(buffHolder, "buffs")
+	applyPos(debuffHolder, "debuffs")
+	buffHolder:Show()
+	debuffHolder:Show()
+	refreshContainers()
+	layoutPrivateAnchors()
+	return true
 end
 
 local moversRegistered = false
@@ -492,6 +535,8 @@ if ns.On then
 			refreshAll()
 		end
 	end)
+	ns.On("MOVERS_UNLOCKED", function() PA.SetPreview(true) end)
+	ns.On("MOVERS_LOCKED", function() PA.SetPreview(false) end)
 end
 registerMovers()
 

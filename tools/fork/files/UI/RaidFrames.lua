@@ -65,7 +65,9 @@ local function setBlizzRaidHidden(hide)
 				end
 				local h = getHider()
 				if h and f:GetParent() ~= h then f:SetParent(h) end
+				if CC and CC.HideHardened then CC.HideHardened(f, true) end
 			elseif savedBlizzParents[f] then
+				if CC and CC.HideHardened then CC.HideHardened(f, false) end
 				f:SetParent(savedBlizzParents[f])
 				savedBlizzParents[f] = nil
 			end

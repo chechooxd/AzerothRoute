@@ -302,6 +302,33 @@ function CC.SilenceEvents(frame)
 	end
 end
 
+-- Hardened Blizzard-frame hiding: hide through the base method and re-hide on
+-- any Show while the intent stands (Edit Mode previews, unit events or other
+-- addons re-showing a frame this addon replaced). The Show hook only calls
+-- HideBase, so it stays untainted and combat-safe.
+local hiddenIntent = {} -- frame -> true while it must stay hidden
+local hookedShowIntent = {} -- frame -> true once its Show hook is installed
+
+function CC.HideHardened(frame, hide)
+	if not frame then return end
+	if hide then
+		hiddenIntent[frame] = true
+		CC.HideBase(frame)
+		if hooksecurefunc and frame.Show and not hookedShowIntent[frame] then
+			hookedShowIntent[frame] = true
+			hooksecurefunc(frame, "Show", function(self)
+				if hiddenIntent[self] then CC.HideBase(self) end
+			end)
+		end
+	elseif hiddenIntent[frame] then
+		hiddenIntent[frame] = nil
+	end
+end
+
+function CC.IsHiddenHardened(frame)
+	return hiddenIntent[frame] and true or false
+end
+
 ---------------------------------------------------------------------------
 -- 6. Zero-Idle DirtyQueue
 ---------------------------------------------------------------------------

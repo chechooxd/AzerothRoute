@@ -2030,6 +2030,17 @@ ns.RegisterCommand("perf", function(rest)
         replace = "\tif unlocked then standDown() end\n\tunlocked, suspended = false, false\n\tif ns.Fire then ns.Fire(\"MOVERS_LOCKED\") end\n\tselectBox(nil)\n",
         why = "emits MOVERS_LOCKED so mover previews restore live visibility",
     },
+    -- Native Blizzard Edit Mode bridge (odd/tasks/ui-ux-overhaul.md, S5/S6).
+    {
+        file = "AzerothRoute/UI/EditMode.lua", create = true, replace = read("UI/EditMode.lua"),
+        why = "native Edit Mode: mover selection overlays, per-layout positions, zero taint",
+    },
+    {
+        file = "AzerothRoute/UI/UI.xml",
+        find = '\t<Script file="Movers.lua"/>\n',
+        replace = '\t<Script file="Movers.lua"/>\n\t<Script file="EditMode.lua"/>\n',
+        why = "loads the Edit Mode bridge after the movers' door",
+    },
 }
 
 for _, file in ipairs({ "colour_workspace.lua", "target_card.lua" }) do
