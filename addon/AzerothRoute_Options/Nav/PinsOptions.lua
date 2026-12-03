@@ -372,7 +372,7 @@ end
 -- as the row's tooltip. The first card of each tab is live at defaults.
 local SPECS = {
 	-- Pins: the target first (live at defaults), then the numbered pins of the steps ahead.
-	{ page = PAGE, key = "mappins", icon = "icon-goto", order = 23, group = "look", tab = L["Pins"], section = L["Target pin"],
+	{ page = PAGE, key = "mappins", icon = "icon-explore", order = 23, group = "look", tab = L["Pins"], section = L["Target pin"],
 		preview = buildPinsPreview,
 		subtitle = L["The guide's marks on the world map and the minimap: the target, the numbered steps after it, the areas to search, and every icon."],
 		controls = {

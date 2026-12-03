@@ -1101,7 +1101,7 @@ ns.RegisterOptions({
 	page = L["Aura Studio"],
 	key = "aurastudio",
 	icon = "bolt",
-	order = 30,
+	order = 40,
 	group = "auras",
 	subtitle = L["Build custom buffs, debuffs, missing-buff warnings, cooldowns and procs with multi-rank detection, icons and progress bars."],
 	search = "aura studio buff debuff bar icon tracker cooldown proc pandemic multi rank",

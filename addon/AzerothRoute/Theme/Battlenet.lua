@@ -469,8 +469,8 @@ function B.ToolsToBar(f)
 		if scale.psFullW > 0 then scale:SetWidth(scale.psFullW) end
 	end
 	if install and rawget(install, "psHiddenByBar") then
-		install:Show()
 		install.psHiddenByBar = nil
+		if not rawget(install, "psNoRoom") then install:Show() end
 	end
 	if search then
 		if not rawget(search, "psFullW") then search.psFullW = search:GetWidth() or 220 end
@@ -532,7 +532,9 @@ function B.ToolsToBar(f)
 				f.Title:SetPoint("TOPRIGHT", f.Header, "TOPRIGHT", -(SH.pad + dockW + 16), -18)
 			end
 			if rawget(f, "Subtitle") and f.BodyWidth then
-				f.Subtitle:SetWidth(math.max(120, f.BodyWidth - dockW - 16))
+				local subW = math.max(120, f.BodyWidth - dockW - 16)
+				f.psSubtitleW = subW
+				f.Subtitle:SetWidth(subW)
 			end
 		else
 			search:SetWidth(math.max(140, avail))
@@ -540,6 +542,7 @@ function B.ToolsToBar(f)
 		end
 	end
 	if not searchDocked and rawget(f, "Title") then
+		f.psSubtitleW = nil
 		f.Title:ClearAllPoints()
 		f.Title:SetPoint("TOPLEFT", f.Header, "TOPLEFT", SH.pad, -18)
 		f.Title:SetPoint("TOPRIGHT", f.Header, "TOPRIGHT", -SH.pad, -18)

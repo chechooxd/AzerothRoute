@@ -26,7 +26,7 @@ end
 -- Integrations > Freedoom Arcade (Maps/Arcade.lua): there while a copy of the game is (Polestar's own
 -- ships with it; the standalone addon takes its place when installed).
 if ns.Arcade then
-	register({ page = L["Integrations"], section = L["Flight games"], controls = {
+	register({ page = L["Integrations"], section = L["Compatible addons"], controls = {
 		{ kind = "toggle", key = "maps.flightArcade", label = L["Offer a game on long flights"],
 			help = L["On a flight with a minute or more to go, AzerothRoute asks if you want to play one of its light games while you wait: Rune Fall, Sky Patrol or Gem Bazaar. 10 seconds before you land, or in a fight, the game is paused and closed, and it goes on where it was. /ar arcade opens them any time."],
 			search = "game, games, arcade, flight, taxi, rune fall, sky patrol, play",

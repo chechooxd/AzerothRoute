@@ -144,7 +144,8 @@ local function px(v) return tostring(floor(v + 0.5)) .. " px" end
 
 local specs = {
 	{
-		key = KEY, page = PAGE, group = "look", order = 25, icon = "icon-talk",
+		key = KEY, page = PAGE, group = "interface", order = 32, icon = "icon-talk",
+		subtitle = L["Clean chat frame, tabs, edit box and quick channel bar."],
 		tab = PAGE, section = L["Chat window"], preview = buildPreview, previewBeside = true,
 		controls = {
 			{ kind = "toggle", key = "chat.enabled", label = L["Style chat window"],
@@ -161,7 +162,7 @@ local specs = {
 		},
 	},
 	{
-		key = KEY, page = PAGE, group = "look", order = 25, icon = "icon-talk",
+		key = KEY, page = PAGE, group = "interface", order = 32, icon = "icon-talk",
 		tab = PAGE, section = L["Message formatting"],
 		controls = {
 			{ kind = "toggle", key = "chat.timestamps", label = L["Timestamps"],

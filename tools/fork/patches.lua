@@ -36,7 +36,7 @@ local patches = {
 		{ kind = "toggle", key = "maps.flightArcade", label = L["Offer Freedoom Arcade on flights"],
 			help = L["On a flight with a minute or more to go, AzerothRoute asks if you want to play Freedoom Arcade by petllama while you wait: three levels of Freedoom, or the whole game when the Freedoom Arcade addon is installed. 10 seconds before you land, the game is saved, paused and closed. /ar arcade opens it any time."],
 			search = "doom, freedoom, arcade, game, flight, taxi, petllama",]=],
-        replace = [=[	register({ page = L["Integrations"], section = L["Flight games"], controls = {
+        replace = [=[	register({ page = L["Integrations"], section = L["Compatible addons"], controls = {
 		{ kind = "toggle", key = "maps.flightArcade", label = L["Offer a game on long flights"],
 			help = L["On a flight with a minute or more to go, AzerothRoute asks if you want to play one of its light games while you wait: Rune Fall, Sky Patrol or Gem Bazaar. 10 seconds before you land, or in a fight, the game is paused and closed, and it goes on where it was. /ar arcade opens them any time."],
 			search = "game, games, arcade, flight, taxi, rune fall, sky patrol, play",]=],
@@ -121,9 +121,57 @@ local REQUIRED = { AzerothRoute_Guides = true, AzerothRoute_Codex = true, Azerot
     },
     {
         file = "AzerothRoute_Options/UI/Options.lua",
-        find = '\t{ key = "look", label = L["Look"] },\n',
-        replace = '\t{ key = "look", label = L["Look"] },\n\t{ key = "auras", label = L["Aura Studio"], solo = true },\n',
-        why = "gives Aura Studio its own top-bar section without a left submenu",
+        find = '\t{ key = "look", label = L["Look"] },\n\t{ key = "setup", label = L["Setup"] },\n\t{ key = "about", label = L["About"] },\n',
+        replace = '\t{ key = "look", label = L["Look"] },\n\t{ key = "interface", label = L["Game interface"] },\n\t{ key = "auras", label = L["Aura Studio"], solo = true },\n\t{ key = "setup", label = L["Setup"] },\n\t{ key = "about", label = L["About"], solo = true },\n',
+        why = "adds Game interface group and solo top-bar sections for Aura Studio and About",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Options.lua",
+        find = '\tif o >= 20 and o < 30 then return "look" end\n',
+        replace = '\tif o >= 20 and o < 30 then return "look" end\n\tif o >= 31 and o < 40 then return "interface" end\n',
+        why = "routes Game interface orders 31-39 cleanly without touching Map order 30",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Options.lua",
+        find = 'add({ page = L["Integrations"], section = "Spoken", controls = {\n',
+        replace = 'local COMPATIBLE_ADDONS = L["Compatible addons"]\nadd({ page = L["Integrations"], section = COMPATIBLE_ADDONS, controls = {\n',
+        why = "consolidates single-toggle integrations into Compatible addons",
+    },
+    {
+        file = "AzerothRoute_Options/UI/Options.lua",
+        find = '\t\tlocal room = tonumber(rawget(win, "psMainW")) or 0\n\t\twin.Install:SetShown(room >= SIZE.INSTALL_ROOM)\n',
+        replace = '\t\tlocal room = tonumber(rawget(win, "psMainW")) or 0\n\t\tlocal noRoom = room < SIZE.INSTALL_ROOM\n\t\twin.Install.psNoRoom = noRoom\n\t\twin.Install:SetShown(not noRoom)\n',
+        why = "tracks psNoRoom so Battlenet.ToolsToBar never re-shows Install when main column lacks room",
+    },
+    {
+        file = "AzerothRoute_Options/Nav/Options.lua",
+        find = '\t\tpage = L["Integrations"], section = "Shortest Path Forever",\n',
+        replace = '\t\tpage = L["Integrations"], section = L["Compatible addons"],\n',
+        why = "consolidates single-toggle Shortest Path Forever option into Compatible addons",
+    },
+    {
+        file = "AzerothRoute_Options/UI/GuideOptions.lua",
+        find = '\tregister({ page = L["Integrations"], section = "Questie", controls = {\n',
+        replace = '\tregister({ page = L["Integrations"], section = L["Compatible addons"], controls = {\n',
+        why = "consolidates single-toggle Questie option into Compatible addons",
+    },
+    {
+        file = "AzerothRoute_Options/Nav/ArrowOptions.lua",
+        find = '\t{ page = PAGE, key = "arrow", icon = "icon-goto", order = 22, group = "look", tab = L["Look"], section = L["Arrow"],\n',
+        replace = '\t{ page = PAGE, key = "arrow", icon = "dart", order = 22, group = "look", tab = L["Look"], section = L["Arrow"],\n',
+        why = "gives Arrow its own distinct icon instead of colliding with Route lines",
+    },
+    {
+        file = "AzerothRoute_Options/Nav/PinsOptions.lua",
+        find = '\t{ page = PAGE, key = "mappins", icon = "icon-goto", order = 23, group = "look", tab = L["Pins"], section = L["Target pin"],\n',
+        replace = '\t{ page = PAGE, key = "mappins", icon = "icon-explore", order = 23, group = "look", tab = L["Pins"], section = L["Target pin"],\n',
+        why = "gives Map pins its own distinct icon instead of colliding with Route lines",
+    },
+    {
+        file = "AzerothRoute/Theme/Widgets.lua",
+        find = "\tf.Subtitle:SetWidth(f.BodyWidth)\n",
+        replace = '\tf.Subtitle:SetWidth(rawget(f, "psSubtitleW") or f.BodyWidth)\n',
+        why = "keeps Subtitle wrapped cleanly when header search is docked",
     },
     {
         file = "AzerothRoute_Options/UI/Options.lua",

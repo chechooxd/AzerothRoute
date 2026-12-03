@@ -4733,8 +4733,8 @@ function W.ShellTitle(f, title, subtitle)
 	-- A longer title may take room from the header's search.
 	if rawget(f, "psSearchW") and rawget(f, "HeaderTools") then f.HeaderTools.Place() end
 	f.psSubtitle = subtitle or ""
-	-- The main column's width between its pads (a hub's narrower column too).
-	f.Subtitle:SetWidth(f.BodyWidth)
+	-- The main column's width between its pads (respecting docked header search when active).
+	f.Subtitle:SetWidth(rawget(f, "psSubtitleW") or f.BodyWidth)
 	fitLines(f.Subtitle, f.psSubtitle, SUBTITLE_LINES)
 	f.Subtitle:SetShown(subtitle ~= nil and subtitle ~= "")
 end

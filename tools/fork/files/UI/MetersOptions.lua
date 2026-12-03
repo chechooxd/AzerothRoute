@@ -58,7 +58,8 @@ local function pixels(v) return floor(v + 0.5) .. " px" end
 
 local specs = {
 	{
-		key = KEY, page = PAGE, group = "look", order = 26, icon = "bolt",
+		key = KEY, page = PAGE, group = "interface", order = 33, icon = "qol-upgrade",
+		subtitle = L["Built-in damage and healing meter styled to match your theme."],
 		tab = PAGE, section = L["Combat & threat meter"],
 		preview = buildPreview, previewBeside = true,
 		controls = {
@@ -78,7 +79,7 @@ local specs = {
 		},
 	},
 	{
-		key = KEY, page = PAGE, group = "look", order = 26, icon = "bolt",
+		key = KEY, page = PAGE, group = "interface", order = 33, icon = "qol-upgrade",
 		tab = PAGE, section = L["Layout & bars"],
 		controls = {
 			{ kind = "toggle", key = "meters.satinBars", label = L["Satin flat bars"],

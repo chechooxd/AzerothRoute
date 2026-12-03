@@ -610,7 +610,8 @@ do
 			needs = function() return Theme.IsEllesmere() end },
 	} }, true)
 end
-add({ page = L["Integrations"], section = "Spoken", controls = {
+local COMPATIBLE_ADDONS = L["Compatible addons"]
+add({ page = L["Integrations"], section = COMPATIBLE_ADDONS, controls = {
 	{ kind = "toggle", key = "behavior.spokenDelay", label = L["Wait for Spoken"],
 		help = L["Waits 200 ms before each automatic quest accept, turn-in and reward pick, so Spoken has time to notice the window and read it."],
 		search = "voice, narration, read aloud, dialogue, delay",
@@ -3070,9 +3071,10 @@ local pageByKey
 local GROUPS = {
 	{ key = "guiding", label = L["Guiding"] },
 	{ key = "look", label = L["Look"] },
+	{ key = "interface", label = L["Game interface"] },
 	{ key = "auras", label = L["Aura Studio"], solo = true },
 	{ key = "setup", label = L["Setup"] },
-	{ key = "about", label = L["About"] },
+	{ key = "about", label = L["About"], solo = true },
 }
 local GROUP_KEY = {}
 for _, g in ipairs(GROUPS) do GROUP_KEY[g.key] = true end
@@ -3082,6 +3084,7 @@ local function groupOf(p)
 	if p.group and GROUP_KEY[p.group] then return p.group end
 	local o = p.order or 100
 	if o >= 20 and o < 30 then return "look" end
+	if o >= 31 and o < 40 then return "interface" end
 	if o >= 80 then return "about" end
 	if o >= 63 then return "setup" end
 	return "guiding"
@@ -4255,7 +4258,9 @@ local function build()
 	win.Install.psTipLines = { L["Set AzerothRoute up again, a page at a time. Each choice works at once."] }
 	local function placeInstall()
 		local room = tonumber(rawget(win, "psMainW")) or 0
-		win.Install:SetShown(room >= SIZE.INSTALL_ROOM)
+		local noRoom = room < SIZE.INSTALL_ROOM
+		win.Install.psNoRoom = noRoom
+		win.Install:SetShown(not noRoom)
 		if rawget(win, "HeaderTools") then win.HeaderTools.Place() end
 	end
 	if rawget(win, "psHeadTools") then

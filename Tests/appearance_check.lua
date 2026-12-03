@@ -144,13 +144,19 @@ local found
 for _, choice in ipairs(choices) do if choice.value == "card" then found = true end end
 assert(found, "the card must be selectable in the target-list settings")
 -- Exercise the real settings registry and slash route: a spec alone is not visible
--- unless all its settings have registered defaults.
+-- unless all its settings have registered defaults. Unit frames moved out of Look
+-- into the dedicated Game interface group (S2).
 ns.UI.ShowOptions("theme")
+for _, item in ipairs(options.frame.navButtons) do
+    assert(not (item:IsShown() and item.psKey == "unitframes"),
+        "Unit frames must no longer appear in the Look sidebar after the Game interface split")
+end
+ns.UI.ShowOptions("unitframes")
 local foundUFPage
 for _, item in ipairs(options.frame.navButtons) do
     if item:IsShown() and item.psKey == "unitframes" then foundUFPage = true end
 end
-assert(foundUFPage, "Unit frames must be visible in the Look sidebar before any value is saved")
+assert(foundUFPage, "Unit frames must be visible in the Game interface sidebar before any value is saved")
 SlashCmdList.AZEROTHROUTE("options unitframes")
 assert(options.page.key == "unitframes" and not options.view.empty, "the direct slash route must open a populated unit frames page")
 width = 1280

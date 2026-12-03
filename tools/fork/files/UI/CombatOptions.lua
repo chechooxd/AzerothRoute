@@ -189,10 +189,15 @@ local function resourcesOff() return not ns.Get("combat.resourcesEnabled") end
 local aurasTab = L["Player auras"]
 local combatTab = L["Cooldowns & resources"]
 
+local ORDER = 34
+local ICON = "icon-kill"
+local SUBTITLE = L["Player buffs, debuffs, class resources and cooldown styling."]
+
 local specs = {
 	-- Tab 1: Player auras (Presets + Player buffs & debuffs)
 	(O and O.PresetCards) and {
-		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
+		subtitle = SUBTITLE,
 		tab = aurasTab, lead = true, section = L["Presets"],
 		preview = buildCombatPreview, previewBeside = true,
 		controls = {
@@ -227,7 +232,8 @@ local specs = {
 		},
 	} or nil,
 	{
-		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
+		subtitle = SUBTITLE,
 		tab = aurasTab, lead = not (O and O.PresetCards), section = L["Player buffs & debuffs"], move = "auras_buffs",
 		preview = (not (O and O.PresetCards)) and buildCombatPreview or nil,
 		previewBeside = not (O and O.PresetCards),
@@ -258,19 +264,14 @@ local specs = {
 
 	-- Tab 2: Cooldowns & resources
 	{
-		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
-		tab = combatTab, section = L["Cooldowns"],
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
+		tab = combatTab, section = L["Cooldowns & resources"], move = "combat_resources",
 		preview = buildCombatPreview, previewBeside = true,
 		controls = {
 			{ kind = "toggle", key = "combat.cdmSkinEnabled", label = L["Cooldown Manager skin"],
 				search = "blizzard cooldown manager viewer skin essential utility buff bar",
-				help = L["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."] },
-		},
-	},
-	{
-		key = KEY, page = PAGE, group = "look", order = 27, icon = "bolt",
-		tab = combatTab, section = L["Class resources"], move = "combat_resources",
-		controls = {
+				help = L["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."]
+					.. "\n\n" .. L["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."] },
 			{ kind = "toggle", key = "combat.resourcesEnabled", label = L["Show class resources"],
 				search = "class resources combo points druid shift mana five second rule",
 				help = L["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] },

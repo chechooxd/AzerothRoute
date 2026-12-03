@@ -71,7 +71,7 @@ end
 
 -- Integrations > Questie, there only while Questie is installed.
 if ns.QuestieTurnIns then
-	register({ page = L["Integrations"], section = "Questie", controls = {
+	register({ page = L["Integrations"], section = L["Compatible addons"], controls = {
 		{ kind = "toggle", key = "routePlan.questie", label = L["Show planned turn-ins in Questie"],
 			help = L["Completed quests in Questie's tracker show their AzerothRoute turn-in step. Earlier, skipped and unplanned hand-ins are flagged."],
 			needs = function() return ns.Compat.AddOnPresent("Questie") end },

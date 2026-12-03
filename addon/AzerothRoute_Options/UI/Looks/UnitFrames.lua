@@ -60,7 +60,7 @@ local function buildPreview(host)
 		local style = UFS.NormalizeStyle(ns.Get("unitFrames.style"))
 		local healthTextMode = UFS.NormalizeHealthText(ns.Get("unitFrames.healthText"))
 		local playerName, playerClass = samplePlayerIdentity()
-		local targetName = ns.Get("unitFrames.fullNames") and L["Target"] or L["Target"]
+		local targetName = ns.Get("unitFrames.fullNames") and "Archmage Vargoth" or L["Target"]
 		UFS.ApplyStyle(pView, style, { mirrored = false })
 		UFS.ApplyStyle(tView, style, { mirrored = true })
 		UFS.ApplySample(pView, {
@@ -236,10 +236,15 @@ for _, c in ipairs(UFS.CLASSES) do
 	classControls[#classControls + 1] = colourControl(c[1], className(c), "unit frames class color colour health")
 end
 
+local ORDER = 31
+local ICON = "layers"
+local SUBTITLE = L["Custom player, target, focus, pet, party, boss and raid frames."]
+
 local specs = {
 	-- Tab 1: Frames
 	{
-		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
+		subtitle = SUBTITLE,
 		tab = framesTab, lead = true, section = L["Enable frames"], move = "uf_player",
 		preview = buildPreview, previewBeside = true,
 		controls = {
@@ -270,7 +275,7 @@ local specs = {
 		},
 	},
 	(ns.UI and ns.UI.Options and ns.UI.Options.PresetCards) and {
-		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
 		tab = framesTab, section = L["Presets"],
 		controls = {
 			ns.UI.Options.PresetCards({
@@ -323,7 +328,7 @@ local specs = {
 		},
 	} or nil,
 	{
-		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
 		tab = framesTab, section = L["Frame style"],
 		controls = {
 			{ kind = "cards", key = "unitFrames.style", label = L["Frame style"],
@@ -340,7 +345,7 @@ local specs = {
 		},
 	},
 	{
-		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
 		tab = framesTab, section = L["Look"],
 		controls = {
 			{ kind = "dropdown", key = "unitFrames.healthText", label = L["Health text"],
@@ -385,7 +390,7 @@ local specs = {
 
 	-- Tab 2: Colours
 	{
-		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
 		tab = coloursTab, section = L["Health"],
 		preview = buildPreview, previewBeside = true,
 		controls = {
@@ -394,12 +399,12 @@ local specs = {
 		},
 	},
 	{
-		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
 		tab = coloursTab, section = L["Class colours"],
 		controls = classControls,
 	},
 	{
-		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
 		tab = coloursTab, section = L["Reaction"],
 		controls = {
 			colourControl("hostile", L["Hostile"], "hostile enemy reaction red color colour"),
@@ -408,7 +413,7 @@ local specs = {
 		},
 	},
 	{
-		key = KEY, page = PAGE, group = "look", order = 24, icon = "palette",
+		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
 		tab = coloursTab, section = L["Power"],
 		controls = {
 			colourControl("mana", L["Mana"], "mana power bar color colour"),
@@ -417,7 +422,7 @@ local specs = {
 			colourControl("focus", L["Focus"], "focus power bar color colour"),
 			colourControl("cast", L["Cast bar"], "cast bar spell color colour"),
 			colourControl("channel", L["Channel bar"], "channel bar spell color colour"),
-			{ kind = "button", label = L["Reset all colours"], button = L["Reset all colours"], icon = "reset",
+			{ kind = "button", label = L["Reset all colours"], button = L["Reset"], icon = "reset",
 				search = "reset all colours colors unit frames default palette",
 				help = L["Reset every unit frame colour back to the default palette."],
 				onClick = resetAllColours },

@@ -3328,6 +3328,131 @@ local UF_CAST_LOCALES = {
 UF_CAST_LOCALES.esES = UF_CAST_LOCALES.es
 UF_CAST_LOCALES.esMX = UF_CAST_LOCALES.es
 
+local UI_UX_LOCALES = {
+	es = {
+		["Game interface"] = "Interfaz de juego",
+		["Compatible addons"] = "Addons compatibles",
+		["Custom player, target, focus, pet, party, boss and raid frames."] =
+			"Marcos personalizados de jugador, objetivo, foco, mascota, grupo, jefes y banda.",
+		["Clean chat frame, tabs, edit box and quick channel bar."] =
+			"Ventana de chat limpia, pestañas, caja de texto y barra rápida de canales.",
+		["Built-in damage and healing meter styled to match your theme."] =
+			"Medidor integrado de daño y sanación adaptado a tu tema activo.",
+		["Player buffs, debuffs, class resources and cooldown styling."] =
+			"Beneficios y perjuicios del jugador, recursos de clase y estilo de reutilizaciones.",
+		["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."] =
+			"Requiere tener activado el Gestor de reutilizaciones de Blizzard en Menú del juego > Opciones.",
+		["Chat settings"] = "Opciones del chat",
+	},
+	deDE = {
+		["Game interface"] = "Spieloberfläche",
+		["Compatible addons"] = "Kompatible Addons",
+		["Custom player, target, focus, pet, party, boss and raid frames."] =
+			"Eigene Einheitenfenster für Spieler, Ziel, Fokus, Begleiter, Gruppe, Bosse und Schlachtzug.",
+		["Clean chat frame, tabs, edit box and quick channel bar."] =
+			"Aufgeräumtes Chatfenster mit flachen Reitern, Eingabefeld und Schnellkanalleiste.",
+		["Built-in damage and healing meter styled to match your theme."] =
+			"Integrierte Schadens- und Heilungsanzeige passend zu deinem aktiven Stil.",
+		["Player buffs, debuffs, class resources and cooldown styling."] =
+			"Stärkungs- und Schwächungszauber des Spielers, Klassenressourcen und Abklingzeiten-Design.",
+		["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."] =
+			"Erfordert Blizzards aktivierten Abklingzeiten-Manager unter Spielmenü > Optionen.",
+		["Chat settings"] = "Chateinstellungen",
+	},
+	frFR = {
+		["Game interface"] = "Interface de jeu",
+		["Compatible addons"] = "Addons compatibles",
+		["Custom player, target, focus, pet, party, boss and raid frames."] =
+			"Cadres personnalisés pour joueur, cible, focalisation, familier, groupe, boss et raid.",
+		["Clean chat frame, tabs, edit box and quick channel bar."] =
+			"Fenêtre de discussion épurée, onglets, zone de saisie et barre rapide de canaux.",
+		["Built-in damage and healing meter styled to match your theme."] =
+			"Compteur de dégâts et de soins intégré assorti à votre thème actif.",
+		["Player buffs, debuffs, class resources and cooldown styling."] =
+			"Améliorations, affaiblissements du joueur, ressources de classe et style des recharges.",
+		["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."] =
+			"Nécessite d'activer le Gestionnaire de temps de recharge de Blizzard dans Menu du jeu > Options.",
+		["Chat settings"] = "Paramètres de discussion",
+	},
+	ptBR = {
+		["Game interface"] = "Interface do jogo",
+		["Compatible addons"] = "Addons compatíveis",
+		["Custom player, target, focus, pet, party, boss and raid frames."] =
+			"Quadros personalizados para jogador, alvo, foco, ajudante, grupo, chefes e raide.",
+		["Clean chat frame, tabs, edit box and quick channel bar."] =
+			"Janela de bate-papo limpa, abas, caixa de texto e barra rápida de canais.",
+		["Built-in damage and healing meter styled to match your theme."] =
+			"Medidor integrado de dano e cura estilizado para combinar com seu tema.",
+		["Player buffs, debuffs, class resources and cooldown styling."] =
+			"Bônus e penalidades do jogador, recursos de classe e visual de recargas.",
+		["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."] =
+			"Requer o Gerenciador de Recargas da Blizzard ativado em Menu do Jogo > Opções.",
+		["Chat settings"] = "Opções do bate-papo",
+	},
+	ruRU = {
+		["Game interface"] = "Игровой интерфейс",
+		["Compatible addons"] = "Совместимые аддоны",
+		["Custom player, target, focus, pet, party, boss and raid frames."] =
+			"Настраиваемые рамки игрока, цели, фокуса, питомца, группы, боссов и рейда.",
+		["Clean chat frame, tabs, edit box and quick channel bar."] =
+			"Аккуратное окно чата, вкладки, строка ввода и панель быстрого выбора каналов.",
+		["Built-in damage and healing meter styled to match your theme."] =
+			"Встроенный измеритель урона и исцеления в стиле вашей темы.",
+		["Player buffs, debuffs, class resources and cooldown styling."] =
+			"Баффы и дебаффы игрока, ресурсы класса и оформление перезарядок.",
+		["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."] =
+			"Требуется включённый Менеджер перезарядок Blizzard в Игровом меню > Параметры.",
+		["Chat settings"] = "Настройки чата",
+	},
+	koKR = {
+		["Game interface"] = "게임 인터페이스",
+		["Compatible addons"] = "호환 애드온",
+		["Custom player, target, focus, pet, party, boss and raid frames."] =
+			"플레이어, 대상, 주시 대상, 소환수, 파티, 우두머리 및 공격대 사용자 지정 프레임.",
+		["Clean chat frame, tabs, edit box and quick channel bar."] =
+			"깔끔한 대화창, 탭, 입력 상자 및 빠른 채널 모음.",
+		["Built-in damage and healing meter styled to match your theme."] =
+			"활성 테마에 맞게 꾸며진 내장 피해량 및 치유량 미터기.",
+		["Player buffs, debuffs, class resources and cooldown styling."] =
+			"플레이어 강화/약화 효과, 직업 자원 및 재사용 대기시간 스타일.",
+		["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."] =
+			"게임 메뉴 > 설정에서 블리자드 재사용 대기시간 관리자가 활성화되어 있어야 합니다.",
+		["Chat settings"] = "대화 설정",
+	},
+	zhCN = {
+		["Game interface"] = "游戏界面",
+		["Compatible addons"] = "兼容插件",
+		["Custom player, target, focus, pet, party, boss and raid frames."] =
+			"自定义玩家、目标、焦点、宠物、小队、首领与团队框体。",
+		["Clean chat frame, tabs, edit box and quick channel bar."] =
+			"简洁的聊天窗口、标签页、输入框与快捷频道栏。",
+		["Built-in damage and healing meter styled to match your theme."] =
+			"与当前主题风格一致的内置伤害与治疗统计。",
+		["Player buffs, debuffs, class resources and cooldown styling."] =
+			"玩家增益与减益、职业资源与冷却管理样式。",
+		["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."] =
+			"需要在“游戏菜单 > 选项”中启用暴雪内置的冷却管理器。",
+		["Chat settings"] = "聊天设置",
+	},
+	zhTW = {
+		["Game interface"] = "遊戲介面",
+		["Compatible addons"] = "相容插件",
+		["Custom player, target, focus, pet, party, boss and raid frames."] =
+			"自訂玩家、目標、專注目標、寵物、小隊、首領與團隊框架。",
+		["Clean chat frame, tabs, edit box and quick channel bar."] =
+			"簡潔的聊天視窗、分頁、輸入框與快捷頻道列。",
+		["Built-in damage and healing meter styled to match your theme."] =
+			"符合目前外觀主題的內建傷害與治療統計。",
+		["Player buffs, debuffs, class resources and cooldown styling."] =
+			"玩家增益與減益、職業資源與冷卻管理樣式。",
+		["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."] =
+			"需要在「遊戲選單 > 選項」中啟用暴雪內建的冷卻管理器。",
+		["Chat settings"] = "聊天設定",
+	},
+}
+UI_UX_LOCALES.esES = UI_UX_LOCALES.es
+UI_UX_LOCALES.esMX = UI_UX_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -3346,4 +3471,7 @@ if loc and INSTALLER_LOCALES[loc] then
 end
 if loc and UF_CAST_LOCALES[loc] then
 	for k, v in pairs(UF_CAST_LOCALES[loc]) do L[k] = v end
+end
+if loc and UI_UX_LOCALES[loc] then
+	for k, v in pairs(UI_UX_LOCALES[loc]) do L[k] = v end
 end
