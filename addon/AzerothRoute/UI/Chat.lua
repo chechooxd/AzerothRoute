@@ -767,7 +767,7 @@ local function ensureBackdrop(cf)
 	tools:SetSize(68, 24)
 	tools:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -3)
 
-	local bSettings = makeHeaderBtn(tools, "gear", L["Chat"], function()
+	local bSettings = makeHeaderBtn(tools, "gear", L["Chat settings"], function()
 		if ns.UI and ns.UI.ShowOptions then ns.UI.ShowOptions("chat") end
 	end)
 	bSettings:SetPoint("RIGHT", tools, "RIGHT", -2, 0)

@@ -529,6 +529,20 @@ end
 
 -- Hover background on chat header & utility buttons clears cleanly on OnMouseDown / OnHide.
 do
+	local gear
+	for _, button in ipairs(mock.frames) do
+		local icon = rawget(button, "Icon")
+		if rawget(button, "HoverBg") and icon and icon:GetTexture() == ns.Theme.Media("gear") then
+			gear = button
+			break
+		end
+	end
+	assert(gear, "chat settings gear is present")
+	gear:GetScript("OnEnter")(gear)
+	assert(GameTooltip:IsShown() and GameTooltip:GetText() == "Chat settings", "gear tooltip identifies chat settings")
+	gear:GetScript("OnLeave")(gear)
+	assert(not GameTooltip:IsShown(), "gear tooltip closes on leave")
+
 	local utilSt = CH._utilitySkinState[QuickJoinToastButton]
 	local onEnter = QuickJoinToastButton:GetScript("OnEnter")
 	local onDown = QuickJoinToastButton:GetScript("OnMouseDown")
@@ -876,7 +890,7 @@ assert(entry1._bar._lastTex == "Interface\\TargetingFrame\\UI-StatusBar", "disab
 
 -- 4. 10-locale explicit entry check for all Chat & Meters keys.
 local CHAT_METERS_KEYS = {
-	"Chat", "Meters", "Combat meter", "Chat window", "Message formatting",
+	"Chat", "Chat settings", "Meters", "Combat meter", "Chat window", "Message formatting",
 	"Combat & threat meter", "Layout & bars", "Style chat window", "Timestamps",
 	"Short channel names", "Class icons & colours", "Hover link tooltips", "Whisper markers",
 	"Backdrop opacity", "Chat font size", "Copy chat", "Scroll to bottom",
