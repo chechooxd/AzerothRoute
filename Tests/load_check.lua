@@ -239,8 +239,9 @@ do
         if text then return n end
         return nil, n
     end
-    local source = read("tools/fork/icyveins/leveling.txt")
-    local holy = source:match("SPEC holy%-paladin.-\nS [%d%.]+\n")
+    -- Fixtures are read in binary mode; Git may check them out with CRLF on Windows.
+    local source = assert(read("tools/fork/icyveins/leveling.txt")):gsub("\r\n", "\n")
+    local holy = assert(source:match("SPEC holy%-paladin.-\nS [%d%.]+\n"), "missing Holy Paladin test plan")
     local ok = generate(holy)
     if ok ~= 1 then fail("generator: one valid plan gave " .. tostring(ok)) end
     local n, errs = generate((holy:gsub("\nS ([%d%.]+)", function(s) return "\nS " .. s:gsub("%.%d+$", "") end)))
@@ -435,7 +436,9 @@ do
             print("live tree: checked")
         end
     end
-    if not (read(ROOT .. "/AzerothRoute/UI/Thanks.lua") or ""):find("function T.HeaderLink(f)\n\tdo return end", 1, true) then
+    local thanksShell = ns.Widgets.Shell("AzerothRouteNoThanksProbe", { title = "Probe" })
+    ns.UI.Thanks.HeaderLink(thanksShell)
+    if rawget(thanksShell, "ThanksLink") or rawget(thanksShell, "PlaceThanks") then
         fail("the special-thanks line is still on")
     end
 end
@@ -1052,13 +1055,17 @@ do
                     fail("the real settings window has no top bar")
                 end
             end
-            -- The window's tools (search, scale, close) sit in the top bar, over everything, and stay there.
-            for _, again in ipairs({ false, true }) do
-                if again and opt.HeaderTools then opt.HeaderTools.Place() end
+            -- Keep close and scale in the top bar; only search docks into the header when room runs out.
+            local width, getWidth = 1300, opt.GetWidth
+            opt.GetWidth = function() return width end
+            for _, layout in ipairs({ { 1300, opt.GroupBar }, { 100, opt.Header }, { 1300, opt.GroupBar } }) do
+                width = layout[1]
+                if opt.HeaderTools then opt.HeaderTools.Place() end
                 if opt.Close:GetParent() ~= opt.GroupBar then fail("the settings' close button is not in the top bar") end
                 if not (opt.HeaderTools and opt.HeaderTools:GetParent() == opt.GroupBar and opt.HeaderTools:IsShown()) then fail("the menu scale is not in the top bar") end
-                if opt.Search:GetParent() ~= opt.GroupBar then fail("the settings search is not in the top bar") end
+                if not (opt.Search:IsShown() and opt.Search:GetParent() == layout[2]) then fail("the settings search is not in the expected row at width " .. width) end
             end
+            opt.GetWidth = getWidth
             local chosen
             local items = {
                 { group = true, key = "#guided", label = "Guided" },
@@ -1374,12 +1381,15 @@ do
     local nav = copy.parts.nav
     nav.Report:Show()
     local iconButtons = { close, add, nav.Prev, nav.Next, nav.Nearby, nav.Report, nav.Lookup, nav.Menu }
+    local hub = W.Shell("AzerothRouteClassicChromeProbe", { rail = true, title = "Hub" })
+    local windowClose = hub.BarClose
+    hub:Show()
     local enabled = true
     add.Enable = function() enabled = true end
     add.Disable = function() enabled = false end
     add.IsEnabled = function() return enabled end
     local buttonStates = { "Normal", "Pushed", "Disabled", "Highlight" }
-    for _, button in ipairs(iconButtons) do
+    for _, button in ipairs({ add, windowClose }) do
         local states = {}
         for _, state in ipairs(buttonStates) do
             button["Get" .. state .. "Texture"] = function() return states[state] end
@@ -1392,8 +1402,9 @@ do
     local priorAdd = add:CreateTexture()
     priorAdd:SetTexture("prior-add-art")
     add:SetNormalTexture(priorAdd)
-    local hub = W.Shell("AzerothRouteClassicChromeProbe", { rail = true, title = "Hub" })
-    hub:Show()
+    local priorClose = windowClose:CreateTexture()
+    priorClose:SetTexture("prior-close-art")
+    windowClose:SetNormalTexture(priorClose)
     local sections = { { key = "Guides", label = "Guides" }, { key = "Talents", label = "Talents" } }
     local function paintHub() W.ShellRail(hub, sections, nil, "Guides", function() end) end
     paintHub()
@@ -1405,6 +1416,11 @@ do
         if not tex then return false end
         local r, g, b = tex:GetVertexColor()
         return r > 0.99 and math.abs(g - 0.82) < 0.01 and b < 0.01
+    end
+    local function classicIcon(frame)
+        local chrome = rawget(frame, "psChrome")
+        local skin = chrome and chrome.classicwow
+        return skin and skin.iconButton or {}
     end
     local buttons = ns.QoL.Buttons
     local target = CreateFrame("Button", nil, UIParent)
@@ -1435,8 +1451,9 @@ do
     copy.RenderTabs()
     local guideArt = guideTab.psClassicTab
     local railTab = hub.railButtons[1]
-    if not (guideArt and art(guideArt[2], "HelpFrameTab-Active") and not guideTab.Bar:IsShown()) then
-        fail("Classic: active guide tab does not use native tab art")
+    if not (guideArt and guideArt.style == "opciones-tab" and guideArt.body:IsShown() and guideArt.top:IsShown()
+        and not guideArt.bottom:IsShown() and not guideTab.Bar:IsShown()) then
+        fail("Classic: the active guide tab does not open into the guide")
     end
     local picked, showPicker = nil, ns.UI.ShowPicker
     ns.UI.ShowPicker = function(opts) picked = opts.newTab end
@@ -1444,25 +1461,34 @@ do
     ns.UI.ShowPicker = showPicker
     close:Click()
     if not picked or closed ~= 1 then fail("Classic: add or close changed the tab action") end
-    local addArt = add:GetNormalTexture()
+    local addArt = classicIcon(add).tbBg
     W.SetIcon(add, "search")
-    if add:GetNormalTexture() ~= addArt or not gold(add.Icon) then fail("Classic: changing the icon lost the red and gold button") end
+    if not (addArt and classicIcon(add).tbBg == addArt and addArt:IsShown() and gold(add.Icon)) then
+        fail("Classic: changing the icon lost the bronze toolbar plate or gold glyph")
+    end
     W.SetIcon(add, "plus")
-    if add:GetNormalTexture() ~= addArt then fail("Classic: changing back to add did not reuse the square plate") end
+    if classicIcon(add).tbBg ~= addArt then fail("Classic: changing back to add did not reuse the square plate") end
     selected, nTabs = 2, 6
     copy.RenderTabs()
-    if not (guideArt and art(guideArt[2], "HelpFrameTab-Inactive")) then fail("Classic: inactive guide tab art not shown") end
+    if not (guideArt and guideArt.body:IsShown() and guideArt.bottom:IsShown()) then fail("Classic: the inactive guide tab has no bottom edge") end
     for _, button in ipairs(iconButtons) do
-        if not (art(button:GetNormalTexture(), "UI-Panel-Button-Up") and art(button:GetPushedTexture(), "UI-Panel-Button-Down")
-            and art(button:GetDisabledTexture(), "UI-Panel-Button-Disabled") and button.Icon:IsShown()
-            and gold(button.Icon)) then
-            fail("Classic: missing red panel art or gold glyph for " .. button.psIconName)
+        local st, tier = classicIcon(button), button == close and "bare" or "toolbar"
+        local plated = st.tbBg and st.tbBg:IsShown() or false
+        if not (button.psClassicIconStyle == tier and plated == (tier == "toolbar") and button.Icon:IsShown() and gold(button.Icon)) then
+            fail("Classic: incorrect " .. tier .. " glyph or toolbar plate for " .. button.psIconName)
         end
-        if button.psClassicIcon and button.psClassicIcon.border then fail("Classic: an extra yellow border remained on " .. button.psIconName) end
+        if st.closeRim and st.closeRim[1]:IsShown() then fail("Classic: a window close rim remained on " .. button.psIconName) end
+    end
+    if not (windowClose.psClassicIconStyle == "close" and art(windowClose:GetNormalTexture(), "UI-Panel-Button-Up")
+        and art(windowClose:GetPushedTexture(), "UI-Panel-Button-Down")
+        and art(windowClose:GetDisabledTexture(), "UI-Panel-Button-Disabled")
+        and art(windowClose:GetHighlightTexture(), "UI-Panel-Button-Highlight") and gold(windowClose.Icon)) then
+        fail("Classic: the window close lost its red panel states or gold glyph")
     end
     if add:IsEnabled() then fail("Classic: the add tab button is enabled at the tab limit") end
-    if not (railTab.psClassicTab and art(railTab.psClassicTab[2], "HelpFrameTab-Active") and not railTab.Under:IsShown()) then
-        fail("Classic: the hub tab still looks modern")
+    local railArt = railTab.psClassicTab
+    if not (railArt and railArt.style == "opciones-tab" and railArt.body:IsShown() and not railTab.Under:IsShown()) then
+        fail("Classic: the hub tab does not use the bronze folder tab")
     end
     if hub.Rail.Band:IsShown() then fail("Classic: the modern top-bar band is visible") end
     if not own(frames.tab).classicTab then fail("Classic: shared tabs have no native tab art") end
@@ -1495,23 +1521,25 @@ do
     selected, nTabs = 1, 2
     copy.ApplySkin()
     copy.RenderTabs()
-    if not guideTab.Bar:IsShown() or (guideArt and guideArt[2]:IsShown()) then fail("Marble: the ordinary guide tab did not return") end
-    if not (railTab.Under:IsShown() and hub.Rail.Band:IsShown()) then fail("Marble: the ordinary hub tab bar did not return") end
+    if not guideTab.Bar:IsShown() or (guideArt and guideArt.body:IsShown()) then fail("Marble: the ordinary guide tab did not return") end
+    if not (railTab.Under:IsShown() and hub.Rail.Band:IsShown()) or (railArt and railArt.body:IsShown()) then fail("Marble: the ordinary hub tab bar did not return") end
     if not close.Icon:IsShown() then fail("Marble: the ordinary close glyph did not return") end
     if not add:IsEnabled() then fail("Marble: the add button remained disabled") end
     if add:GetNormalTexture() ~= priorAdd then fail("Marble: the previous add button texture did not return") end
-    local empty = {}
+    local restored = {}
     for i, state in ipairs(buttonStates) do
-        local texture = close["Get" .. state .. "Texture"](close)
-        if not texture or texture:GetTexture() or close.psClassicIcon[i]:IsShown() then
-            fail("Marble: no blank replacement for the unused " .. state .. " texture")
+        local texture = windowClose["Get" .. state .. "Texture"](windowClose)
+        local classicTexture = windowClose.psClassicIcon and windowClose.psClassicIcon[i]
+        local restoredArt = i == 1 and texture == priorClose or i ~= 1 and texture and not texture:GetTexture()
+        if not (restoredArt and classicTexture and not classicTexture:IsShown()) then
+            fail("Marble: window close did not restore its previous or unused " .. state .. " texture")
         end
-        empty[i] = texture
+        restored[i] = texture
     end
     ns.Set("ui.skin", "classicwow")
     ns.Set("ui.skin", "marble")
     for i, state in ipairs(buttonStates) do
-        if close["Get" .. state .. "Texture"](close) ~= empty[i] then fail("Marble: repeated theme switch replaced an empty texture") end
+        if windowClose["Get" .. state .. "Texture"](windowClose) ~= restored[i] then fail("Marble: repeated theme switch replaced a restored texture") end
     end
     if add:GetNormalTexture() ~= priorAdd then fail("Marble: repeated theme switch lost the previous add button texture") end
     paintTargets()
