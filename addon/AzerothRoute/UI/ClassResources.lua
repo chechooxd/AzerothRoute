@@ -20,6 +20,7 @@ local comboPips = {}
 local fsrExpires = nil
 local fsrRunning = false
 local pendingRefresh = false
+local previewing = false
 
 local function inCombat()
 	return InCombatLockdown and InCombatLockdown() and true or false
@@ -89,7 +90,7 @@ local function onFSRUpdate()
 	if not (isEnabled() and getSetting("resourcesShowFSR", true) and fsrExpires and fsrExpires > now) then
 		fsrExpires = nil
 		stopFSR()
-		return
+		return false
 	end
 	local rem = fsrExpires - now
 	if fsrBar then
@@ -101,20 +102,24 @@ local function onFSRUpdate()
 			fsrBar:SetValue(rem)
 		end
 	end
+	return true
 end
 local safeFSRUpdate = (ns.Safe and ns.Safe(onFSRUpdate)) or onFSRUpdate
 
-local function startFSR()
-	if not (isEnabled() and getSetting("resourcesShowFSR", true) and fsrBar) then return end
-	local now = GetTime and GetTime() or 0
-	fsrExpires = now + FSR_DURATION
-	fsrBar:SetMinMaxValues(0, FSR_DURATION)
-	fsrBar:SetValue(FSR_DURATION)
+local function showFSR()
+	if not (fsrBar and onFSRUpdate()) then return end
 	fsrBar:Show()
 	if not fsrRunning then
 		fsrRunning = true
 		fsrBar:SetScript("OnUpdate", safeFSRUpdate)
 	end
+end
+
+local function startFSR()
+	if not (isEnabled() and getSetting("resourcesShowFSR", true) and fsrBar) then return end
+	local now = GetTime and GetTime() or 0
+	fsrExpires = now + FSR_DURATION
+	if not previewing then showFSR() end
 end
 
 function CR.GetFSRState()
@@ -125,13 +130,19 @@ function CR.GetFSRState()
 	return 0, 0, false
 end
 
+local function repaint()
+	if not (rootFrame and CC and CC.Border) then return end
+	local ar, ag, ab = 0.85, 0.72, 0.35
+	if CC.Accent then ar, ag, ab = CC.Accent() end
+	for _, pip in ipairs(comboPips) do CC.Border(pip, ar, ag, ab, 0.80, 1) end
+	CC.Border(shiftManaBar, ar, ag, ab, 0.80, 1)
+	CC.Border(fsrBar, ar, ag, ab, 0.75, 1)
+end
+
 local function ensureUI()
 	if rootFrame then return rootFrame end
 	local w = 216
 	local white = (CC and CC.Media and CC.Media("white")) or "Interface\\Buttons\\WHITE8x8"
-	local ar, ag, ab = 0.85, 0.72, 0.35
-	if CC and CC.Accent then ar, ag, ab = CC.Accent() end
-
 	rootFrame = CreateFrame("Frame", "AzerothRouteClassResources", UIParent)
 	rootFrame:SetSize(w, 34)
 	rootFrame:Hide()
@@ -149,7 +160,6 @@ local function ensureUI()
 		local bg = pip:CreateTexture(nil, "BACKGROUND")
 		bg:SetAllPoints()
 		bg:SetColorTexture(0.06, 0.06, 0.08, 0.90)
-		if CC and CC.Border then CC.Border(pip, ar, ag, ab, 0.80, 1) end
 		pip:Hide()
 		comboPips[i] = pip
 	end
@@ -163,7 +173,6 @@ local function ensureUI()
 	local smBg = shiftManaBar:CreateTexture(nil, "BACKGROUND")
 	smBg:SetAllPoints()
 	smBg:SetColorTexture(0.04, 0.06, 0.12, 0.90)
-	if CC and CC.Border then CC.Border(shiftManaBar, ar, ag, ab, 0.80, 1) end
 	shiftManaBar:Hide()
 
 	manaCostBar = CreateFrame("StatusBar", nil, rootFrame)
@@ -184,14 +193,14 @@ local function ensureUI()
 	local fsrBg = fsrBar:CreateTexture(nil, "BACKGROUND")
 	fsrBg:SetAllPoints()
 	fsrBg:SetColorTexture(0.04, 0.05, 0.08, 0.85)
-	if CC and CC.Border then CC.Border(fsrBar, ar, ag, ab, 0.75, 1) end
 	fsrBar:Hide()
 
+	repaint()
 	return rootFrame
 end
 
 local function updateCombo()
-	if not rootFrame then return end
+	if not rootFrame or previewing then return end
 	local cls = playerClass()
 	local maxPts = UnitPowerMax and readable(UnitPowerMax("player", COMBO_TYPE))
 	local show = isEnabled() and getSetting("resourcesShowCombo", true)
@@ -215,7 +224,7 @@ local function updateCombo()
 end
 
 local function updateShiftMana()
-	if not shiftManaBar then return end
+	if not shiftManaBar or previewing then return end
 	local cls = playerClass()
 	local pwType = UnitPowerType and readable(UnitPowerType("player"))
 	local show = isEnabled() and getSetting("resourcesShowShiftMana", true)
@@ -239,7 +248,7 @@ local function updateShiftMana()
 end
 
 local function updateManaCostPreview(isStart)
-	if not manaCostBar then return end
+	if not manaCostBar or previewing then return end
 	if not (isEnabled() and getSetting("resourcesShowManaCost", true) and isStart and UnitCastingInfo) then
 		manaCostBar:Hide()
 		return
@@ -265,17 +274,41 @@ local function updateManaCostPreview(isStart)
 	end
 end
 
+local function drawPreview()
+	local showCombo = getSetting("resourcesShowCombo", true)
+	for _, pip in ipairs(comboPips) do
+		pip:SetValue(3)
+		pip:SetShown(showCombo)
+	end
+	shiftManaBar:SetMinMaxValues(0, 100)
+	shiftManaBar:SetValue(76)
+	shiftManaBar:SetShown(getSetting("resourcesShowShiftMana", true))
+	manaCostBar:SetMinMaxValues(0, 100)
+	manaCostBar:SetValue(24)
+	manaCostBar:SetShown(getSetting("resourcesShowManaCost", true))
+	stopFSR()
+	fsrBar:SetMinMaxValues(0, FSR_DURATION)
+	fsrBar:SetValue(FSR_DURATION * 0.6)
+	fsrBar:SetShown(getSetting("resourcesShowFSR", true))
+end
+
 local function refreshAll()
-	pendingRefresh = false
+	local locked = inCombat()
+	pendingRefresh = locked
 	local on = isEnabled()
-	if on and not rootFrame then ensureUI() end
+	if on and not rootFrame and not locked then ensureUI() end
 	if not rootFrame then return end
-	local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
-	if not inCombat() then
+	if not locked then
+		local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
 		rootFrame:SetScale(scale)
 		applyPos()
 	end
 	rootFrame:SetShown(on)
+	if on and previewing then
+		drawPreview()
+		return
+	end
+	if not on then previewing = false end
 	updateCombo()
 	updateShiftMana()
 	if not on then
@@ -285,37 +318,25 @@ local function refreshAll()
 end
 
 local moversRegistered = false
-local previewing = false
 
 function CR.IsPreview()
 	return previewing
 end
 
 function CR.SetPreview(on)
-	if inCombat() then return false end
 	if not on then
+		local wasPreviewing = previewing
 		previewing = false
 		refreshAll()
+		if wasPreviewing then
+			updateManaCostPreview(true)
+			showFSR()
+		end
 		return true
 	end
-	if not isEnabled() then return false end
+	if inCombat() or not isEnabled() then return false end
 	previewing = true
-	ensureUI()
-	if not rootFrame then return false end
-	local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
-	rootFrame:SetScale(scale)
-	applyPos()
-	rootFrame:Show()
-	for i, pip in ipairs(comboPips) do
-		pip:SetMinMaxValues(i - 1, i)
-		pip:SetValue(3)
-		pip:Show()
-	end
-	if fsrBar and getSetting("resourcesShowFSR", true) then
-		fsrBar:SetMinMaxValues(0, FSR_DURATION)
-		fsrBar:SetValue(FSR_DURATION * 0.6)
-		fsrBar:Show()
-	end
+	refreshAll()
 	return true
 end
 
@@ -346,6 +367,8 @@ local function onEvent(event, unit, _, spellID)
 	if event == "PLAYER_ENTERING_WORLD" then
 		registerMover()
 		refreshAll()
+	elseif event == "PLAYER_REGEN_DISABLED" and previewing then
+		CR.SetPreview(false)
 	elseif event == "PLAYER_REGEN_ENABLED" and pendingRefresh then
 		refreshAll()
 	elseif unit == "player" and (event == "UNIT_POWER_UPDATE" or event == "UNIT_POWER_FREQUENT" or event == "UNIT_MAXPOWER") then
@@ -365,7 +388,7 @@ end
 
 if ns.RegisterEvent then
 	for _, ev in ipairs({
-		"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
+		"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
 		"UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
 		"UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED",
 		"UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
@@ -374,14 +397,11 @@ if ns.RegisterEvent then
 	end
 end
 
-if Theme and Theme.OnChanged then
-	Theme.OnChanged(function()
-		if isEnabled() then refreshAll() end
-	end)
-end
+if Theme and Theme.OnChanged then Theme.OnChanged(repaint) end
 if ns.On then
 	ns.On("SETTING_CHANGED", function(path)
-		if type(path) == "string" and (path == "" or path == "combat" or path:match("^combat%.")) then
+		if type(path) == "string" and (path == "" or path == "combat" or path:match("^combat%.")
+			or path == "unitFrames" or path == "unitFrames.scale") then
 			refreshAll()
 		end
 	end)

@@ -9,6 +9,12 @@ if not ns.RegisterOptions then return end
 local floor, max, min = math.floor, math.max, math.min
 local PAGE = L["Combat HUD"]
 local KEY = "combatauras"
+local CDM_REQUIRED = L["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."]
+
+local function cooldownViewerEnabled()
+	local cms = ns.CooldownManagerSkin
+	return cms and cms.IsViewerEnabled and cms.IsViewerEnabled()
+end
 
 local function px(v) return string.format(L["%d px"], floor((tonumber(v) or 0) + 0.5)) end
 
@@ -64,6 +70,13 @@ local function buildCombatPreview(host)
 	cdText:SetPoint("BOTTOM", cdmBadge, "BOTTOM", 0, 2)
 	Theme.Font(cdText, "small")
 	cdText:SetText("CDM")
+	cdmBadge:EnableMouse(true)
+	cdmBadge:SetScript("OnEnter", function(self)
+		if not cooldownViewerEnabled() then
+			W.Tooltip(self, "ANCHOR_TOP", L["Cooldown Manager skin"], { CDM_REQUIRED })
+		end
+	end)
+	cdmBadge:SetScript("OnLeave", W.HideTooltip)
 
 	local pips = {}
 	for i = 1, 5 do
@@ -98,7 +111,7 @@ local function buildCombatPreview(host)
 		end
 
 		cdmBadge:SetSize(34, 34)
-		cdmBadge:SetAlpha(cdOn and 1 or 0.30)
+		cdmBadge:SetAlpha(cdOn and cooldownViewerEnabled() and 1 or 0.30)
 
 		for i, pip in ipairs(pips) do
 			pip:SetAlpha((resOn and ns.Get("combat.resourcesShowCombo") ~= false) and 1 or 0.30)
@@ -151,6 +164,14 @@ local function buildCombatPreview(host)
 			paint()
 		end
 	end)
+	if ns.RegisterEvent then
+		ns.RegisterEvent("CVAR_UPDATE", function(_, name)
+			if type(name) == "string" and name:lower() == "cooldownviewerenabled" then
+				paint()
+				W.HideTooltip(cdmBadge)
+			end
+		end)
+	end
 
 	panel.box = box
 	panel.cdmBadge = cdmBadge
@@ -271,7 +292,7 @@ local specs = {
 			{ kind = "toggle", key = "combat.cdmSkinEnabled", label = L["Cooldown Manager skin"],
 				search = "blizzard cooldown manager viewer skin essential utility buff bar",
 				help = L["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."]
-					.. "\n\n" .. L["Requires Blizzard's Cooldown Manager enabled in Game Menu > Options."] },
+					.. "\n\n" .. CDM_REQUIRED },
 			{ kind = "toggle", key = "combat.resourcesEnabled", label = L["Show class resources"],
 				search = "class resources combo points druid shift mana five second rule",
 				help = L["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] },
