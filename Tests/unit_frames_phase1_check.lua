@@ -90,9 +90,38 @@ _G.C_CurveUtil = {
 
 local auraContainers = {}
 local origCreateFrame = _G.CreateFrame
+local inCombat = false
+local combatRaidMutations = {}
+local function checkRaidMutation(frame, operation)
+	if inCombat and frame._protectedRaid then
+		combatRaidMutations[#combatRaidMutations + 1] = operation
+	end
+end
 _G.CreateFrame = function(kind, name, parent, template)
 	local f = origCreateFrame(kind, name, parent, template)
 	f._template = template
+	if (name and (name:match("^AzerothRouteUF_BossCast") or name:match("^AzerothRouteRaid") or name:match("^AzerothRouteUF_Raid")))
+		or (parent and parent:GetName() == "AzerothRouteRaidPreview") then
+		function f:SetSize(w, h) self._w, self._h = w, h end
+		function f:SetWidth(w) self._w = w end
+		function f:GetWidth() return self._w or 0 end
+		function f:GetHeight() return self._h or 0 end
+		function f:SetScale(s) self._s = s end
+		function f:GetScale() return self._s or 1 end
+		function f:GetEffectiveScale() return self:GetScale() end
+		function f:ClearAllPoints() self._points = {} end
+		function f:SetPoint(...) self._points[#self._points + 1] = { ... } end
+	end
+	if name and (name == "AzerothRouteRaidHolder" or name:match("^AzerothRouteRaidGroup") or name:match("^AzerothRouteUF_Raid")) then
+		f._protectedRaid = true
+		for _, method in ipairs({ "ClearAllPoints", "SetPoint", "SetSize", "SetScale", "SetParent", "SetAttribute", "Show", "Hide", "SetShown" }) do
+			local original = f[method]
+			f[method] = function(self, ...)
+				checkRaidMutation(self, method)
+				return original(self, ...)
+			end
+		end
+	end
 	if template and template:find("CustomAuraContainerTemplate", 1, true) then
 		f._unit = nil
 		f._groups = {}
@@ -182,10 +211,17 @@ end
 local inRaid = false
 _G.IsInRaid = function() return inRaid end
 
-local inCombat = false
 _G.InCombatLockdown = function() return inCombat end
-_G.RegisterUnitWatch = function(f) f:Show() end
-_G.UnregisterUnitWatch = function() end
+local watched = {}
+_G.RegisterUnitWatch = function(f)
+	checkRaidMutation(f, "RegisterUnitWatch")
+	watched[f] = true
+	if f._protectedRaid then f:SetShown(UnitExists(f:GetAttribute("unit"))) else f:Show() end
+end
+_G.UnregisterUnitWatch = function(f)
+	checkRaidMutation(f, "UnregisterUnitWatch")
+	watched[f] = nil
+end
 
 local unitState = {
 	player = { exists = true, isPlayer = true, name = "Garrus", class = "PALADIN", level = 60, hp = 3500, hpMax = 4000, pw = 2000, pwMax = 2400, pwType = 0, attackable = false, friend = true },
@@ -439,6 +475,11 @@ do
 	local Tile = assert(ns.UnitFrameTile, "ns.UnitFrameTile required")
 	local BF = assert(ns.BossFrames, "ns.BossFrames required")
 	local RF = assert(ns.RaidFrames, "ns.RaidFrames required")
+	local failures = {}
+	local function checkPolish(rule, fn)
+		local ok, err = pcall(fn)
+		if not ok then failures[#failures + 1] = rule .. ": " .. err end
+	end
 
 	-- 1. Opt-in defaults leave Blizzard Boss & Raid frames untouched
 	assert(Boss1TargetFrame:GetParent() == UIParent, "Boss1TargetFrame untouched when bossEnabled=false")
@@ -471,6 +512,50 @@ do
 
 	-- Mover uf_boss registered
 	assert(findMover("uf_boss") ~= nil, "uf_boss mover registered")
+
+	checkPolish("hover", function()
+		local tooltip, anchor = GameTooltip, GameTooltip_SetDefaultAnchor
+		local actualUnit, owner, tooltipShown
+		GameTooltip = {
+			SetUnit = function(_, unit) actualUnit, tooltipShown = unit, true end,
+			Hide = function() tooltipShown = false end,
+		}
+		GameTooltip_SetDefaultAnchor = function(_, frame) owner = frame end
+		local ok, err = pcall(function()
+			for _, entry in ipairs({ UF._frames.player, b1 }) do
+				local f = entry.frame
+				local highlight = assert(entry.view.HoverHighlight, entry.unit .. " needs a hover highlight")
+				assert(not highlight:IsShown(), "hover starts hidden")
+				f:GetScript("OnEnter")(f)
+				assert(highlight:IsShown(), "hover highlight follows mouse entry")
+				assert(owner == f and actualUnit == entry.unit and tooltipShown, "unit tooltip is preserved")
+				f:GetScript("OnLeave")(f)
+				assert(not highlight:IsShown() and not tooltipShown, "hover and tooltip clear on leave")
+				f:GetScript("OnEnter")(f)
+				f:GetScript("OnHide")(f)
+				assert(not highlight:IsShown(), "hidden unit cannot retain hover")
+			end
+		end)
+		GameTooltip, GameTooltip_SetDefaultAnchor = tooltip, anchor
+		assert(ok, err)
+	end)
+
+	checkPolish("boss cast bar width", function()
+		local cast = AzerothRouteUF_BossCast1
+		local style = ns.Get("unitFrames.style")
+		ns.Set("unitFrames.style", "addon")
+		local compact = cast:GetWidth()
+		inCombat = true
+		ns.Set("unitFrames.style", "flare")
+		local locked = cast:GetWidth()
+		inCombat = false
+		mock:Fire("PLAYER_REGEN_ENABLED")
+		local wide = cast:GetWidth()
+		ns.Set("unitFrames.style", style)
+		assert(compact == ns.UnitFrameSkin.SizeFor("boss", "addon").w, "existing cast bar resizes to compact style")
+		assert(locked == compact, "protected layout remains stable in combat")
+		assert(wide == ns.UnitFrameSkin.SizeFor("boss", "flare").w, "deferred layout resizes to the new style")
+	end)
 
 	-- Combat deferral on disable
 	inCombat = true
@@ -508,7 +593,75 @@ do
 	assert(#headers == 8, "RaidFrames creates 8 SecureGroupHeaderTemplate group headers")
 	local raidTiles = RF._tiles()
 	assert(#raidTiles >= 1, "RaidFrames initializes unit tiles")
-	assert(findMover("uf_raid") ~= nil, "uf_raid mover registered")
+	local raidMover = assert(findMover("uf_raid"), "uf_raid mover registered")
+
+	checkPolish("raid preview", function()
+		local holder = raidMover.frame()
+		local originalScale = ns.Get("unitFrames.scale")
+		local originalPos = ns.Get("unitFrames.pos.raid")
+		local live = raidTiles[1]
+		local liveAtStart = live.enabled and watched[live.frame] and live.view.HealthText:GetText() == "75%"
+		-- Unlock mode measures the live holder before it broadcasts this event.
+		ns.Fire("MOVERS_UNLOCKED")
+		local preview = raidMover.frame()
+		local previewStarted = RF.IsPreview() and preview:IsShown()
+		local sampleFrames = {}
+		for _, frame in ipairs(mock.frames) do
+			if frame:GetParent() == preview and frame.psUFView then sampleFrames[#sampleFrames + 1] = frame end
+		end
+		local first, last = sampleFrames[1], sampleFrames[#sampleFrames]
+		local lastPoint = last and last._points[1]
+		local independentPreview = preview ~= holder and preview:GetParent() == UIParent and not preview._template
+		local fullGrid = #sampleFrames == 40 and last:IsShown() and last._kind == "Frame" and not last._template
+			and lastPoint[2] == preview and lastPoint[4] + last:GetWidth() == preview:GetWidth()
+			and -lastPoint[5] + last:GetHeight() == preview:GetHeight()
+		ns.Set("unitFrames.scale", 1.25)
+		raidMover.set("CENTER", "CENTER", 100, -30)
+		local point, livePoint = preview._points[1], holder._points[1]
+		local w, h = raidMover.size()
+		local scalesAndAnchorsAlign = preview:GetScale() == 1.25 and preview:GetScale() == holder:GetScale()
+			and w == preview:GetWidth() * 1.25 and h == preview:GetHeight() * 1.25
+			and point[2] == UIParent and point[4] == 100 and point[5] == -30
+			and point[4] == livePoint[4] and point[5] == livePoint[5]
+		local sampleIsStable = first and first.psUFView.HealthText:GetText() == "85%"
+		local liveBeforeCombat = live.enabled and watched[live.frame] and live.view.HealthText:GetText() == "75%"
+		inCombat = true
+		mock:Fire("PLAYER_REGEN_DISABLED")
+		local hiddenOnCombat = not RF.IsPreview() and not preview:IsShown() and raidMover.frame() == holder
+		unitState.raid1.hp = 1000
+		mock:Fire("UNIT_HEALTH", "raid1")
+		for _, frame in ipairs(mock.frames) do
+			local tick = frame:IsShown() and frame:GetScript("OnUpdate")
+			if tick then tick(frame, 0.016) end
+		end
+		local liveInCombat = live.frame:IsShown() and watched[live.frame] and live.enabled and live.view.HealthText:GetText() == "25%"
+		local emptyLiveCellHidden = not raidTiles[#raidTiles].frame:IsShown()
+		local combatPreviewRejected = not RF.SetPreview(true)
+		raidMover.set("CENTER", "CENTER", 80, -20)
+		local combatMoveDeferred = holder._points[1][4] == 100
+		inCombat = false
+		mock:Fire("PLAYER_REGEN_ENABLED")
+		combatMoveDeferred = combatMoveDeferred and holder._points[1][4] == 80
+		RF.SetPreview(false)
+		assert(liveAtStart and liveBeforeCombat, "preview never replaces the watched live tile's health")
+		assert(previewStarted and independentPreview and fullGrid, "unprotected preview fills the mover's full grid")
+		assert(scalesAndAnchorsAlign and sampleIsStable, "preview and live grid align after scale or position changes")
+		assert(hiddenOnCombat and emptyLiveCellHidden and combatPreviewRejected, "combat entry removes samples and cannot start a preview")
+		assert(liveInCombat, "watched live raid health updates during combat before regeneration")
+		assert(combatMoveDeferred, "positions saved during combat apply after lockdown")
+		assert(#combatRaidMutations == 0, "no protected raid mutations in combat: " .. table.concat(combatRaidMutations, ", "))
+
+		loadPack("AzerothRoute_Options", {})
+		local M = ns.Movers
+		assert(M.Unlock("uf_raid"), "the normal unlock UI starts")
+		local _, _, mw, mh = M.Rect("uf_raid")
+		assert(raidMover.frame() == preview and mw == w and mh == h, "normal unlock targets the same scaled preview")
+		M.Lock()
+		assert(not preview:IsShown() and raidMover.frame() == holder, "normal lock restores the live mover target")
+		ns.Set("unitFrames.scale", originalScale)
+		ns.Set("unitFrames.pos.raid", originalPos)
+	end)
+	assert(#failures == 0, table.concat(failures, "\n"))
 
 	-- Staggered range batching runs cleanly
 	RF._runNextRangeBatch()

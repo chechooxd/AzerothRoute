@@ -235,11 +235,14 @@ for _, key in ipairs({
 	ns.Set(key, true)
 end
 
+local raidMover = assert(M.Spec("uf_raid"))
+local liveRaid = raidMover.frame()
 M.Unlock()
 assert(ns.BossFrames.IsPreview() == true, "enabled BossFrames should enter preview on Unlock")
 assert(ns.BossFrames._tiles()[1].frame:IsShown(), "Boss tile 1 should be visible in preview")
 assert(ns.RaidFrames.IsPreview() == true, "enabled RaidFrames should enter preview on Unlock")
-assert(ns.RaidFrames._tiles()[1].frame:IsShown(), "Raid tile 1 should be visible in preview")
+local raidPreview = raidMover.frame()
+assert(raidPreview ~= liveRaid and raidPreview:IsShown(), "Unlock should display a separate raid preview")
 assert(ns.AuraEngine.IsPreview() == true, "enabled AuraEngine should enter preview on Unlock")
 assert(ns.ClassResources.IsPreview() == true, "enabled ClassResources should enter preview on Unlock")
 assert(ns.ClassResources._comboPips()[1]:IsShown(), "ClassResources preview pips should show")
@@ -247,6 +250,7 @@ assert(ns.ClassResources._comboPips()[1]:IsShown(), "ClassResources preview pips
 M.Lock()
 assert(ns.BossFrames.IsPreview() == false, "BossFrames should exit preview on Lock")
 assert(ns.RaidFrames.IsPreview() == false, "RaidFrames should exit preview on Lock")
+assert(not raidPreview:IsShown() and raidMover.frame() == liveRaid, "Lock should hide the raid preview and restore the live mover target")
 assert(ns.AuraEngine.IsPreview() == false, "AuraEngine should exit preview on Lock")
 assert(ns.ClassResources.IsPreview() == false, "ClassResources should exit preview on Lock")
 

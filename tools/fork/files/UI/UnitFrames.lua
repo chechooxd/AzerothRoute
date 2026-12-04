@@ -1715,6 +1715,22 @@ local function updateUnit(entry)
 	updateIndicators(entry)
 end
 
+-- Use the text overlay's frame level to stay above the bars and below labels.
+-- Only the cosmetic texture changes on hover, never the secure button.
+function UF.AttachHoverHighlight(view)
+	if view.HoverHighlight then return end
+	local button = view.root
+	local highlight = view.TextOverlay:CreateTexture(nil, "ARTWORK")
+	highlight:SetAllPoints(view.BarBox)
+	highlight:SetColorTexture(1, 1, 1, 0.12)
+	highlight:Hide()
+	view.HoverHighlight = highlight
+	local function clearHover() highlight:Hide() end
+	button:HookScript("OnEnter", function() highlight:Show() end)
+	button:HookScript("OnLeave", clearHover)
+	button:HookScript("OnHide", clearHover)
+end
+
 local function createUnitButton(name, parent, unit, kind, mirrored)
 	local btn = CreateFrame("Button", name, parent, "SecureUnitButtonTemplate")
 	btn:SetAttribute("unit", unit)
@@ -1738,6 +1754,7 @@ local function createUnitButton(name, parent, unit, kind, mirrored)
 		style = activeStyle(),
 		auras = (kind == "target" or kind == "focus" or kind == "party" or kind == "pet"),
 	})
+	UF.AttachHoverHighlight(view)
 	return btn, view
 end
 

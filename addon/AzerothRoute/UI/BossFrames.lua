@@ -194,6 +194,7 @@ local function layoutBossFrames()
 		tile.frame:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -((i - 1) * step))
 		local cbEntry = castBars[tile.unit]
 		if cbEntry then
+			cbEntry.frame:SetWidth(sz.w)
 			UFS.PaintCastTheme(cbEntry.view)
 		end
 	end

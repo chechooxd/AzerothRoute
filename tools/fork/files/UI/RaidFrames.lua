@@ -11,15 +11,20 @@ local RF = {}
 ns.RaidFrames = RF
 
 local MAX_GROUPS, GROUP_SIZE = 8, 5
+local ROW_GAP, GROUP_GAP = 4, 8
 local PREFIX = "unitFrames."
 local RANGE_BATCHES = 5
+local SAMPLE_CLASSES = { "WARRIOR", "PALADIN", "PRIEST", "MAGE", "ROGUE", "HUNTER", "WARLOCK", "DRUID", "SHAMAN", "PALADIN" }
 
 local holder
+local previewHolder
+local previewViews = {}
 local headers = {}
 local tiles = {}
 local byUnit = {}
 local savedBlizzParents = {}
 local pendingRefresh = false
+local previewing = false
 local rosterTimer = nil
 local rangeTicker = nil
 local rangeBatchIndex = 0
@@ -87,11 +92,29 @@ local function posFor()
 	return def[1], def[2], def[3], def[4]
 end
 
-local function applyHolderPos()
-	if not holder or inCombat() then return end
+local function anchorGrid(frame)
 	local p, rp, x, y = posFor()
-	holder:ClearAllPoints()
-	holder:SetPoint(p, UIParent, rp, x, y)
+	frame:ClearAllPoints()
+	frame:SetPoint(p, UIParent, rp, x, y)
+end
+
+local function applyPositions()
+	if inCombat() then
+		pendingRefresh = true
+		return
+	end
+	if holder then anchorGrid(holder) end
+	if previewing then anchorGrid(previewHolder) end
+end
+
+local function gridSize(sz)
+	return MAX_GROUPS * sz.w + (MAX_GROUPS - 1) * GROUP_GAP, GROUP_SIZE * sz.h + (GROUP_SIZE - 1) * ROW_GAP
+end
+
+local function layoutGrid(frame, sz)
+	frame:SetSize(gridSize(sz))
+	frame:SetScale(activeScale())
+	anchorGrid(frame)
 end
 
 local function registerTile(tile)
@@ -121,8 +144,8 @@ local function ensureRaidFrames()
 
 	local style = activeStyle()
 	local sz = UFS.SizeFor("raid", style)
-	local gap = 4
-	local groupGap = 8
+	local _, groupHeight = gridSize(sz)
+	layoutGrid(holder, sz)
 
 	for g = 1, MAX_GROUPS do
 		local hdr = CreateFrame("Frame", "AzerothRouteRaidGroup" .. g, holder, "SecureGroupHeaderTemplate")
@@ -133,7 +156,7 @@ local function ensureRaidFrames()
 			hdr:SetAttribute("showSolo", false)
 			hdr:SetAttribute("groupFilter", tostring(g))
 			hdr:SetAttribute("point", "TOP")
-			hdr:SetAttribute("yOffset", -gap)
+			hdr:SetAttribute("yOffset", -ROW_GAP)
 			hdr:SetAttribute("startingIndex", -(GROUP_SIZE - 1))
 			hdr:SetAttribute("initialConfigFunction", [[
 				self:SetWidth(96)
@@ -143,8 +166,8 @@ local function ensureRaidFrames()
 			]])
 		end
 		hdr:ClearAllPoints()
-		hdr:SetPoint("TOPLEFT", holder, "TOPLEFT", (g - 1) * (sz.w + groupGap), 0)
-		hdr:SetSize(sz.w, sz.h * GROUP_SIZE + gap * (GROUP_SIZE - 1))
+		hdr:SetPoint("TOPLEFT", holder, "TOPLEFT", (g - 1) * (sz.w + GROUP_GAP), 0)
+		hdr:SetSize(sz.w, groupHeight)
 
 		-- Initialize precreated children or create clean fallback tiles when header doesn't auto-spawn children (e.g. headless mocks).
 		local spawned = 0
@@ -164,7 +187,7 @@ local function ensureRaidFrames()
 			local unit = "raid" .. raidIdx
 			local tile = Tile.Create("AzerothRouteUF_Raid" .. raidIdx, hdr, unit, { kind = "raid", style = style, auras = true })
 			tile.frame:ClearAllPoints()
-			tile.frame:SetPoint("TOPLEFT", hdr, "TOPLEFT", 0, -((idx - 1) * (sz.h + gap)))
+			tile.frame:SetPoint("TOPLEFT", hdr, "TOPLEFT", 0, -((idx - 1) * (sz.h + ROW_GAP)))
 			registerTile(tile)
 		end
 
@@ -177,14 +200,12 @@ local function layoutRaidFrames()
 	if not holder or inCombat() then return end
 	local style = activeStyle()
 	local sz = UFS.SizeFor("raid", style)
-	local gap, groupGap = 4, 8
-	holder:SetSize(MAX_GROUPS * sz.w + (MAX_GROUPS - 1) * groupGap, GROUP_SIZE * sz.h + (GROUP_SIZE - 1) * gap)
-	holder:SetScale(activeScale())
-	applyHolderPos()
+	local _, groupHeight = gridSize(sz)
+	layoutGrid(holder, sz)
 	for g, hdr in ipairs(headers) do
 		hdr:ClearAllPoints()
-		hdr:SetPoint("TOPLEFT", holder, "TOPLEFT", (g - 1) * (sz.w + groupGap), 0)
-		hdr:SetSize(sz.w, sz.h * GROUP_SIZE + gap * (GROUP_SIZE - 1))
+		hdr:SetPoint("TOPLEFT", holder, "TOPLEFT", (g - 1) * (sz.w + GROUP_GAP), 0)
+		hdr:SetSize(sz.w, groupHeight)
 	end
 	for _, tile in ipairs(tiles) do
 		UFS.ApplyStyle(tile.view, style, { mirrored = false })
@@ -214,9 +235,53 @@ local function syncRangeTicker(want)
 	end
 end
 
+local function hidePreview()
+	previewing = false
+	if previewHolder then previewHolder:Hide() end
+end
+
+local function layoutPreview()
+	if not previewing or inCombat() then return end
+	local style = activeStyle()
+	local sz = UFS.SizeFor("raid", style)
+	local healthTextMode = UFS.NormalizeHealthText(ns.Get and ns.Get(PREFIX .. "healthText"))
+	layoutGrid(previewHolder, sz)
+	for i = 1, MAX_GROUPS * GROUP_SIZE do
+		local view = previewViews[i]
+		if not view then
+			local frame = CreateFrame("Frame", nil, previewHolder)
+			local backdrop = frame:CreateTexture(nil, "BACKGROUND")
+			backdrop:SetAllPoints()
+			backdrop:SetColorTexture(0, 0, 0, 1)
+			view = UFS.BuildUnitFrame(frame, { kind = "raid", style = style })
+			previewViews[i] = view
+		else
+			UFS.ApplyStyle(view, style)
+		end
+		local col, row = math.floor((i - 1) / GROUP_SIZE), (i - 1) % GROUP_SIZE
+		view.root:ClearAllPoints()
+		view.root:SetPoint("TOPLEFT", previewHolder, "TOPLEFT", col * (sz.w + GROUP_GAP), -row * (sz.h + ROW_GAP))
+		local cls = SAMPLE_CLASSES[(i - 1) % #SAMPLE_CLASSES + 1]
+		UFS.ApplySample(view, {
+			style = style,
+			healthTextMode = healthTextMode,
+			name = "Raid " .. i,
+			level = 60,
+			hp = 85,
+			hpMax = 100,
+			hpPct = 85,
+			pwPct = 70,
+			healthKey = cls,
+			powerKey = "mana",
+			classToken = cls,
+		})
+	end
+end
+
 local function refreshAll()
 	pendingRefresh = false
 	local on = isEnabled()
+	if not on then hidePreview() end
 	setBlizzRaidHidden(on)
 	if on and not holder then ensureRaidFrames() end
 	if not holder then
@@ -245,50 +310,27 @@ local function refreshAll()
 end
 
 local moversRegistered = false
-local previewing = false
-local SAMPLE_CLASSES = { "WARRIOR", "PALADIN", "PRIEST", "MAGE", "ROGUE", "HUNTER", "WARLOCK", "DRUID", "SHAMAN", "PALADIN" }
 
 function RF.IsPreview()
 	return previewing
 end
 
 function RF.SetPreview(on)
-	if inCombat() then return false end
 	if not on then
-		previewing = false
-		refreshAll()
+		hidePreview()
 		return true
 	end
-	if not isEnabled() then return false end
-	previewing = true
-	ensureRaidFrames()
-	if not holder then return false end
-	holder:Show()
-	local style = activeStyle()
-	local healthTextMode = UFS.NormalizeHealthText(ns.Get and ns.Get(PREFIX .. "healthText"))
-	layoutRaidFrames()
-	for i, tile in ipairs(tiles) do
-		if UnregisterUnitWatch then pcall(UnregisterUnitWatch, tile.frame) end
-		if i <= 10 then
-			local cls = SAMPLE_CLASSES[i] or "WARRIOR"
-			tile.frame:Show()
-			UFS.ApplySample(tile.view, {
-				style = style,
-				healthTextMode = healthTextMode,
-				name = "Raid " .. i,
-				level = 60,
-				hp = 85,
-				hpMax = 100,
-				hpPct = 85,
-				pwPct = 70,
-				healthKey = cls,
-				powerKey = "mana",
-				classToken = cls,
-			})
-		else
-			tile.frame:Hide()
-		end
+	if inCombat() or not isEnabled() then return false end
+	-- An independent unprotected grid can disappear in combat without
+	-- touching the live holder, its unit watches, or its roster updates.
+	if not previewHolder then
+		previewHolder = CreateFrame("Frame", "AzerothRouteRaidPreview", UIParent)
+		previewHolder:SetFrameStrata("HIGH")
+		previewHolder:Hide()
 	end
+	previewing = true
+	layoutPreview()
+	previewHolder:Show()
 	return true
 end
 
@@ -298,19 +340,20 @@ local function registerMover()
 	ns.Movers.Register({
 		key = "uf_raid",
 		label = L["Raid frames"],
-		frame = function() return ensureRaidFrames() end,
+		frame = function() return previewing and previewHolder or ensureRaidFrames() end,
 		size = function()
-			local sz = UFS.SizeFor("raid", activeStyle())
-			return MAX_GROUPS * sz.w + (MAX_GROUPS - 1) * 8, GROUP_SIZE * sz.h + (GROUP_SIZE - 1) * 4
+			local w, h = gridSize(UFS.SizeFor("raid", activeStyle()))
+			local scale = activeScale()
+			return w * scale, h * scale
 		end,
 		get = posFor,
 		set = function(p, rp, x, y)
 			if ns.Set then ns.Set(PREFIX .. "pos.raid", { p, rp, x, y }) end
-			applyHolderPos()
+			applyPositions()
 		end,
 		reset = function()
 			if ns.Set then ns.Set(PREFIX .. "pos.raid", nil) end
-			applyHolderPos()
+			applyPositions()
 		end,
 		enabled = isEnabled,
 		keys = { PREFIX .. "pos.raid" },
@@ -322,6 +365,9 @@ local function onEvent(event, unit)
 	if event == "PLAYER_ENTERING_WORLD" then
 		registerMover()
 		refreshAll()
+		return
+	elseif event == "PLAYER_REGEN_DISABLED" then
+		hidePreview()
 		return
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		if pendingRefresh then refreshAll() end
@@ -367,7 +413,7 @@ end
 
 if ns.RegisterEvent then
 	for _, ev in ipairs({
-		"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
+		"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
 		"PLAYER_ROLES_ASSIGNED", "READY_CHECK", "READY_CHECK_CONFIRM",
 		"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER",
 		"UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_CONNECTION", "UNIT_AURA",
@@ -377,11 +423,19 @@ if ns.RegisterEvent then
 	end
 end
 
-if Theme and Theme.OnChanged then Theme.OnChanged(layoutRaidFrames) end
+if Theme and Theme.OnChanged then
+	Theme.OnChanged(function()
+		layoutRaidFrames()
+		layoutPreview()
+	end)
+end
 if ns.On then
 	ns.On("SETTING_CHANGED", function(path)
-		if type(path) == "string" and (path == "" or path == "unitFrames" or path:match("^unitFrames%.")) then
+		if path == PREFIX .. "pos.raid" then
+			applyPositions()
+		elseif type(path) == "string" and (path == "" or path == "unitFrames" or path:match("^unitFrames%.")) then
 			refreshAll()
+			layoutPreview()
 		end
 	end)
 	ns.On("MOVERS_UNLOCKED", function() RF.SetPreview(true) end)

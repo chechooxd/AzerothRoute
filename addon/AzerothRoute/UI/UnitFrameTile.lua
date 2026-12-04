@@ -98,6 +98,7 @@ function Tile.InitButton(btn, unit, opts)
 		style = opts.style or "forever",
 		auras = opts.auras and true or false,
 	})
+	if ns.UnitFrames then ns.UnitFrames.AttachHoverHighlight(view) end
 
 	local tile = {
 		unit = unit,
