@@ -35,6 +35,7 @@ local readable = (CC and CC.Readable) or (Compat and Compat.Readable) or functio
 local hider
 local savedBlizzParents = {}
 local pendingRefresh = false
+local pendingScale = false
 local previewing = false
 local buffHolder, debuffHolder
 local enchantButtons = {}
@@ -108,10 +109,22 @@ local function applyPos(frame, id)
 	frame:SetPoint(p, UIParent, rp, x, y)
 end
 
+local function refreshScale()
+	if not (buffHolder and debuffHolder and isPlayerEnabled()) then
+		pendingScale = false
+		return
+	end
+	pendingScale = inCombat()
+	if pendingScale then return end
+	local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
+	buffHolder:SetScale(scale)
+	debuffHolder:SetScale(scale)
+end
+
 local function holderDimensions()
 	local sz = max(18, min(64, tonumber(getSetting("iconSize", 30)) or 30))
 	local perRow = max(4, min(24, floor(tonumber(getSetting("perRow", 12)) or 12)))
-	local gap = max(1, min(16, floor(tonumber(getSetting("spacing", 4)) or 4)))
+	local gap = max(0, min(16, floor(tonumber(getSetting("spacing", 4)) or 4)))
 	local w = perRow * sz + (perRow - 1) * gap
 	local h = sz * 2 + gap + 14
 	return sz, perRow, gap, w, h
@@ -153,21 +166,21 @@ end
 
 local function collectWeaponEnchants()
 	local list = {}
+	local function addTimedEnchant(inv, milliseconds, charges, id, icon)
+		local left = readable(milliseconds)
+		if type(left) ~= "number" or left <= 0 then return end
+		local tex = readable(icon)
+		if not tex or tex == 0 then tex = GetInventoryItemTexture and GetInventoryItemTexture("player", inv) end
+		list[#list + 1] = { inv = inv, remaining = left / 1000, charges = readable(charges), id = readable(id), tex = tex }
+	end
 	local ci = rawget(_G, "C_Item")
 	if ci and type(ci.GetWeaponEnchantInfo) == "function" then
 		for _, w in ipairs(WEAPON_SLOTS) do
 			local ok, enchants = pcall(ci.GetWeaponEnchantInfo, w.slot)
 			if ok and type(enchants) == "table" then
 				for _, e in ipairs(enchants) do
-					local exp = readable(e.expirationTime or e.remaining or e.duration or 0)
-					if type(exp) == "number" and exp > 0 then
-						list[#list + 1] = {
-							inv = w.inv,
-							tex = e.texture or (GetInventoryItemTexture and GetInventoryItemTexture("player", w.inv)),
-							charges = readable(e.charges) or 0,
-							duration = readable(e.duration) or 0,
-							expiration = exp,
-						}
+					if readable(e.hasEnchant) == true then
+						addTimedEnchant(w.inv, e.timeLeft, e.charges, e.enchantID, e.enchantIconID)
 					end
 				end
 			end
@@ -176,46 +189,64 @@ local function collectWeaponEnchants()
 	end
 	local legacy = rawget(_G, "GetWeaponEnchantInfo")
 	if type(legacy) == "function" then
-		local ok, hasMH, mhExp, mhChg, _, hasOH, ohExp, ohChg = pcall(legacy)
+		local ok, hasMH, mhExp, mhChg, mhID, hasOH, ohExp, ohChg, ohID = pcall(legacy)
 		if ok then
-			if hasMH and type(mhExp) == "number" and mhExp > 0 then
-				list[#list + 1] = {
-					inv = 16,
-					tex = GetInventoryItemTexture and GetInventoryItemTexture("player", 16),
-					charges = mhChg or 0,
-					duration = mhExp / 1000,
-					expiration = (GetTime and GetTime() or 0) + mhExp / 1000,
-				}
-			end
-			if hasOH and type(ohExp) == "number" and ohExp > 0 then
-				list[#list + 1] = {
-					inv = 17,
-					tex = GetInventoryItemTexture and GetInventoryItemTexture("player", 17),
-					charges = ohChg or 0,
-					duration = ohExp / 1000,
-					expiration = (GetTime and GetTime() or 0) + ohExp / 1000,
-				}
-			end
+			if readable(hasMH) then addTimedEnchant(16, mhExp, mhChg, mhID) end
+			if readable(hasOH) then addTimedEnchant(17, ohExp, ohChg, ohID) end
 		end
 	end
 	return list
 end
 
+local function showEnchantTooltip(btn)
+	if not (btn._enchantSlot and GameTooltip and GameTooltip.SetInventoryItem) then return end
+	GameTooltip:SetOwner(btn, "ANCHOR_BOTTOMLEFT")
+	GameTooltip:SetInventoryItem("player", btn._enchantSlot)
+	GameTooltip:Show()
+end
+
+local function hideEnchantTooltip(btn)
+	if GameTooltip and GameTooltip:IsOwned(btn) then GameTooltip:Hide() end
+end
+
+local function hideEnchant(btn)
+	hideEnchantTooltip(btn)
+	btn._enchantSlot = nil
+	btn:Hide()
+end
+
 local function updateWeaponEnchants()
-	if not buffHolder then return end
-	if not isPlayerEnabled() or not getSetting("showEnchants", true) then
-		for _, btn in ipairs(enchantButtons) do btn:Hide() end
-		return
-	end
+	if not buffHolder then return 0 end
 	local sz, _, gap = holderDimensions()
-	local enchants = collectWeaponEnchants()
+	local showTimers = getSetting("showTimers", true) and true or false
+	local enchants = isPlayerEnabled() and getSetting("showEnchants", true) and collectWeaponEnchants() or {}
+	local now = GetTime()
 	for i, e in ipairs(enchants) do
 		local btn = enchantButtons[i]
 		if not btn then
 			btn = CreateFrame("Button", nil, buffHolder)
+			if btn.SetMouseClickEnabled then btn:SetMouseClickEnabled(false) end
+			if btn.EnableMouseMotion then btn:EnableMouseMotion(true) else btn:EnableMouse(true) end
+			btn:SetScript("OnEnter", showEnchantTooltip)
+			btn:SetScript("OnLeave", hideEnchantTooltip)
+			btn:SetScript("OnHide", hideEnchantTooltip)
+			styleIconFrame(btn, sz)
+			btn._arCooldown:SetDrawSwipe(true)
 			enchantButtons[i] = btn
+		else
+			styleIconFrame(btn, sz)
 		end
-		styleIconFrame(btn, sz)
+		local expiry = now + e.remaining
+		-- Charge/appearance updates must not refill a progressing swipe.
+		if btn._enchantSlot ~= e.inv or btn._enchantID ~= e.id or expiry > btn._enchantExpiry + 1 then
+			hideEnchantTooltip(btn)
+			btn._enchantStart = now
+		end
+		btn._enchantSlot, btn._enchantID, btn._enchantExpiry = e.inv, e.id, expiry
+		local cooldown = btn._arCooldown
+		cooldown:SetHideCountdownNumbers(not showTimers)
+		if showTimers then cooldown:SetCooldown(btn._enchantStart, expiry - btn._enchantStart) end
+		cooldown:SetShown(showTimers)
 		if btn._arIcon and btn._arIcon.SetTexture then
 			btn._arIcon:SetTexture(e.tex or 134400)
 		end
@@ -233,13 +264,14 @@ local function updateWeaponEnchants()
 		btn:Show()
 	end
 	for i = #enchants + 1, #enchantButtons do
-		enchantButtons[i]:Hide()
+		hideEnchant(enchantButtons[i])
 	end
-	local leadOffset = (#enchants > 0) and (#enchants * (sz + gap)) or 0
+	local leadOffset = #enchants * (sz + gap)
 	if buffHolder._auraContainer then
 		buffHolder._auraContainer:ClearAllPoints()
 		buffHolder._auraContainer:SetPoint("TOPRIGHT", buffHolder, "TOPRIGHT", -leadOffset, 0)
 	end
+	return #enchants
 end
 
 local function clearPrivateAnchors()
@@ -325,7 +357,7 @@ local function ensureHolders()
 	return buffHolder, debuffHolder
 end
 
-local function updateFallbackList(holder, pool, filter)
+local function updateFallbackList(holder, pool, filter, leading)
 	local sz, perRow, gap = holderDimensions()
 	local list = {}
 	local ca = rawget(_G, "C_UnitAuras")
@@ -341,8 +373,9 @@ local function updateFallbackList(holder, pool, filter)
 		end
 		styleIconFrame(btn, sz)
 		if btn._arIcon and aura.icon then btn._arIcon:SetTexture(aura.icon) end
-		local row = floor((i - 1) / perRow)
-		local col = (i - 1) % perRow
+		local index = i - 1 + (leading or 0)
+		local row = floor(index / perRow)
+		local col = index % perRow
 		btn:ClearAllPoints()
 		btn:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -(col * (sz + gap)), -(row * (sz + gap)))
 		btn:Show()
@@ -354,17 +387,16 @@ local function refreshContainers()
 	if not (buffHolder and debuffHolder) then return end
 	local sz, _, gap, w, h = holderDimensions()
 	local showTimers = getSetting("showTimers", true) and true or false
-	local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
 
+	refreshScale()
 	if not inCombat() then
 		buffHolder:SetSize(w, h)
 		debuffHolder:SetSize(w, h)
-		buffHolder:SetScale(scale)
-		debuffHolder:SetScale(scale)
 		applyPos(buffHolder, "buffs")
 		applyPos(debuffHolder, "debuffs")
 	end
 
+	local enchantCount = updateWeaponEnchants()
 	if buffHolder._auraContainer and CC and CC.ConfigureAuraGroup then
 		local bCont = buffHolder._auraContainer
 		if bCont.SetFlowLayoutSpacing then pcall(bCont.SetFlowLayoutSpacing, bCont, gap, gap) end
@@ -378,7 +410,7 @@ local function refreshContainers()
 			end,
 		})
 	else
-		updateFallbackList(buffHolder, fallbackBuffButtons, "HELPFUL")
+		updateFallbackList(buffHolder, fallbackBuffButtons, "HELPFUL", enchantCount)
 	end
 
 	if debuffHolder._auraContainer and CC and CC.ConfigureAuraGroup then
@@ -395,13 +427,14 @@ local function refreshContainers()
 	else
 		updateFallbackList(debuffHolder, fallbackDebuffButtons, "HARMFUL")
 	end
-
-	updateWeaponEnchants()
 end
 
 local function refreshAll()
 	pendingRefresh = false
-	if previewing then return end
+	if previewing then
+		refreshScale()
+		return
+	end
 	local on = isPlayerEnabled()
 	setBlizzAurasHidden(on)
 	if on and not buffHolder then ensureHolders() end
@@ -419,7 +452,7 @@ local function refreshAll()
 		layoutPrivateAnchors()
 	else
 		clearPrivateAnchors()
-		for _, btn in ipairs(enchantButtons) do btn:Hide() end
+		for _, btn in ipairs(enchantButtons) do hideEnchant(btn) end
 	end
 end
 
@@ -447,14 +480,6 @@ function PA.SetPreview(on)
 		previewing = false
 		return false
 	end
-	local _, _, _, w, h = holderDimensions()
-	local scale = max(0.5, min(2, tonumber(ns.Get and ns.Get("unitFrames.scale")) or 1))
-	buffHolder:SetSize(w, h)
-	debuffHolder:SetSize(w, h)
-	buffHolder:SetScale(scale)
-	debuffHolder:SetScale(scale)
-	applyPos(buffHolder, "buffs")
-	applyPos(debuffHolder, "debuffs")
 	buffHolder:Show()
 	debuffHolder:Show()
 	refreshContainers()
@@ -504,10 +529,13 @@ local function onEvent(event, unit)
 		refreshAll()
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		if pendingRefresh then refreshAll() end
+		if pendingScale then refreshScale() end
 	elseif event == "UNIT_INVENTORY_CHANGED" and unit == "player"
 		or event == "PLAYER_EQUIPMENT_CHANGED"
 		or event == "WEAPON_ENCHANT_CHANGED" then
-		if isPlayerEnabled() then updateWeaponEnchants() end
+		if isPlayerEnabled() and buffHolder then
+			if buffHolder._auraContainer then updateWeaponEnchants() else refreshContainers() end
+		end
 	elseif event == "UNIT_AURA" and unit == "player" then
 		if isPlayerEnabled() and buffHolder and not buffHolder._auraContainer then
 			refreshContainers()
@@ -531,7 +559,9 @@ if Theme and Theme.OnChanged then
 end
 if ns.On then
 	ns.On("SETTING_CHANGED", function(path)
-		if type(path) == "string" and (path == "" or path == "auras" or path:match("^auras%.")) then
+		if path == "unitFrames.scale" or path == "unitFrames" then
+			refreshScale()
+		elseif type(path) == "string" and (path == "" or path == "auras" or path:match("^auras%.")) then
 			refreshAll()
 		end
 	end)

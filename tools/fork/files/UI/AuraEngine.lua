@@ -491,6 +491,21 @@ local function ensureGroupFrame(g)
 	return gf
 end
 
+local function styleDisplayVisual(visual, it)
+	local w, h = itemDimensions(it)
+	if CC and CC.ApplyFont then
+		if it.display == "bar" then
+			CC.ApplyFont(visual._nameFS, "small", max(0.75, h / 22), "OUTLINE")
+			CC.ApplyFont(visual._durFS, "number", max(0.75, h / 22), "OUTLINE")
+			CC.ApplyFont(visual._countFS, "number", max(0.72, h / 24), "OUTLINE")
+		else
+			CC.ApplyFont(visual._durFS, "number", max(0.75, min(w, h) / 30), "OUTLINE")
+			CC.ApplyFont(visual._countFS, "number", max(0.72, min(w, h) / 32), "OUTLINE")
+		end
+	end
+	if CC and CC.Border then CC.Border(visual, it.color[1], it.color[2], it.color[3], 0.90, 1) end
+end
+
 local function createDisplayVisual(parent, it, texPath, labelText)
 	local w, h = itemDimensions(it)
 	local visual = CreateFrame("Frame", nil, parent)
@@ -530,22 +545,16 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		local nameFS = overlay:CreateFontString(nil, "OVERLAY")
 		nameFS:SetPoint("LEFT", overlay, "LEFT", 4, 0)
 		nameFS:SetJustifyH("LEFT")
-		if CC and CC.ApplyFont then CC.ApplyFont(nameFS, "small", max(0.75, h / 22), "OUTLINE") end
-		nameFS:SetText(labelText or "")
 		visual._nameFS = nameFS
 
 		local durFS = overlay:CreateFontString(nil, "OVERLAY")
 		durFS:SetPoint("RIGHT", overlay, "RIGHT", -4, 0)
 		durFS:SetJustifyH("RIGHT")
-		if CC and CC.ApplyFont then CC.ApplyFont(durFS, "number", max(0.75, h / 22), "OUTLINE") end
-		durFS:SetText("")
 		visual._durFS = durFS
 
 		local countFS = overlay:CreateFontString(nil, "OVERLAY")
 		countFS:SetPoint("RIGHT", durFS, "LEFT", -6, 0)
 		countFS:SetJustifyH("RIGHT")
-		if CC and CC.ApplyFont then CC.ApplyFont(countFS, "number", max(0.72, h / 24), "OUTLINE") end
-		countFS:SetText("")
 		visual._countFS = countFS
 	else
 		local bg = visual:CreateTexture(nil, "BACKGROUND")
@@ -575,19 +584,18 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		local durFS = overlay:CreateFontString(nil, "OVERLAY")
 		durFS:SetPoint("CENTER", 0, 0)
 		durFS:SetJustifyH("CENTER")
-		if CC and CC.ApplyFont then CC.ApplyFont(durFS, "number", max(0.75, min(w, h) / 30), "OUTLINE") end
-		durFS:SetText("")
 		visual._durFS = durFS
 
 		local countFS = overlay:CreateFontString(nil, "OVERLAY")
 		countFS:SetPoint("BOTTOMRIGHT", -1, 1)
 		countFS:SetJustifyH("RIGHT")
-		if CC and CC.ApplyFont then CC.ApplyFont(countFS, "number", max(0.72, min(w, h) / 32), "OUTLINE") end
-		countFS:SetText("")
 		visual._countFS = countFS
 	end
 
-	if CC and CC.Border then CC.Border(visual, ar, ag, ab, 0.90, 1) end
+	styleDisplayVisual(visual, it)
+	if visual._nameFS then visual._nameFS:SetText(labelText or "") end
+	visual._durFS:SetText("")
+	visual._countFS:SetText("")
 	return visual
 end
 
@@ -618,7 +626,8 @@ local function buildAuraNode(node)
 					if btn.EnableMouseMotion then pcall(btn.EnableMouseMotion, btn, false) end
 					if btn.SetHideTooltipInCombat then pcall(btn.SetHideTooltipInCombat, btn, false) end
 					local vis = createDisplayVisual(btn, it, resolved.icon, resolved.name)
-					node._nativeVisual = vis
+					node._nativeVisuals = node._nativeVisuals or {}
+					node._nativeVisuals[#node._nativeVisuals + 1] = vis
 					if vis._icon and btn.SetIcon then pcall(btn.SetIcon, btn, vis._icon) end
 					if it.display == "bar" and vis._bar and btn.SetDurationBar then
 						local dirs = rawget(_G, "Enum") and _G.Enum.StatusBarTimerDirection
@@ -776,8 +785,30 @@ local function nodeVisible(node)
 	return true
 end
 
+local function hidePreviewTooltip(frame)
+	if GameTooltip and GameTooltip:IsOwned(frame) then GameTooltip:Hide() end
+end
+
+local function configurePreviewTooltip(node)
+	local frame = node.frame
+	frame:SetScript("OnEnter", function(self)
+		if not (node.previewHover and not inCombat() and GameTooltip) then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		local resolved, item = node.resolved, node.item
+		if resolved.primaryID and GameTooltip.SetSpellByID then
+			GameTooltip:SetSpellByID(resolved.primaryID)
+		else
+			GameTooltip:SetText(item.name ~= "" and item.name or item.id)
+		end
+		GameTooltip:Show()
+	end)
+	frame:SetScript("OnLeave", hidePreviewTooltip)
+	frame:SetScript("OnHide", hidePreviewTooltip)
+end
+
 local function refreshVisibility()
 	local on = AE.IsEnabled()
+	local canHover = previewing and not inFight and not inCombat()
 	for id, gf in pairs(groupFrames) do
 		local anyVisible = false
 		for _, node in pairs(nodes) do
@@ -792,6 +823,12 @@ local function refreshVisibility()
 		local node = nodes[id]
 		if node and node.frame then
 			local vis = nodeVisible(node)
+			local hover = vis and canHover
+			if node.previewHover ~= hover then
+				node.previewHover = hover
+				node.frame:EnableMouseMotion(hover)
+				if not hover then hidePreviewTooltip(node.frame) end
+			end
 			node.frame:SetShown(vis)
 			if vis and node.item.trigger == "cooldown" and not previewing then
 				updateCooldownNode(node)
@@ -866,6 +903,7 @@ local function teardownNodes()
 	clearSounds()
 	for _, node in pairs(nodes) do
 		if node.frame then
+			hidePreviewTooltip(node.frame)
 			if CC and CC.Glow then
 				CC.Glow.Hide(node.frame)
 				if node._clip then CC.Glow.Hide(node._clip) end
@@ -910,6 +948,7 @@ local function rebuildAll()
 		nodes[it.id] = node
 		nodeOrder[#nodeOrder + 1] = it.id
 		builtList[#builtList + 1] = node
+		configurePreviewTooltip(node)
 		buildAuraNode(node)
 
 		if it.group == "" and not moversRegistered["item_" .. it.id] and ns.Movers and ns.Movers.Register then
@@ -975,6 +1014,7 @@ local function onEvent(event, arg1)
 		rebuildAll()
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		inFight = true
+		previewing = false
 		refreshVisibility()
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		inFight = false
@@ -1021,6 +1061,17 @@ if ns.RegisterEvent then
 	}) do
 		ns.RegisterEvent(ev, onEvent)
 	end
+end
+
+if Theme and Theme.OnChanged then
+	-- Repaint the existing displays: rebuilding would replace native slots,
+	-- active timers, and sound registrations on every theme refresh.
+	Theme.OnChanged(function()
+		for _, node in pairs(nodes) do
+			if node._visual then styleDisplayVisual(node._visual, node.item) end
+			for _, visual in ipairs(node._nativeVisuals or {}) do styleDisplayVisual(visual, node.item) end
+		end
+	end, true)
 end
 
 if ns.On then

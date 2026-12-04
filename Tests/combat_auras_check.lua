@@ -156,8 +156,8 @@ local inCombat = false
 _G.InCombatLockdown = function() return inCombat end
 
 local enchantSlots = {
-	[0] = { { expirationTime = 1600, duration = 1800, charges = 0, enchantID = 42, texture = 135225 } }, -- mainhand timed
-	[1] = { { expirationTime = 0, duration = 0, charges = 0, enchantID = 99, texture = 135226 } },       -- offhand permanent (ignore)
+	[0] = { { hasEnchant = true, timeLeft = 1600000, charges = 0, enchantID = 42, enchantIconID = 135225 } }, -- mainhand timed
+	[1] = { { hasEnchant = true, timeLeft = 0, charges = 0, enchantID = 99, enchantIconID = 135226 } },       -- offhand permanent (ignore)
 }
 _G.C_Item = {
 	GetWeaponEnchantInfo = function(slot) return enchantSlots[slot] end,

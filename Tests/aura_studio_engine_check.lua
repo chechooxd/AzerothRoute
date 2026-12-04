@@ -199,6 +199,7 @@ local function frameSetClipsChildren(self, v) self._clips = v end
 _G.CreateFrame = function(kind, name, parent, template)
 	local f = origCreateFrame(kind, name, parent, template)
 	f.SetClipsChildren = frameSetClipsChildren
+	f.EnableMouseMotion = function(self, enabled) self._mouseMotion = enabled end
 	local origFS = f.CreateFontString
 	f.CreateFontString = function(self, ...)
 		local fs = origFS(self, ...)
@@ -432,11 +433,53 @@ assert(not missBarFrame:IsShown(), "combatOnly=true aura must hide on combat end
 
 -- Mover registration & combat-guarded preview
 assert(ns.Movers, "ns.Movers must exist")
+local tip = GameTooltip
+tip.SetOwner = function(self, owner) self._owner = owner end
+tip.IsOwned = function(self, owner) return self._owner == owner end
+tip.SetSpellByID = function(self, spellID) self._spellID = spellID end
+tip:Hide()
+local polishErrors = {}
+local function check(ok, message)
+	if not ok then polishErrors[#polishErrors + 1] = message end
+end
+local cdFrame = AE._itemFrame("t_cd_icon")
+local fontCalls = 0
+local originalApplyFont = ns.CombatCore.ApplyFont
+ns.CombatCore.ApplyFont = function(fs, ...)
+	fontCalls = fontCalls + 1
+	return originalApplyFont(fs, ...)
+end
+local originalNativeSlots, originalSoundCount = #createdSlots, #removedSounds
+ns.Theme.Refresh()
+check(fontCalls > 0 and AE._itemFrame("t_cd_icon") == cdFrame
+	and #createdSlots == originalNativeSlots and #removedSounds == originalSoundCount,
+	"theme changes repaint aura fonts without replacing nodes, native slots, or sounds")
+ns.CombatCore.ApplyFont = originalApplyFont
+
+local enter = cdFrame:GetScript("OnEnter")
+local leave = cdFrame:GetScript("OnLeave")
+if enter then enter(cdFrame) end
+check(not cdFrame._mouseMotion and not tip:IsShown(), "live aura nodes must remain click-through with no preview tooltip")
 assert(AE.SetPreview(true) == true and AE.IsPreview() == true, "SetPreview(true) must activate out of combat when enabled")
+check(cdFrame._mouseMotion and enter and leave, "preview enables hover and installs tooltip handlers")
+if enter and leave then
+	enter(cdFrame)
+	check(tip:IsOwned(cdFrame) and tip._spellID == 12042 and tip:IsShown(), "hovering a preview shows the resolved spell tooltip")
+	leave(cdFrame)
+	check(not tip:IsShown(), "leaving the preview hides its tooltip")
+	enter(cdFrame)
+end
 assert(AE.SetPreview(false) == true and AE.IsPreview() == false, "SetPreview(false) must exit preview")
+check(not cdFrame._mouseMotion and not tip:IsShown(), "exiting preview restores click-through behavior and hides the tooltip")
+assert(AE.SetPreview(true))
+if enter then enter(cdFrame) end
 inCombat = true
-assert(AE.SetPreview(true) == false and AE.IsPreview() == false, "SetPreview(true) must refuse during combat lockdown")
+mock:Fire("PLAYER_REGEN_DISABLED")
+check(not cdFrame._mouseMotion and not tip:IsShown(), "entering combat closes a preview tooltip and disables hover")
+check(AE.SetPreview(true) == false and AE.IsPreview() == false, "SetPreview(true) must refuse during combat lockdown")
 inCombat = false
+mock:Fire("PLAYER_REGEN_ENABLED")
+assert(#polishErrors == 0, table.concat(polishErrors, "\n"))
 
 -- All 9 class templates resolve cleanly without errors
 for _, cls in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
