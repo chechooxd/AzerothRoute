@@ -115,6 +115,7 @@ end
 -- Non-destructive Blizzard frame hiding via a hidden parent frame.
 local hider
 local savedParents = {}
+local restorePlayerShown = false
 local pendingRefresh = false
 local previewing = false
 
@@ -133,17 +134,28 @@ local function setBlizzHidden(globalName, hide)
 		pendingRefresh = true
 		return
 	end
+	-- Parking under the hidden parent lets Blizzard keep updating conditional
+	-- visibility (target, pet, party, casts) without drawing those frames.
+	-- The always-present player frame also needs the Edit Mode Show guard.
+	local harden = globalName == "PlayerFrame" and CC and CC.HideHardened
 	if hide then
 		if not savedParents[blizz] then
 			savedParents[blizz] = (blizz.GetParent and blizz:GetParent()) or UIParent
+			if harden then
+				restorePlayerShown = not blizz.IsShown or readable(blizz:IsShown()) ~= false
+			end
 		end
 		local h = getHider()
 		if h and blizz:GetParent() ~= h then blizz:SetParent(h) end
-		if CC and CC.HideHardened then CC.HideHardened(blizz, true) end
+		if harden then harden(blizz, true) end
 	elseif savedParents[blizz] then
-		if CC and CC.HideHardened then CC.HideHardened(blizz, false) end
+		if harden then harden(blizz, false) end
 		blizz:SetParent(savedParents[blizz])
 		savedParents[blizz] = nil
+		if harden and restorePlayerShown then
+			restorePlayerShown = false
+			CC.ShowBase(blizz)
+		end
 	end
 end
 

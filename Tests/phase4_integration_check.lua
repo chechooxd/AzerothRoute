@@ -103,6 +103,11 @@ local function loadPack(name, namespace)
 end
 
 _G.AzerothRouteDB = { welcomeSeen = 1 }
+local nativePlayer = CreateFrame("Frame", "PlayerFrame", UIParent)
+local nativeTarget = CreateFrame("Frame", "TargetFrame", UIParent)
+local nativeCast = CreateFrame("Frame", "PlayerCastingBarFrame", UIParent)
+nativeTarget:Hide()
+nativeCast:Hide()
 local ns = {}
 loadPack("AzerothRoute", ns)
 mock:Fire("ADDON_LOADED", "AzerothRoute")
@@ -149,14 +154,26 @@ assert(O.PresetOf(ufPresetsCtrl.presets) == "default", "initial UnitFrames prese
 O.ApplyPreset(ufPresetsCtrl.presets, "forever_clean")
 assert(ns.Get("unitFrames.mainEnabled") == true and ns.Get("unitFrames.bossEnabled") == true and ns.Get("unitFrames.style") == "forever")
 assert(O.PresetOf(ufPresetsCtrl.presets) == "forever_clean", "PresetOf should match forever_clean")
+local nativePlayersParked = nativePlayer:GetParent() == AzerothRouteUnitFrameHider and not nativePlayer:IsShown()
+assert(nativeTarget:GetParent() == AzerothRouteUnitFrameHider, "the opt-in replacement parks the native target")
+nativeTarget:Show() -- Blizzard acquired a target while its frame was parked.
 O.ApplyPreset(ufPresetsCtrl.presets, "modern_raid")
 assert(ns.Get("unitFrames.raidEnabled") == true and ns.Get("unitFrames.style") == "flare" and ns.Get("unitFrames.healthText") == "both")
 assert(O.PresetOf(ufPresetsCtrl.presets) == "modern_raid", "PresetOf should match modern_raid")
 O.ApplyPreset(ufPresetsCtrl.presets, "compact_addon")
 assert(ns.Get("unitFrames.style") == "addon" and ns.Get("unitFrames.onlyMyDebuffs") == true)
 assert(O.PresetOf(ufPresetsCtrl.presets) == "compact_addon", "PresetOf should match compact_addon")
+inCombat = true
 O.ApplyPreset(ufPresetsCtrl.presets, "default")
 assert(O.PresetOf(ufPresetsCtrl.presets) == "default", "Applying default preset should restore defaults")
+assert(nativePlayer:GetParent() == AzerothRouteUnitFrameHider, "Default defers native frame restoration during combat")
+inCombat = false
+mock:Fire("PLAYER_REGEN_ENABLED")
+assert(nativePlayersParked, "custom presets suppress the native player frame")
+assert(nativePlayer:GetParent() == UIParent and nativePlayer:IsShown(), "Default restores the native player frame after combat")
+assert(nativeTarget:GetParent() == UIParent and nativeTarget:IsShown(), "Default preserves native visibility for a newly acquired target")
+assert(nativeCast:GetParent() == UIParent and not nativeCast:IsShown(), "Default does not force an idle native cast bar visible")
+assert(not ns.UnitFrames._frames.player.frame:IsShown(), "Default hides the custom player frame")
 
 -- 2. Combat HUD Options page: 2 clean tabs (Player auras, Cooldowns & resources), live preview, 4 HUD presets
 ns.UI.ShowOptions("combatauras")
