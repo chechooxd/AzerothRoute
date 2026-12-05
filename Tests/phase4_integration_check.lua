@@ -299,6 +299,7 @@ WEL.Hide()
 
 -- 6. All 9 non-English locales translate Phase 4 + streamlined Phase C UI keys
 local phase4LocaleKeys = {
+	"Frame styles",
 	"Combat HUD",
 	"Player auras",
 	"Player buffs & debuffs",
@@ -326,6 +327,9 @@ for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "
 	assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", { L = tempL })
 	for _, k in ipairs(phase4LocaleKeys) do
 		assert(type(tempL[k]) == "string" and tempL[k] ~= "", ("missing %s translation for %q"):format(loc, k))
+	end
+	if loc == "esES" or loc == "esMX" then
+		assert(tempL["Frame styles"] == "Estilos de Marcos", "Spanish Unit Frames preset section title")
 	end
 end
 _G.GetLocale = origGetLocale

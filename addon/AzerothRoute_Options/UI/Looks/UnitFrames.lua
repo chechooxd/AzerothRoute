@@ -276,7 +276,7 @@ local specs = {
 	},
 	(ns.UI and ns.UI.Options and ns.UI.Options.PresetCards) and {
 		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
-		tab = framesTab, section = L["Presets"],
+		tab = framesTab, section = L["Frame styles"],
 		controls = {
 			ns.UI.Options.PresetCards({
 				search = "unit frames preset default forever clean modern raid compact bars",
@@ -329,25 +329,15 @@ local specs = {
 	} or nil,
 	{
 		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
-		tab = framesTab, section = L["Frame style"],
-		controls = {
-			{ kind = "cards", key = "unitFrames.style", label = L["Frame style"],
-				grid = true, art = { 164, 58 },
-				search = "frame style forever modern addon portrait layout",
-				choices = {
-					{ value = "forever", label = L["Forever"], draw = styleCardDrawer("forever"),
-						tip = L["Clean circular portrait with level badge, dark nameplate and satin health bar."] },
-					{ value = "flare", label = L["Modern"], draw = styleCardDrawer("flare"),
-						tip = L["Sleek modern frame with overlaid name, overlapping portrait and slim power bar."] },
-					{ value = "addon", label = L["Addon"], draw = styleCardDrawer("addon"),
-						tip = L["Compact flat bars without a portrait for maximum clarity."] },
-				} },
-		},
-	},
-	{
-		key = KEY, page = PAGE, group = "interface", order = ORDER, icon = ICON,
 		tab = framesTab, section = L["Look"],
 		controls = {
+			{ kind = "dropdown", key = "unitFrames.style", label = L["Frame style"],
+				search = "frame style forever modern addon portrait layout",
+				choices = {
+					{ value = "forever", label = L["Forever"] },
+					{ value = "flare", label = L["Modern"] },
+					{ value = "addon", label = L["Addon"] },
+				} },
 			{ kind = "dropdown", key = "unitFrames.healthText", label = L["Health text"],
 				choices = {
 					{ value = "percent", label = L["Percentage"] },

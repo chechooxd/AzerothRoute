@@ -173,9 +173,22 @@ options.Relayout()
 assert(ns.GetDefault("unitFrames.mainEnabled") == false and options.ControlByKey("unitFrames.mainEnabled"), "mainEnabled opt-in toggle visible and default off")
 assert(ns.GetDefault("unitFrames.partyEnabled") == false and options.ControlByKey("unitFrames.partyEnabled"), "partyEnabled opt-in toggle visible and default off")
 assert(ns.GetDefault("unitFrames.castBarEnabled") == false and options.ControlByKey("unitFrames.castBarEnabled"), "castBarEnabled opt-in toggle visible and default off")
-local styleCtrl = assert(options.ControlByKey("unitFrames.style"), "frame style cards must be visible")
-assert(#styleCtrl.choices == 3, "frame style must offer forever, modern, and addon cards")
-assert(styleCtrl.choices[2].value == "flare" and styleCtrl.choices[2].label == L["Modern"], "second frame style card must be labeled Modern")
+local styleCtrl = assert(options.ControlByKey("unitFrames.style"), "frame style selector must be visible")
+assert(styleCtrl.kind == "dropdown" and #styleCtrl.choices == 3, "Appearance keeps three style-only choices in a dropdown")
+assert(styleCtrl.choices[2].value == "flare" and styleCtrl.choices[2].label == L["Modern"], "second frame style choice must be labeled Modern")
+local cardGroups, styleInLook = 0, false
+for _, section in ipairs(options.page.tabs[1].sections) do
+    for _, control in ipairs(section.controls) do
+        if control.kind == "cards" then
+            cardGroups = cardGroups + 1
+            assert(section.name == L["Frame styles"] and control.presets and #control.presets == 4,
+                "Frame styles must contain the four preset cards")
+        elseif control == styleCtrl then
+            styleInLook = section.name == L["Look"]
+        end
+    end
+end
+assert(cardGroups == 1 and styleInLook, "frame options must keep one card group and the style dropdown under Appearance")
 assert(ns.GetDefault("unitFrames.healthText") == "percent", "healthText default must be percent")
 local healthTextCtrl = assert(options.ControlByKey("unitFrames.healthText"), "healthText dropdown must be visible")
 assert(#healthTextCtrl.choices == 4, "healthText must offer 4 choices (percent, numeric, both, none)")
