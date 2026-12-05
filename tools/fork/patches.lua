@@ -1741,6 +1741,20 @@ local NOTES = {
 	{
 		version = "@VERSION@",
 		notes = {
+			{ glyph = "bolt", color = "accent", head = L["Aura Studio"], setting = "auraStudio.enabled", text = function()
+				return L["Open the Aura Studio editor"]
+			end },
+			{ glyph = "sliders", color = "accent", head = L["Combat HUD"], setting = "auras.playerEnabled", text = function()
+				return L["Player buffs, debuffs, class resources and cooldown styling."]
+			end },
+			{ glyph = "check", color = "success", head = L["Copy chat"], text = function()
+				return L["Select text to copy, then press Ctrl+C."]
+			end },
+		},
+	},
+	{
+		version = "0.7.0",
+		notes = {
 			{ glyph = "qol-target", color = "accent", head = L["Unit frames in combat"], text = function()
 				return L["Target and focus buffs, debuffs and cast bars stay visible in combat, and the ones you cast are larger."]
 			end },

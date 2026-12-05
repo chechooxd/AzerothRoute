@@ -48,8 +48,22 @@ end
 -- theme's colours when shown), and the setting it is about when it has one
 -- (`setting`, a settings key: the note opens the settings on it).
 -- AzerothRoute: its own release notes (Polestar's history is not AzerothRoute's).
--- The newest release says 0.7.0 (from VERSION); older ones keep their number.
+-- The newest release says 0.8.0 (from VERSION); older ones keep their number.
 local NOTES = {
+	{
+		version = "0.8.0",
+		notes = {
+			{ glyph = "bolt", color = "accent", head = L["Aura Studio"], setting = "auraStudio.enabled", text = function()
+				return L["Open the Aura Studio editor"]
+			end },
+			{ glyph = "sliders", color = "accent", head = L["Combat HUD"], setting = "auras.playerEnabled", text = function()
+				return L["Player buffs, debuffs, class resources and cooldown styling."]
+			end },
+			{ glyph = "check", color = "success", head = L["Copy chat"], text = function()
+				return L["Select text to copy, then press Ctrl+C."]
+			end },
+		},
+	},
 	{
 		version = "0.7.0",
 		notes = {

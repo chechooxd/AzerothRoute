@@ -12,6 +12,24 @@ To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-05
+
+### Added
+- Aura Studio (`/ar auras`): design icons, bars, and groups for buffs, debuffs, cooldowns, and procs, with a spellbook picker, live previews, and share strings.
+- Combat HUD presets for player auras, class resources, and the Blizzard Cooldown Manager style.
+- Custom boss and raid frames, with improved cast bars, threat indicators, and native aura support for unit frames.
+
+### Changed
+- The Game Interface section brings unit frames, chat, combat meters, and the Combat HUD together. Aura Studio has its own top-level tab.
+- Move and preview supported AzerothRoute frames from Blizzard Edit Mode, with positions saved per layout.
+
+### Fixed
+- Copy Chat reads the active tab and keeps the text unselected until you choose what to copy.
+- Turning off replacements restores Blizzard's boss and raid frames and player auras. The threat border stays visible behind portraits.
+- Deferred text refresh skips inaccessible UI objects without stopping the rest of the window from updating.
+- Stop enabling WoW Forever's global quest sparkle, which also marked quest givers. The addon still highlights nearby objects needed for active quests. Restart the game if the old sparkles persist.
+- Restore the finished-quest hand-in guide after reloading or logging back in.
+
 ## [0.7.0] - 2026-12-02
 
 ### Added
