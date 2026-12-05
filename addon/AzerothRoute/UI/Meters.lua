@@ -108,6 +108,14 @@ local function safeIndex(obj, key)
 	return nil
 end
 
+local function isMouseOver(button)
+	if type(button) ~= "table" or type(button.IsMouseOver) ~= "function" then return false end
+	local over = button:IsMouseOver()
+	-- Blizzard can return a secret boolean here; only a readable true keeps the highlight.
+	if issecretvalue and issecretvalue(over) then return false end
+	return over == true
+end
+
 local function isTexture(obj)
 	if type(obj) ~= "table" then return false end
 	local getType = safeIndex(obj, "GetObjectType")
@@ -686,7 +694,7 @@ local function skinHeaderButton(st, btn, iconName, enable, cleanHdr, icR, icG, i
 			pcall(btn.HookScript, btn, "OnClick", clearHover)
 			pcall(btn.HookScript, btn, "OnHide", clearHover)
 		end
-	elseif hoverBg and not (enable and cleanHdr and btn.IsMouseOver and btn:IsMouseOver()) then
+	elseif hoverBg and not (enable and cleanHdr and isMouseOver(btn)) then
 		hoverBg:Hide()
 	end
 
@@ -971,7 +979,7 @@ local function restoreMenu(menu, st)
 	for _, wst in pairs(skinnedWindows) do
 		if wst.btnHovers then
 			for b, tex in pairs(wst.btnHovers) do
-				if tex and tex.Hide and not (type(b) == "table" and b.IsMouseOver and b:IsMouseOver()) then
+				if tex and tex.Hide and not isMouseOver(b) then
 					tex:Hide()
 				end
 			end

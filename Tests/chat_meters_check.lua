@@ -760,6 +760,25 @@ do
 	assert(sHover:IsShown(), "Meter button shows hoverBg on OnEnter")
 	if onDown then onDown(sd) end
 	assert(not sHover:IsShown(), "Meter button clears hoverBg on OnMouseDown so popup does not leave stuck glow")
+
+	-- A truthy sentinel models a secret boolean: it must never decide hover state.
+	local origMouseOver = sd.IsMouseOver
+	local refresh, close = {}, {}
+	for i, value in ipairs({ true, false, secret }) do
+		sd.IsMouseOver = function() return value end
+		onEnter(sd)
+		mock:Fire("DAMAGE_METER_CURRENT_SESSION_UPDATED")
+		refresh[i] = sHover:IsShown()
+
+		menuMgr:OpenMenu(sd)
+		onEnter(sd)
+		menuMgr:CloseMenu()
+		close[i] = sHover:IsShown()
+	end
+	sd.IsMouseOver = origMouseOver
+	assert(refresh[1] and close[1] and not refresh[2] and not close[2], "readable mouseover keeps normal hover behavior")
+	assert(not refresh[3] and not close[3], ("secret mouseover must not preserve hover (refresh=%s, menu close=%s)")
+		:format(tostring(refresh[3]), tostring(close[3])))
 end
 for k in pairs(rootMenu) do
 	assert(menuKeysBefore[k], "must NOT write custom fields onto Blizzard pooled menu frame: " .. tostring(k))
