@@ -597,7 +597,8 @@ local function ensureCopyDialog()
 	box:SetAutoFocus(false)
 	if box.EnableMouse then box:EnableMouse(true) end
 	box:SetWidth(520 - 28 - 18)
-	if box.SetTextInsets then box:SetTextInsets(8, 8, 2, 2) end
+	-- The scroll frame supplies vertical padding. Insets on a multiline edit box can reset its caret.
+	if box.SetTextInsets then box:SetTextInsets(8, 8, 0, 0) end
 	if Theme and Theme.Font then Theme.Font(box, "body") end
 	box:SetScript("OnEscapePressed", function() f:Hide() end)
 

@@ -623,6 +623,9 @@ CreateFrame = function(kind, ...)
 	if kind == "EditBox" then
 		frame.EnableMouse = function(self, enabled) self._mouseEnabled = enabled end
 		frame.SetFocus = function(self) self._focused = true end
+		frame.SetTextInsets = function(self, left, right, top, bottom)
+			self._textInsets = { left, right, top, bottom }
+		end
 		frame.HighlightText = function(self, first, last)
 			self._selection = { first or 0, last or #self:GetText() }
 		end
@@ -642,6 +645,8 @@ local function hasSelection(box)
 end
 assert(not hasSelection(copyText), "opening Copy Chat must not highlight the entire transcript")
 assert(copyText._focused and copyText._mouseEnabled, "copy text accepts manual selection with keyboard and mouse")
+assert(copyText._textInsets[3] == 0 and copyText._textInsets[4] == 0,
+	"Copy Chat keeps vertical padding outside the multiline editor so it retains the caret and selection")
 assert(AzerothRouteChatCopyFrame.Hint:GetText() == "Select text to copy, then press Ctrl+C.")
 local origGetNum, origGetMsg = ChatFrame1.GetNumMessages, ChatFrame1.GetMessageInfo
 local lastScroll = 0
