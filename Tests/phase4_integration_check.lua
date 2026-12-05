@@ -106,8 +106,12 @@ _G.AzerothRouteDB = { welcomeSeen = 1 }
 local nativePlayer = CreateFrame("Frame", "PlayerFrame", UIParent)
 local nativeTarget = CreateFrame("Frame", "TargetFrame", UIParent)
 local nativeCast = CreateFrame("Frame", "PlayerCastingBarFrame", UIParent)
+local nativeBuffs = CreateFrame("Frame", "BuffFrame", UIParent)
+local nativeDebuffs = CreateFrame("Frame", "DebuffFrame", UIParent)
 nativeTarget:Hide()
 nativeCast:Hide()
+nativeBuffs:Show()
+nativeDebuffs:Hide()
 local ns = {}
 loadPack("AzerothRoute", ns)
 mock:Fire("ADDON_LOADED", "AzerothRoute")
@@ -214,6 +218,20 @@ assert(ns.Get("auras.playerEnabled") == false and ns.Get("combat.cdmSkinEnabled"
 assert(O.PresetOf(combatPresetsCtrl.presets) == "resources_only")
 O.ApplyPreset(combatPresetsCtrl.presets, "default")
 assert(O.PresetOf(combatPresetsCtrl.presets) == "default")
+
+O.ApplyPreset(combatPresetsCtrl.presets, "full_hud")
+assert(nativeBuffs:GetParent() == AzerothRouteAuraHider and nativeDebuffs:GetParent() == AzerothRouteAuraHider
+	and not AzerothRouteAuraHider:IsShown(), "Full Combat HUD suppresses both native aura frames")
+nativeDebuffs:Show() -- Blizzard receives a debuff while its frames are parked.
+O.ApplyPreset(combatPresetsCtrl.presets, "default")
+assert(nativeBuffs:GetParent() == UIParent and nativeBuffs:IsShown(), "Default restores the visible Blizzard buff frame")
+assert(nativeDebuffs:GetParent() == UIParent and nativeDebuffs:IsShown(), "Default preserves a debuff that appeared while parked")
+assert(not AzerothRoutePlayerBuffs:IsShown() and not AzerothRoutePlayerDebuffs:IsShown(), "Default hides the replacement aura frames")
+
+O.ApplyPreset(combatPresetsCtrl.presets, "full_hud")
+nativeDebuffs:Hide() -- All debuffs expire while the replacement is active.
+O.ApplyPreset(combatPresetsCtrl.presets, "default")
+assert(nativeBuffs:IsShown() and not nativeDebuffs:IsShown(), "Default preserves native buff visibility without forcing empty debuffs to show")
 
 -- 3. Active Movers have valid spec.settings control keys resolvable by O.ControlByKey
 assert(type(M.Spec) == "function", "Movers.Spec(key) accessor required")

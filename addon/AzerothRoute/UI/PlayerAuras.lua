@@ -34,6 +34,7 @@ local readable = (CC and CC.Readable) or (Compat and Compat.Readable) or functio
 
 local hider
 local savedBlizzParents = {}
+local restoreBuffShown = false
 local pendingRefresh = false
 local pendingScale = false
 local previewing = false
@@ -77,17 +78,24 @@ local function setBlizzAurasHidden(hide)
 	for _, gname in ipairs({ "BuffFrame", "DebuffFrame" }) do
 		local f = rawget(_G, gname)
 		if type(f) == "table" and f.SetParent then
+			-- Edit Mode can show BuffFrame explicitly; leave conditional DebuffFrame state to Blizzard.
+			local harden = gname == "BuffFrame" and CC and CC.HideHardened
 			if hide then
 				if not savedBlizzParents[f] then
 					savedBlizzParents[f] = (f.GetParent and f:GetParent()) or UIParent
+					if harden then restoreBuffShown = not f.IsShown or readable(f:IsShown()) == true end
 				end
 				local h = getHider()
 				if h and f:GetParent() ~= h then f:SetParent(h) end
-				if CC and CC.HideHardened then CC.HideHardened(f, true) end
+				if harden then harden(f, true) end
 			elseif savedBlizzParents[f] then
-				if CC and CC.HideHardened then CC.HideHardened(f, false) end
+				if harden then harden(f, false) end
 				f:SetParent(savedBlizzParents[f])
 				savedBlizzParents[f] = nil
+				if harden and restoreBuffShown then
+					restoreBuffShown = false
+					CC.ShowBase(f)
+				end
 			end
 		end
 	end
