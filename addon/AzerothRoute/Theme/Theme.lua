@@ -3160,9 +3160,17 @@ end
 -- them blank: setting the same text again changes nothing, so only new text
 -- brought them back. The set in a later frame does (as the hand-over's above).
 local retextFrames = {}
+local function canRetext(object)
+	if not object.IsForbidden then return true end
+	local forbidden = object:IsForbidden()
+	if issecretvalue and issecretvalue(forbidden) then return false end
+	return not forbidden
+end
+
 local function within(region, frame)
 	local p = region:GetParent()
 	while p do
+		if not canRetext(p) then return false end
 		if p == frame then return true end
 		p = p:GetParent()
 	end
@@ -3174,10 +3182,11 @@ function Theme.RetextLater(frame)
 	retextFrames[frame] = true
 	ns.After(0, function()
 		retextFrames[frame] = nil
-		if not safeVisible(frame) then return end
+		if not canRetext(frame) or not safeVisible(frame) then return end
 		for fs in pairs(fonted) do
-			-- Font strings only: an edit box's text set again would run its search.
-			if fs:GetObjectType() == "FontString" and within(fs, frame) and safeVisible(fs) then textAgain(fs) end
+			-- A pooled region can become forbidden after registration. Skip it
+			-- before inspecting its type. Retexting edit boxes would run searches.
+			if canRetext(fs) and fs:GetObjectType() == "FontString" and within(fs, frame) and safeVisible(fs) then textAgain(fs) end
 		end
 	end)
 end

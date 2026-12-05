@@ -403,6 +403,38 @@ do
 	assert(normalTouches >= 1, "normal visible FontString must still be retexted")
 	assert(secretTouches == 0, "FontString returning secret IsVisible() must be skipped by Theme.RetextLater")
 
+	-- Pooled regions can become forbidden after Theme.Font registers them.
+	local forbidden = true
+	local calls = 0
+	local function forbiddenAccess()
+		calls = calls + 1
+		error("attempt to access a forbidden UI object")
+	end
+	secretFS.IsForbidden = function() return forbidden end
+	secretFS.GetObjectType = function()
+		if forbidden then forbiddenAccess() end
+		return "FontString"
+	end
+	local otherParent = CreateFrame("Frame", nil, host)
+	local otherText = otherParent:CreateFontString(nil, "OVERLAY")
+	otherText.IsVisible = function() return true end
+	ns.Theme.Font(otherText, "body")
+	otherParent.IsForbidden = function() return forbidden end
+	otherParent.GetParent = function()
+		if forbidden then forbiddenAccess() end
+		return host
+	end
+	local forbiddenWindow = CreateFrame("Frame", nil, UIParent)
+	forbiddenWindow.IsForbidden = function() return forbidden end
+	forbiddenWindow.IsVisible = forbiddenAccess
+	normalTouches = 0
+	ns.Theme.RetextLater(host)
+	ns.Theme.RetextLater(forbiddenWindow)
+	mock:RunTimers(2)
+	forbidden = false
+	assert(calls == 0, "retext must not access forbidden strings, ancestors, or windows")
+	assert(normalTouches >= 1, "a forbidden region must not stop retexting other visible strings")
+
 	-- Skinned frame under ancestor returning secret IsShown() must refresh cleanly
 	local ancestor = CreateFrame("Frame", nil, UIParent)
 	ancestor.IsShown = function() return secretBool end

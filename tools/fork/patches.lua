@@ -852,17 +852,54 @@ end]=],
     },
     {
         file = "AzerothRoute/Theme/Theme.lua",
-        find = [=[		if not frame:IsVisible() then return end
+        find = [=[local function within(region, frame)
+	local p = region:GetParent()
+	while p do
+		if p == frame then return true end
+		p = p:GetParent()
+	end
+	return false
+end
+function Theme.RetextLater(frame)
+	if type(frame) ~= "table" or not (C_Timer and C_Timer.After) then return end
+	if retextFrames[frame] then return end
+	retextFrames[frame] = true
+	ns.After(0, function()
+		retextFrames[frame] = nil
+		if not frame:IsVisible() then return end
 		for fs in pairs(fonted) do
 			-- Font strings only: an edit box's text set again would run its search.
 			if fs:GetObjectType() == "FontString" and fs:IsVisible() and within(fs, frame) then textAgain(fs) end
 		end]=],
-        replace = [=[		if not safeVisible(frame) then return end
+        replace = [=[local function canRetext(object)
+	if not object.IsForbidden then return true end
+	local forbidden = object:IsForbidden()
+	if issecretvalue and issecretvalue(forbidden) then return false end
+	return not forbidden
+end
+
+local function within(region, frame)
+	local p = region:GetParent()
+	while p do
+		if not canRetext(p) then return false end
+		if p == frame then return true end
+		p = p:GetParent()
+	end
+	return false
+end
+function Theme.RetextLater(frame)
+	if type(frame) ~= "table" or not (C_Timer and C_Timer.After) then return end
+	if retextFrames[frame] then return end
+	retextFrames[frame] = true
+	ns.After(0, function()
+		retextFrames[frame] = nil
+		if not canRetext(frame) or not safeVisible(frame) then return end
 		for fs in pairs(fonted) do
-			-- Font strings only: an edit box's text set again would run its search.
-			if fs:GetObjectType() == "FontString" and within(fs, frame) and safeVisible(fs) then textAgain(fs) end
+			-- A pooled region can become forbidden after registration. Skip it
+			-- before inspecting its type. Retexting edit boxes would run searches.
+			if canRetext(fs) and fs:GetObjectType() == "FontString" and within(fs, frame) and safeVisible(fs) then textAgain(fs) end
 		end]=],
-        why = "guard secret IsVisible booleans in Theme.RetextLater",
+        why = "skip forbidden regions and secret visibility values in Theme.RetextLater",
     },
     -- Gathering routes (Core/Routes.lua, UI/Routes.lua): every spot of a zone from the gather data.
     {
