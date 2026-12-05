@@ -559,7 +559,10 @@ function UFS.BuildUnitFrame(frame, opts)
 	centerStatusIcon:Hide()
 	view.CenterStatusIcon = centerStatusIcon
 
-	local threatBorder = CreateFrame("Frame", nil, iconOverlay)
+	-- Keep the danger outline above the bars but let the circular portrait
+	-- cover its overlapping edge. Threat text stays on the icon overlay.
+	local threatBorder = CreateFrame("Frame", nil, frame)
+	if threatBorder.SetFrameLevel then threatBorder:SetFrameLevel(pBox:GetFrameLevel() - 1) end
 	threatBorder:SetPoint("TOPLEFT", barBox, "TOPLEFT", -1, 1)
 	threatBorder:SetPoint("BOTTOMRIGHT", barBox, "BOTTOMRIGHT", 1, -1)
 	skinBorder(threatBorder, 0.95, 0.22, 0.18, 0.95, 2)
@@ -784,8 +787,8 @@ function UFS.PaintTheme(view)
 			if ce.EnableMouse then ce:EnableMouse(false) end
 			ce:SetPoint("TOPLEFT", view.BarBox, "TOPLEFT", -3, 3)
 			ce:SetPoint("BOTTOMRIGHT", view.BarBox, "BOTTOMRIGHT", 3, -3)
-			if ce.SetFrameLevel and view.BarBox.GetFrameLevel then
-				ce:SetFrameLevel(view.BarBox:GetFrameLevel() + 8)
+			if ce.SetFrameLevel then
+				ce:SetFrameLevel(view.ThreatBorder:GetFrameLevel() - 1)
 			end
 			if ce.SetBackdrop then
 				ce:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })

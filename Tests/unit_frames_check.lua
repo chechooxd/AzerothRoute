@@ -633,10 +633,36 @@ do
 	_G.Enum = origEnum
 end
 
+-- Layer the threat border above the bars, but below either portrait.
+do
+	local create, oldSkinId, oldBackdrop = CreateFrame, ns.Theme.SkinId, BackdropTemplateMixin
+	ns.Theme.SkinId = function() return "classicwow" end
+	BackdropTemplateMixin = BackdropTemplateMixin or {}
+	CreateFrame = function(kind, name, parent, template)
+		local f = create(kind, name, parent, template)
+		f._drawLevel = parent and parent:GetFrameLevel() + 1 or 1
+		f.GetFrameLevel = function(self) return self._drawLevel end
+		f.SetFrameLevel = function(self, level) self._drawLevel = level end
+		return f
+	end
+	local playerView = UFS.BuildUnitFrame(CreateFrame("Frame", nil, UIParent), { kind = "player", style = "forever" })
+	local targetView = UFS.BuildUnitFrame(CreateFrame("Frame", nil, UIParent), { kind = "target", style = "flare", mirrored = true })
+	CreateFrame = create
+	ns.Theme.SkinId, BackdropTemplateMixin = oldSkinId, oldBackdrop
+	for _, view in ipairs({ playerView, targetView }) do
+		local borderLevel = view.ThreatBorder:GetFrameLevel()
+		assert(borderLevel < view.PortraitBox:GetFrameLevel(), "the threat border must not cover the portrait")
+		assert(borderLevel > view.HealthBar:GetFrameLevel(), "the threat border must remain above the bars")
+		assert(borderLevel > view.ClassicEdge:GetFrameLevel(), "Classic skin chrome must not cover the threat border")
+		assert(view.ThreatText:GetParent():GetFrameLevel() > borderLevel, "threat text stays on the foreground overlay")
+	end
+end
+
 -- 9e. Native Blizzard indicators: Raid Target Icon, Elite/Rare level badge, Combat/Resting state, Leader crown.
 do
 	local origClass, origRaid, origCombat, origResting, origLeader =
 		UnitClassification, GetRaidTargetIndex, UnitAffectingCombat, IsResting, UnitIsGroupLeader
+	local origThreat = UnitThreatSituation
 	local clsMap = { target = "elite" }
 	local raidMap = { target = 8 }
 	local combatState, restingState, leaderState = true, false, true
@@ -646,15 +672,18 @@ do
 	UnitAffectingCombat = function(u) return u == "player" and combatState end
 	IsResting = function() return restingState end
 	UnitIsGroupLeader = function(u) return u == "player" and leaderState end
+	UnitThreatSituation = function() return combatState and 3 or 0 end
 
 	mock:Fire("PLAYER_TARGET_CHANGED")
 	mock:Fire("RAID_TARGET_UPDATE")
 	mock:Fire("PLAYER_REGEN_DISABLED")
+	mock:Fire("UNIT_THREAT_SITUATION_UPDATE", "player")
 	mock:Fire("PARTY_LEADER_CHANGED")
 
 	assert(tf.view.LevelText:GetText() == "27+", "elite target level shows '+' tag")
 	assert(tf.view.RaidIcon and tf.view.RaidIcon:IsShown(), "skull raid target icon shown on target")
 	assert(pf.view.StateIcon and pf.view.StateIcon:IsShown(), "combat state icon shown on player")
+	assert(pf.view.ThreatBorder:IsShown(), "high threat must still show the border")
 	assert(pf.view.LeaderIcon and pf.view.LeaderIcon:IsShown(), "leader crown shown on player")
 
 	clsMap.target = "rareelite"
@@ -663,15 +692,18 @@ do
 	mock:Fire("PLAYER_TARGET_CHANGED")
 	mock:Fire("RAID_TARGET_UPDATE")
 	mock:Fire("PLAYER_REGEN_ENABLED")
+	mock:Fire("UNIT_THREAT_SITUATION_UPDATE", "player")
 	mock:Fire("PLAYER_UPDATE_RESTING")
 	mock:Fire("PARTY_LEADER_CHANGED")
 	assert(tf.view.LevelText:GetText() == "27R+", "rareelite target level shows 'R+' tag")
 	assert(not tf.view.RaidIcon:IsShown(), "clearing raid target hides icon")
 	assert(pf.view.StateIcon:IsShown(), "resting state icon shown out of combat when resting")
+	assert(not pf.view.ThreatBorder:IsShown(), "the threat border hides when threat clears")
 	assert(not pf.view.LeaderIcon:IsShown(), "leader crown hides when not leader")
 
 	UnitClassification, GetRaidTargetIndex, UnitAffectingCombat, IsResting, UnitIsGroupLeader =
 		origClass, origRaid, origCombat, origResting, origLeader
+	UnitThreatSituation = origThreat
 end
 
 -- 9f. Ally debuffs on Party frames, Pet, and Friendly Target.
