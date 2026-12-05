@@ -617,12 +617,32 @@ ns.Set("chat.timestamps", true)
 ChatFrame1:AddMessage(secret)
 assert(addedMessages[#addedMessages] == secret, "secret AddMessage line passes through untouched")
 
+local createCopyFrame = CreateFrame
+CreateFrame = function(kind, ...)
+	local frame = createCopyFrame(kind, ...)
+	if kind == "EditBox" then
+		frame.EnableMouse = function(self, enabled) self._mouseEnabled = enabled end
+		frame.SetFocus = function(self) self._focused = true end
+		frame.HighlightText = function(self, first, last)
+			self._selection = { first or 0, last or #self:GetText() }
+		end
+	end
+	return frame
+end
 CH.OpenCopy(ChatFrame1)
+CreateFrame = createCopyFrame
 assert(AzerothRouteChatCopyFrame and AzerothRouteChatCopyFrame:IsShown())
 assert(AzerothRouteChatCopyFrame.Well and AzerothRouteChatCopyFrame.Scroll and AzerothRouteChatCopyFrame.Box, "copy dialog has clipped Well, Scroll, and Box")
 assert(AzerothRouteChatCopyFrame.Scroll.Child == AzerothRouteChatCopyFrame.Box or AzerothRouteChatCopyFrame.Box:GetParent() == AzerothRouteChatCopyFrame.Scroll,
 	"copy Box is the scroll child of Scroll")
 assert(AzerothRouteChatCopyFrame.Box:GetText() == "First readable line\nSecond readable line")
+local copyText = AzerothRouteChatCopyFrame.Box
+local function hasSelection(box)
+	return box._selection ~= nil and box._selection[1] ~= box._selection[2]
+end
+assert(not hasSelection(copyText), "opening Copy Chat must not highlight the entire transcript")
+assert(copyText._focused and copyText._mouseEnabled, "copy text accepts manual selection with keyboard and mouse")
+assert(AzerothRouteChatCopyFrame.Hint:GetText() == "Select text to copy, then press Ctrl+C.")
 local origGetNum, origGetMsg = ChatFrame1.GetNumMessages, ChatFrame1.GetMessageInfo
 local lastScroll = 0
 local origSetScroll = AzerothRouteChatCopyFrame.Scroll.SetVerticalScroll
@@ -632,11 +652,48 @@ AzerothRouteChatCopyFrame.Scroll.SetVerticalScroll = function(self, v)
 end
 ChatFrame1.GetNumMessages = function() return 60 end
 ChatFrame1.GetMessageInfo = function(_, idx) return "Line " .. idx end
+copyText:HighlightText(0, 5) -- A range left selected on the previous open.
 CH.OpenCopy(ChatFrame1)
+assert(not hasSelection(copyText), "reopening Copy Chat clears the previous selection")
 assert(AzerothRouteChatCopyFrame.Box:GetHeight() >= 60 * 18, "copy Box height grows inside ScrollFrame for 60 lines")
 assert(lastScroll > 0, "copy ScrollFrame scrolls to most recent lines at bottom")
 ChatFrame1.GetNumMessages, ChatFrame1.GetMessageInfo = origGetNum, origGetMsg
 AzerothRouteChatCopyFrame:Hide()
+do
+	local copyButton
+	for _, button in ipairs(mock.frames) do
+		local icon = rawget(button, "Icon")
+		if rawget(button, "HoverBg") and icon and icon:GetTexture() == ns.Theme.Media("guides") then
+			copyButton = button
+			break
+		end
+	end
+	assert(copyButton, "chat header copy button is present")
+	local onClick = copyButton:GetScript("OnClick")
+	local secondary = {
+		GetNumMessages = function() return 2 end,
+		GetMessageInfo = function(_, index) return "Secondary line " .. index end,
+	}
+	local selected, dock = secondary, {}
+	local oldDock, oldGetSelected = GENERAL_CHAT_DOCK, FCFDock_GetSelectedWindow
+	GENERAL_CHAT_DOCK = dock
+	FCFDock_GetSelectedWindow = function(candidate)
+		assert(candidate == dock, "copy uses the general chat dock")
+		return selected
+	end
+	onClick(copyButton)
+	assert(AzerothRouteChatCopyFrame:IsShown() and AzerothRouteChatCopyFrame.Box:GetText() == "Secondary line 1\nSecondary line 2",
+		"copy button reads the chosen dock tab, not the stale SELECTED_CHAT_FRAME")
+	CH.OpenCopy(ChatFrame1)
+	assert(AzerothRouteChatCopyFrame.Box:GetText() == "First readable line\nSecond readable line", "an explicit copy target overrides the dock")
+	selected = ChatFrame1
+	onClick(copyButton)
+	assert(AzerothRouteChatCopyFrame.Box:GetText() == "First readable line\nSecond readable line", "copy button follows tab changes on each click")
+	GENERAL_CHAT_DOCK, FCFDock_GetSelectedWindow = oldDock, oldGetSelected
+	onClick(copyButton)
+	assert(AzerothRouteChatCopyFrame.Box:GetText() == "First readable line\nSecond readable line", "copy still uses SELECTED_CHAT_FRAME without the dock API")
+	AzerothRouteChatCopyFrame:Hide()
+end
 do
 	local function readAll(path)
 		local f = assert(io.open(path, "rb"))
@@ -913,6 +970,7 @@ local CHAT_METERS_KEYS = {
 	"Combat & threat meter", "Layout & bars", "Style chat window", "Timestamps",
 	"Short channel names", "Class icons & colours", "Hover link tooltips", "Whisper markers",
 	"Backdrop opacity", "Chat font size", "Copy chat", "Scroll to bottom",
+	"Select text to copy, then press Ctrl+C.",
 	"Style Blizzard damage meter", "Clean header backdrop", "Header divider",
 	"Satin flat bars", "Bar borders", "Bar height", "Text size", "Damage Done",
 }

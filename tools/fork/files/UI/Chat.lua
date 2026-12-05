@@ -551,7 +551,7 @@ local function ensureCopyDialog()
 	local hint = f:CreateFontString(nil, "OVERLAY")
 	if Theme and Theme.Font then Theme.Font(hint, "small") end
 	hint:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
-	hint:SetText(L["Press Ctrl+C to copy the recent chat lines."])
+	hint:SetText(L["Select text to copy, then press Ctrl+C."])
 	f.Hint = hint
 
 	local close = CreateFrame("Button", nil, f)
@@ -595,6 +595,7 @@ local function ensureCopyDialog()
 	end
 	box:SetMultiLine(true)
 	box:SetAutoFocus(false)
+	if box.EnableMouse then box:EnableMouse(true) end
 	box:SetWidth(520 - 28 - 18)
 	if box.SetTextInsets then box:SetTextInsets(8, 8, 2, 2) end
 	if Theme and Theme.Font then Theme.Font(box, "body") end
@@ -660,7 +661,7 @@ function CH.OpenCopy(chatFrame)
 	end
 	dlg:Show()
 	if copyBox.SetFocus then copyBox:SetFocus() end
-	if copyBox.HighlightText then copyBox:HighlightText() end
+	if copyBox.HighlightText then copyBox:HighlightText(0, 0) end
 end
 
 local function makeHeaderBtn(parent, iconName, tipText, onClick)
@@ -780,7 +781,10 @@ local function ensureBackdrop(cf)
 	bBottom:SetPoint("RIGHT", bSettings, "LEFT", -3, 0)
 
 	local bCopy = makeHeaderBtn(tools, "guides", L["Copy chat"], function()
-		CH.OpenCopy()
+		local dock = rawget(_G, "GENERAL_CHAT_DOCK")
+		local getSelectedWindow = rawget(_G, "FCFDock_GetSelectedWindow")
+		local selected = dock and type(getSelectedWindow) == "function" and getSelectedWindow(dock)
+		CH.OpenCopy(selected)
 	end)
 	bCopy:SetPoint("RIGHT", bBottom, "LEFT", -3, 0)
 
