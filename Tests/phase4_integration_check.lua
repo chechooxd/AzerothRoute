@@ -457,6 +457,18 @@ do
 	assert(calls == 0, "retext must not access forbidden strings, ancestors, or windows")
 	assert(normalTouches >= 1, "a forbidden region must not stop retexting other visible strings")
 
+	-- The client can deny GetObjectType even when the preliminary check passes.
+	local denied = host:CreateFontString(nil, "OVERLAY")
+	ns.Theme.Font(denied, "body")
+	denied.IsForbidden = function() return false end
+	denied.GetObjectType = forbiddenAccess
+	local errorsBefore = #mock.errors
+	normalTouches = 0
+	ns.Theme.RetextLater(host)
+	mock:RunTimers(2)
+	assert(calls == 1 and #mock.errors == errorsBefore, "a failed type query must not escape the deferred callback")
+	assert(normalTouches >= 1, "a failed type query must not stop eligible sibling text from refreshing")
+
 	-- Skinned frame under ancestor returning secret IsShown() must refresh cleanly
 	local ancestor = CreateFrame("Frame", nil, UIParent)
 	ancestor.IsShown = function() return secretBool end

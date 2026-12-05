@@ -3167,6 +3167,10 @@ local function canRetext(object)
 	return not forbidden
 end
 
+local function isRetextFontString(object)
+	return object:GetObjectType() == "FontString"
+end
+
 local function within(region, frame)
 	local p = region:GetParent()
 	while p do
@@ -3184,9 +3188,12 @@ function Theme.RetextLater(frame)
 		retextFrames[frame] = nil
 		if not canRetext(frame) or not safeVisible(frame) then return end
 		for fs in pairs(fonted) do
-			-- A pooled region can become forbidden after registration. Skip it
-			-- before inspecting its type. Retexting edit boxes would run searches.
-			if canRetext(fs) and fs:GetObjectType() == "FontString" and within(fs, frame) and safeVisible(fs) then textAgain(fs) end
+			-- A pooled region can reject the type query even after IsForbidden passes.
+			-- Skip only that region; retexting edit boxes would run searches.
+			if canRetext(fs) then
+				local ok, fontString = pcall(isRetextFontString, fs)
+				if ok and fontString and within(fs, frame) and safeVisible(fs) then textAgain(fs) end
+			end
 		end
 	end)
 end
