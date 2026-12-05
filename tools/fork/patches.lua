@@ -432,7 +432,7 @@ end]=],
     },
     {
         file = "AzerothRoute/UI/RaidFrames.lua", create = true, replace = read("UI/RaidFrames.lua"),
-        why = "adds opt-in custom raid frames and GroupQuiet silencing",
+        why = "adds opt-in custom raid frames with reversible native-frame parking",
     },
     {
         file = "AzerothRoute/UI/PlayerAuras.lua", create = true, replace = read("UI/PlayerAuras.lua"),

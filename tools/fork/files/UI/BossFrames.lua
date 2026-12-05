@@ -63,11 +63,9 @@ local function setBlizzBossHidden(hide)
 					savedBlizzParents[f] = (f.GetParent and f:GetParent()) or UIParent
 				end
 				local h = getHider()
+				-- Keep native visibility and event registrations so unparking restores the encounter UI.
 				if h and f:GetParent() ~= h then f:SetParent(h) end
-				if CC and CC.SilenceEvents then CC.SilenceEvents(f) end
-				if CC and CC.HideHardened then CC.HideHardened(f, true) end
 			elseif savedBlizzParents[f] then
-				if CC and CC.HideHardened then CC.HideHardened(f, false) end
 				f:SetParent(savedBlizzParents[f])
 				savedBlizzParents[f] = nil
 			end

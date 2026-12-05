@@ -470,7 +470,7 @@ end
 
 print("unit_frames_phase1_check (T1.1 + T1.2): indicators, fadeHolders, range fade, threat, trail, low-HP curve passed")
 
--- T1.3: UnitFrameTile, BossFrames (boss1..5), RaidFrames (raid1..40 + GroupQuiet), 10 locales, mirrors
+-- T1.3: UnitFrameTile, BossFrames (boss1..5), RaidFrames (raid1..40), 10 locales, mirrors
 do
 	local Tile = assert(ns.UnitFrameTile, "ns.UnitFrameTile required")
 	local BF = assert(ns.BossFrames, "ns.BossFrames required")
@@ -488,11 +488,16 @@ do
 
 	-- 2. BossFrames (boss1..5)
 	unitState.boss1 = { exists = true, isPlayer = false, name = "Vaelastrasz", class = "WARRIOR", level = -1, hp = 6000, hpMax = 10000, pw = 50, pwMax = 100, pwType = 1, attackable = true, friend = false, reaction = 2 }
+	BossTargetFrameContainer:Show()
+	Boss1TargetFrame:Show()
+	Boss2TargetFrame:Hide()
+	Boss1TargetFrame:RegisterEvent("UNIT_HEALTH")
 	ns.Set("unitFrames.bossEnabled", true)
 	mock:RunTimers(2)
 
 	assert(Boss1TargetFrame:GetParent() == AzerothRouteUnitFrameHider, "Boss1TargetFrame hidden when bossEnabled=true")
 	assert(BossTargetFrameContainer:GetParent() == AzerothRouteUnitFrameHider, "BossTargetFrameContainer hidden")
+	assert(not AzerothRouteUnitFrameHider:IsShown(), "parked native boss frames cannot draw while the replacement is on")
 	local b1 = assert(BF._tiles()[1], "Boss1 tile created")
 	assert(b1.unit == "boss1" and _G.ClickCastFrames[b1.frame] == true, "Boss1 registered in ClickCastFrames")
 	assert(b1.view.HealthText:GetText() == "60%", "Boss1 displays initial health %")
@@ -565,8 +570,13 @@ do
 	inCombat = false
 	mock:Fire("PLAYER_REGEN_ENABLED")
 	assert(Boss1TargetFrame:GetParent() == UIParent, "Boss frames restored after PLAYER_REGEN_ENABLED")
+	checkPolish("restore native boss frames", function()
+		assert(BossTargetFrameContainer:GetParent() == UIParent and BossTargetFrameContainer:IsShown(), "restore the visible boss container")
+		assert(Boss1TargetFrame:IsShown() and not Boss2TargetFrame:IsShown(), "keep Blizzard's shown and hidden boss slots")
+		assert(Boss1TargetFrame:IsEventRegistered("UNIT_HEALTH"), "native boss health events survive replacement")
+	end)
 
-	-- 3. RaidFrames (raid1..40) + GroupQuiet non-mutating silencing
+	-- 3. RaidFrames (raid1..40) with reversible parking of native frames
 	local keyCountsBefore = {}
 	for i = 1, 5 do
 		local cnt = 0
@@ -576,17 +586,18 @@ do
 
 	inRaid = true
 	unitState.raid1 = { exists = true, isPlayer = true, name = "Thrall", class = "SHAMAN", level = 60, hp = 3000, hpMax = 4000, pw = 1000, pwMax = 2000, pwType = 0, attackable = false, friend = true }
+	blizzRaidContainer:Show()
+	CompactRaidFrameManager:Show()
+	local nativeRaidUpdate = blizzRaidFrames[1].onUpdateFrame:GetScript("OnUpdate")
 	ns.Set("unitFrames.raidEnabled", true)
 	mock:RunTimers(2)
 
 	assert(blizzRaidContainer:GetParent() == AzerothRouteUnitFrameHider, "CompactRaidFrameContainer hidden when raidEnabled=true")
 	assert(CompactRaidFrameManager:GetParent() == AzerothRouteUnitFrameHider, "CompactRaidFrameManager hidden")
 	for i = 1, 5 do
-		assert(not blizzRaidFrames[i]:IsEventRegistered("UNIT_HEALTH"), "CompactRaidFrame" .. i .. " silenced by GroupQuiet")
-		assert(blizzRaidFrames[i].onUpdateFrame:GetScript("OnUpdate") == nil, "CompactRaidFrame" .. i .. " onUpdate cleared")
 		local cnt = 0
 		for _ in pairs(blizzRaidFrames[i]) do cnt = cnt + 1 end
-		assert(cnt == keyCountsBefore[i], "GroupQuiet must NEVER write fields onto Blizzard raid frames")
+		assert(cnt == keyCountsBefore[i], "parking must not write fields onto Blizzard raid frames")
 	end
 
 	local headers = RF._headers()
@@ -661,14 +672,19 @@ do
 		ns.Set("unitFrames.scale", originalScale)
 		ns.Set("unitFrames.pos.raid", originalPos)
 	end)
-	assert(#failures == 0, table.concat(failures, "\n"))
-
 	-- Staggered range batching runs cleanly
 	RF._runNextRangeBatch()
 
 	ns.Set("unitFrames.raidEnabled", false)
 	mock:RunTimers(2)
 	assert(blizzRaidContainer:GetParent() == UIParent, "CompactRaidFrameContainer restored when raidEnabled=false")
+	checkPolish("restore native raid frames", function()
+		assert(blizzRaidContainer:IsShown() and CompactRaidFrameManager:IsShown()
+			and CompactRaidFrameManager:GetParent() == UIParent, "restore the visible raid container and controls")
+		assert(blizzRaidFrames[1]:IsEventRegistered("UNIT_HEALTH"), "native raid health events survive replacement")
+		assert(blizzRaidFrames[1].onUpdateFrame:GetScript("OnUpdate") == nativeRaidUpdate, "the native raid update callback survives replacement")
+	end)
+	assert(#failures == 0, table.concat(failures, "\n"))
 	inRaid = false
 
 	-- 4. 10-locale completeness for new Phase 1 strings

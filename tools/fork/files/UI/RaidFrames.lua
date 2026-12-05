@@ -1,4 +1,4 @@
--- AzerothRoute custom Raid Frames (raid1..raid40) with SecureGroupHeaderTemplate & GroupQuiet (GPL-3.0-only).
+-- AzerothRoute custom Raid Frames (raid1..raid40) with SecureGroupHeaderTemplate (GPL-3.0-only).
 local _, ns = ...
 local Theme, L = ns.Theme, ns.L
 local UFS = ns.UnitFrameSkin
@@ -69,17 +69,13 @@ local function setBlizzRaidHidden(hide)
 					savedBlizzParents[f] = (f.GetParent and f:GetParent()) or UIParent
 				end
 				local h = getHider()
+				-- Park the UI without removing Blizzard's events or update scripts.
 				if h and f:GetParent() ~= h then f:SetParent(h) end
-				if CC and CC.HideHardened then CC.HideHardened(f, true) end
 			elseif savedBlizzParents[f] then
-				if CC and CC.HideHardened then CC.HideHardened(f, false) end
 				f:SetParent(savedBlizzParents[f])
 				savedBlizzParents[f] = nil
 			end
 		end
-	end
-	if hide and CC and CC.GroupQuiet and CC.GroupQuiet.Park then
-		CC.GroupQuiet.Park("CompactRaidFrameContainer")
 	end
 end
 
