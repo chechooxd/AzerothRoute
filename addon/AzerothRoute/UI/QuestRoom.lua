@@ -45,7 +45,7 @@ local MAX_ROWS = 9 -- rows in view at most; more scroll
 local MARGIN = 24 -- kept clear above and below the window on a short screen
 local BUTTON_H = 28
 
-local F
+local F, captureCarriedSteps
 
 -- What a quest's hand-in status means for the player.
 local WHY = {
@@ -101,8 +101,12 @@ local function build()
 
 	F.GuideMe = W.Button(F, L["Guide me"], function()
 		local Lk = ns.Lookup
+		local steps
+		captureCarriedSteps = function(plan) steps = CopyTable(plan) end
 		local gid, why = Lk and Lk.Guide and Lk.Guide("carried", "log")
+		captureCarriedSteps = nil
 		if gid then
+			ns.CharState().carriedTurnInSteps = steps
 			F:Hide()
 		elseif why == "tabs" then
 			ns.Print(L["Six tabs is the limit. Close one to open another."])
@@ -305,6 +309,16 @@ ns.RegisterEvent("QUEST_LOG_UPDATE", function() UI.LayoutQuestRoom() end)
 -- quest it takes in, the nearest first from where the player stands, then
 -- the nearest from each stop (ns.DirectTravelCost). -> def | nil, reason
 local function carriedGuide()
+	local title = L["Hand in your finished quests"]
+	if not ns.IsLoggedIn() then
+		-- Lookup rebuilds saved tabs before the route and quest log are ready.
+		-- Keep the accepted steps intact; the Engine marks delivered quests done.
+		local saved = ns.CharState().carriedTurnInSteps
+		if type(saved) == "table" and #saved > 0 then
+			return { title = title, steps = CopyTable(saved) }
+		end
+		return nil, "unsettled"
+	end
 	local P = ns.RoutePlan
 	local list = P.Carried()
 	if not list then return nil, "unsettled" end
@@ -342,7 +356,9 @@ local function carriedGuide()
 		steps[#steps + 1] = { title = at.name or L["Quest giver"], note = note, goals = goals }
 		from = at
 	end
-	return { title = L["Hand in your finished quests"], steps = steps }
+	-- Capture before the registry normalizes the steps, but save only on open.
+	if captureCarriedSteps then captureCarriedSteps(steps) end
+	return { title = title, steps = steps }
 end
 
 if ns.Lookup and ns.Lookup.RegisterPlanner then ns.Lookup.RegisterPlanner("carried", carriedGuide) end

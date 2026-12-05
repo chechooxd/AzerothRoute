@@ -2071,6 +2071,58 @@ ns.RegisterCommand("perf", function(rest)
         replace = "\tif unlocked then standDown() end\n\tunlocked, suspended = false, false\n\tif ns.Fire then ns.Fire(\"MOVERS_LOCKED\") end\n\tselectBox(nil)\n",
         why = "emits MOVERS_LOCKED so mover previews restore live visibility",
     },
+    -- Restore the accepted finished-quest guide before the Engine opens its saved tab.
+    {
+        file = "AzerothRoute/UI/QuestRoom.lua",
+        find = "\nlocal F\n\n-- What a quest's hand-in status means for the player.\n",
+        replace = "\nlocal F, captureCarriedSteps\n\n-- What a quest's hand-in status means for the player.\n",
+        why = "scope the hand-in plan capture to the guide window",
+    },
+    {
+        file = "AzerothRoute/UI/QuestRoom.lua",
+        find = [=[
+		local gid, why = Lk and Lk.Guide and Lk.Guide("carried", "log")
+		if gid then
+]=],
+        replace = [=[
+		local steps
+		captureCarriedSteps = function(plan) steps = CopyTable(plan) end
+		local gid, why = Lk and Lk.Guide and Lk.Guide("carried", "log")
+		captureCarriedSteps = nil
+		if gid then
+			ns.CharState().carriedTurnInSteps = steps
+]=],
+        why = "save the accepted hand-in plan only after opening its tab",
+    },
+    {
+        file = "AzerothRoute/UI/QuestRoom.lua",
+        find = "local function carriedGuide()\n\tlocal P = ns.RoutePlan\n",
+        replace = [=[
+local function carriedGuide()
+	local title = L["Hand in your finished quests"]
+	if not ns.IsLoggedIn() then
+		-- Lookup rebuilds saved tabs before the route and quest log are ready.
+		-- Keep the accepted steps intact; the Engine marks delivered quests done.
+		local saved = ns.CharState().carriedTurnInSteps
+		if type(saved) == "table" and #saved > 0 then
+			return { title = title, steps = CopyTable(saved) }
+		end
+		return nil, "unsettled"
+	end
+	local P = ns.RoutePlan
+]=],
+        why = "rebuild the saved hand-in guide without an active route at startup",
+    },
+    {
+        file = "AzerothRoute/UI/QuestRoom.lua",
+        find = "\treturn { title = L[\"Hand in your finished quests\"], steps = steps }\n",
+        replace = [=[
+	-- Capture before the registry normalizes the steps, but save only on open.
+	if captureCarriedSteps then captureCarriedSteps(steps) end
+	return { title = title, steps = steps }
+]=],
+        why = "capture the hand-in plan before guide registration mutates it",
+    },
     -- Native Blizzard Edit Mode bridge (odd/tasks/ui-ux-overhaul.md, S5/S6).
     {
         file = "AzerothRoute/UI/EditMode.lua", create = true, replace = read("UI/EditMode.lua"),
