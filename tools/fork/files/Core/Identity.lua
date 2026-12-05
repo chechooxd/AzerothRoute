@@ -142,9 +142,6 @@ local ES = {
 		"Mármol blanco con vetas beige e hilos dorados, bordes dorados y tinta oscura.",
 	-- World objects that glow (QoL/ObjectGlow.lua and its settings).
 	["World objects"] = "Objetos del mundo",
-	["Quest item loot sparkles"] = "Destellos de botín en objetos de misión",
-	["Keeps the classic golden loot sparkles on quest objects on the ground, even when a graphics preset tries to turn them off. Sets the game's loot sparkle CVar on and disables object outlines while active, and turns sparkles back off (restoring your outline setting) when disabled. Turning it off may need a game restart to clear cached sparkles."] =
-		"Mantiene los destellos dorados clásicos de botín en los objetos de misión del suelo, incluso si un preajuste gráfico intenta desactivarlos. Activa la CVar de destellos de botín y desactiva el contorno de objetos mientras está activo, y los vuelve a desactivar (restaurando tu ajuste de contorno) al apagarlo. Al desactivarlo puede ser necesario reiniciar el juego para quitar los destellos en caché.",
 	["Make world objects glow"] = "Hacer brillar objetos del mundo",
 	["When you face an object a quest still needs, or a herb or ore vein, near you, it glows with an icon and its name. The game only tells addons about the nearest object in front of you, so that one glows. AzerothRoute turns on the game's interact targeting for objects while this is on and puts your own settings back when you turn it off."] =
 		"Cuando miras un objeto cercano que una misión todavía necesita, o una hierba o veta de mineral, brilla con un ícono y su nombre. El juego solo informa a los addons del objeto más cercano frente a ti, así que ese es el que brilla. Mientras esto está activo, AzerothRoute activa la selección de interacción del juego para objetos y devuelve tus ajustes al desactivarlo.",
@@ -3160,8 +3157,6 @@ local INSTALLER_LOCALES = {
 			"Marcos opcionales y skins de AzerothRoute para la interfaz de tu juego.",
 		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
 			"Resalta objetos de misión, hierbas y vetas de mineral cercanos cuando los miras.",
-		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
-			"Mantiene los destellos dorados clásicos de botín en objetos de misión del suelo, incluso si un ajuste gráfico intenta apagarlos.",
 		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
 			"Juega Rune Fall, Sky Patrol o Gem Bazaar en vuelos de más de un minuto, o cuando quieras con /ar arcade.",
 		["More looks"] = "Más aspectos",
@@ -3173,9 +3168,6 @@ local INSTALLER_LOCALES = {
 		["Make world objects glow"] = "Weltobjekte hervorheben",
 		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
 			"Hebt nahe Questobjekte, Kräuter und Erzadern hervor, wenn du sie ansiehst.",
-		["Quest item loot sparkles"] = "Beutefunkeln für Questobjekte",
-		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
-			"Behält das klassische goldene Beutefunkeln auf Questobjekten am Boden bei, auch wenn eine Grafikeinstellung es ausschalten will.",
 		["Offer a game on long flights"] = "Spiel auf langen Flügen anbieten",
 		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
 			"Spiele Rune Fall, Sky Patrol oder Gem Bazaar auf Flügen über einer Minute oder jederzeit mit /ar arcade.",
@@ -3188,9 +3180,6 @@ local INSTALLER_LOCALES = {
 		["Make world objects glow"] = "Faire briller les objets du monde",
 		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
 			"Met en surbrillance les objets de quête, herbes et filons de minerai proches lorsque vous leur faites face.",
-		["Quest item loot sparkles"] = "Scintillement de butin sur les objets de quête",
-		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
-			"Conserve le scintillement doré classique sur les objets de quête au sol, même si un réglage graphique tente de le désactiver.",
 		["Offer a game on long flights"] = "Proposer un jeu sur les longs trajets",
 		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
 			"Jouez à Rune Fall, Sky Patrol ou Gem Bazaar sur les vols de plus d'une minute, ou à tout moment avec /ar arcade.",
@@ -3203,9 +3192,6 @@ local INSTALLER_LOCALES = {
 		["Make world objects glow"] = "Fazer objetos do mundo brilharem",
 		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
 			"Destaca objetos de missão, ervas e veios de minério próximos quando você olha para eles.",
-		["Quest item loot sparkles"] = "Brilho clássico em itens de missão",
-		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
-			"Mantém o brilho dourado clássico nos objetos de missão no chão, mesmo que uma predefinição gráfica tente desativá-lo.",
 		["Offer a game on long flights"] = "Oferecer um jogo em voos longos",
 		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
 			"Jogue Rune Fall, Sky Patrol ou Gem Bazaar em voos com mais de um minuto, ou a qualquer momento com /ar arcade.",
@@ -3218,9 +3204,6 @@ local INSTALLER_LOCALES = {
 		["Make world objects glow"] = "Подсвечивать объекты в мире",
 		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
 			"Подсвечивает ближайшие объекты заданий, траву и рудные жилы, когда вы смотрите на них.",
-		["Quest item loot sparkles"] = "Искры добычи на предметах заданий",
-		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
-			"Сохраняет классическое золотое мерцание на предметах заданий на земле, даже если настройки графики пытаются его отключить.",
 		["Offer a game on long flights"] = "Предлагать игру на долгих перелётах",
 		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
 			"Играйте в Rune Fall, Sky Patrol или Gem Bazaar во время перелётов дольше минуты или в любое время командой /ar arcade.",
@@ -3233,9 +3216,6 @@ local INSTALLER_LOCALES = {
 		["Make world objects glow"] = "월드 오브젝트 강조 표시",
 		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
 			"바라보는 방향 근처의 퀘스트 오브젝트, 약초, 광맥을 강조 표시합니다.",
-		["Quest item loot sparkles"] = "퀘스트 아이템 전리품 반짝임",
-		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
-			"그래픽 설정이 끄려고 해도 바닥의 퀘스트 오브젝트에 클래식 황금빛 반짝임을 유지합니다.",
 		["Offer a game on long flights"] = "긴 비행 중 미니게임 제안",
 		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
 			"1분 이상 비행할 때나 /ar arcade 명령어로 언제든 Rune Fall, Sky Patrol, Gem Bazaar를 플레이하세요.",
@@ -3248,9 +3228,6 @@ local INSTALLER_LOCALES = {
 		["Make world objects glow"] = "高亮世界物体",
 		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
 			"当你面向附近的任务物体、草药或矿脉时将其高亮显示。",
-		["Quest item loot sparkles"] = "任务物品经典闪光",
-		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
-			"即使图形预设尝试关闭，也保留地面任务物体上的经典金色拾取闪光。",
 		["Offer a game on long flights"] = "长途飞行时推荐小游戏",
 		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
 			"在超过一分钟的飞行途中随时游玩 Rune Fall、Sky Patrol 或 Gem Bazaar，或使用 /ar arcade 打开。",
@@ -3263,9 +3240,6 @@ local INSTALLER_LOCALES = {
 		["Make world objects glow"] = "高亮世界物件",
 		["Highlights nearby quest objects, herbs and ore veins when you face them."] =
 			"當你面向附近的任務物件、草藥或礦脈時將其高亮顯示。",
-		["Quest item loot sparkles"] = "任務物品經典閃光",
-		["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."] =
-			"即使圖形預設嘗試關閉，也保留地面任務物件上的經典金色拾取閃光。",
 		["Offer a game on long flights"] = "長途飛行時推薦小遊戲",
 		["Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade."] =
 			"在超過一分鐘的飛行途中隨時遊玩 Rune Fall、Sky Patrol 或 Gem Bazaar，或使用 /ar arcade 開啟。",

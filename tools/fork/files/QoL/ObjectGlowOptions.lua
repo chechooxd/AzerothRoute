@@ -12,9 +12,6 @@ local function yards(v) return L["%d yd"]:format(math.floor((tonumber(v) or 0) +
 ns.RegisterOptions({
 	page = L["Questing"], tab = L["Quests"], section = L["World objects"],
 	controls = {
-		{ kind = "toggle", key = "qol.lootSparkles", label = L["Quest item loot sparkles"],
-			search = "sparkle, sparkles, glitter, loot, quest, objects, crate, ground, forever, outline, brillo, destello",
-			help = L["Keeps the classic golden loot sparkles on quest objects on the ground, even when a graphics preset tries to turn them off. Sets the game's loot sparkle CVar on and disables object outlines while active, and turns sparkles back off (restoring your outline setting) when disabled. Turning it off may need a game restart to clear cached sparkles."] },
 		{ kind = "toggle", key = "qol.objectGlow", label = L["Make world objects glow"],
 			search = "glow, highlight, sparkle, objects, interact, wood, crates, herbs, ore, soft target",
 			help = L["When you face an object a quest still needs, or a herb or ore vein, near you, it glows with an icon and its name. The game only tells addons about the nearest object in front of you, so that one glows. AzerothRoute turns on the game's interact targeting for objects while this is on and puts your own settings back when you turn it off."] },

@@ -1,7 +1,8 @@
--- Exercise AzerothRoute's native WoW Forever loot sparkles (QoL/ObjectGlow.lua),
--- options registration (QoL/ObjectGlowOptions.lua), and Spanish locale (Core/Identity.lua).
--- Run with luajit Tests/loot_sparkles_check.lua [generated addon directory].
+-- Regression: the addon must not enable the global sparkle that also affects quest givers.
+-- Run with luajit Tests/loot_sparkles_check.lua [addon directory] [legacy|legacy-combat].
 local root = arg[1] or "addon"
+local legacy = arg[2] == "legacy" or arg[2] == "legacy-combat"
+local inCombat = arg[2] == "legacy-combat"
 local mock = require("Tests.mock_wow")
 mock.player.locale = "enUS"
 
@@ -10,26 +11,27 @@ local cv = {
 	SoftTargetIconGameObject = "0",
 	SoftTargetNameplateInteract = "0",
 	SoftTargetInteractRange = "10",
-	graphicsOutlineMode = "2",
-	outlineModeShowLootEffectWhenDisabled = "0",
+	graphicsOutlineMode = legacy and "0" or "2",
+	outlineModeShowLootEffectWhenDisabled = "1",
 }
-local setCalls = 0
-local fireCvarUpdateOnSet = false
+local graphicsWrites = 0
 _G.C_CVar = {
 	GetCVar = function(name) return cv[name] end,
 	SetCVar = function(name, value)
-		setCalls = setCalls + 1
-		assert(setCalls < 100, "re-entrant SetCVar loop detected")
-		cv[name] = tostring(value)
-		if fireCvarUpdateOnSet then
-			mock:Fire("CVAR_UPDATE", name, cv[name])
+		if name == "graphicsOutlineMode" or name == "outlineModeShowLootEffectWhenDisabled" then
+			assert(not inCombat, "must not change graphics settings during combat")
+			graphicsWrites = graphicsWrites + 1
 		end
+		cv[name] = tostring(value)
 		return true
 	end,
 }
-
-local inCombat = false
 _G.InCombatLockdown = function() return inCombat end
+if legacy then
+	_G.AzerothRouteDB = {
+		lootSparklesCVars = { graphicsOutlineMode = "2", outlineModeShowLootEffectWhenDisabled = "0" },
+	}
+end
 
 local function loadPack(name, namespace)
 	local function loadManifest(path)
@@ -70,112 +72,46 @@ loadPack("AzerothRoute", ns)
 mock:Fire("ADDON_LOADED", "AzerothRoute")
 mock:Fire("PLAYER_LOGIN")
 mock:Fire("PLAYER_ENTERING_WORLD", true, false)
-mock:RunTimers(3)
-loadPack("AzerothRoute_Options", {})
 
 local Glow = assert(ns.ObjectGlow, "ns.ObjectGlow missing")
 local db = assert(_G.AzerothRouteDB, "AzerothRouteDB missing")
+if inCombat then
+	assert(graphicsWrites == 0 and db.lootSparklesCVars, "legacy rollback must wait for combat to end")
+	inCombat = false
+	mock:Fire("PLAYER_REGEN_ENABLED")
+end
 
--- 1. Default setting is ON and login applies both graphicsOutlineMode=0 and outlineModeShowLootEffectWhenDisabled=1.
-assert(ns.GetDefault("qol.lootSparkles") == true, "qol.lootSparkles should default to true")
-assert(ns.Get("qol.lootSparkles") == true, "qol.lootSparkles should be true initially")
-assert(cv.graphicsOutlineMode == "0", "graphicsOutlineMode should be set to 0")
-assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "outlineModeShowLootEffectWhenDisabled should be set to 1")
-assert(db.lootSparklesCVars and db.lootSparklesCVars.graphicsOutlineMode == "2", "original graphicsOutlineMode should be saved")
-assert(db.lootSparklesCVars.outlineModeShowLootEffectWhenDisabled == "0", "original outlineModeShowLootEffectWhenDisabled should be saved")
+assert(cv.graphicsOutlineMode == "2", "player's outline mode must be preserved or restored")
+assert(cv.outlineModeShowLootEffectWhenDisabled == (legacy and "0" or "1"),
+	"disable the legacy global sparkle without touching settings that the addon did not manage")
+assert(db.lootSparklesCVars == nil, "legacy graphics backup should be cleared after rollback")
+assert(graphicsWrites == (legacy and 2 or 0), "graphics settings should only change once on upgrade")
 
--- 2. Graphics preset reset triggers re-enforcement via CVAR_UPDATE and GX_RESTARTED without re-entrant loops.
-fireCvarUpdateOnSet = true
-cv.graphicsOutlineMode = "2"
-cv.outlineModeShowLootEffectWhenDisabled = "0"
-setCalls = 0
-mock:Fire("CVAR_UPDATE", "graphicsOutlineMode", "2")
-mock:Fire("CVAR_UPDATE", "outlineModeShowLootEffectWhenDisabled", "0")
 mock:Fire("CVAR_UPDATE", "graphicsQuality", "5")
-mock:RunTimers(2)
-assert(cv.graphicsOutlineMode == "0", "CVAR_UPDATE should re-enforce graphicsOutlineMode=0")
-assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "CVAR_UPDATE should re-enforce outlineModeShowLootEffectWhenDisabled=1")
-assert(setCalls == 2, "expected exactly 2 SetCVar calls without loop, got " .. tostring(setCalls))
-
-cv.graphicsOutlineMode = "2"
-cv.outlineModeShowLootEffectWhenDisabled = "0"
 mock:Fire("GX_RESTARTED")
-mock:RunTimers(2)
-assert(cv.graphicsOutlineMode == "0", "GX_RESTARTED should re-enforce graphicsOutlineMode=0")
-assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "GX_RESTARTED should re-enforce outlineModeShowLootEffectWhenDisabled=1")
-fireCvarUpdateOnSet = false
+mock:Fire("PLAYER_ENTERING_WORLD", false, false)
+mock:RunTimers(3)
+assert(graphicsWrites == (legacy and 2 or 0), "graphics events must not re-enable global sparkles")
 
--- 3. PLAYER_ENTERING_WORLD re-enforces when ON.
-cv.outlineModeShowLootEffectWhenDisabled = "0"
-mock:Fire("PLAYER_ENTERING_WORLD", false, true)
-assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "PLAYER_ENTERING_WORLD should enforce sparkles when ON")
+ns.QuestDB.ObjectivesForObject = function(id)
+	if id == 900001 then return { { q = 1 } } end
+end
+mock:Fire("PLAYER_SOFT_INTERACT_CHANGED", nil, "GameObject-0-1-2-3-900001-0000A")
+assert(Glow.Frame() and Glow.Frame():IsShown() and select(3, Glow.Current()) == "quest",
+	"an object needed by an active quest should still glow")
+mock:Fire("PLAYER_SOFT_INTERACT_CHANGED", nil, "Creature-0-1-2-3-900001-0000B")
+assert(not Glow.Frame():IsShown() and select(3, Glow.Current()) == nil, "NPCs must not get the quest object glow")
 
--- 4. Combat lockdown defers OFF and ON transitions until PLAYER_REGEN_ENABLED.
-inCombat = true
-ns.Set("qol.lootSparkles", false)
-assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "must not mutate CVar during combat lockdown")
-assert(cv.graphicsOutlineMode == "0", "must not restore outline mode during combat lockdown")
-inCombat = false
-mock:Fire("PLAYER_REGEN_ENABLED")
-assert(cv.outlineModeShowLootEffectWhenDisabled == "0", "PLAYER_REGEN_ENABLED should turn sparkles off")
-assert(cv.graphicsOutlineMode == "2", "PLAYER_REGEN_ENABLED should restore original graphicsOutlineMode")
-assert(db.lootSparklesCVars == nil, "lootSparklesCVars should be cleared when disabled")
-
--- 5. Subsequent CVAR_UPDATE resets are ignored when OFF.
-cv.graphicsOutlineMode = "1"
-cv.outlineModeShowLootEffectWhenDisabled = "0"
-mock:Fire("CVAR_UPDATE", "graphicsOutlineMode", "1")
-mock:Fire("GX_RESTARTED")
-mock:RunTimers(2)
-assert(cv.outlineModeShowLootEffectWhenDisabled == "0", "must stay off when qol.lootSparkles is false")
-assert(cv.graphicsOutlineMode == "1", "must not override graphicsOutlineMode when OFF")
-
--- 6. Even if outlineModeShowLootEffectWhenDisabled was already "1" beforehand (e.g. ForeverLootSparkles
--- leftover), enabling then disabling qol.lootSparkles explicitly sets it to "0".
-cv.outlineModeShowLootEffectWhenDisabled = "1"
-cv.graphicsOutlineMode = "2"
-ns.Set("qol.lootSparkles", true)
-assert(cv.graphicsOutlineMode == "0" and cv.outlineModeShowLootEffectWhenDisabled == "1")
-ns.Set("qol.lootSparkles", false)
-assert(cv.outlineModeShowLootEffectWhenDisabled == "0", "disabling must explicitly set outlineModeShowLootEffectWhenDisabled=0")
-assert(cv.graphicsOutlineMode == "2", "disabling must restore graphicsOutlineMode=2")
-
--- 7. Independence from qol.objectGlow.
-ns.Set("qol.lootSparkles", true)
-ns.Set("qol.objectGlow", false)
-assert(cv.SoftTargetInteract == "1", "disabling objectGlow restores SoftTargetInteract")
-assert(cv.outlineModeShowLootEffectWhenDisabled == "1" and cv.graphicsOutlineMode == "0",
-	"disabling objectGlow must keep lootSparkles active")
-
-ns.Set("qol.objectGlow", true)
-ns.Set("qol.lootSparkles", false)
-assert(cv.SoftTargetInteract == "3", "disabling lootSparkles must keep objectGlow active")
-assert(cv.outlineModeShowLootEffectWhenDisabled == "0", "disabling lootSparkles sets CVar to 0")
-
--- 8. Options registration under Questing > Quests > World objects.
+loadPack("AzerothRoute_Options", {})
 local foundSection
 ns.Widgets.OnOptionsRegistered(function(spec)
 	if spec.page == ns.L["Questing"] and spec.tab == ns.L["Quests"] and spec.section == ns.L["World objects"] then
 		foundSection = spec
 	end
 end)
-assert(foundSection, "World objects options section not registered")
-local sparkleControl
-for _, ctrl in ipairs(foundSection.controls) do
-	if ctrl.key == "qol.lootSparkles" then sparkleControl = ctrl break end
+assert(foundSection and foundSection.controls[1].key == "qol.objectGlow", "World objects glow toggle missing")
+for _, control in ipairs(foundSection.controls) do
+	assert(control.key ~= "qol.lootSparkles", "World objects must not expose the global sparkle")
 end
-assert(sparkleControl and sparkleControl.kind == "toggle", "qol.lootSparkles toggle missing in World objects")
-assert(foundSection.controls[1].key == "qol.lootSparkles", "qol.lootSparkles should be the first control in World objects")
 
--- 9. Spanish localization in Core/Identity.lua.
-local realGetLocale = _G.GetLocale
-_G.GetLocale = function() return "esMX" end
-local esNs = { L = setmetatable({}, { __index = function(_, k) return k end }) }
-assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", esNs)
-_G.GetLocale = realGetLocale
-assert(esNs.L[sparkleControl.label] ~= sparkleControl.label, "esMX translation missing for sparkle label")
-assert(esNs.L[sparkleControl.help] ~= sparkleControl.help, "esMX translation missing for sparkle help")
-
-print("loot sparkles: checked")
-print("OK")
-os.exit(0)
+print("object-only quest glow: checked (" .. (arg[2] or "clean") .. ")")

@@ -1,5 +1,5 @@
 -- Exercise AzerothRoute's in-game Setup Wizard (UI/Welcome.lua) across all
--- recently integrated features: ObjectGlow, LootSparkles, FlightArcade,
+-- recently integrated features: ObjectGlow, FlightArcade,
 -- built-in Skins grouping (Classic/Marble/Terminal), and the Interface page
 -- (UnitFrames, Cleaner Chat, Native Damage Meter).
 -- Run with luajit Tests/welcome_install_check.lua [generated addon directory].
@@ -85,7 +85,6 @@ while true do
 	altPages[#altPages + 1] = key
 	if key == "questing" then
 		assert(not F.ObjectGlow:IsShown(), "ObjectGlow should stay hidden in alt-character short flow")
-		assert(not F.LootSparkles:IsShown(), "LootSparkles should stay hidden in alt-character short flow")
 	end
 	if at >= count then break end
 	F.Next:Click("LeftButton")
@@ -123,21 +122,16 @@ for i, exp in ipairs(expectedOrder) do
 	assert(seenPages[i].at == i and seenPages[i].count == #expectedOrder, "step counter mismatch on " .. exp)
 end
 
--- 2. Questing page: World Object Glow and Loot Sparkles toggles.
+-- 2. Questing page: World Object Glow toggle.
 WEL.Show("questing")
 assert((WEL.Page()) == "questing", "should be on questing page")
 assert(F.ObjectGlow and F.ObjectGlow:IsShown(), "F.ObjectGlow should be shown on questing")
-assert(F.LootSparkles and F.LootSparkles:IsShown(), "F.LootSparkles should be shown on questing")
+assert(rawget(F, "LootSparkles") == nil, "setup must not expose the global sparkle")
 assert(ns.Get("qol.objectGlow") == true, "qol.objectGlow default should be true")
-assert(ns.Get("qol.lootSparkles") == true, "qol.lootSparkles default should be true")
 F.ObjectGlow:Click("LeftButton")
 assert(ns.Get("qol.objectGlow") == false, "clicking F.ObjectGlow should toggle qol.objectGlow to false")
 F.ObjectGlow:Click("LeftButton")
 assert(ns.Get("qol.objectGlow") == true, "clicking F.ObjectGlow again should restore true")
-F.LootSparkles:Click("LeftButton")
-assert(ns.Get("qol.lootSparkles") == false, "clicking F.LootSparkles should toggle qol.lootSparkles to false")
-F.LootSparkles:Click("LeftButton")
-assert(ns.Get("qol.lootSparkles") == true, "clicking F.LootSparkles again should restore true")
 
 -- 3. Route page: Flight Arcade toggle.
 WEL.Show("route")
@@ -207,8 +201,6 @@ local expectedKeys = {
 	"Optional AzerothRoute frames and skins for your game interface.",
 	"Make world objects glow",
 	"Highlights nearby quest objects, herbs and ore veins when you face them.",
-	"Quest item loot sparkles",
-	"Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off.",
 	"Offer a game on long flights",
 	"Play Rune Fall, Sky Patrol or Gem Bazaar on flights over a minute, or anytime with /ar arcade.",
 	"More looks",

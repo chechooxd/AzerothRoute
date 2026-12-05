@@ -1299,8 +1299,6 @@ end]=],
 			L["Opens the suggested guide when no tab is open."])
 		F.ObjectGlow = toggleRow(p, L["Make world objects glow"], "qol.objectGlow",
 			L["Highlights nearby quest objects, herbs and ore veins when you face them."])
-		F.LootSparkles = toggleRow(p, L["Quest item loot sparkles"], "qol.lootSparkles",
-			L["Keeps classic golden loot sparkles on ground quest objects, even if a graphics preset tries to turn them off."])
 		F.Gear = optionGroup(p, { title = L["Stat weights"],
 			note = L["Gear advice scores quest rewards with them: it names the one to take and marks upgrades. Automatic follows your talents."],
 			get = function()
@@ -1317,10 +1315,9 @@ end]=],
 	layout = function(P)
 		local heroH = layoutCompactHero(P.Hero)
 		local p = P.Body
-		local y = layRows({ F.AutoQuest, F.SkipGrey, F.AutoGuide, F.ObjectGlow, F.LootSparkles }, 0, function(row)
+		local y = layRows({ F.AutoQuest, F.SkipGrey, F.AutoGuide, F.ObjectGlow }, 0, function(row)
 			if not full then return false end
 			if row == F.ObjectGlow then return ns.GetDefault("qol.objectGlow") ~= nil end
-			if row == F.LootSparkles then return ns.GetDefault("qol.lootSparkles") ~= nil end
 			return true
 		end)]=],
         why = "setup questing: add world object glow and loot sparkles toggles",

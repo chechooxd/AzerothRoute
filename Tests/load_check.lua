@@ -1656,20 +1656,6 @@ do
             fail("the player's own targeting is not back: " .. tostring(cv.SoftTargetInteract) .. " " .. tostring(cv.SoftTargetInteractRange))
         end
         if db.objectGlowCVars then fail("the kept targeting was not cleared") end
-        -- Native Forever loot sparkles: independent toggle sets and clears sparkle CVars.
-        if ns.GetDefault("qol.lootSparkles") ~= true then fail("qol.lootSparkles is not on by default") end
-        cv.graphicsOutlineMode, cv.outlineModeShowLootEffectWhenDisabled = "2", "0"
-        db.lootSparklesCVars = nil
-        Glow.ApplySparkles()
-        if not (cv.graphicsOutlineMode == "0" and cv.outlineModeShowLootEffectWhenDisabled == "1") then
-            fail("loot sparkles CVars were not set")
-        end
-        ns.Set("qol.lootSparkles", false)
-        if not (cv.graphicsOutlineMode == "2" and cv.outlineModeShowLootEffectWhenDisabled == "0") then
-            fail("loot sparkles CVars were not restored on off")
-        end
-        if db.lootSparklesCVars then fail("kept loot sparkles CVars were not cleared") end
-        ns.Set("qol.lootSparkles", true)
         ns.Set("qol.objectGlow", true)
         ns.Set("qol.objectGlowRange", nil)
         Q.ObjectivesForObject, Q.ObjectivesForObjectName, G.KindOf, G.Kind = byId, byName, kindOf, kindRec
