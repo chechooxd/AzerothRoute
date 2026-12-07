@@ -555,6 +555,64 @@ do
             slots[slot] = true
         end
     end
+    -- Every class's tree as Forever's frame gives it: spec columns as node groups, pixel-like steps,
+    -- overlapping X bands and a little jitter. Each talent lands on its tier and column, and every
+    -- plan's talents are either on the tree or reported missing.
+    for _, class in ipairs({ "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }) do
+        local data = assert(fixture.Talents.Data(class), class)
+        local ids, map, taken, nodes = {}, {}, {}, {}
+        local sorted = {}
+        for id in pairs(data.nodes) do sorted[#sorted + 1] = id end
+        table.sort(sorted)
+        -- The live tree holds one talent per slot (a newer talent sharing an old slot stays off it).
+        for _, id in ipairs(sorted) do
+            local n = data.nodes[id]
+            local slot = n.spec .. "/" .. n.row .. "/" .. n.col
+            if not taken[slot] then
+                taken[slot] = id
+                ids[#ids + 1], map[id], nodes[id] = id, id, { active = 1 }
+            end
+        end
+        local minRow = math.huge
+        for _, id in ipairs(ids) do minRow = math.min(minRow, data.nodes[id].row) end
+        rawset(_G, "C_Traits", {
+            GetTreeNodes = function() return ids end,
+            GetNodeInfo = function(_, id)
+                local n = data.nodes[id]
+                local jitter = (id % 3) - 1
+                return { ID = id, posX = (n.spec - 1) * 50 + n.col * 60 + jitter, posY = n.row * 60 - jitter,
+                    maxRanks = n.max, activeRank = 1, isVisible = true, groupIDs = { 700 + n.spec } }
+            end,
+            GetConfigInfo = function() return { treeIDs = { data.tree } } end,
+            GetGroupDisplayInfoByTreeID = function()
+                return { { groupID = 702, orderIndex = 1 }, { groupID = 701, orderIndex = 0 }, { groupID = 703, orderIndex = 2 } }
+            end,
+        })
+        local context = { valid = { map = map }, live = { nodes = nodes } }
+        for _, build in ipairs(data.builds) do
+            local layout, source = TV.TreeLayout(build, context, true)
+            if source ~= "live" then
+                fail(class .. " " .. build.key .. ": Forever's tree fell back to the snapshot: " .. tostring(TV.treeWhy))
+                break
+            end
+            local at, missing = {}, {}
+            for _, tile in ipairs(layout.nodes) do at[tile.key] = tile end
+            for _, id in ipairs(layout.missing or {}) do missing[id] = true end
+            for _, id in ipairs(ids) do
+                local n, tile = data.nodes[id], at[id]
+                if not (tile and tile.tree == n.spec and tile.row == n.row - minRow + 1 and tile.col == n.col) then
+                    fail(class .. " talent " .. id .. " off its tier or column on Forever's tree")
+                    break
+                end
+            end
+            for _, pick in ipairs(build.picks) do
+                if not (at[pick.node] or missing[pick.node]) then
+                    fail(class .. " " .. build.key .. " pick " .. pick.node .. " neither drawn nor reported missing")
+                    break
+                end
+            end
+        end
+    end
     rawset(_G, "C_Traits", traits)
     print("tree: branch layout checked for all nine classes")
 end
