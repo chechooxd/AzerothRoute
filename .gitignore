@@ -8,3 +8,8 @@
 
 # CurseForge listing assets (kept locally)
 /docs/curseforge/
+
+# tools/gamedata: build output and the downloaded WoWDBDefs cache
+/tools/gamedata/bin/
+/tools/gamedata/obj/
+/tools/gamedata/cache/
