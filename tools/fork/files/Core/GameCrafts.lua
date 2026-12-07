@@ -11,6 +11,7 @@ ns.GameCrafts = {
 	recipes = {
 		[7994] = { 164, 205 }, -- Plans: Orcish War Leggings
 		[273096] = { 165, 125 }, -- Blueprint: Tanning Rack
+		[274049] = { 202, 125 }, -- Schematic: 9-60 Battery Pack
 	},
 	-- craft spell = { { item, itemName, count }, ... }
 	reagents = {

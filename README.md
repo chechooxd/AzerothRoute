@@ -89,12 +89,14 @@ shown the creature, or the existing action icon otherwise.
   ```bash
   dotnet run --project tools/gamedata -- talents
   dotnet run --project tools/gamedata -- professions
+  dotnet run --project tools/gamedata -- items
   dotnet run --project tools/gamedata -- dump TraitNode trait_nodes.csv   # any table, to look at
   ```
 
   Options: `--wow <install folder>` (default `C:/Program Files (x86)/World of Warcraft`) and
   `--product <product>` (default `wowf`). It downloads the definitions of the tables it reads once,
-  into `tools/gamedata/cache/`.
+  into `tools/gamedata/cache/`. It applies the hotfixes the server sent the client (the product's
+  `_<flavor>_/Cache/ADB/enUS/DBCache.bin`; `--hotfix <file>` or `--hotfix none` to choose).
 
   `professions` lists every place where the addon's profession data and the game differ: a guide
   craft goal's reagents and yellow/grey ranks (`AzerothRoute_Guides`) against the game's
@@ -103,6 +105,14 @@ shown the creature, or the existing action icon otherwise.
   the Codex takes the game's recipe ranks (`decodeItem`) and a guide's craft goal the game's reagents
   (`Own.packedGoals`). A different yellow or grey rank changes which recipe a guide uses for a stretch
   of skill, so it is only reported, for a person to decide.
+
+  `items` writes `AzerothRoute_ItemDB/Game.lua` (and its fork copy `tools/fork/files/ItemDB/Game.lua`),
+  loaded after `Items.lua` (Classic Era) and `Forever.lua` (ForeverLevelingBiS): every item whose level,
+  required level, quality, slot, primary stats, armor or weapon damage the game has otherwise. The
+  client keeps stats as shares of an item-level budget (`RandPropPoints`, `ItemArmor*`, `ItemDamage*`);
+  the tool fits which slot group and damage table each kind of item uses on the items both sides
+  agree on, and leaves a kind whose fit is unclear (trinkets, caster weapons) as it was, along with
+  ratings, spell power and resistances.
 - The Talents panel puts the class's talent trees first: the plan's steps sit in a sidebar that
   collapses to a rail (remembered per account), and a fixed header holds where you stand, the
   progress and every action.

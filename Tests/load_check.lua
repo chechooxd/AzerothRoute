@@ -2047,5 +2047,23 @@ do
     end
 end
 
+-- 37. Item data from the installed game (AzerothRoute_ItemDB/Game.lua, tools/gamedata items): a weapon's
+-- speed and damage, an item's stats as the Forever client has them, over the Era table and its overlay.
+do
+    local DB = ns.ItemDB
+    local destiny, jordan = DB and DB.Get(647), DB and DB.Get(873)
+    if not (destiny and destiny.speed == 3600 and destiny.stats.dps and destiny.stats.dps > 50) then
+        fail("Destiny swings at " .. tostring(destiny and destiny.speed) .. ", the game says 3600")
+    end
+    if not (jordan and jordan.stats.int == 20 and jordan.stats.spi == 10) then
+        fail("Staff of Jordan has " .. tostring(jordan and jordan.stats.int) .. " intellect, the game says 20")
+    end
+    local robe = DB and DB.Get(10001)
+    if not (robe and robe.stats.int == 8 and robe.stats.spi == 14 and robe.ilvl == 42) then
+        fail("an item the game agrees with changed (Black Mageweave Robe)")
+    end
+    print("game items: checked")
+end
+
 print(failures == 0 and "OK" or (failures .. " failure(s)"))
 os.exit(failures == 0 and 0 or 1)

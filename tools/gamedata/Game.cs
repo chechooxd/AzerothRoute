@@ -5,16 +5,21 @@ using TACTSharp;
 namespace GameData;
 
 // The installed client: its build (TACTSharp reads the local CASC storage) and its DB2 tables (DBCD, with
-// WoWDBDefs' definitions downloaded per table and cached under tools/gamedata/cache).
+// WoWDBDefs' definitions downloaded per table and cached under tools/gamedata/cache), with the hotfixes the
+// server sent the client applied (its DBCache.bin): rows the server added or changed after the build shipped.
 sealed class Game
 {
     public string Version { get; }
+    public string? Hotfix { get; }
+    readonly DBCD.IO.HotfixReader? hotfixes;
     public string Product { get; }
     readonly DBCD.DBCD dbcd;
     readonly Dictionary<string, IDBCDStorage> tables = new(StringComparer.OrdinalIgnoreCase);
 
-    public Game(string wowDir, string product, string cacheDir)
+    public Game(string wowDir, string product, string cacheDir, string? hotfix)
     {
+        Hotfix = hotfix;
+        if (hotfix != null) hotfixes = new DBCD.IO.HotfixReader(hotfix);
         Product = product;
         // TACTSharp (its CDN cache) and DBCD (DBDCache, EnumCache) keep their files under the working folder:
         // all of it goes in the tool's own cache.
@@ -33,6 +38,7 @@ sealed class Game
         if (!tables.TryGetValue(name, out var t))
         {
             t = dbcd.Load(name, Version, Locale.EnUS);
+            if (hotfixes != null) t.ApplyingHotfixes(hotfixes);
             tables[name] = t;
         }
         return t;
@@ -52,6 +58,19 @@ sealed class Game
             if (f.Length > Math.Max(pi, vi) && f[pi] == product) return f[vi];
         }
         throw new Exception($"product {product} is not in .build.info");
+    }
+
+    // The hotfix cache of the product's install folder (the `_name_` folder whose .flavor.info names the
+    // product): <folder>/Cache/ADB/enUS/DBCache.bin, or null when the client has none yet.
+    public static string? FindHotfix(string wowDir, string product)
+    {
+        foreach (var dir in Directory.GetDirectories(wowDir, "_*_"))
+        {
+            var flavor = Path.Combine(dir, ".flavor.info");
+            var cache = Path.Combine(dir, "Cache", "ADB", "enUS", "DBCache.bin");
+            if (File.Exists(flavor) && File.ReadAllLines(flavor).Any(l => l.Trim() == product) && File.Exists(cache)) return cache;
+        }
+        return null;
     }
 
     // Table name -> DB2 FileDataID, from WoWDBDefs' manifest.json (downloaded once into the cache).
