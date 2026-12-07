@@ -79,6 +79,21 @@ shown the creature, or the existing action icon otherwise.
   corrects snapshot talents whose ranks or name changed in Forever, adds the ones the snapshot lacks,
   and fails the run on a plan that skips a level, overspends a talent or names one outside the tree.
   To refresh, read the guides again into those two files and rerun the fork.
+- The class talent trees come from the installed game. `tools/gamedata` (.NET 10) reads the WoW
+  Forever client's own tables from the install folder (TACTSharp for the game's storage, DBCD and
+  WoWDBDefs for its tables) and writes `AzerothRoute/Talents/GameTree.lua` and its fork copy
+  `tools/fork/files/Talents/GameTree.lua`. In the game, `T.UseGameTree` (`Talents/Sources.lua`) puts
+  those trees over the snapshot's and moves every plan's talents onto them by spell (the game reuses
+  talent ids from build to build). After a game update, run it and rerun the checks:
+
+  ```bash
+  dotnet run --project tools/gamedata -- talents
+  dotnet run --project tools/gamedata -- dump TraitNode trait_nodes.csv   # any table, to look at
+  ```
+
+  Options: `--wow <install folder>` (default `C:/Program Files (x86)/World of Warcraft`) and
+  `--product <product>` (default `wowf`). It downloads the definitions of the tables it reads once,
+  into `tools/gamedata/cache/`.
 - The Talents panel puts the class's talent trees first: the plan's steps sit in a sidebar that
   collapses to a rail (remembered per account), and a fixed header holds where you stand, the
   progress and every action.

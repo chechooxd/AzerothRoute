@@ -103,8 +103,8 @@ local REQUIRED = { AzerothRoute_Guides = true, AzerothRoute_Codex = true, Azerot
     {
         file = "AzerothRoute/Talents/Talents.xml",
         find = '\t<Script file="Builds.lua"/>\n',
-        replace = '\t<Script file="Builds.lua"/>\n\t<Script file="Sources.lua"/>\n\t<Script file="IcyVeins.lua"/>\n\t<Script file="Import.lua"/>\n\t<Script file="Apply.lua"/>\n\t<Script file="Toast.lua"/>\n',
-        why = "loads the Icy Veins plans (Sources.lua, generated IcyVeins.lua), imported plans, Apply.lua and the talent point card",
+        replace = '\t<Script file="Builds.lua"/>\n\t<Script file="Sources.lua"/>\n\t<Script file="IcyVeins.lua"/>\n\t<Script file="GameTree.lua"/>\n\t<Script file="Import.lua"/>\n\t<Script file="Apply.lua"/>\n\t<Script file="Toast.lua"/>\n',
+        why = "loads the Icy Veins plans (Sources.lua, generated IcyVeins.lua), the installed game's trees (GameTree.lua, written by tools/gamedata), imported plans, Apply.lua and the talent point card",
     },
     -- The Battle.net look (Theme/Battlenet.lua): rounded surfaces, flat headers, blue primary buttons.
     {
@@ -1080,6 +1080,10 @@ end]=],
     {
         file = "AzerothRoute/Talents/Sources.lua", create = true, replace = read("Talents/Sources.lua"),
         why = "T.UseSource: the talent plans from another source in place of the snapshot's",
+    },
+    {
+        file = "AzerothRoute/Talents/GameTree.lua", create = true, replace = read("Talents/GameTree.lua"),
+        why = "the class talent trees as the installed game has them (tools/gamedata), over the snapshot's",
     },
     {
         file = "AzerothRoute/Talents/Import.lua", create = true, replace = read("Talents/Import.lua"),

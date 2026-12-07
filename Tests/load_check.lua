@@ -218,7 +218,8 @@ do
         end
     end
     -- New in Forever: Shieldsworn, in the Protection plan, found on the game's tree by its spell.
-    local sw = data and data.nodes[-1328544]
+    local sw
+    for _, n in pairs(data and data.nodes or {}) do if n.spell == 1328544 then sw = n end end
     if not (sw and sw.name == "Shieldsworn" and sw.max == 1 and sw.spec == 2) then fail("Shieldsworn missing from the Paladin tree") end
     -- Changed in Forever: Champion of the Light now has 5 ranks.
     local champ
@@ -229,7 +230,8 @@ do
         for id, n in pairs(data.nodes) do nodes[id > 0 and id or 900000 - id] = { active = 0, current = 0, max = n.max, spell = n.spell, name = n.name } end
         local v = T.Validate(data, { nodes = nodes })
         if not v.ok then fail("Icy Veins plans do not match the game's tree: " .. table.concat(v.missing, ", ")) end
-        if v.map[-1328544] ~= 900000 + 1328544 then fail("Shieldsworn not matched to the game's node") end
+        local swLive = sw and (sw.id > 0 and sw.id or 900000 - sw.id)
+        if not (sw and v.map[sw.id] == swLive) then fail("Shieldsworn not matched to the game's node") end
     end
     -- The generator refuses a plan that breaks the rules.
     local gen = dofile("tools/fork/icyveins.lua")
@@ -504,10 +506,28 @@ do
     local fixture = { L = ns.L, RegisterDefaults = noop, OnLogin = noop, RegisterCommand = noop }
     -- The real registry keeps only the player's class when UnitClass can identify it.
     rawset(_G, "UnitClass", noop)
-    for _, file in ipairs({ "Talents.lua", "Builds.lua", "Sources.lua", "IcyVeins.lua" }) do
+    for _, file in ipairs({ "Talents.lua", "Builds.lua", "Sources.lua", "IcyVeins.lua", "GameTree.lua" }) do
         assert(loadfile(ROOT .. "/AzerothRoute/Talents/" .. file))("AzerothRoute", fixture)
     end
     rawset(_G, "UnitClass", unitClass)
+    -- The trees are the installed game's (tools/gamedata's GameTree.lua), and every plan's talents moved onto them.
+    for _, class in ipairs({ "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }) do
+        local data = assert(fixture.Talents.Data(class), class)
+        if not data.gameBuild then fail(class .. " still draws the snapshot's tree, not the game's") end
+        for _, build in ipairs(data.builds) do
+            for _, p in ipairs(build.picks) do
+                if not data.nodes[p.node] then fail(class .. " " .. build.key .. " pick " .. tostring(p.node) .. " is not on the game's tree") break end
+            end
+        end
+        for letter, id in pairs(data.calc or {}) do
+            if not data.nodes[id] then fail(class .. " calculator letter " .. letter .. " names no talent of the game's tree") break end
+        end
+    end
+    local paladin = fixture.Talents.Data("PALADIN")
+    local conviction = paladin.nodes[105703]
+    if not (conviction and conviction.spec == 3 and conviction.row == 2 and conviction.col == 2 and conviction.max == 3) then
+        fail("Paladin's Conviction is not where the game has it (Retribution, tier 2, column 2, 3 ranks)")
+    end
     for _, class in ipairs({ "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR" }) do
         local data = assert(fixture.Talents.Data(class), class)
         local ids, map, nodes = {}, {}, {}

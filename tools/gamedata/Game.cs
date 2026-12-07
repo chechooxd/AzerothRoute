@@ -1,0 +1,83 @@
+using System.Text.Json;
+using DBCD;
+using TACTSharp;
+
+namespace GameData;
+
+// The installed client: its build (TACTSharp reads the local CASC storage) and its DB2 tables (DBCD, with
+// WoWDBDefs' definitions downloaded per table and cached under tools/gamedata/cache).
+sealed class Game
+{
+    public string Version { get; }
+    readonly DBCD.DBCD dbcd;
+    readonly Dictionary<string, IDBCDStorage> tables = new(StringComparer.OrdinalIgnoreCase);
+
+    public Game(string wowDir, string product, string cacheDir)
+    {
+        // TACTSharp (its CDN cache) and DBCD (DBDCache, EnumCache) keep their files under the working folder:
+        // all of it goes in the tool's own cache.
+        Directory.CreateDirectory(cacheDir);
+        Directory.SetCurrentDirectory(cacheDir);
+        var build = new BuildInstance();
+        build.LoadLocal(wowDir, product);
+        build.Load();
+        Version = VersionOf(wowDir, product);
+        var fdids = Manifest(cacheDir);
+        dbcd = new DBCD.DBCD(new Storage(build, fdids), new DBCD.Providers.GithubDBDProvider(true), new DBCD.Providers.GithubEnumProvider(true));
+    }
+
+    public IDBCDStorage Table(string name)
+    {
+        if (!tables.TryGetValue(name, out var t))
+        {
+            t = dbcd.Load(name, Version, Locale.EnUS);
+            tables[name] = t;
+        }
+        return t;
+    }
+
+    public IEnumerable<DBCDRow> Rows(string table) => Table(table).Values;
+
+    // The installed product's version, from .build.info (e.g. 1.60.1.71309).
+    static string VersionOf(string wowDir, string product)
+    {
+        var lines = File.ReadAllLines(Path.Combine(wowDir, ".build.info"));
+        var head = lines[0].Split('|').Select(h => h.Split('!')[0]).ToList();
+        int pi = head.IndexOf("Product"), vi = head.IndexOf("Version");
+        foreach (var line in lines.Skip(1))
+        {
+            var f = line.Split('|');
+            if (f.Length > Math.Max(pi, vi) && f[pi] == product) return f[vi];
+        }
+        throw new Exception($"product {product} is not in .build.info");
+    }
+
+    // Table name -> DB2 FileDataID, from WoWDBDefs' manifest.json (downloaded once into the cache).
+    static Dictionary<string, uint> Manifest(string cacheDir)
+    {
+        Directory.CreateDirectory(cacheDir);
+        var path = Path.Combine(cacheDir, "manifest.json");
+        if (!File.Exists(path))
+            File.WriteAllText(path, new HttpClient().GetStringAsync("https://raw.githubusercontent.com/wowdev/WoWDBDefs/master/manifest.json").Result);
+        var fdids = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
+        foreach (var e in JsonDocument.Parse(File.ReadAllText(path)).RootElement.EnumerateArray())
+            if (e.TryGetProperty("db2FileDataID", out var id) && id.ValueKind == JsonValueKind.Number)
+                fdids[e.GetProperty("tableName").GetString()!] = id.GetUInt32();
+        return fdids;
+    }
+
+    sealed class Storage(BuildInstance build, Dictionary<string, uint> fdids) : DBCD.Providers.IDBCProvider
+    {
+        public Stream StreamForTableName(string tableName, string _)
+        {
+            if (!fdids.TryGetValue(tableName, out var fdid)) throw new KeyNotFoundException($"{tableName} is not in WoWDBDefs' manifest");
+            return new MemoryStream(build.OpenFileByFDID(fdid));
+        }
+    }
+}
+
+static class RowExt
+{
+    public static int Int(this DBCDRow r, string field) => Convert.ToInt32(r[field]);
+    public static string Str(this DBCDRow r, string field) => r[field]?.ToString() ?? "";
+}
