@@ -435,6 +435,58 @@ do
             if #lay.edges ~= 1 then fail("live arrows not read") end
             print("live tree: checked")
         end
+        -- Forever's frame: each talent's spec column is its node group (GetGroupDisplayInfoByTreeID by
+        -- orderIndex), positions are small pixel-like steps, a tier can stand empty, and two trees can
+        -- share an X band. The plan names a talent the live tree no longer has: the tree is still the game's.
+        local other
+        for _, candidate in ipairs(data.builds[1].picks) do
+            if candidate.node ~= pick.node then other = candidate break end
+        end
+        local fb = { data = data, picks = { pick, assert(other) } }
+        local forever = {
+            [9101] = { x = 100, y = 100, g = 101, spell = p1.spell, max = p1.max, rank = 2, edge = 9103 },
+            [9102] = { x = 160, y = 160, g = 101, spell = 4242, max = 1, rank = 0 },
+            [9103] = { x = 100, y = 340, g = 101, spell = 4343, max = 3, rank = 0 },
+            [9201] = { x = 130, y = 100, g = 102, spell = 4444, max = 2, rank = 0 },
+            [9301] = { x = 500, y = 100, g = 103, spell = 4545, max = 5, rank = 0 },
+            [9302] = { x = 560, y = 220, g = 103, spell = 4646, max = 1, rank = 0 },
+            [9399] = { x = 9000, y = 9000, g = 103, spell = 4747, max = 1, rank = 0, hidden = true },
+        }
+        local before = rawget(_G, "C_Traits")
+        rawset(_G, "C_Traits", {
+            GetTreeNodes = function() return { 9101, 9102, 9103, 9201, 9301, 9302, 9399 } end,
+            GetNodeInfo = function(_, id)
+                local n = forever[id]
+                return { ID = id, posX = n.x, posY = n.y, maxRanks = n.max, activeRank = n.rank, isVisible = not n.hidden,
+                    groupIDs = { n.g }, entryIDs = { id * 10 }, visibleEdges = n.edge and { { targetNode = n.edge } } or {} }
+            end,
+            GetEntryInfo = function(_, e) return { definitionID = e } end,
+            GetDefinitionInfo = function(d) local n = forever[d / 10] return { spellID = n.spell } end,
+            GetConfigInfo = function() return { treeIDs = { data.tree } } end,
+            GetGroupDisplayInfoByTreeID = function()
+                return { { groupID = 103, orderIndex = 2 }, { groupID = 101, orderIndex = 0 }, { groupID = 102, orderIndex = 1 } }
+            end,
+        })
+        local flay, fsource = TV.TreeLayout(fb, { valid = { map = { [pick.node] = 9101 } } }, true)
+        if fsource ~= "live" then fail("Forever's tree fell back to the snapshot: " .. tostring(TV.treeWhy)) else
+            local at = {}
+            for _, n in ipairs(flay.nodes) do at[n.key] = n end
+            local function place(key, tree, row, col)
+                local n = at[key]
+                if not (n and n.tree == tree and n.row == row and n.col == col) then
+                    fail(string.format("Forever talent %d at %s/%s/%s, not %d/%d/%d", key, tostring(n and n.tree),
+                        tostring(n and n.row), tostring(n and n.col), tree, row, col))
+                end
+            end
+            place(9101, 1, 1, 1) place(9102, 1, 2, 2) place(9103, 1, 5, 1)
+            place(9201, 2, 1, 1) place(9301, 3, 1, 1) place(9302, 3, 3, 2)
+            if at[9399] then fail("a hidden Forever node is drawn") end
+            if flay.rows ~= 5 then fail("Forever's empty tier is not kept: " .. tostring(flay.rows) .. " rows") end
+            if at[9101].have ~= 2 or (at[9101].planned or 0) < 1 then fail("Forever's learned or planned ranks lost") end
+            if #(flay.missing or {}) ~= 1 then fail("the plan's talent missing from the live tree is not reported") end
+            print("forever tree: checked")
+        end
+        rawset(_G, "C_Traits", before)
     end
     local thanksShell = ns.Widgets.Shell("AzerothRouteNoThanksProbe", { title = "Probe" })
     ns.UI.Thanks.HeaderLink(thanksShell)
