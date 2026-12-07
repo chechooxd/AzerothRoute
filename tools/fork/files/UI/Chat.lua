@@ -554,14 +554,20 @@ local function ensureCopyDialog()
 	hint:SetText(L["Select text to copy, then press Ctrl+C."])
 	f.Hint = hint
 
-	local close = CreateFrame("Button", nil, f)
-	close:SetSize(22, 22)
+	-- The standard window close (each skin paints it: Classic's red RedButton-Exit).
+	local close
+	if ns.Widgets and ns.Widgets.IconButton then
+		close = ns.Widgets.IconButton(f, "close", 22, L["Close"], function() f:Hide() end)
+	else
+		close = CreateFrame("Button", nil, f)
+		close:SetSize(22, 22)
+		local ct = close:CreateTexture(nil, "ARTWORK")
+		ct:SetTexture(media("close"))
+		ct:SetAllPoints(close)
+		close.Icon = ct
+		close:SetScript("OnClick", function() f:Hide() end)
+	end
 	close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -10)
-	local ct = close:CreateTexture(nil, "ARTWORK")
-	ct:SetTexture(media("close"))
-	ct:SetAllPoints(close)
-	close.Icon = ct
-	close:SetScript("OnClick", function() f:Hide() end)
 	f.Close = close
 
 	local well = CreateFrame("Frame", nil, f)

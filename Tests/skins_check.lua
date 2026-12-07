@@ -102,9 +102,17 @@ local frames = {}
 for _, kind in ipairs(KINDS) do
 	local f = CreateFrame("Frame", nil, UIParent)
 	f:SetSize(200, 120)
+	-- The mock reports a fixed 100x20; these surfaces answer their real size (painters read the height).
+	f.GetWidth = function() return 200 end
+	f.GetHeight = function() return 120 end
 	Theme.Skin(f, kind)
 	frames[kind] = f
 end
+
+-- A single-line edit box (the size of a search field); frames.editbox stays a tall multi-line well.
+local lineBox = CreateFrame("Frame", nil, UIParent)
+lineBox:SetSize(200, 24)
+Theme.Skin(lineBox, "editbox")
 
 local btn = W.Button(UIParent, "Predeterm.", function() end, {})
 btn.IsEnabled = function() return true end
@@ -516,9 +524,12 @@ do
 	check(dc.prev.Arrow._atlas == "Minimal_SliderBar_Button_Left" and dc.prev.Bg._atlas == "common-button-square-gray-up",
 		"Classic atlases: dropdown steppers are grey square buttons with the slider arrows")
 	check(frames.dropdown.psSkin.bg._atlas == "common-dropdown-textholder", "Classic atlases: dropdown field is common-dropdown-textholder")
-	local es = own(frames.editbox).search
+	local es = own(lineBox).search
 	check(es and es[1]._atlas == "common-search-border-left" and es[2]._atlas == "common-search-border-middle"
-		and es[3]._atlas == "common-search-border-right" and es[2]:IsShown(), "Classic atlases: edit box wears the common-search border")
+		and es[3]._atlas == "common-search-border-right" and es[2]:IsShown(), "Classic atlases: a single-line edit box wears the common-search border")
+	local tall = own(frames.editbox)
+	check(not (tall.search and tall.search[2]:IsShown()), "Classic atlases: a tall multi-line well never stretches the one-line search border")
+	check(tall.edge and tall.edge:IsShown(), "Classic atlases: a tall multi-line well wears the inset edge")
 	local close = hub.BarClose.psClassicIcon
 	check(close[1]._atlas == "RedButton-Exit" and close[2]._atlas == "RedButton-exit-pressed" and close[3]._atlas == "RedButton-Exit-Disabled"
 		and close[4]._atlas == "RedButton-Highlight", "Classic atlases: window close is the RedButton-Exit set, not the template's")
