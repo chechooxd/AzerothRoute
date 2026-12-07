@@ -599,6 +599,9 @@ if Theme.RegisterChrome and C then
 				edge = { file = "Interface\\Tooltips\\UI-Tooltip-Border", size = 12, inset = 3, color = { 0.62, 0.64, 0.68, 1 } },
 			},
 			castBar = { bg = { 0.05, 0.055, 0.065 }, edge = { 0.46, 0.48, 0.52 } },
+			guide = { gameProgress = true },
+			shell = { noBand = true },
+			targetList = { name = "title", idleMark = "title", face = "title" },
 			chat = { tabCap = { 0.22, 0.24, 0.28, 0.55 }, tabLine = 0.85, groundMax = 0.72, headerAlpha = 0.35, ruleAlpha = 0.55 },
 		},
 

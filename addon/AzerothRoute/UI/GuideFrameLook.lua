@@ -493,8 +493,9 @@ ns.UI.GuideFrame.Part(function(GF)
 			placeCheck(r)
 			Theme.Repaint(r.Check)
 		end
-		-- The progress bar: the game's status bar in Hearth, Classic, and the game's looks.
-		local bliz = Theme.GameSkin() or Theme.SkinId() == "classicwow"
+		-- The progress bar: the game's status bar in Hearth, the game's looks and a skin whose guide
+		-- look asks for it (Theme.ChromeLook "guide".gameProgress: Classic).
+		local bliz = Theme.GameSkin() or (Theme.ChromeLook and Theme.ChromeLook("guide").gameProgress) or false
 		foot.Line:SetHeight(GF.Num("progressHeight"))
 		foot.Line:SetPoint("LEFT", foot, "LEFT", PAD, 0)
 		foot.Pct:SetPoint("RIGHT", foot, "RIGHT", -PAD, 0)

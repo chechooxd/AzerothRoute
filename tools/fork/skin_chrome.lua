@@ -665,11 +665,12 @@ local function chipEdge(f)
 ]=],
         replace = [=[
 		end
-		-- The progress bar: the game's status bar in Hearth, Classic, and the game's looks.
-		local bliz = Theme.GameSkin() or Theme.SkinId() == "classicwow"
+		-- The progress bar: the game's status bar in Hearth, the game's looks and a skin whose guide
+		-- look asks for it (Theme.ChromeLook "guide".gameProgress: Classic).
+		local bliz = Theme.GameSkin() or (Theme.ChromeLook and Theme.ChromeLook("guide").gameProgress) or false
 		foot.Line:SetHeight(GF.Num("progressHeight"))
 ]=],
-        why = "the guide's progress bar uses the game's status bar under Classic",
+        why = "the guide's progress bar uses the game's status bar where the skin's guide look asks for it (Classic)",
     },
     -- AzerothRoute/QoL/Buttons.lua
     {
@@ -708,9 +709,10 @@ local function chipEdge(f)
         replace = [=[
 	else
 		local T = Theme()
-		local marble = T and T.SkinId and T.SkinId() == "marble"
+		-- The skin's target list look (Theme.ChromeLook): success = the tone a finished target shows.
+		local tl = T and T.ChromeLook and T.ChromeLook("targetList") or {}
 		local glyph, tone, face = Buttons.TargetLook(b.aVerbs[cycle], name, b.aIds[cycle], b.aMarks[cycle])
-		local showTone = (marble and tone == "success") and "accent" or tone
+		local showTone = (tone == "success" and tl.success) or tone
 		local tex = face and b.psLive and portraits[name]
 		if tex then
 			tex:ClearAllPoints()
@@ -734,7 +736,7 @@ local function chipEdge(f)
 			local j = (cycle - 1 + k) % n + 1
 			local m = b.Minis[k]
 			local g2, t2, face2 = Buttons.TargetLook(b.aVerbs[j], list[j], b.aIds[j], b.aMarks[j])
-			local showT2 = (marble and t2 == "success") and "accent" or t2
+			local showT2 = (t2 == "success" and tl.success) or t2
 			local tex2 = face2 and b.psLive and portraits[list[j]]
 			m:SetTexture(media(g2))
 			color(m, showT2)

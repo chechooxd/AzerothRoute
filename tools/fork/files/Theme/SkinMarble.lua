@@ -228,6 +228,7 @@ if Theme.RegisterChrome and C then
 				forever = { nameText = { 0.13, 0.11, 0.09 }, nameOutline = "" },
 			},
 			castBar = { bg = { 0.14, 0.12, 0.10 }, edge = { 0.72, 0.55, 0.24 }, edgeSize = 2 },
+			targetList = { success = "accent" },
 		},
 		toggle = function(owner, on, enabled, hover)
 			return C.BoxToggle(owner, on, enabled, hover, {
