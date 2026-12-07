@@ -589,6 +589,10 @@ local PAINT = {
 if Theme.RegisterChrome and C then
 	Theme.RegisterChrome(ID, {
 		rowLabelToken = "rowLabel",
+		-- The surfaces modules draw themselves (Theme.ChromeLook).
+		look = {
+			meters = { groundMax = 0.72, titleToken = "text", rule = { 0.79, 0.60, 0.18, 0.85 } },
+		},
 
 		toggle = function(owner, on, enabled, hover)
 			return C.BoxToggle(owner, on, enabled, hover, {

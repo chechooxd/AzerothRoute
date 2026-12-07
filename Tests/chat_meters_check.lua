@@ -943,11 +943,11 @@ for _, skin in ipairs({ "classicwow", "marble", "terminal", "polestar" }) do
 	assert(chatBd.TextWell:IsShown() == (skin == "marble"), "Marble shows readable dark TextWell for bright chat colors, dark skins keep native ground")
 	assert(chatDock and chatDock.psSkin and chatDock.psSkin.skin == (skin == "polestar" and "polestar" or (skin .. "/polestar")), "Chat utility dock repaints for skin " .. skin)
 	assert(winState.bd.psSkin and winState.bd.psSkin.skin == (skin == "polestar" and "polestar" or (skin .. "/polestar")), "DamageMeter backdrop repaints for skin " .. skin)
-	if skin == "classicwow" then
-		assert(win.SettingsDropdown._bg:GetAlpha() == 0.85, "Classic DamageMeter preserves native Blizzard header buttons")
-	elseif skin == "polestar" then
-		assert(win.SettingsDropdown._bg:GetAlpha() == 0, "Polestar DamageMeter dims Blizzard header buttons")
-	end
+	-- Clean header is the player's option and works the same in every skin.
+	assert(win.SettingsDropdown._bg:GetAlpha() == 0, "Clean header dims Blizzard header buttons in skin " .. skin)
+	ns.Set("meters.cleanHeader", false)
+	assert(win.SettingsDropdown._bg:GetAlpha() == 0.85, "Clean header off keeps Blizzard header buttons in skin " .. skin)
+	ns.Set("meters.cleanHeader", true)
 end
 ns.Set("chat.enabled", false)
 
