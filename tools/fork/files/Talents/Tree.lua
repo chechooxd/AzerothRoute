@@ -1,7 +1,8 @@
 -- AzerothRoute: the talent plan drawn as the class's three talent trees, the way talent calculators
--- (Icy Veins and the like) show a build. Use the game's layout (C_Traits positions, learned ranks
--- and arrows) when it places the plan on a valid grid in the right branches. Otherwise use the
--- plan's snapshot. Each talent shows the planned ranks and, on the followed plan, learned ranks.
+-- (Icy Veins and the like) show a build. Use the game's layout as its talent frame draws it
+-- (C_Traits: each talent's spec column from its node group, its tier and column from its position,
+-- learned ranks and arrows) when it fits a grid; otherwise the plan's snapshot (TV.treeWhy says why,
+-- and /ar debug prints it). Each talent shows the planned ranks and, on the followed plan, learned ranks.
 -- Hovering a talent shows its tooltip. Original AzerothRoute code (GPL-3.0-only).
 --
 --   TV.TreeLayout(build, c, mine)                    -> layout (see below), "live" | "snapshot"
@@ -25,7 +26,7 @@ local MAX_NODE = 34   -- the largest talent square
 local MAX_COLS = 4    -- talent slots per branch row
 
 local root
-local cells, lines, heads = {}, {}, {}
+local cells, lines, heads, rules = {}, {}, {}, {}
 
 local function readable(v)
 	if issecretvalue and issecretvalue(v) then return nil end
@@ -54,15 +55,29 @@ local function slotKey(tree, row, col)
 	return tree .. ":" .. row .. ":" .. col
 end
 
--- Index of each distinct value in sorted order (values within `tol` count as one).
-local function ranks(values, tol)
+-- Grid lines of positions, the way the talent frame lays its buttons out: the step is the smallest gap
+-- between distinct values wider than a quarter of the widest (closer values are one line), and a value's
+-- line counts steps from `origin`, so a line with no talent on it (an empty tier) is kept.
+-- -> fn(value) -> line (1..), or nil (fewer than one value)
+local function gridOf(values, origin)
 	table.sort(values)
-	local out, last, n = {}, nil, 0
-	for _, v in ipairs(values) do
-		if not last or v - last > tol then n = n + 1 last = v end
-		out[v] = n
+	local widest, gaps = 0, {}
+	for i = 2, #values do
+		local g = values[i] - values[i - 1]
+		if g > 0 then
+			gaps[#gaps + 1] = g
+			widest = max(widest, g)
+		end
 	end
-	return out, n
+	local step
+	for _, g in ipairs(gaps) do
+		if g > widest / 4 and (not step or g < step) then step = g end
+	end
+	origin = origin or values[1]
+	return function(v)
+		if not step then return 1 end
+		return floor((v - origin) / step + 0.5) + 1
+	end
 end
 
 -- Splits sorted x positions into `k` trees at the k-1 widest gaps -> function(x) -> tree.
@@ -81,15 +96,51 @@ local function splitter(xs, k)
 	end
 end
 
+-- Forever's spec columns are node groups of the class tree, left to right by orderIndex (the talent
+-- frame's headers, Gear.lua's reading). -> { [groupID] = tree } for three columns, or nil.
+local function groupTrees(config)
+	local T = C_Traits
+	if not (T and T.GetConfigInfo and T.GetGroupDisplayInfoByTreeID) then return nil end
+	local info = call(T.GetConfigInfo, config)
+	local tree = type(info) == "table" and type(info.treeIDs) == "table" and readable(info.treeIDs[1]) or nil
+	if type(tree) ~= "number" then return nil end
+	local shown = call(T.GetGroupDisplayInfoByTreeID, tree)
+	if type(shown) ~= "table" then return nil end
+	local cols = {}
+	for i, d in ipairs(shown) do
+		local id = type(d) == "table" and readable(d.groupID) or nil
+		local order = type(d) == "table" and readable(d.orderIndex) or nil
+		if id ~= nil then cols[#cols + 1] = { id = id, order = type(order) == "number" and order or i, seq = i } end
+	end
+	if #cols ~= 3 then return nil end
+	table.sort(cols, function(a, b)
+		if a.order ~= b.order then return a.order < b.order end
+		return a.seq < b.seq
+	end)
+	local out = {}
+	for i, c in ipairs(cols) do out[c.id] = i end
+	return out
+end
+
+local function groupTree(groups, info)
+	if not (groups and type(info.groupIDs) == "table") then return nil end
+	for _, g in ipairs(info.groupIDs) do
+		local t = groups[readable(g)]
+		if t then return t end
+	end
+	return nil
+end
+
+-- The game's tree as its talent frame draws it -> layout, or nil and why not.
 local function liveLayout(build, c, mine)
 	local T = ns.Talents
 	local data = build.data
 	local C = T and T.Client
-	if not (C and C_Traits and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) then return nil end
+	if not (C and C_Traits and C_Traits.GetTreeNodes and C_Traits.GetNodeInfo) then return nil, "no C_Traits" end
 	local config = C.ConfigID()
-	if not config then return nil end
+	if not config then return nil, "no talent config" end
 	local ids = call(C_Traits.GetTreeNodes, data.tree)
-	if type(ids) ~= "table" or not ids[1] then return nil end
+	if type(ids) ~= "table" or not ids[1] then return nil, "no nodes on tree " .. tostring(data.tree) end
 
 	local plan, first = planOf(build)
 	-- Plan node -> live node, by the spell or name Polestar's validation matches.
@@ -101,6 +152,7 @@ local function liveLayout(build, c, mine)
 	end
 	for planId, liveId in pairs(valid and valid.map or {}) do back[liveId] = planId end
 
+	local groups = groupTrees(config)
 	local raw, xs, ys = {}, {}, {}
 	for _, id in ipairs(ids) do
 		local info = call(C_Traits.GetNodeInfo, config, id)
@@ -111,43 +163,46 @@ local function liveLayout(build, c, mine)
 			local spell, name = C.Entry(config, entry)
 			local rank = readable(info.activeRank) or readable(info.ranksPurchased) or 0
 			raw[#raw + 1] = { id = id, x = x, y = y, max = readable(info.maxRanks) or 1, spell = spell, name = name,
-				have = rank, edges = info.visibleEdges }
+				have = rank, edges = info.visibleEdges, tree = groupTree(groups, info) }
 			xs[#xs + 1], ys[#ys + 1] = x, y
+			-- One talent outside the groups: every talent's tree comes from the positions.
+			if not raw[#raw].tree then groups = nil end
 		end
 	end
-	if #raw == 0 then return nil end
+	if #raw == 0 then return nil, "no visible nodes" end
 
-	local treeOf = splitter({ unpack(xs) }, 3)
-	local rowOf = ranks({ unpack(ys) }, 200)
+	-- Without groups the three trees are the X bands between the two widest gaps.
+	local treeOf = not groups and splitter({ unpack(xs) }, 3) or nil
 	local byTree = { {}, {}, {} }
 	for _, n in ipairs(raw) do
-		n.tree = treeOf(n.x)
+		if treeOf then n.tree = treeOf(n.x) end
 		local list = byTree[n.tree]
 		list[#list + 1] = n.x
 	end
+	local rowOf = gridOf({ unpack(ys) })
 	local colOf = {}
 	for t = 1, 3 do
-		local cols, count = ranks(byTree[t], 200)
-		if count == 0 or count > MAX_COLS then return nil end
-		colOf[t] = cols
+		if #byTree[t] == 0 then return nil, "tree " .. t .. " has no talents" end
+		colOf[t] = gridOf(byTree[t])
 	end
 
-	local out = { trees = {}, nodes = {}, edges = {}, rows = 1 }
+	local out = { trees = {}, nodes = {}, edges = {}, rows = 1, missing = {} }
 	for t = 1, 3 do out.trees[t] = { name = data.specs and data.specs[t] and L[data.specs[t]] or "", points = 0 } end
 	local occupied, placed = {}, {}
 	for _, n in ipairs(raw) do
 		local planId = back[n.id]
 		local known = planId and data.nodes[planId]
 		-- Position gaps are only a hint; a matched talent knows its actual specialization.
-		if known and known.spec ~= n.tree then return nil end
+		if treeOf and known and known.spec ~= n.tree then return nil, "X bands split the trees wrong" end
 		local planned = planId and plan[planId] or 0
 		local node = {
-			key = n.id, tree = n.tree, row = rowOf[n.y], col = colOf[n.tree][n.x],
+			key = n.id, tree = n.tree, row = rowOf(n.y), col = colOf[n.tree](n.x),
 			spell = n.spell, name = n.name, max = n.max,
 			planned = planned, first = planId and first[planId] or nil, have = mine and n.have or nil,
 		}
+		if node.col > MAX_COLS then return nil, "tree " .. n.tree .. " has more than " .. MAX_COLS .. " columns" end
 		local slot = slotKey(node.tree, node.row, node.col)
-		if occupied[slot] then return nil end
+		if occupied[slot] then return nil, "two talents at " .. slot end
 		occupied[slot] = true
 		if planned > 0 then placed[planId] = true end
 		out.rows = max(out.rows, node.row)
@@ -158,9 +213,12 @@ local function liveLayout(build, c, mine)
 			if to then out.edges[#out.edges + 1] = { n.id, to } end
 		end
 	end
+	-- The plan's talents the game's tree no longer has: the tree stays the game's (it is what the
+	-- talent frame shows); the plan's validation names them.
 	for planId in pairs(plan) do
-		if not placed[planId] then return nil end
+		if not placed[planId] then out.missing[#out.missing + 1] = planId end
 	end
+	table.sort(out.missing)
 	return out
 end
 
@@ -208,8 +266,14 @@ local function snapshotLayout(build, c, mine)
 end
 
 function TV.TreeLayout(build, c, mine)
-	local live = liveLayout(build, c, mine)
+	local live, why = liveLayout(build, c, mine)
+	TV.treeWhy = why
 	if live then return live, "live" end
+	-- Once per reason: why the panel draws the plan's snapshot instead of the game's tree.
+	if why and why ~= TV.treeWhyShown then
+		TV.treeWhyShown = why
+		if ns.Debug then ns.Debug("talent tree: snapshot,", why) end
+	end
 	return snapshotLayout(build, c, mine), "snapshot"
 end
 
@@ -226,7 +290,7 @@ local function accent(t, alpha)
 end
 
 local function hideAll()
-	for _, t in ipairs({ cells, lines, heads }) do
+	for _, t in ipairs({ cells, lines, heads, rules }) do
 		for _, f in ipairs(t) do f:Hide() end
 	end
 end
@@ -306,17 +370,20 @@ function TV.DrawTree(parent, x, y, width, build, c, mine)
 	for _, n in ipairs(layout.nodes) do cols = max(cols, n.col or 1) end
 	local treeW = floor((width - GAP_TREE * 2) / 3)
 	local size = min(MAX_NODE, floor(treeW / (cols + (cols - 1) * 0.45)))
-	local step = floor((treeW - size) / max(1, cols - 1))
+	-- Columns a little wider apart than rows, centred in each tree's band: the space between two trees
+	-- stays wider than the space between two columns, so the trees read apart.
+	local step = min(floor((treeW - size) / max(1, cols - 1)), floor(size * 1.6))
 	local vstep = size + floor(size * 0.45)
+	local inset = max(0, floor((treeW - size - (cols - 1) * step) / 2))
 	local at = {}
 	for _, n in ipairs(layout.nodes) do
-		at[n.key] = { (n.tree - 1) * (treeW + GAP_TREE) + (n.col - 1) * step, -(HEAD + (n.row - 1) * vstep), n }
+		at[n.key] = { (n.tree - 1) * (treeW + GAP_TREE) + inset + (n.col - 1) * step, -(HEAD + (n.row - 1) * vstep), n }
 	end
 
 	for t = 1, 3 do
 		local h = head(t, root)
 		h:ClearAllPoints()
-		h:SetPoint("TOPLEFT", root, "TOPLEFT", (t - 1) * (treeW + GAP_TREE), 0)
+		h:SetPoint("TOPLEFT", root, "TOPLEFT", (t - 1) * (treeW + GAP_TREE) + inset, 0)
 		local tr = layout.trees[t] or { name = "", points = 0 }
 		h:SetText(format("%s  |cff8fa6c6%d|r", tr.name, tr.points))
 		h:Show()
@@ -391,6 +458,19 @@ function TV.DrawTree(parent, x, y, width, build, c, mine)
 	end
 
 	local height = HEAD + (layout.rows - 1) * vstep + size + 6
+	-- A hairline between two trees, in the middle of the gap.
+	for t = 1, 2 do
+		local r = rules[t]
+		if not r then
+			r = root:CreateTexture(nil, "BACKGROUND")
+			rules[t] = r
+		end
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", root, "TOPLEFT", t * (treeW + GAP_TREE) - floor(GAP_TREE / 2) - 1, 0)
+		r:SetSize(1, height)
+		color(r, "textMuted", 0.18)
+		r:Show()
+	end
 	root:SetHeight(height)
 	root:Show()
 	return height
