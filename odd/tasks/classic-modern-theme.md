@@ -12,11 +12,11 @@ Supersedes odd/tasks/native-classic-ui.md S2, S3 and T4 (reverted here).
 
 ## Tasks
 
-- T1 S2 inline — revert functional gating (297f536, c5d0136) and the dead-branch cleanup (074106c); README. — pending
-- T2 S5 inline — /ar atlas probe: prints the modern atlases Classic uses that the client lacks. — pending
-- T3 S1,S4,S5 delegated (writer) — Classic painters and options shell in modern art. — pending
-- T4 S3 — chat (grouped utility dock, borders, colour), meters and unit frames under modern Classic. — pending
-- T5 — all checks, merge, in-game checklist. — pending
+- T1 S2 inline — revert functional gating (297f536, c5d0136) and the dead-branch cleanup (074106c); README. — done 3662278
+- T2 S5 inline — /ar atlas probe: prints the modern atlases Classic uses that the client lacks. — done ed8a435
+- T3 S1,S4,S5 delegated (writer) — Classic painters and options shell in modern art. — done ed8a435
+- T4 S3 — chat (grouped utility dock, borders, colour), meters and unit frames under modern Classic. — done 0ddfdf9 (chat docks its utility buttons again now that Classic no longer turns it off; tab marker, unit frames and cast bar in slate and metal; meters keep the client's own header buttons)
+- T5 — all checks, merge, in-game checklist. — done (21/21 checks; merged into master; in-game round pending with the user)
 
 ## Log
 
@@ -24,3 +24,5 @@ Supersedes odd/tasks/native-classic-ui.md S2, S3 and T4 (reverted here).
 - L2 (2026-12-07): "y el chat, dale un toque moderno igual, con los 3 botones lateralez izquierdos juntos como en las otras skins y bordes y color, lo que la skins sea un cam,bio en la tematica, pero no en funcionalidad, y que la UI de opciones mas modernas y una ruta mas hacia el futuro de los juegos"
 - L3 (2026-12-07): Q: Classic stops turning the replacements off and draws them in the modern style? A: "Sí, así"
 - L4: Research, Gethe/wow-ui-source live 12.1.7 (client is likely the "Camelot" game type: Mainline templates + Camelot overrides). Engram topic azerothroute/modern-blizzard-ui-art holds the full map. Key atlases: UI-Frame-Metal-* (ButtonFrameTemplateNoPortrait), UI-Frame-Inner* (Inset), UI-Frame-DiamondMetal-* (Dialog, header), FlatPanelBackgroundTemplate; RedButton-Exit*; common-button-square-gray-up/-down (icon drawn ADD as highlight); common-button-tertiary-*; uiframe-tab-*/uiframe-activetab-*; Options_Tab_*/Options_Tab_Active_*; Options_CategoryHeader_1..3, Options_List_Active/Hover, Options_InnerFrame; checkbox-minimal/checkmark-minimal; Minimal_SliderBar_Left/_Middle/Right/Button/Button_Left/Button_Right; minimal-scrollbar-*; common-dropdown-textholder + common-dropdown-a-button*; common-search-*; UIPanelButtonTemplate is file art Interface\Buttons\UI-Panel-Button-*.
+- L5: T1 revert 3662278 (all 21 checks green). T2+T3 by a bounded writer, ed8a435: one ATLAS table in SkinClassic.lua feeds the painters and `/ar atlas`; RED skins_check:478 (ClassicAtlasNames nil), GREEN. Risk: item 6, the atlas shapes (metal corners, dropdown holder margins, scrollbar thumb without caps) only show in the client.
+- L6: T4 inline, 0ddfdf9: RED unit_frames_check:216 (Classic rim 1,0.82,0), GREEN; all 21 checks green. Open: rowLabel stays gold (modern Settings labels are white); the three `/ar atlas` strings are English only.
