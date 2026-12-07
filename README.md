@@ -86,6 +86,12 @@ shown the creature, or the existing action icon otherwise.
   data (`Core/GatherData.lua`, read through `Gather.Spots`): no route is copied from a guide.
 - `tools/fork/patches.lua` can also replace a whole file (`overwrite = true`): AzerothRoute owns
   `Talents/View.lua` that way (`tools/fork/files/Talents/View.lua`).
+- Skins (`Theme/Skin*.lua`) own every look decision. The surfaces a module draws itself (chat,
+  meters, unit frames, cast bar, guide progress bar, options header, target list) read the active
+  skin's values with `Theme.ChromeLook("<surface>")`, which a skin declares in the `look` table it
+  passes to `Theme.RegisterChrome`; a skin without a value gets the module's default. No module
+  compares the skin with a skin's name, so a new skin is one file. `Tests/skin_branches_check.lua`
+  fails on any module that does.
 - Longer patch lists live beside it and are appended to it: `colour_workspace.lua`, `target_card.lua`
   and `skin_chrome.lua` (the hooks that let a registered skin paint its own chrome).
 - `luajit Tests/fork_patches_check.lua` checks every patch's text is in `addon/`; given the Polestar
@@ -116,6 +122,7 @@ luajit Tests/load_check.lua
 luajit Tests/appearance_check.lua
 luajit Tests/unit_frames_check.lua
 luajit Tests/chat_meters_check.lua
+luajit Tests/skin_branches_check.lua
 ```
 
 Compiles every Lua file, checks every file a `.toc` or `.xml` names, loads the main addon in `.toc`

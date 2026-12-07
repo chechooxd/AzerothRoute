@@ -726,24 +726,24 @@ end]=],
 		color(r.Note, "textDim")
 		color(r.Mark, (r.closeUnit or r.psNear) and "success" or (tone == "success" and "textDim" or "danger"))]=],
         replace = [=[		local T = Theme()
-		local skinId = T and T.SkinId and T.SkinId()
-		local classic = skinId == "classicwow"
-		local marble = skinId == "marble"
+		-- The skin's target list look (Theme.ChromeLook): name, idleMark and face are fixed tones
+		-- (Classic's gold); success is the tone a finished target shows (Marble's accent).
+		local tl = T and T.ChromeLook and T.ChromeLook("targetList") or {}
 		local look = r.looks and r.applied and r.looks[r.applied]
 		local tone = look and select(2, Buttons.TargetLook(look[1], r.applied, look[2], look[3])) or "accent"
-		local rowTone = (marble and tone == "success") and "accent" or tone
-		local idleMark = classic and "title" or (tone == "success" and (marble and "accent" or "textDim") or "accent")
-		color(r.Name, classic and "title" or rowTone)
+		local rowTone = (tone == "success" and tl.success) or tone
+		local idleMark = tl.idleMark or (tone == "success" and (tl.success or "textDim") or "accent")
+		color(r.Name, tl.name or rowTone)
 		color(r.Note, "textDim")
 		color(r.Mark, (r.closeUnit or r.psNear) and "success" or idleMark)]=],
-        why = "Classic target rows use gold, Marble shows success targets in its accent, other skins keep the target's tone",
+        why = "the target rows take the skin's targetList look (Classic: gold; Marble: success in its accent); other skins keep the target's tone",
     },
     {
         file = "AzerothRoute/QoL/Buttons.lua",
         find = [=[			color(r.Face, near and not grey and "success" or t2)]=],
-        replace = [=[			local faceTone = (marble and t2 == "success") and "accent" or t2
-			color(r.Face, near and not grey and "success" or (classic and "title" or faceTone))]=],
-        why = "Classic's target glyph stays gold unless the target is close; Marble's success glyph takes its accent",
+        replace = [=[			local faceTone = (t2 == "success" and tl.success) or t2
+			color(r.Face, near and not grey and "success" or (tl.face or faceTone))]=],
+        why = "the target glyph takes the skin's targetList look (Classic: gold unless close; Marble: success in its accent)",
     },
     {
         file = "AzerothRoute/QoL/Buttons.lua",

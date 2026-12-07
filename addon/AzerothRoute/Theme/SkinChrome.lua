@@ -112,6 +112,18 @@ function Theme.PaintChrome(kind, frame, ...)
 	return a, b, c
 end
 
+-- The active skin's look values for one surface a module draws itself ("chat", "meters",
+-- "unitFrame", "castBar", "shell", "guide", "targetList"): the `look` table a skin registers
+-- with Theme.RegisterChrome. Modules read these instead of asking which skin is on; a skin
+-- without a value for a key draws the module's default.
+local NO_LOOK = setmetatable({}, { __newindex = function() end })
+function Theme.ChromeLook(section)
+	local h = CHROME[Theme.SkinId()]
+	local looks = h and h.look
+	local look = type(looks) == "table" and looks[section]
+	return type(look) == "table" and look or NO_LOOK
+end
+
 function Theme.ChromeRowLabel()
 	local h = CHROME[Theme.SkinId()]
 	return h and h.rowLabelToken or nil

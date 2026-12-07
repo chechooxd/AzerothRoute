@@ -45,6 +45,13 @@ local function accentRGB()
 	return 0.95, 0.76, 0.30
 end
 
+-- The active skin's chat look (Theme.ChromeLook): tabCap is the selected tab's wash, tabLine
+-- its underline alpha, groundMax caps the ground's opacity, headerAlpha and ruleAlpha the header
+-- band and rule. Empty: the defaults below.
+local function chatLook()
+	return Theme and Theme.ChromeLook and Theme.ChromeLook("chat") or {}
+end
+
 local function themeColor(token, fr, fg, fb, fa)
 	if Theme and Theme.Color then
 		local r, g, b, a = Theme.Color(token)
@@ -1431,7 +1438,7 @@ local function paintTab(index, enable)
 	local sel = rawget(_G, "SELECTED_CHAT_FRAME")
 	local selected = (sel == cf) or (sel == nil and index == 1)
 	local ar, ag, ab = accentRGB()
-	local skinId = Theme and Theme.SkinId and Theme.SkinId() or "polestar"
+	local look = chatLook()
 
 	if not ind and tab.CreateTexture then
 		local cap = tab:CreateTexture(nil, "BACKGROUND", nil, -2)
@@ -1447,19 +1454,16 @@ local function paintTab(index, enable)
 	end
 	if ind then
 		if selected then
-			if skinId == "classicwow" then
-				ind.cap:SetVertexColor(0.22, 0.24, 0.28, 0.55)
-				ind.cap:Show()
-				ind.line:SetHeight(2)
-				ind.line:SetVertexColor(ar, ag, ab, 0.85)
-				ind.line:Show()
+			local cap = look.tabCap
+			if cap then
+				ind.cap:SetVertexColor(cap[1], cap[2], cap[3], cap[4] or 1)
 			else
 				ind.cap:SetVertexColor(ar, ag, ab, 0.14)
-				ind.cap:Show()
-				ind.line:SetHeight(2)
-				ind.line:SetVertexColor(ar, ag, ab, 0.92)
-				ind.line:Show()
 			end
+			ind.cap:Show()
+			ind.line:SetHeight(2)
+			ind.line:SetVertexColor(ar, ag, ab, look.tabLine or 0.92)
+			ind.line:Show()
 		else
 			ind.cap:Hide()
 			ind.line:Hide()
@@ -1661,8 +1665,8 @@ local function refreshChatUI()
 		bd:SetPoint("TOPLEFT", cf1, "TOPLEFT", -10, 32)
 		bd:SetPoint("BOTTOMRIGHT", cf1, "BOTTOMRIGHT", 14, -10)
 		local alpha = tonumber(get("bgAlpha")) or 0.88
-		local isClassic = Theme and Theme.SkinId and Theme.SkinId() == "classicwow"
-		bd.psBgAlpha = isClassic and math.min(alpha, 0.72) or alpha
+		local look = chatLook()
+		bd.psBgAlpha = look.groundMax and math.min(alpha, look.groundMax) or alpha
 		bd.psEdgeNow = true
 		local ar, ag, ab = accentRGB()
 		local bdBg = rawget(bd, "Bg")
@@ -1678,11 +1682,11 @@ local function refreshChatUI()
 				headerBg:SetVertexColor(0.12, 0.10, 0.08, 0.12)
 			else
 				local pr, pg, pb = themeColor("panel", 0.04, 0.06, 0.10, 1)
-				headerBg:SetVertexColor(pr, pg, pb, isClassic and 0.35 or 0.48)
+				headerBg:SetVertexColor(pr, pg, pb, look.headerAlpha or 0.48)
 			end
 		end
 		local dr, dg, db, da = themeColor("divider", ar, ag, ab, 0.45)
-		headerRule:SetVertexColor(dr, dg, db, isClassic and 0.55 or (da or 0.45))
+		headerRule:SetVertexColor(dr, dg, db, look.ruleAlpha or da or 0.45)
 		local icR, icG, icB = themeColor("icon", 0.82, 0.80, 0.75, 0.78)
 		for _, btn in ipairs(headerButtons) do
 			if btn.Icon then btn.Icon:SetVertexColor(icR, icG, icB, 0.78) end

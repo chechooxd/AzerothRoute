@@ -2074,9 +2074,10 @@ function paintTarget(b)
 		outlineLabel(b, false)
 	else
 		local T = Theme()
-		local marble = T and T.SkinId and T.SkinId() == "marble"
+		-- The skin's target list look (Theme.ChromeLook): success = the tone a finished target shows.
+		local tl = T and T.ChromeLook and T.ChromeLook("targetList") or {}
 		local glyph, tone, face = Buttons.TargetLook(b.aVerbs[cycle], name, b.aIds[cycle], b.aMarks[cycle])
-		local showTone = (marble and tone == "success") and "accent" or tone
+		local showTone = (tone == "success" and tl.success) or tone
 		local tex = face and b.psLive and portraits[name]
 		if tex then
 			tex:ClearAllPoints()
@@ -2100,7 +2101,7 @@ function paintTarget(b)
 			local j = (cycle - 1 + k) % n + 1
 			local m = b.Minis[k]
 			local g2, t2, face2 = Buttons.TargetLook(b.aVerbs[j], list[j], b.aIds[j], b.aMarks[j])
-			local showT2 = (marble and t2 == "success") and "accent" or t2
+			local showT2 = (t2 == "success" and tl.success) or t2
 			local tex2 = face2 and b.psLive and portraits[list[j]]
 			m:SetTexture(media(g2))
 			color(m, showT2)
@@ -2157,14 +2158,14 @@ do
 	-- count in success once complete.
 	local function paintTones(r)
 		local T = Theme()
-		local skinId = T and T.SkinId and T.SkinId()
-		local classic = skinId == "classicwow"
-		local marble = skinId == "marble"
+		-- The skin's target list look (Theme.ChromeLook): name, idleMark and face are fixed tones
+		-- (Classic's gold); success is the tone a finished target shows (Marble's accent).
+		local tl = T and T.ChromeLook and T.ChromeLook("targetList") or {}
 		local look = r.looks and r.applied and r.looks[r.applied]
 		local tone = look and select(2, Buttons.TargetLook(look[1], r.applied, look[2], look[3])) or "accent"
-		local rowTone = (marble and tone == "success") and "accent" or tone
-		local idleMark = classic and "title" or (tone == "success" and (marble and "accent" or "textDim") or "accent")
-		color(r.Name, classic and "title" or rowTone)
+		local rowTone = (tone == "success" and tl.success) or tone
+		local idleMark = tl.idleMark or (tone == "success" and (tl.success or "textDim") or "accent")
+		color(r.Name, tl.name or rowTone)
 		color(r.Note, "textDim")
 		color(r.Mark, (r.closeUnit or r.psNear) and "success" or idleMark)
 		local p = r.info and r.info.progress
@@ -2211,8 +2212,8 @@ do
 		if r.face == "icon" then
 			local look2 = r.looks and r.applied and r.looks[r.applied]
 			local _, t2 = Buttons.TargetLook(look2 and look2[1], r.applied, look2 and look2[2], look2 and look2[3])
-			local faceTone = (marble and t2 == "success") and "accent" or t2
-			color(r.Face, near and not grey and "success" or (classic and "title" or faceTone))
+			local faceTone = (t2 == "success" and tl.success) or t2
+			color(r.Face, near and not grey and "success" or (tl.face or faceTone))
 		end
 		r.Mark:SetAlpha(grey and 0.45 or 1)
 		if r.Face.SetDesaturated then r.Face:SetDesaturated(grey) end

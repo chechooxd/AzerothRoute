@@ -114,7 +114,8 @@ local function barBand(f, bar)
 	band:SetAllPoints(bar)
 	if Theme.BandCoords then band:SetTexCoord(Theme.BandCoords(f:GetWidth(), B.TOP)) end
 	bar.Band = band
-	W.Painter(band, function(t) t:SetShown(Theme.SkinId() ~= "classicwow") end)
+	-- The skin's shell look (Theme.ChromeLook) may drop the band: Classic draws its own header.
+	W.Painter(band, function(t) t:SetShown(not (Theme.ChromeLook and Theme.ChromeLook("shell").noBand)) end)
 end
 B.Flatten = flatten
 
