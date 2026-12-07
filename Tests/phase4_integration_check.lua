@@ -259,8 +259,21 @@ for _, key in ipairs({ "unitFrames.mainEnabled", "unitFrames.bossEnabled", "unit
 	"combat.cdmSkinEnabled", "combat.resourcesEnabled" }) do
 	assert(ns.Get(key) == true, "Classic keeps the saved toggle " .. key)
 end
+-- The options say the replacements are unavailable while Classic is on, and why.
+local NATIVE_WHY = ns.L["Classic uses the game's own frames. Choose another skin to turn this on."]
+for _, key in ipairs({ "unitFrames.mainEnabled", "unitFrames.partyEnabled", "unitFrames.bossEnabled", "unitFrames.raidEnabled",
+	"unitFrames.castBarEnabled", "unitFrames.petEnabled", "auras.playerEnabled", "auras.iconSize", "combat.cdmSkinEnabled",
+	"combat.resourcesEnabled", "combat.resourcesShowCombo", "chat.enabled", "meters.enabled" }) do
+	local c = O.ControlByKey(key)
+	assert(c and type(c.disabled) == "function" and c.disabled(), key .. " is unavailable under Classic")
+	assert(type(c.disabledWhy) == "function" and c.disabledWhy() == NATIVE_WHY, key .. " says why under Classic")
+end
 ns.Set("ui.skin", "polestar")
 assert(ns.Theme.NativeUI() == false)
+for _, key in ipairs({ "unitFrames.mainEnabled", "auras.playerEnabled", "combat.cdmSkinEnabled", "combat.resourcesEnabled", "chat.enabled", "meters.enabled" }) do
+	local c = O.ControlByKey(key)
+	assert(not c.disabled() and c.disabledWhy() == nil, key .. " is available outside Classic")
+end
 assert(nativePlayer:GetParent() == AzerothRouteUnitFrameHider and ns.UnitFrames._frames.player.frame:IsShown(), "leaving Classic brings the unit frames back")
 assert(nativeBuffs:GetParent() == AzerothRouteAuraHider, "leaving Classic brings the player auras back")
 assert(AzerothRouteClassResources:IsShown(), "leaving Classic brings the class resources back")
