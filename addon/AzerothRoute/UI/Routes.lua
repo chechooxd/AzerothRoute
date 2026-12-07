@@ -232,7 +232,7 @@ ns.On("ROUTE_CHANGED", function() if root and root:IsVisible() then RV.Render() 
 
 if UI.RegisterSection then
 	UI.RegisterSection({
-		key = "Routes", label = L["Gathering routes"], icon = "icon-collect", order = 46,
+		key = "Routes", label = L["Gathering routes"], icon = "icon-collect", order = 46, group = "Rares",
 		build = RV.Build, render = RV.Render,
 	})
 end

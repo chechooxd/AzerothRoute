@@ -87,6 +87,10 @@ shown the creature, or the existing action icon otherwise.
   maps each class's letters to talents; `Talents/Import.lua` decodes a link and saves it per character.
 - Gathering routes (`Core/Routes.lua`, `UI/Routes.lua`) are built in the game from Polestar's node spawn
   data (`Core/GatherData.lua`, read through `Gather.Spots`): no route is copied from a guide.
+- The hub keeps seven sections on its top bar (Guides, Lookup, Dungeons, Talents, Characters, World,
+  Options). A section that declares `group = "<key>"` in `UI.RegisterSection` lives inside another one:
+  it is an entry in that section's sidebar and the top bar marks that section while it is open. Leveling
+  pace sits in Characters, Gathering routes in World (with Rares), Import in Guides.
 - `tools/fork/patches.lua` can also replace a whole file (`overwrite = true`): AzerothRoute owns
   `Talents/View.lua` that way (`tools/fork/files/Talents/View.lua`).
 - Skins (`Theme/Skin*.lua`) own every look decision. The surfaces a module draws itself (chat,
@@ -95,8 +99,9 @@ shown the creature, or the existing action icon otherwise.
   passes to `Theme.RegisterChrome`; a skin without a value gets the module's default. No module
   compares the skin with a skin's name, so a new skin is one file. `Tests/skin_branches_check.lua`
   fails on any module that does.
-- Longer patch lists live beside it and are appended to it: `colour_workspace.lua`, `target_card.lua`
-  and `skin_chrome.lua` (the hooks that let a registered skin paint its own chrome).
+- Longer patch lists live beside it and are appended to it: `colour_workspace.lua`, `target_card.lua`,
+  `skin_chrome.lua` (the hooks that let a registered skin paint its own chrome) and `hub_groups.lua`
+  (grouped hub sections).
 - `luajit Tests/fork_patches_check.lua` checks every patch's text is in `addon/`; given the Polestar
   addons folder it also regenerates `addon/` into a temporary folder and fails on any file that differs,
   which catches an edit made straight in `addon/` with no patch behind it.
