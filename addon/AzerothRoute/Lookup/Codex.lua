@@ -314,6 +314,10 @@ local function decodeItem(group, id, s)
 		local src = decodeSource(t[i])
 		if src then rec.sources[#rec.sources + 1] = src end
 	end
+	-- The skill and rank the installed game asks of a recipe, where they differ
+	-- (Core/GameCrafts.lua, written by tools/gamedata).
+	local game = ns.GameCrafts and ns.GameCrafts.recipes[id]
+	if game then rec.reqSkill, rec.reqSkillRank = game[1], game[2] end
 	return rec
 end
 
