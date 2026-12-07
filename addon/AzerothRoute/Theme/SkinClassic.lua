@@ -1,8 +1,8 @@
--- AzerothRoute: the Classic skin, rebuilt for 100% fidelity to WoW Forever's Opciones (SettingsPanel).
--- Uses live SettingsPanel.NineSlice / UI-Tooltip-Border sculpted bronze window frames (with 3D classic-frame.tga
--- fallback), translucent smoky charcoal-bronze grounds, Opciones bronze folder tabs, crimson action buttons & close
--- square, dark pewter-bronze metallic toolbar icon buttons, bare inline glyphs, native minimal checkboxes & stepped
--- selectors, diamond-thumb sliders with bare < > chevrons, minimal bronze scrollbars, and WoW-native quest/NPC colors.
+-- AzerothRoute: the Classic skin, the game's own UI. It draws with the game's own art, never AzerothRoute's:
+-- windows and panels copy Blizzard's NineSlice borders (SettingsPanel's, ButtonFrameTemplate's, InsetFrameTemplate's;
+-- else the game's dialog / tooltip border files), buttons, checkboxes, close boxes, tabs, sliders, arrows and
+-- scrollbars use the templates' own textures and atlases or the game's interface files. Only the colours
+-- (translucent smoky charcoal-bronze grounds, gold text, WoW-native quest/NPC colours) are AzerothRoute's.
 -- Registered through the Skin API (Theme/SkinApi.lua, Theme/SkinCheck.lua) and Theme/SkinChrome.lua.
 -- Original AzerothRoute code (GPL-3.0-only).
 
@@ -37,41 +37,56 @@ local TOKENS = {
 	success = "#4dff6a", warning = "#ff9944", danger = "#ff6666",
 }
 
--- Sculpted metallic frame around `f`: uses SettingsPanel.NineSlice / UI-Tooltip-Border for main windows,
--- sleek 3D pewter-bronze bevel (classic-panel.tga) for light frames/panels/cards/menus.
-local function edge(f, kit, mode, file, size, out, r, g, b, a)
-	local own = kit.store(f)
-	local e = own.edge
+-- The game's own border around `f`, kept in `store[key]`: its window border (mode "window") or its inset
+-- border (any other mode), copied from Blizzard's templates (Theme/SkinChrome.lua, C.ApplyNativeBorder).
+local function nativeEdge(store, key, f, mode, out, boost, r, g, b, a)
+	local e = store[key]
 	if not e then
 		e = CreateFrame("Frame", nil, f)
 		e:EnableMouse(false)
-		e.Tex = e:CreateTexture(nil, "OVERLAY", nil, 5)
-		e.Tex:SetAllPoints(e)
-		own.edge = e
+		store[key] = e
 	end
-	if C and C.ApplySettingsBorder then
-		C.ApplySettingsBorder(e, mode, file, size, r or 1, g or 1, b or 1, a or 1)
-	else
-		e.Tex:SetTexture(Theme.Media(file))
-		e.Tex:SetVertexColor(r or 1, g or 1, b or 1, a or 1)
-		e.Tex:Show()
-	end
+	C.ApplyNativeBorder(e, mode, r or 1, g or 1, b or 1, a or 1)
 	e:ClearAllPoints()
 	e:SetPoint("TOPLEFT", f, "TOPLEFT", -out, out)
 	e:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", out, -out)
-	e:SetFrameLevel((f:GetFrameLevel() or 0) + 12)
+	e:SetFrameLevel((f:GetFrameLevel() or 0) + boost)
 	e:Show()
 	return e
+end
+
+local function edge(f, kit, mode, out, r, g, b, a)
+	return nativeEdge(kit.store(f), "edge", f, mode, out, 12, r, g, b, a)
+end
+
+-- The game's own window background under the (translucent) house ground, when its window template has one.
+local function nativeGround(f, kit)
+	local own = kit.store(f)
+	local bg = own.nativeBg
+	if not bg then
+		bg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+		bg:SetAllPoints(f)
+		own.nativeBg = bg
+	end
+	if C.NativeWindowBg(bg) then
+		bg:SetVertexColor(0.55, 0.5, 0.45, 1)
+		bg:Show()
+	else
+		bg:Hide()
+	end
 end
 
 local function noEdge(f, kit)
 	local own = kit.store(f)
 	if own.edge then own.edge:Hide() end
+	if own.nativeBg then own.nativeBg:Hide() end
 end
 
 local function panelEdge(frame, kit, r, g, b, a)
 	kit.hideBorder(frame)
-	edge(frame, kit, "panel", "classic-panel", 6, 1, r or 1, g or 1, b or 1, a or 1)
+	local own = kit.store(frame)
+	if own.nativeBg then own.nativeBg:Hide() end
+	edge(frame, kit, "panel", 1, r or 1, g or 1, b or 1, a or 1)
 end
 
 -- The floating target list uses the same red as the small controls, without
@@ -84,104 +99,39 @@ local function targetBacking(_, kind, parts)
 	end
 end
 
--- Opciones (SettingsPanel) 3-side metallic bronze folder tab, probing native Options_Tab_* atlases first.
+-- The game's own folder tab, in three pieces: Opciones' Options_Tab_* atlases when the client has them, else
+-- the interface files its option tabs are drawn from (UI-OptionsFrame-ActiveTab / -InActiveTab).
+local TAB_FILE = "Interface\\OptionsFrame\\UI-OptionsFrame-"
+local TAB_COORDS = { { 0, 0.15625 }, { 0.15625, 0.84375 }, { 0.84375, 1 } }
+
 local function tabArt(frame, pieces, selected, flipped)
-	if not flipped and C and C.HasAtlas("Options_Tab_Active_Left") and C.HasAtlas("Options_Tab_Left")
+	local atlas = not flipped and C and C.HasAtlas("Options_Tab_Active_Left") and C.HasAtlas("Options_Tab_Left")
 		and C.HasAtlas("Options_Tab_Active_Middle") and C.HasAtlas("Options_Tab_Middle")
-		and C.HasAtlas("Options_Tab_Active_Right") and C.HasAtlas("Options_Tab_Right") then
-		local pfx = selected and "Options_Tab_Active_" or "Options_Tab_"
-		local names = { pfx .. "Left", pfx .. "Middle", pfx .. "Right" }
-		for i = 1, 3 do
-			local t = pieces[i] or frame:CreateTexture(nil, "BACKGROUND", nil, -3)
-			pieces[i] = t
+		and C.HasAtlas("Options_Tab_Active_Right") and C.HasAtlas("Options_Tab_Right")
+	local pfx = selected and "Options_Tab_Active_" or "Options_Tab_"
+	local names = { pfx .. "Left", pfx .. "Middle", pfx .. "Right" }
+	for i = 1, 3 do
+		local t = pieces[i] or frame:CreateTexture(nil, "BACKGROUND", nil, -3)
+		pieces[i] = t
+		if atlas then
 			t:SetAtlas(names[i], false)
-			t:SetVertexColor(1, 1, 1, 1)
-			t:ClearAllPoints()
-			if i == 1 then
-				t:SetPoint("TOPLEFT", frame); t:SetPoint("BOTTOMLEFT", frame); t:SetWidth(8)
-			elseif i == 3 then
-				t:SetPoint("TOPRIGHT", frame); t:SetPoint("BOTTOMRIGHT", frame); t:SetWidth(8)
-			end
-			t:Show()
-		end
-		pieces[2]:SetPoint("TOPLEFT", pieces[1], "TOPRIGHT")
-		pieces[2]:SetPoint("BOTTOMRIGHT", pieces[3], "BOTTOMLEFT")
-		for _, k in ipairs({ "body", "top", "left", "right", "bottom", "hi" }) do
-			if pieces[k] then pieces[k]:Hide() end
-		end
-		pieces.style = "atlas-tab"
-	else
-		for i = 1, 3 do
-			if pieces[i] then pieces[i]:Hide() end
-		end
-		local body = pieces.body or frame:CreateTexture(nil, "BACKGROUND", nil, -3)
-		pieces.body = body
-		body:ClearAllPoints()
-		body:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-		body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 0)
-		if C then
-			if selected then
-				C.Gradient(body, { 0.16, 0.13, 0.09, 0.96 }, { 0.09, 0.07, 0.05, 0.96 })
-			else
-				C.Gradient(body, { 0.09, 0.072, 0.054, 0.88 }, { 0.055, 0.044, 0.032, 0.88 })
-			end
 		else
-			body:SetTexture(Theme.Media("white"))
-			body:SetVertexColor(selected and 0.14 or 0.07, selected and 0.11 or 0.055, selected and 0.08 or 0.04, 0.94)
+			t:SetTexture(TAB_FILE .. (selected and "ActiveTab" or "InActiveTab"))
+			t:SetTexCoord(TAB_COORDS[i][1], TAB_COORDS[i][2], flipped and 1 or 0, flipped and 0 or 1)
 		end
-		body:Show()
-
-		local function line(k)
-			local t = pieces[k] or frame:CreateTexture(nil, "BORDER", nil, 3)
-			pieces[k] = t
-			t:SetTexture(Theme.Media("white"))
-			return t
+		t:SetVertexColor(1, 1, 1, 1)
+		t:ClearAllPoints()
+		if i == 1 then
+			t:SetPoint("TOPLEFT", frame); t:SetPoint("BOTTOMLEFT", frame); t:SetWidth(atlas and 8 or 10)
+		elseif i == 3 then
+			t:SetPoint("TOPRIGHT", frame); t:SetPoint("BOTTOMRIGHT", frame); t:SetWidth(atlas and 8 or 10)
 		end
-		local edgeR, edgeG, edgeB, edgeA = selected and 0.58 or 0.36, selected and 0.46 or 0.28, selected and 0.30 or 0.18, selected and 0.98 or 0.88
-		local topL, leftL, rightL, botL, hiL = line("top"), line("left"), line("right"), line("bottom"), line("hi")
-		local crownPt = flipped and "BOTTOM" or "TOP"
-		local basePt = flipped and "TOP" or "BOTTOM"
-
-		topL:ClearAllPoints()
-		topL:SetPoint(crownPt .. "LEFT", frame, crownPt .. "LEFT", 0, 0)
-		topL:SetPoint(crownPt .. "RIGHT", frame, crownPt .. "RIGHT", 0, 0)
-		topL:SetHeight(1)
-		topL:SetVertexColor(edgeR, edgeG, edgeB, edgeA)
-		topL:Show()
-
-		leftL:ClearAllPoints()
-		leftL:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-		leftL:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-		leftL:SetWidth(1)
-		leftL:SetVertexColor(edgeR, edgeG, edgeB, edgeA)
-		leftL:Show()
-
-		rightL:ClearAllPoints()
-		rightL:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-		rightL:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-		rightL:SetWidth(1)
-		rightL:SetVertexColor(edgeR, edgeG, edgeB, edgeA)
-		rightL:Show()
-
-		hiL:ClearAllPoints()
-		hiL:SetPoint(crownPt .. "LEFT", frame, crownPt .. "LEFT", 1, flipped and 1 or -1)
-		hiL:SetPoint(crownPt .. "RIGHT", frame, crownPt .. "RIGHT", -1, flipped and 1 or -1)
-		hiL:SetHeight(1)
-		hiL:SetVertexColor(0.84, 0.70, 0.46, selected and 0.45 or 0.14)
-		hiL:Show()
-
-		botL:ClearAllPoints()
-		botL:SetPoint(basePt .. "LEFT", frame, basePt .. "LEFT", 1, 0)
-		botL:SetPoint(basePt .. "RIGHT", frame, basePt .. "RIGHT", -1, 0)
-		botL:SetHeight(1)
-		if selected then
-			botL:Hide()
-		else
-			botL:SetVertexColor(0.32, 0.25, 0.16, 0.7)
-			botL:Show()
-		end
-		pieces.style = "opciones-tab"
+		t:Show()
 	end
+	pieces[2]:SetPoint("TOPLEFT", pieces[1], "TOPRIGHT")
+	pieces[2]:SetPoint("BOTTOMRIGHT", pieces[3], "BOTTOMLEFT")
+	pieces.style = atlas and "atlas-tab" or "file-tab"
+	pieces.state = selected and "active" or "inactive"
 
 	local highlight = pieces.highlight or frame:CreateTexture(nil, "HIGHLIGHT")
 	pieces.highlight = highlight
@@ -211,7 +161,9 @@ end
 
 local BUTTON_ART = "Interface\\Buttons\\"
 local STATES = { "Normal", "Pushed", "Disabled", "Highlight" }
-local PANEL_ART = { "Up", "Down", "Disabled", "Highlight" }
+-- UIPanelCloseButton's own files, used when the client has neither its template nor the red close atlases.
+local CLOSE_ART = { "Up", "Down", "Disabled", "Highlight" }
+local CLOSE_ATLAS = { "RedButton-Exit", "RedButton-Exit-Pressed", "RedButton-Exit-Disabled", "RedButton-Exit-Highlight" }
 
 local function restoreIconStates(frame, paint)
 	if paint and paint.active then
@@ -263,16 +215,15 @@ function Theme.PaintClassicIcon(frame)
 	if tier == "close" then
 		paint = paint or { previous = {} }
 		frame.psClassicIcon = paint
-		local hasExitAtlas = C and C.HasAtlas("RedButton-Exit") and C.HasAtlas("RedButton-Exit-Pressed")
 		for i, state in ipairs(STATES) do
 			local t = paint[i] or frame:CreateTexture(nil, i == 4 and "HIGHLIGHT" or "BACKGROUND")
 			paint[i] = t
 			if not paint.active then paint.previous[i] = frame["Get" .. state .. "Texture"](frame) end
-			if hasExitAtlas and i <= 2 then
-				t:SetAtlas(i == 1 and "RedButton-Exit" or "RedButton-Exit-Pressed", false)
-			else
-				if t.SetTexCoord then t:SetTexCoord(0, 0.625, 0, 0.6875) end
-				t:SetTexture(BUTTON_ART .. "UI-Panel-Button-" .. PANEL_ART[i])
+			-- The game's own close box: UIPanelCloseButton's textures, else its red close atlases, else its files.
+			if not C.DonorArt("UIPanelCloseButton", "Get" .. state .. "Texture", t, "Button")
+				and not C.TryAtlas(t, { CLOSE_ATLAS[i] }, false) then
+				if t.SetTexCoord then t:SetTexCoord(0.1875, 0.78125, 0.21875, 0.78125) end
+				t:SetTexture(BUTTON_ART .. "UI-Panel-MinimizeButton-" .. CLOSE_ART[i])
 			end
 			if i == 4 then t:SetBlendMode("ADD") end
 			frame["Set" .. state .. "Texture"](frame, t)
@@ -331,7 +282,7 @@ function Theme.PaintClassicIcon(frame)
 end
 
 local PAINT = {
-	-- Main windows: sculpted SettingsPanel.NineSlice / UI-Tooltip-Border; light windows/cards: sleek classic-panel bevel.
+	-- Main windows: the game's own window border and background; light windows/cards: its inset border.
 	window = function(frame, base, kit)
 		base(frame)
 		if frame.psBare then return kit.bare(frame) end
@@ -342,7 +293,8 @@ local PAINT = {
 		end
 		if Theme.WindowBorder() and not frame.psNoBorder then
 			kit.hideBorder(frame)
-			edge(frame, kit, "window", "classic-frame", 12, 4, 1, 1, 1, 1)
+			edge(frame, kit, "window", 4, 1, 1, 1, 1)
+			nativeGround(frame, kit)
 		else
 			noEdge(frame, kit)
 		end
@@ -413,7 +365,7 @@ local PAINT = {
 			panelEdge(frame, kit, 0.84, 0.74, 0.56, 0.92)
 		end
 	end,
-	-- Real CheckButton (manual quest goals): native checkbox-minimal atlas or sculpted 3D classic-check-box + gold check.
+	-- Real CheckButton (manual quest goals): the game's own check box and mark.
 	checkbox = function(frame, base, kit)
 		base(frame)
 		local d = frame.psSkin
@@ -422,20 +374,15 @@ local PAINT = {
 		box:SetSize(20, 20)
 		kit.hideBorder(box)
 		local fill = kit.fill(box)
-		if C and C.TryAtlas(fill, { "checkbox-minimal" }, false) then
-			fill:SetVertexColor(1, 1, 1, frame.psOnWorld and 0.94 or 1)
-		else
-			if fill.SetTexCoord then fill:SetTexCoord(0, 1, 0, 1) end
-			fill:SetTexture(Theme.Media("classic-check-box"))
-			fill:SetVertexColor(1, 1, 1, frame.psOnWorld and 0.92 or 1)
-		end
+		local boxKind = C.NativeCheck(fill, "box", { "checkbox-minimal" })
+		fill:SetVertexColor(1, 1, 1, frame.psOnWorld and 0.94 or 1)
+		if boxKind == "file" then box:SetSize(24, 24) end
 		if d.check then
-			d.check:SetSize(15, 15)
-			if C and C.TryAtlas(d.check, { "checkmark-minimal" }, false) then
+			local markKind = C.NativeCheck(d.check, "mark", { "checkmark-minimal" })
+			d.check:SetSize(markKind == "file" and 24 or 15, markKind == "file" and 24 or 15)
+			if markKind == "atlas" then
 				d.check:SetVertexColor(1, 0.84, 0.08, 1)
 			else
-				if d.check.SetTexCoord then d.check:SetTexCoord(0, 1, 0, 1) end
-				d.check:SetTexture(Theme.Media("classic-check-mark"))
 				d.check:SetVertexColor(1, 1, 1, 1)
 			end
 		end
@@ -459,6 +406,7 @@ local PAINT = {
 				width = 12,
 				arrowSize = 10,
 				thumbW = 6,
+				nativeArrow = true,
 				upAtlases = { "Minimal_Scrollbar_Arrow_Up", "minimal-scrollbar-arrow-top" },
 				downAtlases = { "Minimal_Scrollbar_Arrow_Down", "minimal-scrollbar-arrow-bottom" },
 				arrow = { 0.78, 0.64, 0.38, 0.94 },
@@ -478,12 +426,11 @@ if Theme.RegisterChrome and C then
 		toggle = function(owner, on, enabled, hover)
 			return C.BoxToggle(owner, on, enabled, hover, {
 				size = 20,
+				native = true,
+				fileSize = 24,
 				boxAtlases = { "checkbox-minimal" },
 				markAtlases = { "checkmark-minimal" },
-				boxTexture = "classic-check-box",
-				markTexture = "classic-check-mark",
 				atlasMarkTint = { 1, 0.84, 0.08, 1 },
-				markTint = { 1, 1, 1, 1 },
 				hover = { 1, 0.82, 0, 0.18 },
 			})
 		end,
@@ -495,7 +442,8 @@ if Theme.RegisterChrome and C then
 				trackEdge = { 0.38, 0.30, 0.20, 0.9 },
 				fill = { 0.68, 0.50, 0.18, 0.78 },
 				thumbAtlases = { "Minimal_Slider_Thumb", "minimal-slider-thumb" },
-				thumbTex = "classic-diamond",
+				thumbFile = "Interface\\Buttons\\UI-SliderBar-Button-Horizontal",
+				nativeArrow = true,
 				thumbSize = 15,
 				thumbTint = { 1, 1, 1, 1 },
 				prevAtlases = { "Minimal_Slider_Left", "minimal-slider-left" },
@@ -516,7 +464,7 @@ if Theme.RegisterChrome and C then
 			sc.Fill:SetVertexColor(0.76, 0.56, 0.16, 0.92)
 			if not C.TryAtlas(sc.Thumb, { "Minimal_Slider_Thumb", "minimal-slider-thumb" }, false) then
 				if sc.Thumb.SetTexCoord then sc.Thumb:SetTexCoord(0, 1, 0, 1) end
-				sc.Thumb:SetTexture(Theme.Media("classic-diamond"))
+				sc.Thumb:SetTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
 			end
 			sc.Thumb:SetSize(12, 12)
 			sc.Thumb:SetVertexColor(1, 1, 1, 1)
@@ -529,10 +477,8 @@ if Theme.RegisterChrome and C then
 			return C.SteppedDropdown(row, button, arrow, {
 				stepSize = 22,
 				stepBox = true,
-				stepTop = { 0.18, 0.155, 0.13, 0.98 },
-				stepBottom = { 0.08, 0.07, 0.06, 0.98 },
-				stepRim = "classic-panel",
-				stepRimTint = { 0.96, 0.88, 0.74, 1 },
+				stepNative = true,
+				nativeArrow = true,
 				arrow = GOLD,
 				labelToken = "accent",
 			})
@@ -676,7 +622,7 @@ if Theme.RegisterChrome and C then
 			local st = Theme.ChromeStore(card, "card")
 			Theme.Paint.hideBorder(card)
 			local tint = on and { 1, 0.84, 0.25, 1 } or hover and { 0.95, 0.85, 0.65, 1 } or { 0.76, 0.65, 0.48, 0.9 }
-			C.FrameSlice(st, "rim", card, "classic-panel", 6, 1, 5, tint[1], tint[2], tint[3], tint[4])
+			nativeEdge(st, "rim", card, "panel", 1, 5, tint[1], tint[2], tint[3], tint[4])
 			if on then
 				C.BorderLines(st, "active", card, GOLD[1], GOLD[2], GOLD[3], 0.95, 2, 0, "OVERLAY")
 			elseif st.active then
@@ -762,3 +708,26 @@ local function register()
 	Theme.ClassicSkin = { id = ID, ok = ok, why = why }
 end
 if ns.OnLogin then ns.OnLogin(register) else register() end
+
+-- Classic is the game's own UI: while it is the player's skin, every module that replaces or
+-- restyles Blizzard's frames (unit, boss and raid frames, player auras, class resources, the
+-- Cooldown Manager, Chat, the damage meter) stands down and Blizzard's frames are back, 100%
+-- native. The modules' own toggles stay saved: leaving Classic brings back what was on.
+-- Read from the saved choice, so it holds before the skin registers at login and if it failed.
+function Theme.NativeUI()
+	return ns.Get ~= nil and ns.Get("ui.skin") == ID
+end
+
+-- NATIVE_UI_CHANGED (native): the modules above refresh when Classic starts or stops.
+local native = Theme.NativeUI()
+-- The saved choice is read at login (saved variables are not loaded while this file runs).
+if ns.OnLogin then ns.OnLogin(function() native = Theme.NativeUI() end) end
+if ns.On and ns.Fire then
+	ns.On("SETTING_CHANGED", function(path)
+		if path ~= "" and path ~= "ui" and path ~= "ui.skin" then return end
+		local now = Theme.NativeUI()
+		if now == native then return end
+		native = now
+		ns.Fire("NATIVE_UI_CHANGED", now)
+	end)
+end

@@ -2137,6 +2137,13 @@ local function carriedGuide()
 ]=],
         why = "capture the hand-in plan before guide registration mutates it",
     },
+    -- Classic is the game's own UI (odd/tasks/native-classic-ui.md, S3): a disabled setting says why.
+    {
+        file = "AzerothRoute_Options/UI/Options.lua",
+        find = "\tlocal parent = c.psParent or c.psOwner\n",
+        replace = "\t-- AzerothRoute: a setting's own reason (disabledWhy), while its `disabled` holds and it gives one.\n\tif type(c.disabledWhy) == \"function\" then\n\t\tlocal ok, why = pcall(c.disabledWhy)\n\t\tif ok and type(why) == \"string\" and why ~= \"\" then return why end\n\tend\n\tlocal parent = c.psParent or c.psOwner\n",
+        why = "settings explain why they are unavailable (Classic stands the Blizzard replacements down)",
+    },
     -- Native Blizzard Edit Mode bridge (odd/tasks/ui-ux-overhaul.md, S5/S6).
     {
         file = "AzerothRoute/UI/EditMode.lua", create = true, replace = read("UI/EditMode.lua"),

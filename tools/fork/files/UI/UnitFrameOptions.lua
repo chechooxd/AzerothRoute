@@ -200,8 +200,16 @@ local function styleCardDrawer(styleId)
 	end
 end
 
+-- Classic is the game's own UI (Theme.NativeUI): the replacements are unavailable, and say why.
+local function nativeUI()
+	return Theme and Theme.NativeUI and Theme.NativeUI() or false
+end
+local function nativeWhy()
+	if nativeUI() then return L["Classic uses the game's own frames. Choose another skin to turn this on."] end
+end
+
 local function mainOff()
-	return not ns.Get("unitFrames.mainEnabled")
+	return nativeUI() or not ns.Get("unitFrames.mainEnabled")
 end
 
 local function resetAllColours()
@@ -248,28 +256,28 @@ local specs = {
 		tab = framesTab, lead = true, section = L["Enable frames"], move = "uf_player",
 		preview = buildPreview, previewBeside = true,
 		controls = {
-			{ kind = "toggle", key = "unitFrames.mainEnabled", label = L["Main frames"],
+			{ kind = "toggle", key = "unitFrames.mainEnabled", disabled = nativeUI, disabledWhy = nativeWhy, label = L["Main frames"],
 				search = "unit frames player target pet focus enable",
 				help = L["Your player, target, pet, target of target and focus frames."] },
-			{ kind = "toggle", key = "unitFrames.partyEnabled", label = L["Party frames"],
+			{ kind = "toggle", key = "unitFrames.partyEnabled", disabled = nativeUI, disabledWhy = nativeWhy, label = L["Party frames"],
 				search = "party frames group allies unit frames",
 				help = L["Custom frames for your party members."] },
-			{ kind = "toggle", key = "unitFrames.bossEnabled", label = L["Boss frames"],
+			{ kind = "toggle", key = "unitFrames.bossEnabled", disabled = nativeUI, disabledWhy = nativeWhy, label = L["Boss frames"],
 				search = "boss frames encounter castbar unit frames",
 				help = L["Custom frames for up to 5 boss encounters."] },
-			{ kind = "toggle", key = "unitFrames.raidEnabled", label = L["Raid frames"],
+			{ kind = "toggle", key = "unitFrames.raidEnabled", disabled = nativeUI, disabledWhy = nativeWhy, label = L["Raid frames"],
 				search = "raid frames group health range dispel unit frames",
 				help = L["Custom raid group frames with range fade and dispel highlights."] },
-			{ kind = "toggle", key = "unitFrames.castBarEnabled", label = L["Player cast bar"],
+			{ kind = "toggle", key = "unitFrames.castBarEnabled", disabled = nativeUI, disabledWhy = nativeWhy, label = L["Player cast bar"],
 				search = "cast bar channel spell timer player",
 				help = L["Replaces the default player spell cast and channel bar."] },
-			{ kind = "toggle", key = "unitFrames.petEnabled", label = L["Pet frame"], disabled = mainOff,
+			{ kind = "toggle", key = "unitFrames.petEnabled", label = L["Pet frame"], disabled = mainOff, disabledWhy = nativeWhy,
 				search = "pet frame companion hunter warlock",
 				help = L["Show the custom pet frame when Main frames is enabled."] },
-			{ kind = "toggle", key = "unitFrames.targetOfTargetEnabled", label = L["Target of Target"], disabled = mainOff,
+			{ kind = "toggle", key = "unitFrames.targetOfTargetEnabled", label = L["Target of Target"], disabled = mainOff, disabledWhy = nativeWhy,
 				search = "target of target tot unit frames",
 				help = L["Show the Target of Target frame when Main frames is enabled."] },
-			{ kind = "toggle", key = "unitFrames.focusEnabled", label = L["Focus frame"], disabled = mainOff,
+			{ kind = "toggle", key = "unitFrames.focusEnabled", label = L["Focus frame"], disabled = mainOff, disabledWhy = nativeWhy,
 				search = "focus frame unit frames",
 				help = L["Show the custom focus frame when Main frames is enabled."] },
 		},
@@ -347,19 +355,19 @@ local specs = {
 				},
 				search = "health text status text percentage numeric value both none hp",
 				help = L["Choose how health is shown on unit frames: percentage, numeric value, both, or hidden."] },
-			{ kind = "toggle", key = "unitFrames.targetAuras", label = L["Target buffs & debuffs"], disabled = mainOff,
+			{ kind = "toggle", key = "unitFrames.targetAuras", label = L["Target buffs & debuffs"], disabled = mainOff, disabledWhy = nativeWhy,
 				search = "target buffs debuffs auras icons timers tooltips unit frames",
 				help = L["Show buffs and debuffs beneath the target frame."] },
-			{ kind = "toggle", key = "unitFrames.onlyMyDebuffs", label = L["Only my debuffs on target"], disabled = mainOff,
+			{ kind = "toggle", key = "unitFrames.onlyMyDebuffs", label = L["Only my debuffs on target"], disabled = mainOff, disabledWhy = nativeWhy,
 				search = "target debuffs player own mine filter auras",
 				help = L["Show only debuffs you applied on the target frame."] },
-			{ kind = "toggle", key = "unitFrames.targetCastBarEnabled", label = L["Target & focus cast bars"], disabled = mainOff,
+			{ kind = "toggle", key = "unitFrames.targetCastBarEnabled", label = L["Target & focus cast bars"], disabled = mainOff, disabledWhy = nativeWhy,
 				search = "target focus cast bar spell channel interrupt unit frames",
 				help = L["Show spell cast and channel bars beneath the target and focus frames."] },
-			{ kind = "toggle", key = "unitFrames.damageTrail", label = L["Damage trail"], disabled = mainOff,
+			{ kind = "toggle", key = "unitFrames.damageTrail", label = L["Damage trail"], disabled = mainOff, disabledWhy = nativeWhy,
 				search = "damage trail health ease absorb bar",
 				help = L["Smooth delayed health trail behind incoming damage."] },
-			{ kind = "toggle", key = "unitFrames.lowHealthTint", label = L["Low-health warning tint"], disabled = mainOff,
+			{ kind = "toggle", key = "unitFrames.lowHealthTint", label = L["Low-health warning tint"], disabled = mainOff, disabledWhy = nativeWhy,
 				search = "low health warning tint red vignette",
 				help = L["Subtle red warning tint when your health drops low."] },
 			{ kind = "toggle", key = "unitFrames.fullNames", label = L["Full player names"],

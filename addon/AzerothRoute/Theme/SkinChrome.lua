@@ -151,12 +151,66 @@ function C.Slice(tex, mediaName, margin)
 	end
 end
 
+-- Blizzard's own art, read from the game's templates ("donors"): one hidden instance of a template is made on
+-- first use and its textures are copied onto the skin's own pieces, so the art is whatever this client's
+-- template draws (an atlas or a file), on any game version. Every step is guarded; with no donor the caller
+-- falls back to a plain Blizzard interface file.
+local donors = {}
+
+function C.Donor(template, kind)
+	local d = donors[template]
+	if d == nil then
+		d = false
+		local create, parent = rawget(_G, "CreateFrame"), rawget(_G, "UIParent")
+		if type(create) == "function" and parent then
+			local ok, f = pcall(create, kind or "Frame", nil, parent, template)
+			if ok and type(f) == "table" then
+				if f.Hide then pcall(f.Hide, f) end
+				d = f
+			end
+		end
+		donors[template] = d
+	end
+	return d or nil
+end
+
+function C.ResetDonors() donors = {} end
+
+-- Copy what texture `src` draws (its atlas, else its file and texture coordinates) onto `dst`.
+-- -> "atlas" | "file" | nil
+function C.CopyArt(dst, src)
+	if type(src) ~= "table" or not dst then return nil end
+	local atlas = src.GetAtlas and src:GetAtlas()
+	if type(atlas) == "string" and atlas ~= "" then
+		if not dst.SetAtlas then return nil end
+		dst:SetAtlas(atlas, false)
+		return "atlas"
+	end
+	local file = src.GetTexture and src:GetTexture()
+	if file == nil or file == "" then return nil end
+	dst:SetTexture(file)
+	if dst.SetTexCoord and src.GetTexCoord then
+		local tc = { src:GetTexCoord() }
+		if #tc == 4 or #tc == 8 then dst:SetTexCoord(unpack(tc)) end
+	end
+	return "file"
+end
+
+-- Copy the art of `getter` (e.g. "GetNormalTexture") of a template's donor onto `dst`. -> "atlas" | "file" | nil
+function C.DonorArt(template, getter, dst, kind)
+	local d = C.Donor(template, kind)
+	local get = d and d[getter]
+	if type(get) ~= "function" then return nil end
+	local ok, src = pcall(get, d)
+	if not (ok and type(src) == "table") then return nil end
+	return C.CopyArt(dst, src)
+end
+
 local NINESLICE_CORNERS = { "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner" }
 local NINESLICE_EDGES = { "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }
 
-local function copySettingsNineSlice(holder)
-	local sp = rawget(_G, "SettingsPanel")
-	local src = sp and rawget(sp, "NineSlice")
+-- Copy a Blizzard NineSlice (`src`, a frame's NineSlice table) onto `holder`'s own textures.
+local function copyNineSlice(holder, src, maxCorner, r, g, b, a)
 	if type(src) ~= "table" then return false end
 	local parts = {}
 	for _, k in ipairs(NINESLICE_CORNERS) do
@@ -190,20 +244,19 @@ local function copySettingsNineSlice(holder)
 		holder._ns9 = ns9
 	end
 
-	local maxCorner = 20
 	local function applyPiece(dst, info)
 		if info.atlas and dst.SetAtlas then
 			dst:SetAtlas(info.atlas, false)
 		elseif info.file then
 			dst:SetTexture(info.file)
 			if info.p.GetTexCoord and dst.SetTexCoord then
-				local l, r, t, b = info.p:GetTexCoord()
-				if type(l) == "number" and type(b) == "number" then
-					dst:SetTexCoord(l, r, t, b)
+				local l, rr, t, bb = info.p:GetTexCoord()
+				if type(l) == "number" and type(bb) == "number" then
+					dst:SetTexCoord(l, rr, t, bb)
 				end
 			end
 		end
-		dst:SetVertexColor(1, 0.96, 0.88, 1)
+		dst:SetVertexColor(r or 1, g or 1, b or 1, a or 1)
 		dst:Show()
 	end
 
@@ -250,18 +303,48 @@ local function hideNineSlice(holder)
 	end
 end
 
--- Paint `holder` with Blizzard's live SettingsPanel NineSlice (or UI-Tooltip-Border on BackdropTemplate),
--- falling back cleanly to AzerothRoute's sculpted 3D classic-frame / classic-panel 9-slice textures.
-function C.ApplySettingsBorder(holder, mode, file, size, r, g, b, a)
+-- Templates whose NineSlice is the game's own window / inset border, in the order they are tried.
+local WINDOW_DONORS = { "ButtonFrameTemplateNoPortrait", "ButtonFrameTemplate" }
+local INSET_DONORS = { "InsetFrameTemplate" }
+local DIALOG_BORDER = "Interface\\DialogFrame\\UI-DialogBox-Border"
+local TOOLTIP_BORDER = "Interface\\Tooltips\\UI-Tooltip-Border"
+
+-- The game's own window background, for a ground to sit over (the template's Bg), or nil.
+function C.NativeWindowBg(dst)
+	for _, template in ipairs(WINDOW_DONORS) do
+		local d = C.Donor(template)
+		local bg = d and rawget(d, "Bg")
+		if type(bg) == "table" and C.CopyArt(dst, bg) then return true end
+	end
+	return nil
+end
+
+-- Paint `holder` with the game's own border: `mode` "window" copies SettingsPanel's (the Options window) or a
+-- ButtonFrameTemplate's NineSlice, any other mode an InsetFrameTemplate's; with neither, the game's
+-- dialog / tooltip border files on a backdrop. Never AzerothRoute's own art.
+function C.ApplyNativeBorder(holder, mode, r, g, b, a)
 	local isWindow = (mode == "window")
-	if isWindow and copySettingsNineSlice(holder) then
-		if holder.Tex then holder.Tex:Hide() end
+	local copied = false
+	if isWindow then
+		local sp = rawget(_G, "SettingsPanel")
+		copied = copyNineSlice(holder, sp and rawget(sp, "NineSlice"), 20, r, g, b, a)
+	end
+	if not copied then
+		for _, template in ipairs(isWindow and WINDOW_DONORS or INSET_DONORS) do
+			local d = C.Donor(template)
+			if copyNineSlice(holder, d and rawget(d, "NineSlice"), isWindow and 20 or 12, r, g, b, a) then
+				copied = true
+				break
+			end
+		end
+	end
+	if copied then
 		if holder._bdFrame then holder._bdFrame:Hide() end
-		holder._kind = "settingsPanel"
-		return "settingsPanel"
+		holder._kind = "nineslice"
+		return "nineslice"
 	end
 	hideNineSlice(holder)
-	if isWindow and rawget(_G, "BackdropTemplateMixin") then
+	if rawget(_G, "BackdropTemplateMixin") then
 		local bf = holder._bdFrame
 		if not bf then
 			bf = CreateFrame("Frame", nil, holder, "BackdropTemplate")
@@ -271,54 +354,60 @@ function C.ApplySettingsBorder(holder, mode, file, size, r, g, b, a)
 		end
 		if bf.SetBackdrop then
 			bf:SetBackdrop({
-				edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-				edgeSize = 16,
-				insets = { left = 4, right = 4, top = 4, bottom = 4 },
+				edgeFile = isWindow and DIALOG_BORDER or TOOLTIP_BORDER,
+				edgeSize = isWindow and 24 or 12,
+				insets = isWindow and { left = 5, right = 5, top = 5, bottom = 5 } or { left = 3, right = 3, top = 3, bottom = 3 },
 			})
-			bf:SetBackdropBorderColor(0.82, 0.66, 0.42, a or 1)
+			bf:SetBackdropBorderColor(r or 1, g or 1, b or 1, a or 1)
 			bf:Show()
-			if holder.Tex then holder.Tex:Hide() end
-			holder._kind = "tooltipBorder"
-			return "tooltipBorder"
+			holder._kind = "backdrop"
+			return "backdrop"
 		end
 	end
 	if holder._bdFrame then holder._bdFrame:Hide() end
-	if holder.Tex then
-		if holder._edgeFile ~= file or holder._edgeSize ~= size then
-			holder._edgeFile, holder._edgeSize = file, size
-			C.Slice(holder.Tex, file, size)
-		end
-		holder.Tex:SetVertexColor(r or 1, g or 1, b or 1, a or 1)
-		holder.Tex:Show()
-	end
-	holder._kind = "slice"
-	return "slice"
+	holder._kind = "none"
+	return "none"
 end
 
--- Create or update a 9-slice frame overlay on `parent`.
-function C.FrameSlice(st, key, parent, mediaName, margin, out, levelBoost, r, g, b, a)
-	local tex = st[key]
-	if not tex then
-		local holder = CreateFrame("Frame", nil, parent)
-		holder:EnableMouse(false)
-		tex = holder:CreateTexture(nil, "OVERLAY", nil, 4)
-		tex:SetAllPoints(holder)
-		tex._holder = holder
-		st[key] = tex
+-- The game's own arrows: the spellbook's page arrows (left, right) and the scroll bar's buttons (up, down).
+local NATIVE_ARROW = {
+	left = { "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up" },
+	right = { "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up" },
+	up = { "Interface\\Buttons\\UI-ScrollBar-ScrollUpButton-Up", 0.20, 0.80, 0.25, 0.75 },
+	down = { "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up", 0.20, 0.80, 0.25, 0.75 },
+}
+
+-- Set `tex` to the arrow pointing `dir`: the game's own when `native`, else AzerothRoute's classic-arrow.
+-- -> true when it is the game's (its colours are its own: tint it white)
+function C.SetArrow(tex, dir, native)
+	local a = native and NATIVE_ARROW[dir]
+	if a then
+		tex:SetTexture(a[1])
+		if tex.SetTexCoord then tex:SetTexCoord(a[2] or 0, a[3] or 1, a[4] or 0, a[5] or 1) end
+		return true
 	end
-	local holder = tex._holder
-	if tex._media ~= mediaName or tex._margin ~= margin then
-		tex._media, tex._margin = mediaName, margin
-		C.Slice(tex, mediaName, margin)
-	end
-	holder:ClearAllPoints()
-	holder:SetPoint("TOPLEFT", parent, "TOPLEFT", -(out or 0), out or 0)
-	holder:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", out or 0, -(out or 0))
-	holder:SetFrameLevel((parent:GetFrameLevel() or 0) + (levelBoost or 4))
-	tex:SetVertexColor(r or 1, g or 1, b or 1, a or 1)
-	holder:Show()
-	tex:Show()
-	return tex, holder
+	tex:SetTexture(Theme.Media("classic-arrow"))
+	C.ArrowCoords(tex, dir)
+	return false
+end
+
+-- The game's panel button face (UIPanelButtonTemplate's, else UI-Panel-Button-Up) on `tex`.
+function C.NativeButtonFace(tex)
+	if C.DonorArt("UIPanelButtonTemplate", "GetNormalTexture", tex, "Button") then return "donor" end
+	if tex.SetTexCoord then tex:SetTexCoord(0, 0.625, 0, 0.6875) end
+	tex:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+	return "file"
+end
+
+-- The game's own check box (`part` "box") or check mark ("mark"): UICheckButtonTemplate's art, else the
+-- `atlases` the client has, else UI-CheckBox-Up / UI-CheckBox-Check. -> "atlas" | "file"
+function C.NativeCheck(tex, part, atlases)
+	local kind = C.DonorArt("UICheckButtonTemplate", part == "box" and "GetNormalTexture" or "GetCheckedTexture", tex, "CheckButton")
+	if kind then return kind end
+	if atlases and C.TryAtlas(tex, atlases, false) then return "atlas" end
+	if tex.SetTexCoord then tex:SetTexCoord(0, 1, 0, 1) end
+	tex:SetTexture(part == "box" and "Interface\\Buttons\\UI-CheckBox-Up" or "Interface\\Buttons\\UI-CheckBox-Check")
+	return "file"
 end
 
 function C.Gradient(tex, top, bottom, orient)
@@ -372,7 +461,7 @@ function C.ArrowCoords(tex, dir)
 	end
 end
 
-function C.StepButton(st, key, parent, dir, size, onClick)
+function C.StepButton(st, key, parent, dir, size, onClick, native)
 	local b = st[key]
 	if not b then
 		b = CreateFrame("Button", nil, parent)
@@ -395,9 +484,9 @@ function C.StepButton(st, key, parent, dir, size, onClick)
 		st[key] = b
 	end
 	b:SetSize(size, size)
-	b.Arrow:SetSize(max(8, floor(size * 0.56 + 0.5)), max(8, floor(size * 0.56 + 0.5)))
-	b.Arrow:SetTexture(Theme.Media("classic-arrow"))
-	C.ArrowCoords(b.Arrow, dir)
+	local arrowSize = native and size or max(8, floor(size * 0.56 + 0.5))
+	b.Arrow:SetSize(arrowSize, arrowSize)
+	C.SetArrow(b.Arrow, dir, native)
 	b:SetScript("OnClick", onClick)
 	b:Show()
 	return b
@@ -412,6 +501,7 @@ function C.BoxToggle(owner, on, enabled, hover, opts)
 	local track = owner.Track
 	local st = Theme.ChromeStore(owner, "toggle")
 	local size = opts.size or 20
+	local native = opts.native and true or false
 	local box = st.box
 	if not box then
 		box = CreateFrame("Frame", nil, track)
@@ -429,8 +519,18 @@ function C.BoxToggle(owner, on, enabled, hover, opts)
 	box:ClearAllPoints()
 	box:SetPoint("CENTER", track, "CENTER", 0, 0)
 	box:SetAlpha(enabled == false and 0.45 or 1)
-	local boxAtlas = opts.boxAtlases and C.TryAtlas(box.Bg, opts.boxAtlases, false)
-	if boxAtlas then
+	-- opts.native: the game's own check box and mark (its template's art, else its interface files).
+	local nativeBox = native and C.NativeCheck(box.Bg, "box", opts.boxAtlases)
+	if nativeBox then
+		if st.boxEdge then for i = 1, 4 do st.boxEdge[i]:Hide() end end
+		if st.boxInner then for i = 1, 4 do st.boxInner[i]:Hide() end end
+		box.Bg:SetVertexColor(1, 1, 1, 1)
+		if nativeBox == "file" and opts.fileSize then box:SetSize(opts.fileSize, opts.fileSize) end
+	end
+	local boxAtlas = not nativeBox and opts.boxAtlases and C.TryAtlas(box.Bg, opts.boxAtlases, false)
+	if nativeBox then
+		-- painted above
+	elseif boxAtlas then
 		if st.boxEdge then for i = 1, 4 do st.boxEdge[i]:Hide() end end
 		if st.boxInner then for i = 1, 4 do st.boxInner[i]:Hide() end end
 		box.Bg:SetVertexColor(1, 1, 1, 1)
@@ -451,9 +551,14 @@ function C.BoxToggle(owner, on, enabled, hover, opts)
 	end
 	box.Hover:SetVertexColor(opts.hover[1], opts.hover[2], opts.hover[3], hover and (opts.hover[4] or 0.22) or 0)
 	local ms = floor(size * 0.72 + 0.5)
+	local nativeMark = native and C.NativeCheck(box.Mark, "mark", opts.markAtlases)
+	if nativeMark == "file" then ms = opts.fileSize or size end
 	box.Mark:SetSize(ms, ms)
-	local markAtlas = opts.markAtlases and C.TryAtlas(box.Mark, opts.markAtlases, false)
-	if markAtlas then
+	local markAtlas = not nativeMark and opts.markAtlases and C.TryAtlas(box.Mark, opts.markAtlases, false)
+	if nativeMark then
+		local t = nativeMark == "atlas" and (opts.atlasMarkTint or opts.markTint) or nil
+		if t then box.Mark:SetVertexColor(t[1], t[2], t[3], t[4] or 1) else box.Mark:SetVertexColor(1, 1, 1, 1) end
+	elseif markAtlas then
 		local t = opts.atlasMarkTint or opts.markTint
 		if t then box.Mark:SetVertexColor(t[1], t[2], t[3], t[4] or 1) else box.Mark:SetVertexColor(1, 1, 1, 1) end
 	else
@@ -515,6 +620,12 @@ function C.SliderSteppers(owner, slider, thumb, valueHit, opts)
 	if thumbAtlas then
 		thumb:SetSize(tSize, tSize)
 		thumb:SetVertexColor(1, 1, 1, 1)
+	elseif opts.thumbFile then
+		-- The game's own slider button (an interface file).
+		if thumb.SetTexCoord then thumb:SetTexCoord(0, 1, 0, 1) end
+		thumb:SetTexture(opts.thumbFile)
+		thumb:SetSize(tSize, tSize)
+		thumb:SetVertexColor(1, 1, 1, 1)
 	elseif opts.thumbTex then
 		if thumb.SetTexCoord then thumb:SetTexCoord(0, 1, 0, 1) end
 		thumb:SetTexture(Theme.Media(opts.thumbTex))
@@ -544,8 +655,8 @@ function C.SliderSteppers(owner, slider, thumb, valueHit, opts)
 		end
 	end
 
-	local prevBtn = C.StepButton(st, "prev", owner, "left", 14, function() stepBy(-1) end)
-	local nextBtn = C.StepButton(st, "next", owner, "right", 14, function() stepBy(1) end)
+	local prevBtn = C.StepButton(st, "prev", owner, "left", 14, function() stepBy(-1) end, opts.nativeArrow)
+	local nextBtn = C.StepButton(st, "next", owner, "right", 14, function() stepBy(1) end, opts.nativeArrow)
 	prevBtn:ClearAllPoints()
 	prevBtn:SetPoint("RIGHT", slider, "LEFT", -2, 0)
 	nextBtn:ClearAllPoints()
@@ -555,9 +666,9 @@ function C.SliderSteppers(owner, slider, thumb, valueHit, opts)
 		local b, active, atlases, dir = rec[1], rec[2], rec[3], rec[4]
 		if atlases and C.TryAtlas(b.Arrow, atlases, false) then
 			b.Arrow:SetVertexColor(1, 1, 1, active and 0.95 or 0.3)
+		elseif C.SetArrow(b.Arrow, dir, opts.nativeArrow) then
+			b.Arrow:SetVertexColor(1, 1, 1, active and 0.95 or 0.3)
 		else
-			b.Arrow:SetTexture(Theme.Media("classic-arrow"))
-			C.ArrowCoords(b.Arrow, dir)
 			b.Arrow:SetVertexColor(opts.arrow[1], opts.arrow[2], opts.arrow[3], active and (opts.arrow[4] or 1) or 0.3)
 		end
 		if opts.stepBox then
@@ -627,8 +738,8 @@ function C.SteppedDropdown(row, button, arrow, opts)
 		end
 	end
 
-	local prevBtn = C.StepButton(st, "prev", row, "left", stepSize, function() cycle(-1) end)
-	local nextBtn = C.StepButton(st, "next", row, "right", stepSize, function() cycle(1) end)
+	local prevBtn = C.StepButton(st, "prev", row, "left", stepSize, function() cycle(-1) end, opts.nativeArrow)
+	local nextBtn = C.StepButton(st, "next", row, "right", stepSize, function() cycle(1) end, opts.nativeArrow)
 	if stepped then
 		local pad = 2 * (stepSize + gap)
 		button.psSteppedPad = pad
@@ -643,12 +754,21 @@ function C.SteppedDropdown(row, button, arrow, opts)
 			local b, atlases, dir = rec[1], rec[2], rec[3]
 			if atlases and C.TryAtlas(b.Arrow, atlases, false) then
 				b.Arrow:SetVertexColor(1, 1, 1, 1)
+			elseif C.SetArrow(b.Arrow, dir, opts.nativeArrow) then
+				b.Arrow:SetVertexColor(1, 1, 1, 1)
 			else
-				b.Arrow:SetTexture(Theme.Media("classic-arrow"))
-				C.ArrowCoords(b.Arrow, dir)
 				b.Arrow:SetVertexColor(opts.arrow[1], opts.arrow[2], opts.arrow[3], opts.arrow[4] or 1)
 			end
-			if opts.stepBox then
+			if opts.stepNative then
+				-- The game's own button face under the arrow.
+				C.NativeButtonFace(b.Bg)
+				b.Bg:SetVertexColor(1, 1, 1, 1)
+				b.Rim:Hide()
+				for _, edgeKey in ipairs({ "prevEdge", "nextEdge" }) do
+					if st[edgeKey] then for i = 1, 4 do st[edgeKey][i]:Hide() end end
+				end
+			elseif opts.stepBox then
+				if b.Bg.SetTexCoord then b.Bg:SetTexCoord(0, 1, 0, 1) end
 				C.Gradient(b.Bg, opts.stepTop, opts.stepBottom)
 				if opts.stepRim then
 					C.Slice(b.Rim, opts.stepRim, 6)
@@ -682,12 +802,12 @@ function C.SteppedDropdown(row, button, arrow, opts)
 		button.Label:SetPoint("RIGHT", button, "RIGHT", -24, 0)
 		button.Label:SetJustifyH("LEFT")
 		if arrow then
-			arrow:SetTexture(Theme.Media("classic-arrow"))
-			C.ArrowCoords(arrow, "down")
+			local own = C.SetArrow(arrow, "down", opts.nativeArrow)
 			arrow:SetSize(11, 11)
 			arrow:ClearAllPoints()
 			arrow:SetPoint("RIGHT", button, "RIGHT", -8, 0)
-			arrow:SetVertexColor(opts.arrow[1], opts.arrow[2], opts.arrow[3], opts.arrow[4] or 1)
+			if own then arrow:SetVertexColor(1, 1, 1, 1)
+			else arrow:SetVertexColor(opts.arrow[1], opts.arrow[2], opts.arrow[3], opts.arrow[4] or 1) end
 			arrow:Show()
 		end
 	end
@@ -740,17 +860,17 @@ function C.Scrollbar(bar, opts)
 		if onSize then onSize(sf) end
 	end
 
-	local upBtn = C.StepButton(st, "up", bar, "up", arrowSize, function() nudge(-1) end)
-	local downBtn = C.StepButton(st, "down", bar, "down", arrowSize, function() nudge(1) end)
+	local upBtn = C.StepButton(st, "up", bar, "up", arrowSize, function() nudge(-1) end, opts.nativeArrow)
+	local downBtn = C.StepButton(st, "down", bar, "down", arrowSize, function() nudge(1) end, opts.nativeArrow)
 	upBtn:ClearAllPoints(); upBtn:SetPoint("TOP", bar, "TOP", 0, -1)
 	downBtn:ClearAllPoints(); downBtn:SetPoint("BOTTOM", bar, "BOTTOM", 0, 1)
 	for _, rec in ipairs({ { upBtn, opts.upAtlases, "up", "upEdge" }, { downBtn, opts.downAtlases, "down", "downEdge" } }) do
 		local b, atlases, dir, edgeKey = rec[1], rec[2], rec[3], rec[4]
 		if atlases and C.TryAtlas(b.Arrow, atlases, false) then
 			b.Arrow:SetVertexColor(1, 1, 1, 0.92)
+		elseif C.SetArrow(b.Arrow, dir, opts.nativeArrow) then
+			b.Arrow:SetVertexColor(1, 1, 1, 0.92)
 		else
-			b.Arrow:SetTexture(Theme.Media("classic-arrow"))
-			C.ArrowCoords(b.Arrow, dir)
 			b.Arrow:SetVertexColor(opts.arrow[1], opts.arrow[2], opts.arrow[3], opts.arrow[4] or 1)
 		end
 		b.Rim:Hide()

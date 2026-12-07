@@ -25,7 +25,9 @@ ns.RegisterDefaults("chat", {
 	fontSize = 13,
 })
 
+-- Classic is the game's own UI (Theme.NativeUI): the module stands down, its toggle kept.
 local function get(key)
+	if key == "enabled" and Theme and Theme.NativeUI and Theme.NativeUI() then return false end
 	return ns.Get and ns.Get(PREFIX .. key)
 end
 
@@ -1425,7 +1427,6 @@ local function paintTab(index, enable)
 	local sel = rawget(_G, "SELECTED_CHAT_FRAME")
 	local selected = (sel == cf) or (sel == nil and index == 1)
 	local ar, ag, ab = accentRGB()
-	local skinId = Theme and Theme.SkinId and Theme.SkinId() or "polestar"
 
 	if not ind and tab.CreateTexture then
 		local cap = tab:CreateTexture(nil, "BACKGROUND", nil, -2)
@@ -1441,19 +1442,11 @@ local function paintTab(index, enable)
 	end
 	if ind then
 		if selected then
-			if skinId == "classicwow" then
-				ind.cap:SetVertexColor(0.36, 0.25, 0.10, 0.28)
-				ind.cap:Show()
-				ind.line:SetHeight(1)
-				ind.line:SetVertexColor(ar, ag, ab, 0.85)
-				ind.line:Show()
-			else
-				ind.cap:SetVertexColor(ar, ag, ab, 0.14)
-				ind.cap:Show()
-				ind.line:SetHeight(2)
-				ind.line:SetVertexColor(ar, ag, ab, 0.92)
-				ind.line:Show()
-			end
+			ind.cap:SetVertexColor(ar, ag, ab, 0.14)
+			ind.cap:Show()
+			ind.line:SetHeight(2)
+			ind.line:SetVertexColor(ar, ag, ab, 0.92)
+			ind.line:Show()
 		else
 			ind.cap:Hide()
 			ind.line:Hide()
@@ -1655,8 +1648,7 @@ local function refreshChatUI()
 		bd:SetPoint("TOPLEFT", cf1, "TOPLEFT", -10, 32)
 		bd:SetPoint("BOTTOMRIGHT", cf1, "BOTTOMRIGHT", 14, -10)
 		local alpha = tonumber(get("bgAlpha")) or 0.88
-		local isClassic = Theme and Theme.SkinId and Theme.SkinId() == "classicwow"
-		bd.psBgAlpha = isClassic and math.min(alpha, 0.72) or alpha
+		bd.psBgAlpha = alpha
 		bd.psEdgeNow = true
 		local ar, ag, ab = accentRGB()
 		local bdBg = rawget(bd, "Bg")
@@ -1672,11 +1664,11 @@ local function refreshChatUI()
 				headerBg:SetVertexColor(0.12, 0.10, 0.08, 0.12)
 			else
 				local pr, pg, pb = themeColor("panel", 0.04, 0.06, 0.10, 1)
-				headerBg:SetVertexColor(pr, pg, pb, isClassic and 0.35 or 0.48)
+				headerBg:SetVertexColor(pr, pg, pb, 0.48)
 			end
 		end
 		local dr, dg, db, da = themeColor("divider", ar, ag, ab, 0.45)
-		headerRule:SetVertexColor(dr, dg, db, isClassic and 0.55 or (da or 0.45))
+		headerRule:SetVertexColor(dr, dg, db, da or 0.45)
 		local icR, icG, icB = themeColor("icon", 0.82, 0.80, 0.75, 0.78)
 		for _, btn in ipairs(headerButtons) do
 			if btn.Icon then btn.Icon:SetVertexColor(icR, icG, icB, 0.78) end
@@ -1746,6 +1738,7 @@ end)
 
 if Theme and Theme.OnChanged then Theme.OnChanged(refreshChatUI) end
 if ns.On then
+	ns.On("NATIVE_UI_CHANGED", refreshChatUI)
 	ns.On("SETTING_CHANGED", function(path)
 		if type(path) == "string" and (path == "" or path == "chat" or path:match("^chat%.")) then
 			refreshChatUI()

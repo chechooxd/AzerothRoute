@@ -8,6 +8,14 @@ local floor = math.floor
 local PAGE = L["Meters"]
 local KEY = "meters"
 
+-- Classic is the game's own UI (Theme.NativeUI): the replacements are unavailable, and say why.
+local function nativeUI()
+	return Theme and Theme.NativeUI and Theme.NativeUI() or false
+end
+local function nativeWhy()
+	if nativeUI() then return L["Classic uses the game's own frames. Choose another skin to turn this on."] end
+end
+
 local function buildPreview(host)
 	local panel = CreateFrame("Frame", nil, host)
 	Theme.Skin(panel, "panel")
@@ -63,7 +71,7 @@ local specs = {
 		tab = PAGE, section = L["Combat & threat meter"],
 		preview = buildPreview, previewBeside = true,
 		controls = {
-			{ kind = "toggle", key = "meters.enabled", label = L["Style Blizzard damage meter"],
+			{ kind = "toggle", key = "meters.enabled", disabled = nativeUI, disabledWhy = nativeWhy, label = L["Style Blizzard damage meter"],
 				search = "meters blizzard damage meter skin healing threat enable",
 				help = L["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] },
 			{ kind = "slider", key = "meters.bgAlpha", label = L["Backdrop opacity"],
