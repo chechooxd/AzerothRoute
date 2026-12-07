@@ -3489,6 +3489,20 @@ local TALENTS_UX_LOCALES = {
 TALENTS_UX_LOCALES.esES = TALENTS_UX_LOCALES.es
 TALENTS_UX_LOCALES.esMX = TALENTS_UX_LOCALES.es
 
+-- The hub's grouped sections (odd/tasks/hub-sections.md): Rares and Gathering routes share World.
+local HUB_LOCALES = {
+	es = { ["World"] = "Mundo" },
+	deDE = { ["World"] = "Welt" },
+	frFR = { ["World"] = "Monde" },
+	ptBR = { ["World"] = "Mundo" },
+	ruRU = { ["World"] = "Мир" },
+	koKR = { ["World"] = "세계" },
+	zhCN = { ["World"] = "世界" },
+	zhTW = { ["World"] = "世界" },
+}
+HUB_LOCALES.esES = HUB_LOCALES.es
+HUB_LOCALES.esMX = HUB_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -3513,4 +3527,7 @@ if loc and UI_UX_LOCALES[loc] then
 end
 if loc and TALENTS_UX_LOCALES[loc] then
 	for k, v in pairs(TALENTS_UX_LOCALES[loc]) do L[k] = v end
+end
+if loc and HUB_LOCALES[loc] then
+	for k, v in pairs(HUB_LOCALES[loc]) do L[k] = v end
 end

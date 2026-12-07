@@ -1186,6 +1186,70 @@ do
     end
 end
 
+-- 24b. Small sections live inside the section they belong to: Leveling pace in Characters, Gathering
+-- routes with Rares (shown as World), Import in Guides. They leave the top bar and become entries in their
+-- group's sidebar; the top bar marks the group while one is open.
+do
+    local P = ns.UI and ns.UI.Picker
+    local W = ns.Widgets
+    if not (P and P.RailItems and P.ShowSection) then fail("no hub sections") else
+        local function keys(list)
+            local k = {}
+            for _, it in ipairs(list) do k[it.key] = it end
+            return k
+        end
+        local rail, foot = keys(P.RailItems()), keys(P.FootItems())
+        for _, k in ipairs({ "Pace", "Routes", "Import" }) do
+            if rail[k] or foot[k] then fail(k .. " is still a section of its own in the top bar") end
+        end
+        for _, k in ipairs({ "Lookup", "Dungeons", "Talents", "Characters", "Rares" }) do
+            if not rail[k] then fail(k .. " is missing from the top bar") end
+        end
+        if ns.L["World"] ~= "Mundo" then fail("World is not translated: " .. tostring(ns.L["World"])) end
+        if rail.Rares and rail.Rares.label ~= ns.L["World"] then fail("Rares and Gathering routes are not shown as World: " .. tostring(rail.Rares.label)) end
+        if not (P.GroupOf and P.GroupOf("Pace") == "Characters" and P.GroupOf("Routes") == "Rares"
+            and P.GroupOf("Import") == "Guides" and P.GroupOf("Talents") == "Talents") then
+            fail("sections are not grouped: Pace, Routes and Import")
+        end
+        -- The sidebar and the top bar, as the hub draws them.
+        local nav, navActive, navSelect, railActive
+        local shellNav, shellRail = W.ShellNav, W.ShellRail
+        W.ShellNav = function(f, items, active, onSelect) nav, navActive, navSelect = items, active, onSelect; return shellNav(f, items, active, onSelect) end
+        W.ShellRail = function(f, items, footItems, active, onSelect) railActive = active; return shellRail(f, items, footItems, active, onSelect) end
+        pcall(ns.UI.ShowPicker)
+        local function has(key)
+            for _, it in ipairs(nav or {}) do if it.key == key then return true end end
+            return false
+        end
+        local ok, err = pcall(function()
+            P.ShowSection("Pace")
+            if railActive ~= "Characters" then fail("the top bar does not mark Characters while Leveling pace is open: " .. tostring(railActive)) end
+            if not (has(P.SectionEntry("Pace")) and navActive == P.SectionEntry("Pace")) then fail("Characters' sidebar does not hold and mark Leveling pace") end
+            P.ShowSection("Rares")
+            if not has(P.SectionEntry("Routes")) then fail("World's sidebar has no Gathering routes") end
+            if not has("seen") then fail("World's sidebar lost Rares' own entries") end
+            navSelect(P.SectionEntry("Routes"))
+            if P.Section() ~= "Routes" then fail("Gathering routes does not open from World's sidebar") end
+            if railActive ~= "Rares" then fail("the top bar does not mark World while Gathering routes is open") end
+            navSelect("seen")
+            if P.Section() ~= "Rares" then fail("a Rares entry does not bring World back from Gathering routes") end
+            P.ShowSection("Import")
+            if railActive ~= "Guides" then fail("the top bar does not mark Guides while Import is open") end
+            if not (has("All") and has(P.SectionEntry("Import"))) then fail("Import is not in the Guides sidebar beside its categories") end
+            navSelect("All")
+            if P.Section() ~= "Guides" then fail("a guide category does not bring Guides back from Import") end
+            P.ShowSection("Guides")
+            if not has(P.SectionEntry("Import")) then fail("the Guides sidebar has no Import entry") end
+            navSelect(P.SectionEntry("Import"))
+            if P.Section() ~= "Import" then fail("Import does not open from the Guides sidebar") end
+        end)
+        if not ok then fail("hub groups: " .. tostring(err)) end
+        W.ShellNav, W.ShellRail = shellNav, shellRail
+        P.ShowSection("Guides")
+        if P.frame then P.frame:Hide() end
+    end
+end
+
 -- 25. Lookup's preview: a mount as the mount collection shows it (its creature display), gear tried on
 -- the player as the appearances collection does, an NPC as itself; nothing for a quest or a zone.
 do

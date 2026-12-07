@@ -383,7 +383,7 @@ end)
 
 if UI.RegisterSection then
 	UI.RegisterSection({
-		key = "Pace", label = L["Leveling pace"], icon = "hourglass", order = 45,
+		key = "Pace", label = L["Leveling pace"], icon = "hourglass", order = 45, group = "Characters",
 		build = Pace.Build, render = Pace.Render,
 	})
 end

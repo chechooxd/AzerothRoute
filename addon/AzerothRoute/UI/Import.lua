@@ -455,7 +455,7 @@ ns.On("PACKS_CHANGED", function() relayout() end)
 
 if UI.RegisterSection then
 	UI.RegisterSection({
-		key = KEY, label = L["Import"], icon = "plus", order = 90, foot = true,
+		key = KEY, label = L["Import"], icon = "plus", order = 90, group = "Guides",
 		build = IV.Build, render = IV.Render,
 	})
 end
