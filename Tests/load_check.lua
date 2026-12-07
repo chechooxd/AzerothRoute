@@ -575,20 +575,44 @@ do
                 for _, n in ipairs(nav) do keys[n.key] = n.label end
                 if keys[key] ~= "My holy" then fail("imported plan has no tab") end
                 if not (keys.holy and keys.protection and keys.retribution) then fail("spec tabs not keyed by plan") end
-                if not keys.import then fail("no Import tab") end
+                -- Import a plan is not a page of its own: it opens in the plan's header (S2).
+                if keys.import then fail("Import a plan is still a tab of its own") end
             end
-            -- The view: the Import tab shows the page, a bad link a reason, the plan's page Remove.
+            -- The view: the plan's header opens the import card, a bad link shows its reason in it,
+            -- the imported plan's header has Remove.
             if UIT then
                 if not UIT.Shown then fail("no view state") end
                 UIT.Build(CreateFrame("Frame"), nil)
-                UIT.SetTab("import")
-                UIT.Render()
-                if UIT.Shown().page ~= "import" then fail("Import tab does not show the import page") end
+                UIT.SetTab("holy"); UIT.Render()
+                if UIT.Shown().importOpen then fail("the import card is open before it is asked for") end
+                UIT.SetImport(true); UIT.Render()
+                if not (UIT.Shown().importOpen and UIT.Shown().spec == "Holy") then fail("Import a plan does not open over the plan shown") end
                 local nb, reason = UIT.ImportFromBoxes("tc-" .. single .. single, "")
-                if nb or reason ~= "rank" or not UIT.Shown().importError then fail("view import did not show the refusal") end
-                UIT.SetTab(key)
-                UIT.Render()
+                if nb or reason ~= "rank" or not UIT.Shown().importError or not UIT.Shown().importOpen then fail("view import did not show the refusal") end
+                UIT.SetImport(false); UIT.Render()
+                if UIT.Shown().importOpen or UIT.Shown().importError then fail("closing the import card kept it or its error") end
+                -- An old Import tab (a saved choice) opens the card on the followed plan.
+                UIT.SetTab("import"); UIT.Render()
+                if not (UIT.Shown().importOpen and UIT.Shown().spec) then fail("the old Import tab does not open the import card") end
+                UIT.SetImport(false); UIT.Render()
+                UIT.SetTab(key); UIT.Render()
                 if not (UIT.Shown().spec == "My holy" and UIT.Shown().removable) then fail("imported plan page has no Remove") end
+                -- The steps: a sidebar that collapses (by default) so the trees get the width; remembered.
+                local db = ns.DB()
+                db.talentSteps = nil
+                UIT.Render()
+                local closedW = UIT.Shown().bodyWidth
+                if UIT.Shown().stepsOpen ~= false then fail("the steps sidebar is not collapsed by default") end
+                if UIT.rows[1] and UIT.rows[1]:IsShown() then fail("collapsed steps still show their rows") end
+                UIT.SetSteps(true); UIT.Render()
+                if not (UIT.Shown().stepsOpen and db.talentSteps == true) then fail("opening the steps is not remembered") end
+                if not (UIT.rows[1] and UIT.rows[1]:IsShown() and UIT.Shown().rows == 51) then fail("open steps do not list the plan's picks") end
+                if not (closedW and UIT.Shown().bodyWidth and closedW > UIT.Shown().bodyWidth) then fail("collapsing the steps does not give the trees more width") end
+                UIT.SetSteps(false); UIT.Render()
+                if UIT.Shown().stepsOpen or db.talentSteps ~= false then fail("closing the steps is not remembered") end
+                -- One About this plan section: notes and source together, no one-line Source section.
+                if not UIT.Shown().about then fail("no About this plan section") end
+                if UIT.Shown().heads and UIT.Shown().heads.Source then fail("Source is still a section of its own") end
             end
             -- Removed: gone from the list and the saved imports, back to following the spec.
             if not I.Remove(key) then fail("remove did not find the plan") end

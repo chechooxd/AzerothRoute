@@ -3435,6 +3435,60 @@ local UI_UX_LOCALES = {
 UI_UX_LOCALES.esES = UI_UX_LOCALES.es
 UI_UX_LOCALES.esMX = UI_UX_LOCALES.es
 
+-- Talents panel (Talents/View.lua): the steps sidebar and About this plan.
+local TALENTS_UX_LOCALES = {
+	es = {
+		["Plan steps"] = "Pasos del plan",
+		["Show the plan's steps"] = "Mostrar los pasos del plan",
+		["Hide the plan's steps"] = "Ocultar los pasos del plan",
+		["About this plan"] = "Sobre este plan",
+	},
+	deDE = {
+		["Plan steps"] = "Planschritte",
+		["Show the plan's steps"] = "Schritte des Plans anzeigen",
+		["Hide the plan's steps"] = "Schritte des Plans ausblenden",
+		["About this plan"] = "Über diesen Plan",
+	},
+	frFR = {
+		["Plan steps"] = "Étapes du plan",
+		["Show the plan's steps"] = "Afficher les étapes du plan",
+		["Hide the plan's steps"] = "Masquer les étapes du plan",
+		["About this plan"] = "À propos de ce plan",
+	},
+	ptBR = {
+		["Plan steps"] = "Etapas do plano",
+		["Show the plan's steps"] = "Mostrar as etapas do plano",
+		["Hide the plan's steps"] = "Ocultar as etapas do plano",
+		["About this plan"] = "Sobre este plano",
+	},
+	ruRU = {
+		["Plan steps"] = "Шаги плана",
+		["Show the plan's steps"] = "Показать шаги плана",
+		["Hide the plan's steps"] = "Скрыть шаги плана",
+		["About this plan"] = "Об этом плане",
+	},
+	koKR = {
+		["Plan steps"] = "계획 단계",
+		["Show the plan's steps"] = "계획 단계 표시",
+		["Hide the plan's steps"] = "계획 단계 숨기기",
+		["About this plan"] = "이 계획 정보",
+	},
+	zhCN = {
+		["Plan steps"] = "方案步骤",
+		["Show the plan's steps"] = "显示方案步骤",
+		["Hide the plan's steps"] = "隐藏方案步骤",
+		["About this plan"] = "关于此方案",
+	},
+	zhTW = {
+		["Plan steps"] = "規劃步驟",
+		["Show the plan's steps"] = "顯示規劃步驟",
+		["Hide the plan's steps"] = "隱藏規劃步驟",
+		["About this plan"] = "關於此規劃",
+	},
+}
+TALENTS_UX_LOCALES.esES = TALENTS_UX_LOCALES.es
+TALENTS_UX_LOCALES.esMX = TALENTS_UX_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -3456,4 +3510,7 @@ if loc and UF_CAST_LOCALES[loc] then
 end
 if loc and UI_UX_LOCALES[loc] then
 	for k, v in pairs(UI_UX_LOCALES[loc]) do L[k] = v end
+end
+if loc and TALENTS_UX_LOCALES[loc] then
+	for k, v in pairs(TALENTS_UX_LOCALES[loc]) do L[k] = v end
 end

@@ -79,8 +79,11 @@ shown the creature, or the existing action icon otherwise.
   corrects snapshot talents whose ranks or name changed in Forever, adds the ones the snapshot lacks,
   and fails the run on a plan that skips a level, overspends a talent or names one outside the tree.
   To refresh, read the guides again into those two files and rerun the fork.
-- Players can import their own plan: Talents > Import a plan takes an Icy Veins talent calculator
-  link, whose `#tc-` part holds one letter per point in pick order. `tools/fork/icyveins/calculator.txt`
+- The Talents panel puts the class's talent trees first: the plan's steps sit in a sidebar that
+  collapses to a rail (remembered per account), and a fixed header holds where you stand, the
+  progress and every action.
+- Players can import their own plan: the + (Import a plan) button in a plan's header opens a card
+  that takes an Icy Veins talent calculator link, whose `#tc-` part holds one letter per point in pick order. `tools/fork/icyveins/calculator.txt`
   maps each class's letters to talents; `Talents/Import.lua` decodes a link and saves it per character.
 - Gathering routes (`Core/Routes.lua`, `UI/Routes.lua`) are built in the game from Polestar's node spawn
   data (`Core/GatherData.lua`, read through `Gather.Spots`): no route is copied from a guide.

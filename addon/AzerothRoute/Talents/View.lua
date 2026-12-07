@@ -2,19 +2,25 @@
 -- for the player's class, one per spec (Builds.lua), and where the player
 -- stands on the one being followed (Talents.lua).
 --
--- Tabs: one per spec (the sidebar index). Under them two panes on the guide
--- menu's grid, as Rares: the plan (left, its picks in order, numbered, in
--- bands of ten; learned picks muted, the next one marked) and the plan's
--- page (right, on the panel ground): where you stand, "Follow this plan" /
--- "Follow my spec", the plan's notes (at approximate levels: points can come
--- earlier than one a level), and its source. Talent names are the client's
--- on every tab, not only the followed plan's.
+-- Tabs: one per plan (the sidebar index). Under them, the talent trees come
+-- first:
+--   * the steps: the plan's picks in order, numbered, in bands of ten (learned
+--     picks muted, the next one marked), in a sidebar that collapses to a narrow
+--     rail (its toggle, the progress, the next pick's icon). Collapsed by
+--     default, so the trees get the width; the player's choice is remembered.
+--   * the plan's header, fixed above the page: its name and split, where you
+--     stand (the next pick), a progress bar, and every action in one place
+--     (Follow this plan / Keep this plan, Follow my spec, Apply talents, Remove
+--     plan, Import a plan).
+--   * the page: the import card when open, the plan as the class's talent trees,
+--     and one About this plan section (summary, notes at approximate levels,
+--     source). Talent names are the client's on every tab.
 --
 -- Registered with UI.RegisterSection; opened by SHOW_TALENTS.
 --
 -- AzerothRoute: tabs are keyed by plan, not spec, so plans imported from a talent calculator link
--- (Talents/Import.lua) get tabs of their own beside the class's three, and a last tab, "Import a
--- plan", holds the paste box. An imported plan's page names its link and can remove it.
+-- (Talents/Import.lua) get tabs of their own beside the class's three. Import a plan opens a card
+-- over the plan shown (not a page of its own); an imported plan's header can remove it.
 
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
@@ -25,28 +31,31 @@ local max, min, floor, ipairs, pairs, format, tostring = math.max, math.min, mat
 if not (UI and W and W.SHELL and T) then return end
 
 local SH = W.SHELL
-local LIST_W = 272
+local LIST_W = 272   -- the steps sidebar, open
+local RAIL_W = 52    -- the steps sidebar, collapsed
+local STEPS_HEAD = 44
 local ROW_X = 12
 local TEXT_X = SH.pad - ROW_X
 local ROW_H = 26
 local HEAD_H = 34
-local FOOT_PAD = 24
-local FOOT_H = 28 + FOOT_PAD * 2
+local HEADER_H = 108 -- the plan's header
 local DPAD = SH.side
 local DOT = "  \194\183  "
 local BAND = 10 -- picks per list heading
+local ICON = 18
+local NEXT_ICON = 28
 
 local TV = {}
 UI.TalentsSection = TV
 
-local tab -- the plan key shown, or IMPORT_TAB; nil: the followed plan's
-local IMPORT_TAB = "import"
-local root, shellRef, list, detail, soon, importer
+local tab -- the plan key shown; nil: the followed plan's
+local IMPORT_TAB = "import" -- an old saved tab: opens the import card on the followed plan
+local importOpen = false
+local root, shellRef, steps, list, detail, soon, importer
 local rows, bands, heads, notes = {}, {}, {}, {}
 local shown = {}
 
 -- AzerothRoute: each pick shows its talent's icon, and the talent's tooltip on hover.
-local ICON = 18
 local function spellIcon(spell)
 	if not spell then return nil end
 	if C_Spell and C_Spell.GetSpellTexture then
@@ -66,11 +75,22 @@ local function showPickTip(r)
 	if not (p and GT) then return end
 	GT:SetOwner(r, "ANCHOR_RIGHT")
 	local ok = r.psSpell and GT.SetSpellByID and pcall(GT.SetSpellByID, GT, r.psSpell)
-	if not ok then GT:SetText(r.Title:GetText() or "") end
+	if not ok then GT:SetText(r.psName or (r.Title and r.Title:GetText()) or "") end
 	local n = r.psNode
 	GT:AddLine(" ")
 	GT:AddLine(format(L["Pick %d of the plan, rank %d of %d"], p.order, p.rank, n and n.max or p.rank), 0.6, 0.8, 1)
 	GT:Show()
+end
+
+local function hideTip() if GameTooltip then GameTooltip:Hide() end end
+
+---------------------------------------------------------------------------
+-- The steps sidebar
+---------------------------------------------------------------------------
+
+local function stepsOpen()
+	local db = ns.DB and ns.DB()
+	return db and db.talentSteps == true or false
 end
 
 local function row(i)
@@ -98,7 +118,7 @@ local function row(i)
 	r.Title:SetPoint("LEFT", r.Icon, "RIGHT", 6, 0)
 	r:EnableMouse(true)
 	r:SetScript("OnEnter", showPickTip)
-	r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+	r:SetScript("OnLeave", hideTip)
 	r.Sub = W.Text(r, "small", "textMuted")
 	r.Sub:SetJustifyH("RIGHT")
 	r.Sub:SetPoint("RIGHT", r, "RIGHT", -10, 0)
@@ -117,15 +137,47 @@ local function band(i)
 	return h
 end
 
-function TV.Build(parent, shell)
-	if root then return root end
-	shellRef = shell
-	root = CreateFrame("Frame", nil, parent)
-	root:SetAllPoints(parent)
-	list = CreateFrame("Frame", nil, root)
-	list:SetPoint("TOPLEFT", root, "TOPLEFT", 0, 0)
-	list:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", 0, 0)
-	list:SetWidth(LIST_W)
+local function buildSteps()
+	steps = CreateFrame("Frame", nil, root)
+	steps:SetPoint("TOPLEFT", root, "TOPLEFT", 0, 0)
+	steps:SetPoint("BOTTOMLEFT", root, "BOTTOMLEFT", 0, 0)
+	steps:SetWidth(RAIL_W)
+	W.Fill(steps, "sidebar")
+
+	-- The head: the toggle, and (open) the list's name and count.
+	steps.Toggle = W.IconButton(steps, "menu", 30, nil, function() TV.SetSteps(not stepsOpen()) end, 16)
+	steps.Toggle:SetPoint("TOP", steps, "TOPLEFT", RAIL_W / 2, -10)
+	steps.Title = W.Text(steps, "label", "text")
+	steps.Title:SetPoint("LEFT", steps.Toggle, "RIGHT", 6, 0)
+	steps.Title:SetText(L["Plan steps"])
+	steps.Count = W.Text(steps, "small", "textMuted")
+	steps.Count:SetJustifyH("RIGHT")
+	steps.HeadRule = W.Divider(steps)
+	steps.HeadRule:SetPoint("TOPLEFT", steps, "TOPLEFT", 0, -STEPS_HEAD)
+	steps.HeadRule:SetPoint("TOPRIGHT", steps, "TOPRIGHT", 0, -STEPS_HEAD)
+
+	-- Collapsed: the progress and the next pick under the toggle.
+	steps.RailCount = W.Text(steps, "small", "textDim")
+	steps.RailCount:SetJustifyH("CENTER")
+	steps.RailCount:SetPoint("TOP", steps, "TOPLEFT", RAIL_W / 2, -STEPS_HEAD - 12)
+	steps.Next = CreateFrame("Frame", nil, steps)
+	steps.Next:SetSize(NEXT_ICON, NEXT_ICON)
+	steps.Next:SetPoint("TOP", steps.RailCount, "BOTTOM", 0, -10)
+	steps.Next.Icon = steps.Next:CreateTexture(nil, "ARTWORK")
+	steps.Next.Icon:SetAllPoints(steps.Next)
+	steps.Next.Icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	steps.Next.Ring = W.Tex(steps.Next, "OVERLAY", "white")
+	steps.Next.Ring:SetPoint("TOPLEFT", steps.Next, "BOTTOMLEFT", 0, -2)
+	steps.Next.Ring:SetPoint("TOPRIGHT", steps.Next, "BOTTOMRIGHT", 0, -2)
+	steps.Next.Ring:SetHeight(2)
+	W.Color(steps.Next.Ring, "accent")
+	steps.Next:EnableMouse(true)
+	steps.Next:SetScript("OnEnter", showPickTip)
+	steps.Next:SetScript("OnLeave", hideTip)
+
+	list = CreateFrame("Frame", nil, steps)
+	list:SetPoint("TOPLEFT", steps, "TOPLEFT", 0, -STEPS_HEAD - 1)
+	list:SetPoint("BOTTOMRIGHT", steps, "BOTTOMRIGHT", 0, 0)
 	list.Scroll = W.Scroll(list)
 	list.Scroll:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -4)
 	list.Scroll:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, 8)
@@ -135,43 +187,107 @@ function TV.Build(parent, shell)
 	list.Empty:SetWidth(LIST_W - TEXT_X * 2)
 	list.Empty:SetJustifyH("LEFT")
 	list.Empty:SetPoint("TOPLEFT", list.Scroll.Child, "TOPLEFT", SH.pad, -8)
+end
+
+-- Lays the sidebar out open or collapsed; its rail shows `count` and the next pick.
+local function layoutSteps(count, nextPick, nextNode)
+	local open = stepsOpen()
+	steps:SetWidth(open and LIST_W or RAIL_W)
+	list:SetShown(open)
+	steps.Title:SetShown(open)
+	steps.Count:SetShown(open)
+	steps.RailCount:SetShown(not open)
+	steps.Toggle:ClearAllPoints()
+	if open then
+		steps.Toggle:SetPoint("LEFT", steps, "TOPLEFT", 12, -STEPS_HEAD / 2)
+		steps.Count:ClearAllPoints()
+		steps.Count:SetPoint("RIGHT", steps, "TOPRIGHT", -16, -STEPS_HEAD / 2)
+	else
+		steps.Toggle:SetPoint("CENTER", steps, "TOPLEFT", RAIL_W / 2, -STEPS_HEAD / 2)
+	end
+	W.SetIcon(steps.Toggle, open and "chevron-left" or "menu")
+	steps.Toggle.psTip = open and L["Hide the plan's steps"] or L["Show the plan's steps"]
+	steps.Count:SetText(count or "")
+	steps.RailCount:SetText(count or "")
+	local nx = steps.Next
+	nx.psPick, nx.psNode, nx.psSpell = nextPick, nextNode, nextNode and nextNode.spell
+	nx.psName = nextPick and nextNode and nextNode.name or nil
+	nx:SetShown(not open and nextPick ~= nil)
+	if nextPick then nx.Icon:SetTexture(spellIcon(nextNode and nextNode.spell)) end
+	shown.stepsOpen = open
+	return open
+end
+
+---------------------------------------------------------------------------
+-- The plan's header and page
+---------------------------------------------------------------------------
+
+function TV.Build(parent, shell)
+	if root then return root end
+	shellRef = shell
+	root = CreateFrame("Frame", nil, parent)
+	root:SetAllPoints(parent)
+	buildSteps()
 
 	local d = CreateFrame("Frame", nil, root)
 	detail = d
-	d:SetPoint("TOPLEFT", list, "TOPRIGHT", 0, 0)
+	d:SetPoint("TOPLEFT", steps, "TOPRIGHT", 0, 0)
 	d:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", 0, 0)
 	W.Fill(d, "panel")
 	local rule = W.Divider(d, true)
 	rule:SetPoint("TOPLEFT", d, "TOPLEFT", 0, 0)
 	rule:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, 0)
-	d.Foot = CreateFrame("Frame", nil, d)
-	d.Foot:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 1, 0)
-	d.Foot:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", 0, 0)
-	d.Foot:SetHeight(FOOT_H)
-	d.FootRule = W.Divider(d.Foot)
-	d.FootRule:SetPoint("TOPLEFT", d.Foot, "TOPLEFT", 0, 0)
-	d.FootRule:SetPoint("TOPRIGHT", d.Foot, "TOPRIGHT", 0, 0)
-	d.Follow = W.Button(d.Foot, L["Follow this plan"], function() TV.Follow() end, { primary = true, height = 28, icon = "icon-learn" })
-	d.Follow:SetPoint("BOTTOMRIGHT", d.Foot, "BOTTOMRIGHT", -FOOT_PAD, FOOT_PAD)
-	d.Auto = W.Button(d.Foot, L["Follow my spec"], function() TV.FollowSpec() end, { height = 28 })
+
+	-- The header: fixed above the page.
+	local h = CreateFrame("Frame", nil, d)
+	d.Head = h
+	h:SetPoint("TOPLEFT", d, "TOPLEFT", 1, 0)
+	h:SetPoint("TOPRIGHT", d, "TOPRIGHT", 0, 0)
+	h:SetHeight(HEADER_H)
+	h.Rule = W.Divider(h)
+	h.Rule:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 0, 0)
+	h.Rule:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", 0, 0)
+	d.Title = W.Text(h, "heading", "text")
+	d.Title:SetWordWrap(false)
+	d.Title:SetJustifyH("LEFT")
+	d.Title:SetPoint("TOPLEFT", h, "TOPLEFT", DPAD, -18)
+	d.Sub = W.Text(h, "small", "textDim")
+	d.Sub:SetWordWrap(false)
+	d.Sub:SetJustifyH("LEFT")
+	d.Sub:SetPoint("TOPLEFT", d.Title, "BOTTOMLEFT", 0, -6)
+	d.NextIcon = h:CreateTexture(nil, "ARTWORK")
+	d.NextIcon:SetSize(ICON, ICON)
+	d.NextIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	d.NextIcon:SetPoint("TOPLEFT", h, "TOPLEFT", DPAD, -66)
+	d.Status = W.Text(h, "note", "text")
+	d.Status:SetWordWrap(false)
+	d.Status:SetJustifyH("LEFT")
+	d.Progress = W.ProgressLine(h, 4)
+	d.Progress:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", DPAD, 14)
+	d.Progress:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", -DPAD - 64, 14)
+	d.ProgressText = W.Text(h, "small", "textDim")
+	d.ProgressText:SetJustifyH("RIGHT")
+	d.ProgressText:SetPoint("RIGHT", h, "BOTTOMRIGHT", -DPAD, 16)
+
+	-- The actions, right-aligned on the title's line (laid out by actions()).
+	d.Follow = W.Button(h, L["Follow this plan"], function() TV.Follow() end, { primary = true, height = 28, icon = "icon-learn" })
+	d.Follow.psTip = L["Follow this plan whatever spec gear advice uses."]
+	d.Auto = W.Button(h, L["Follow my spec"], function() TV.FollowSpec() end, { height = 28 })
 	d.Auto.psTip = L["Pick the plan for the spec AzerothRoute's gear advice uses."]
 	-- AzerothRoute: Apply talents, on the followed plan while a point waits (Talents/Apply.lua).
-	d.Apply = W.Button(d.Foot, L["Apply talents"], function() if T.Apply then T.Apply.Run() end end, { height = 28 })
-	d.Apply:SetPoint("BOTTOMLEFT", d.Foot, "BOTTOMLEFT", FOOT_PAD, FOOT_PAD)
+	d.Apply = W.Button(h, L["Apply talents"], function() if T.Apply then T.Apply.Run() end end, { primary = true, height = 28 })
 	d.Apply.psTip = L["Spend your unspent points on this plan's next picks, in order."]
-	d.Apply:Hide()
 	-- AzerothRoute: Remove, on an imported plan (a second click within three seconds confirms).
-	d.Remove = W.Button(d.Foot, L["Remove plan"], nil, { ghost = true, height = 28 })
+	d.Remove = W.Button(h, L["Remove plan"], nil, { ghost = true, height = 28 })
 	d.Remove.psSetText = W.SetButtonText
 	W.Confirm(d.Remove, L["Remove plan"], function() TV.RemoveShown() end)
-	d.Remove:SetPoint("BOTTOMLEFT", d.Foot, "BOTTOMLEFT", FOOT_PAD, FOOT_PAD)
-	d.Remove:Hide()
+	d.Import = W.IconButton(h, "plus", 28, L["Import a plan"], function() TV.SetImport(not importOpen) end, 14)
+	for _, b in ipairs({ d.Follow, d.Auto, d.Apply, d.Remove }) do b:Hide() end
+
 	d.Scroll = W.Scroll(d)
-	d.Scroll:SetPoint("TOPLEFT", d, "TOPLEFT", 0, -1)
-	d.Scroll:SetPoint("BOTTOMRIGHT", d.Foot, "TOPRIGHT", -4, 4)
+	d.Scroll:SetPoint("TOPLEFT", h, "BOTTOMLEFT", -1, -1)
+	d.Scroll:SetPoint("BOTTOMRIGHT", d, "BOTTOMRIGHT", -4, 4)
 	d.Body = d.Scroll.Child
-	d.Title = W.Text(d.Body, "display", "text")
-	d.Sub = W.Text(d.Body, "small", "textDim")
 
 	-- Coming soon (T.SOON): the AzerothRoute emblem in colour, in its soft glow (as on the
 	-- options' About page), the heading, why, and what still follows the
@@ -209,23 +325,66 @@ end
 local function detailWidth()
 	local full = shellRef and (shellRef:GetWidth() - (shellRef.psRail or 0) - (shellRef.psSidebar or SH.sidebar) - 2) or 0
 	if full <= 0 then full = 878 end
-	return full - LIST_W
+	return full - (stepsOpen() and LIST_W or RAIL_W)
+end
+
+-- The header's actions, right to left: the primary one last on the right. Returns their width.
+local function actions(follow, auto, apply, remove)
+	local d = detail
+	local x = -DPAD
+	local width = 0
+	local function place(b, on)
+		b:SetShown(on and true or false)
+		if not on then return end
+		b:ClearAllPoints()
+		b:SetPoint("TOPRIGHT", d.Head, "TOPRIGHT", x, -16)
+		local bw = b:GetWidth() or 0
+		x = x - bw - 8
+		width = width + bw + 8
+	end
+	place(d.Apply, apply)
+	place(d.Follow, follow)
+	place(d.Auto, auto)
+	place(d.Remove, remove)
+	place(d.Import, true)
+	return width
+end
+
+-- The header's text: title, sub, status (with the next pick's icon) and progress.
+local function header(title, sub, status, color, nextNode, done, total, buttonsW)
+	local d = detail
+	local width = detailWidth() - 1
+	d.Title:SetText(title or "")
+	d.Title:SetWidth(max(80, width - DPAD * 2 - (buttonsW or 0) - 12))
+	d.Sub:SetText(sub or "")
+	d.Sub:SetWidth(max(80, width - DPAD * 2 - (buttonsW or 0) - 12))
+	d.NextIcon:SetShown(nextNode ~= nil)
+	if nextNode then d.NextIcon:SetTexture(spellIcon(nextNode.spell)) end
+	d.Status:ClearAllPoints()
+	if nextNode then
+		d.Status:SetPoint("LEFT", d.NextIcon, "RIGHT", 8, 0)
+	else
+		d.Status:SetPoint("TOPLEFT", d.Head, "TOPLEFT", DPAD, -68)
+	end
+	d.Status:SetWidth(max(80, width - DPAD * 2 - (nextNode and ICON + 8 or 0)))
+	d.Status:SetText(status or "")
+	W.Color(d.Status, color or "textDim")
+	local hasProgress = total and total > 0 and done ~= nil
+	d.Progress:SetShown(hasProgress and true or false)
+	d.ProgressText:SetShown(hasProgress and true or false)
+	if hasProgress then
+		W.SetProgress(d.Progress, done / total, max(1, width - DPAD * 2 - 64))
+		d.ProgressText:SetText(format("%d / %d", done, total))
+	end
+	shown.header = { title = title, status = status }
 end
 
 local function writer()
 	local d = detail
 	local width = detailWidth()
 	d.Body:SetWidth(width)
-	local w = { y = -24, h = 0, n = 0, width = width - DPAD * 2 - 8 }
-	function w.title(text, sub)
-		d.Title:ClearAllPoints()
-		d.Title:SetPoint("TOPLEFT", d.Body, "TOPLEFT", DPAD, w.y)
-		d.Title:SetText(text)
-		d.Sub:ClearAllPoints()
-		d.Sub:SetPoint("TOPLEFT", d.Title, "BOTTOMLEFT", 0, -8)
-		d.Sub:SetText(sub or "")
-		w.y = w.y - 24 - 8 - 14 - 8
-	end
+	shown.bodyWidth = width
+	local w = { y = -18, h = 0, n = 0, width = width - DPAD * 2 - 8 }
 	function w.head(text, count)
 		w.h = w.h + 1
 		local h = heads[w.h] or W.SectionHeader(d.Body)
@@ -236,6 +395,7 @@ local function writer()
 		W.SetSection(h, text, count)
 		h:Show()
 		w.y = w.y - 44 - 2
+		shown.heads[text] = true
 	end
 	function w.note(text, color)
 		w.n = w.n + 1
@@ -250,7 +410,7 @@ local function writer()
 		W.Color(n, color or "textDim")
 		n:ClearAllPoints()
 		n:SetPoint("TOPLEFT", d.Body, "TOPLEFT", DPAD, w.y - 6)
-		n:SetWidth(min(560, w.width))
+		n:SetWidth(min(640, w.width))
 		n:SetText(text)
 		n:Show()
 		w.y = w.y - 6 - n:GetStringHeight() - 10
@@ -265,11 +425,10 @@ local function hideAll()
 	end
 	if TV.HideTree then TV.HideTree() end
 	if importer then importer:Hide() end
-	if detail then detail.Remove:Hide() end
 end
 
 ---------------------------------------------------------------------------
--- AzerothRoute: the Import a plan page
+-- AzerothRoute: the import card (opened from the header)
 ---------------------------------------------------------------------------
 
 local function inputBox(parent, hint, onEnter)
@@ -295,9 +454,9 @@ local function inputBox(parent, hint, onEnter)
 	return e
 end
 
-local lastImport -- { text, color }: the line under the boxes after the last try
+local lastImport -- { text, color }: the line in the card after the last try
 
--- Imports what the boxes hold; on success shows the new plan's tab.
+-- Imports what the boxes hold; on success closes the card and shows the new plan's tab.
 function TV.ImportFromBoxes(link, name)
 	local I = T.Import
 	if not I then return end
@@ -308,10 +467,12 @@ function TV.ImportFromBoxes(link, name)
 	local b, reason, a, c = I.Add(link, name)
 	if not b then
 		lastImport = { I.Message(reason, a, c), "warning" }
+		importOpen = true
 		TV.Render()
 		return nil, reason
 	end
 	lastImport = nil
+	importOpen = false
 	if importer then
 		importer.Link:SetText("")
 		importer.Name:SetText("")
@@ -320,43 +481,74 @@ function TV.ImportFromBoxes(link, name)
 	return b
 end
 
+local CARD_PAD = 16
+
 local function buildImporter()
 	if importer then return importer end
 	local f = CreateFrame("Frame", nil, detail.Body)
 	importer = f
+	Theme.Skin(f, "inset")
+	f.Title = W.Text(f, "label", "text")
+	f.Title:SetPoint("TOPLEFT", f, "TOPLEFT", CARD_PAD, -CARD_PAD)
+	f.Title:SetText(L["Import a plan"])
+	f.Close = W.IconButton(f, "close", 22, L["Close"], function() TV.SetImport(false) end, 12)
+	f.Close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -10)
+	f.Help = W.Text(f, "note", "textDim")
+	f.Help:SetWordWrap(true)
+	f.Help:SetJustifyH("LEFT")
+	f.Help:SetPoint("TOPLEFT", f.Title, "BOTTOMLEFT", 0, -8)
+	f.Help:SetText(L["Build a plan in the Icy Veins WoW Forever talent calculator, or open a guide's \"Open in Calculator\", and copy the page's address. Its points keep the order you spent them in."])
 	f.Link = inputBox(f, L["Paste the calculator link here (Ctrl+V)"], function() TV.ImportFromBoxes() end)
 	f.Name = inputBox(f, L["A name for the plan (optional)"], function() TV.ImportFromBoxes() end)
 	f.Go = W.Button(f, L["Import plan"], function() TV.ImportFromBoxes() end, { primary = true, height = 28, icon = "plus" })
+	f.Error = W.Text(f, "note", "warning")
+	f.Error:SetWordWrap(true)
+	f.Error:SetJustifyH("LEFT")
 	f:Hide()
 	return f
 end
 
+-- The card at the page's top; returns its height.
 local function renderImport(w)
-	w.title(L["Import a plan"], L["From an Icy Veins talent calculator link"])
-	w.note(L["Build a plan in the Icy Veins WoW Forever talent calculator, or open a guide's \"Open in Calculator\", and copy the page's address. Its points keep the order you spent them in."])
 	local f = buildImporter()
+	local width = min(640, w.width)
+	local inner = width - CARD_PAD * 2
 	f:ClearAllPoints()
-	f:SetPoint("TOPLEFT", detail.Body, "TOPLEFT", DPAD, w.y - 8)
-	local width = min(560, w.width)
-	f:SetSize(width, 30 + 10 + 30 + 12 + 28)
-	f.Link:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-	f.Link:SetWidth(width)
-	f.Name:SetPoint("TOPLEFT", f.Link, "BOTTOMLEFT", 0, -10)
-	f.Name:SetWidth(width)
-	f.Go:SetPoint("TOPLEFT", f.Name, "BOTTOMLEFT", 0, -12)
-	f:Show()
-	w.y = w.y - 8 - f:GetHeight() - 12
+	f:SetPoint("TOPLEFT", detail.Body, "TOPLEFT", DPAD, w.y)
+	f.Help:SetWidth(inner - 24)
+	local helpH = f.Help:GetStringHeight()
+	local y = CARD_PAD + 16 + 8 + helpH + 12
+	f.Link:ClearAllPoints()
+	f.Link:SetPoint("TOPLEFT", f, "TOPLEFT", CARD_PAD, -y)
+	f.Link:SetWidth(inner)
+	y = y + 30 + 8
+	f.Name:ClearAllPoints()
+	f.Name:SetPoint("TOPLEFT", f, "TOPLEFT", CARD_PAD, -y)
+	f.Name:SetWidth(inner)
+	y = y + 30 + 12
+	f.Go:ClearAllPoints()
+	f.Go:SetPoint("TOPLEFT", f, "TOPLEFT", CARD_PAD, -y)
+	y = y + 28
+	f.Error:SetShown(lastImport ~= nil)
 	if lastImport then
-		w.note(lastImport[1], lastImport[2])
+		f.Error:ClearAllPoints()
+		f.Error:SetPoint("TOPLEFT", f, "TOPLEFT", CARD_PAD, -(y + 10))
+		f.Error:SetWidth(inner)
+		f.Error:SetText(lastImport[1])
+		W.Color(f.Error, lastImport[2])
+		y = y + 10 + f.Error:GetStringHeight()
 		shown.importError = lastImport[1]
 	end
-	local I = T.Import
-	local list = I and I.List() or {}
-	w.head(L["Imported plans"], #list)
-	if #list == 0 then w.note(L["None yet. Imported plans get a tab of their own above."]) end
-	for _, entry in ipairs(list) do w.note(entry.name, "text") end
-	shown.page = IMPORT_TAB
+	y = y + CARD_PAD
+	f:SetSize(width, y)
+	f:Show()
+	w.y = w.y - y - 18
+	shown.importOpen = true
 end
+
+---------------------------------------------------------------------------
+-- Rendering
+---------------------------------------------------------------------------
 
 -- Where the player stands on the plan they follow.
 local function statusText(c)
@@ -384,12 +576,12 @@ local REASONS = {
 }
 
 -- c: the current state when this is the followed plan (progress marks);
--- valid: the live tree's names, for every plan.
-local function renderList(build, c, valid)
+-- valid: the live tree's names, for every plan. Fills the list only while the sidebar is open.
+local function renderList(build, c, valid, open)
 	local s = c and c.state
 	local y, nr, nb = 0, 0, 0
 	local lastBand
-	for _, p in ipairs(build.picks) do
+	for _, p in ipairs(open and build.picks or {}) do
 		local b = floor((p.order - 1) / BAND) * BAND + 1
 		if b ~= lastBand then
 			lastBand = b
@@ -427,124 +619,117 @@ local function renderList(build, c, valid)
 	end
 	for i = nr + 1, #rows do rows[i]:Hide() end
 	for i = nb + 1, #bands do bands[i]:Hide() end
-	list.Empty:SetShown(nr == 0)
+	list.Empty:SetShown(open and #build.picks == 0)
 	W.SetScrollContent(list.Scroll, y + 16)
 	shown.rows = nr
 	shown.titles = {}
 	for i = 1, nr do shown.titles[i] = rows[i].Title:GetText() end
 end
 
-local function actions(follow, auto)
-	local d = detail
-	d.Follow:SetShown(follow)
-	d.Auto:SetShown(auto)
-	d.Auto:ClearAllPoints()
-	if follow then d.Auto:SetPoint("RIGHT", d.Follow, "LEFT", -8, 0) else d.Auto:SetPoint("BOTTOMRIGHT", d.Foot, "BOTTOMRIGHT", -FOOT_PAD, FOOT_PAD) end
-	d.Foot:SetShown(follow or auto)
-end
-
 function TV.Render()
 	if not root then return end
 	hideAll()
 	for k in pairs(shown) do shown[k] = nil end
-	shown.notes = {}
+	shown.notes, shown.heads = {}, {}
 	local data = T.Data()
 	local c, reason = T.Current()
 	-- Coming soon (T.SOON): one page over the whole section, no plan panes.
 	local paused = reason == "soon"
 	soon:SetShown(paused)
-	list:SetShown(not paused)
+	steps:SetShown(not paused)
 	detail:SetShown(not paused)
 	if paused then
 		if shellRef then W.ShellTitle(shellRef, L["Talents"], L["A talent plan, pick by pick"]) end
 		shown.empty = reason
 		return
 	end
-	local w = writer()
 	if not data or reason == "off" then
 		reason = reason or "class"
 		if shellRef then W.ShellTitle(shellRef, L["Talents"], L["A talent plan, pick by pick"]) end
-		renderList({ picks = {} }, nil)
+		local open = layoutSteps(nil, nil, nil)
+		renderList({ picks = {} }, nil, nil, open)
 		list.Empty:SetText(L["No plan for this character."])
-		w.title(L["Talents"])
-		w.note(REASONS[reason] or REASONS.class)
-		actions(false, false)
+		list.Empty:SetShown(open)
+		local w = writer()
+		local bw = actions(false, false, false, false)
+		detail.Import:Hide()
+		header(L["Talents"], nil, REASONS[reason] or REASONS.class, "textDim", nil, nil, nil, bw)
 		shown.empty = reason
 		W.SetScrollContent(detail.Scroll, -w.y + 24)
 		return
 	end
 	local followed = c and c.build or T.ActiveBuild(data)
-	-- AzerothRoute: the Import a plan tab.
-	if tab == IMPORT_TAB then
-		if shellRef then W.ShellTitle(shellRef, L["Talents"], L["Import a plan"]) end
-		renderList({ picks = {} }, nil)
-		list.Empty:SetText(L["Paste a link on the right; the plan shows here once imported."])
-		renderImport(w)
-		actions(false, false)
-		detail.Apply:Hide()
-		W.SetScrollContent(detail.Scroll, -w.y + 24)
-		return
-	end
 	-- Tabs are keyed by plan; a key that is gone (a removed import) shows the followed plan.
 	local build = (tab and T.BuildByKey(data, tab)) or followed
 	local mine = build == followed
+	local state = mine and c and c.state or nil
 	if shellRef then
 		W.ShellTitle(shellRef, L["Talents"], format(L["%s plan for %s"], followed.specName, UnitClass("player") or "")
 			.. (c and c.state and (DOT .. format(L["%d of %d picks"], c.state.done, c.state.total)) or ""))
 	end
-	renderList(build, mine and c and c.state and c or nil, c and c.valid)
-	w.title(format(L["%s plan"], build.specName), build.split .. DOT .. format(L["%d picks, in order"], #build.picks))
-	shown.spec, shown.followed, shown.mine = build.specName, followed.specName, mine
+
+	-- The steps.
+	local nextPick = state and state.next or nil
+	local nextNode = nextPick and build.data.nodes[nextPick.node] or nil
+	if nextNode and nextPick then nextNode = setmetatable({ name = T.NodeName(build.data, nextPick.node, c and c.valid) }, { __index = nextNode }) end
+	local count = state and format("%d/%d", state.done, state.total) or tostring(#build.picks)
+	local open = layoutSteps(count, nextPick, nextNode)
+	renderList(build, state and c or nil, c and c.valid, open)
+
+	-- The header.
+	local status, color
 	if reason == "stale" then
-		w.note(format(L["This plan no longer matches the game's talent tree (missing: %s). It is shown as written, without marks on the talent frame, until AzerothRoute is updated."], table.concat(c.valid.missing, ", ")), "warning")
+		status, color = format(L["This plan no longer matches the game's talent tree (missing: %s). It is shown as written, without marks on the talent frame, until AzerothRoute is updated."], table.concat(c.valid.missing, ", ")), "warning"
 		shown.status = "stale"
 	elseif not mine then
-		w.note(format(L["You are following the %s plan."], followed.specName))
+		status, color = format(L["You are following the %s plan."], followed.specName), "textDim"
 		shown.status = "other"
-	elseif c and c.state then
-		local text, color = statusText(c)
-		w.note(text, color)
-		shown.status = c.state.status
+	elseif state then
+		status, color = statusText(c)
+		shown.status = state.status
 	elseif reason then
-		w.note(REASONS[reason] or tostring(reason))
+		status, color = REASONS[reason] or tostring(reason), "textDim"
 		shown.status = reason
 	end
-	if data.summary and mine then w.note(data.summary) end
-	-- AzerothRoute: the plan as the class's talent trees, above the notes.
+	local choice = T.Choice()
+	local follow, auto = not mine or choice == "auto", choice ~= "auto"
+	local canApply = mine and c and c.staged and c.staged.status == "behind" and (c.staged.unspent or 0) > 0 or false
+	local removable = build.imported and true or false
+	if mine and choice == "auto" then W.SetButtonText(detail.Follow, L["Keep this plan"]) else W.SetButtonText(detail.Follow, L["Follow this plan"]) end
+	local bw = actions(follow, auto, canApply, removable)
+	-- The next pick's icon beside the status while there is a next point to take.
+	local st = state and state.status
+	local showNext = nextNode and not (st == "early" or st == "complete" or st == "offplan") and nextNode or nil
+	header(format(L["%s plan"], build.specName), build.split .. DOT .. format(L["%d picks, in order"], #build.picks),
+		status, color, showNext, state and state.done, state and state.total, bw)
+	shown.spec, shown.followed, shown.mine = build.specName, followed.specName, mine
+	shown.apply, shown.removable = canApply, removable
+	shown.follow, shown.auto = detail.Follow:IsShown(), detail.Auto:IsShown()
+	TV.shownKey = build.key
+
+	-- The page: the import card, the trees, About this plan.
+	local w = writer()
+	if importOpen then renderImport(w) end
 	if TV.DrawTree then
-		w.head(L["Talent trees"])
-		local th = TV.DrawTree(detail.Body, DPAD, w.y - 8, w.width, build, c, mine)
-		w.y = w.y - 8 - th - 16
+		local th = TV.DrawTree(detail.Body, DPAD, w.y, w.width, build, c, mine)
+		w.y = w.y - th - 24
 	end
+	w.head(L["About this plan"])
+	shown.about = true
+	if data.summary and mine then w.note(data.summary, "text") end
 	-- Keyed by the level the source plan reaches them at; shown as a rough
-	-- guide only, since points can come sooner. Plans without notes skip the heading.
+	-- guide only, since points can come sooner.
 	local lvs = {}
 	for lv in pairs(build.notes or {}) do lvs[#lvs + 1] = lv end
 	table.sort(lvs)
-	if #lvs > 0 then w.head(L["Notes"]) end
 	for _, lv in ipairs(lvs) do w.note(format(L["Around level %d: %s"], lv, build.notes[lv]), "text") end
-	w.head(L["Source"])
 	if build.imported then
-		w.note(format(L["Imported from %s, in the order of its points."], build.link or "?"))
+		w.note(format(L["Imported from %s, in the order of its points."], build.link or "?"), "textMuted")
 	elseif build.updated then
-		w.note(format(L["Picks from %s (%s, updated %s), one point a level, checked against the game's talent tree."], data.source, build.link or data.url, build.updated))
+		w.note(format(L["Picks from %s (%s, updated %s), one point a level, checked against the game's talent tree."], data.source, build.link or data.url, build.updated), "textMuted")
 	else
-		w.note(format(L["Picks from %s (%s), checked against the game's talent tree; notes in AzerothRoute's words."], data.source, data.url))
+		w.note(format(L["Picks from %s (%s), checked against the game's talent tree; notes in AzerothRoute's words."], data.source, data.url), "textMuted")
 	end
-	local choice = T.Choice()
-	actions(not mine or choice == "auto", choice ~= "auto")
-	local canApply = mine and c and c.staged and c.staged.status == "behind" and (c.staged.unspent or 0) > 0 or false
-	detail.Apply:SetShown(canApply)
-	if canApply then detail.Foot:Show() end
-	shown.apply = canApply
-	-- AzerothRoute: an imported plan can be removed (where Apply would sit when it has no points).
-	detail.Remove:SetShown(build.imported and not canApply or false)
-	if build.imported then detail.Foot:Show() end
-	shown.removable = build.imported and true or false
-	TV.shownKey = build.key
-	if mine and choice == "auto" then W.SetButtonText(detail.Follow, L["Keep this plan"]) else W.SetButtonText(detail.Follow, L["Follow this plan"]) end
-	detail.Follow.psTip = L["Follow this plan whatever spec gear advice uses."]
-	shown.follow, shown.auto = detail.Follow:IsShown(), detail.Auto:IsShown()
 	W.SetScrollContent(detail.Scroll, -w.y + 24)
 end
 
@@ -554,13 +739,34 @@ local function repaint()
 end
 
 function TV.SetTab(key)
-	tab = key and tostring(key) or nil
+	key = key and tostring(key) or nil
+	-- The old Import tab (a saved choice): the import card on the followed plan.
+	if key == IMPORT_TAB then
+		key = nil
+		importOpen = true
+	end
+	tab = key
 	if list then W.ScrollTo(list.Scroll, 0) end
 	if detail then W.ScrollTo(detail.Scroll, 0) end
 	repaint()
 end
 
--- The sidebar index: one tab per plan (the class's, then imported ones), then Import a plan.
+-- Opens or closes the import card over the plan shown.
+function TV.SetImport(open)
+	importOpen = open and true or false
+	if not importOpen then lastImport = nil end
+	if importOpen and detail then W.ScrollTo(detail.Scroll, 0) end
+	repaint()
+end
+
+-- Opens or collapses the steps sidebar; remembered for the next time.
+function TV.SetSteps(open)
+	local db = ns.DB and ns.DB()
+	if db then db.talentSteps = open and true or false end
+	repaint()
+end
+
+-- The sidebar index: one tab per plan (the class's, then imported ones).
 function TV.Nav()
 	local data = T.Data()
 	if not data or T.SOON then return {}, nil end
@@ -570,9 +776,8 @@ function TV.Nav()
 	for _, b in ipairs(data.builds) do
 		out[#out + 1] = { key = b.key, label = b.specName, icon = b == followed and "icon-learn" or nil, count = b.split }
 	end
-	if T.Import then out[#out + 1] = { key = IMPORT_TAB, label = L["Import a plan"], icon = "plus" } end
 	local current = tab
-	if current ~= IMPORT_TAB and not (current and T.BuildByKey(data, current)) then current = followed.key end
+	if not (current and T.BuildByKey(data, current)) then current = followed.key end
 	return out, current
 end
 
