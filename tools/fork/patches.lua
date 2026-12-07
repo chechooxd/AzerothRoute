@@ -169,8 +169,10 @@ local REQUIRED = { AzerothRoute_Guides = true, AzerothRoute_Codex = true, Azerot
     },
     {
         file = "AzerothRoute/Theme/Widgets.lua",
-        find = "\tf.Subtitle:SetWidth(f.BodyWidth)\n",
-        replace = '\tf.Subtitle:SetWidth(rawget(f, "psSubtitleW") or f.BodyWidth)\n',
+        -- SetSubtitle's own width (the layout pass keeps the body's width).
+        find = "\t-- The main column's width between its pads (a hub's narrower column too).\n\tf.Subtitle:SetWidth(f.BodyWidth)\n",
+        replace = "\t-- The main column's width between its pads (respecting docked header search when active).\n"
+            .. '\tf.Subtitle:SetWidth(rawget(f, "psSubtitleW") or f.BodyWidth)\n',
         why = "keeps Subtitle wrapped cleanly when header search is docked",
     },
     {
@@ -335,8 +337,10 @@ end
 	Theme.KitIconButton(b)]=],
         replace = [=[local function iconFrame(b)
 	-- The game's looks draw their own plates, page arrows and close button.
-	if not (Theme.PaintClassicIcon and Theme.PaintClassicIcon(b)) then Theme.KitIconButton(b) end]=],
-        why = "give Classic first paint of the shared icon buttons",
+	if not (Theme.PaintChrome and Theme.PaintChrome("iconButton", b)) then
+		if not (Theme.PaintClassicIcon and Theme.PaintClassicIcon(b)) then Theme.KitIconButton(b) end
+	end]=],
+        why = "give a registered skin's chrome, then Classic, first paint of the shared icon buttons",
     },
     {
         file = "AzerothRoute/Theme/Widgets.lua",
@@ -357,18 +361,27 @@ end]=],
         replace = [=[function W.SetIcon(b, icon)
 	b.psIconName = icon
 	b.Icon:SetTexture(Theme.Media(Theme.Icon(icon)))
-	if Theme.PaintClassicIcon then Theme.PaintClassicIcon(b) end
+	if not (Theme.PaintChrome and Theme.PaintChrome("iconButton", b)) and Theme.PaintClassicIcon then
+		Theme.PaintClassicIcon(b)
+	end
 end]=],
-        why = "repaint Classic icon art when a control changes glyph",
+        why = "repaint a registered skin's chrome, else Classic icon art, when a control changes glyph",
     },
     {
         file = "AzerothRoute/UI/GuideFrameLook.lua",
         find = [=[		local kit, mid = Theme.KitTab(b, b.psActive, nil, true, b.Close)
 ]=],
         replace = [=[		local kit, mid = Theme.KitTab(b, b.psActive, nil, true, b.Close)
-		local classic = Theme.PaintClassicTab and Theme.PaintClassicTab(b, b.psActive, GF.BarsBottom())
+		local classic, hideClassicBar
+		if Theme.PaintChrome then
+			classic, hideClassicBar = Theme.PaintChrome("tab", b, b.psActive, GF.BarsBottom())
+		end
+		if not classic and Theme.PaintClassicTab then
+			classic = Theme.PaintClassicTab(b, b.psActive, GF.BarsBottom())
+			hideClassicBar = classic
+		end
 ]=],
-        why = "paint guide tabs with the Classic chrome",
+        why = "paint guide tabs with a registered skin's chrome, else the Classic chrome",
     },
     {
         file = "AzerothRoute/UI/GuideFrameLook.lua",
@@ -377,11 +390,11 @@ end]=],
 			b.Bar:Hide()
 			W.Color(b.Label, b.psActive and "title" or "tabRest")
 		end]=],
-        replace = [=[		elseif kit or classic then
+        replace = [=[		elseif kit or hideClassicBar then
 			b.Selected:Hide()
 			b.Bar:Hide()
 			W.Color(b.Label, b.psActive and "title" or "tabRest")
-		elseif b.psClassicTab then
+		elseif b.psClassicTab or classic then
 			b.Selected:SetShown(b.psActive)
 			b.Bar:SetShown(b.psActive)
 			W.Color(b.Label, b.psActive and "text" or "textMuted")
@@ -659,19 +672,8 @@ function Mark.Fill(bar) return type(bar.StatusBar) == "table" and bar.StatusBar 
     },
     {
         file = "AzerothRoute/Theme/Widgets.lua",
-        find = [=[	b:SetScript("OnMouseDown", function(self)
-		if self:IsEnabled() then
-			self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, -1)
-			if not self.psGhost then self.psPressed = true; Theme.Repaint(self) end
-		end
-	end)
-	b:SetScript("OnMouseUp", function(self)
-		self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, 0)
-		if self.psPressed then self.psPressed = nil; Theme.Repaint(self) end
-	end)
-	b:HookScript("OnHide", function(self)
-		if self.psPressed then self.psPressed = nil; Theme.Repaint(self) end
-	end)]=],
+        find = [=[	b:SetScript("OnMouseDown", function(self) if self:IsEnabled() then self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, -1) end end)
+	b:SetScript("OnMouseUp", function(self) self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, 0) end)]=],
         replace = [=[	b:SetScript("OnMouseDown", function(self)
 		if self:IsEnabled() then
 			self.Label:SetPoint("CENTER", self, "CENTER", self.psLabelX or 0, -1)
@@ -689,14 +691,16 @@ function Mark.Fill(bar) return type(bar.StatusBar) == "table" and bar.StatusBar 
     },
     {
         file = "AzerothRoute/Theme/Widgets.lua",
-        find = [=[function W.RepaintButton(b)
+        find = [=[-- Re-run a button's paint (after toggling psPrimary).
+function W.RepaintButton(b)
 	local fn = painters[b]
 	if fn then
-		if not b.psPrimary then W.Color(b.Label, b.psDanger and "danger" or (b.psGhost and "textDim" or "buttonText")) end
+		if not b.psPrimary then W.Color(b.Label, b.psDanger and "danger" or (b.psGhost and "textDim" or "text")) end
 		fn(b)
 	end
 end]=],
-        replace = [=[function W.RepaintButton(b)
+        replace = [=[-- Re-run a button's paint (after toggling psPrimary or psPressed).
+function W.RepaintButton(b)
 	local fn = painters[b]
 	if fn then
 		if not b.psGhost then Theme.Repaint(b) end
@@ -704,7 +708,7 @@ end]=],
 		fn(b)
 	end
 end]=],
-        why = "repaints base control background before clearing psPrimary so old selected pills never keep accent fill",
+        why = "repaints base control background before clearing psPrimary so old selected pills never keep accent fill; plain labels take the skin's buttonText",
     },
     -- The target button and its list: common mobs in the accent gold, not red (user, 2026-11-21: "corrige esos
     -- colores, son horribles y no pega con el azul"); elites stay quest blue, NPCs green, far items red.
@@ -722,20 +726,24 @@ end]=],
 		color(r.Note, "textDim")
 		color(r.Mark, (r.closeUnit or r.psNear) and "success" or (tone == "success" and "textDim" or "danger"))]=],
         replace = [=[		local T = Theme()
-		local classic = T and T.SkinId and T.SkinId() == "classicwow"
+		local skinId = T and T.SkinId and T.SkinId()
+		local classic = skinId == "classicwow"
+		local marble = skinId == "marble"
 		local look = r.looks and r.applied and r.looks[r.applied]
 		local tone = look and select(2, Buttons.TargetLook(look[1], r.applied, look[2], look[3])) or "accent"
-		local idleMark = classic and "title" or (tone == "success" and "textDim" or "accent")
-		color(r.Name, classic and "title" or tone)
+		local rowTone = (marble and tone == "success") and "accent" or tone
+		local idleMark = classic and "title" or (tone == "success" and (marble and "accent" or "textDim") or "accent")
+		color(r.Name, classic and "title" or rowTone)
 		color(r.Note, "textDim")
 		color(r.Mark, (r.closeUnit or r.psNear) and "success" or idleMark)]=],
-        why = "Classic target rows use gold and other skins keep the target's tone",
+        why = "Classic target rows use gold, Marble shows success targets in its accent, other skins keep the target's tone",
     },
     {
         file = "AzerothRoute/QoL/Buttons.lua",
         find = [=[			color(r.Face, near and not grey and "success" or t2)]=],
-        replace = [=[			color(r.Face, near and not grey and "success" or (classic and "title" or t2))]=],
-        why = "Classic's target glyph stays gold unless the target is close",
+        replace = [=[			local faceTone = (marble and t2 == "success") and "accent" or t2
+			color(r.Face, near and not grey and "success" or (classic and "title" or faceTone))]=],
+        why = "Classic's target glyph stays gold unless the target is close; Marble's success glyph takes its accent",
     },
     {
         file = "AzerothRoute/QoL/Buttons.lua",
@@ -780,7 +788,26 @@ end]=],
 	if fs.HasFocus and fs:HasFocus() then return end
 	local text = fs.GetText and fs:GetText()
 	if text and text ~= "" then]=],
-        replace = [=[local function safeVisible(o)
+        replace = [=[local function textAgain(fs)
+	if fs.HasFocus and fs:HasFocus() then return end
+	local text = fs.GetText and fs:GetText()
+	if issecretvalue and issecretvalue(text) then return end
+	if text and text ~= "" then]=],
+        why = "skip font-refresh text re-application on secret strings",
+    },
+    {
+        file = "AzerothRoute/Theme/Theme.lua",
+        find = [=[
+local repaintAll
+do
+	local paintWhenShown
+	local weak = { __mode = "k" }
+	local stale = setmetatable({}, weak) -- hiding frame -> { [skinned frame] = true }
+	local hooked = setmetatable({}, weak)
+	local walked -- while a refresh runs: frame -> its hider (false: none)
+]=],
+        replace = [=[
+local function safeVisible(o)
 	if not (o and o.IsVisible) then return false end
 	local v = o:IsVisible()
 	if issecretvalue and issecretvalue(v) then return false end
@@ -794,12 +821,16 @@ local function safeShown(o)
 	return v and true or false
 end
 
-local function textAgain(fs)
-	if fs.HasFocus and fs:HasFocus() then return end
-	local text = fs.GetText and fs:GetText()
-	if issecretvalue and issecretvalue(text) then return end
-	if text and text ~= "" then]=],
-        why = "skip font-refresh text re-application on secret strings and define safeVisible/safeShown helpers",
+local repaintAll
+do
+	local paintWhenShown
+	local weak = { __mode = "k" }
+	local stale = setmetatable({}, weak) -- hiding frame -> { [skinned frame] = true }
+	local hooked = setmetatable({}, weak)
+	local walked -- while a refresh runs: frame -> its hider (false: none)
+
+]=],
+        why = "safeVisible/safeShown helpers, ahead of the deferred painter and the live repaint that use them",
     },
     {
         file = "AzerothRoute/Theme/Theme.lua",
@@ -2157,7 +2188,7 @@ local function carriedGuide()
     },
 }
 
-for _, file in ipairs({ "colour_workspace.lua", "target_card.lua" }) do
+for _, file in ipairs({ "colour_workspace.lua", "target_card.lua", "skin_chrome.lua" }) do
     for _, patch in ipairs(dofile(root .. "/tools/fork/" .. file)) do
         patches[#patches + 1] = patch
     end
