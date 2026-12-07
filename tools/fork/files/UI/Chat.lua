@@ -25,7 +25,9 @@ ns.RegisterDefaults("chat", {
 	fontSize = 13,
 })
 
+-- Classic is the game's own UI (Theme.NativeUI): the module stands down, its toggle kept.
 local function get(key)
+	if key == "enabled" and Theme and Theme.NativeUI and Theme.NativeUI() then return false end
 	return ns.Get and ns.Get(PREFIX .. key)
 end
 
@@ -1746,6 +1748,7 @@ end)
 
 if Theme and Theme.OnChanged then Theme.OnChanged(refreshChatUI) end
 if ns.On then
+	ns.On("NATIVE_UI_CHANGED", refreshChatUI)
 	ns.On("SETTING_CHANGED", function(path)
 		if type(path) == "string" and (path == "" or path == "chat" or path:match("^chat%.")) then
 			refreshChatUI()

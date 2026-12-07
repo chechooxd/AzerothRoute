@@ -33,7 +33,9 @@ MT.SAMPLE_ROWS = {
 	{ name = "Illidan", class = "WARRIOR", total = 70, perSec = 0, icon = "Interface\\Icons\\Ability_Warrior_Rampage" },
 }
 
+-- Classic is the game's own UI (Theme.NativeUI): the module stands down, its toggle kept.
 local function get(key)
+	if key == "enabled" and Theme and Theme.NativeUI and Theme.NativeUI() then return false end
 	return ns.Get and ns.Get(PREFIX .. key)
 end
 
@@ -1680,6 +1682,7 @@ if Theme and Theme.OnChanged then
 end
 
 if ns.On then
+	ns.On("NATIVE_UI_CHANGED", refreshAll)
 	ns.On("SETTING_CHANGED", function(path)
 		if type(path) ~= "string" then return end
 		if path == "" or path == "meters" or path:match("^meters%.") then

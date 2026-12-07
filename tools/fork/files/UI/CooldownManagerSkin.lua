@@ -55,8 +55,13 @@ function CMS.IsViewerEnabled()
 	return cv ~= nil and type(gb) == "function" and gb("cooldownViewerEnabled") == true
 end
 
+-- Classic is the game's own UI (Theme.NativeUI): the module stands down, its toggles kept.
+local function nativeUI()
+	return ns.Theme and ns.Theme.NativeUI and ns.Theme.NativeUI() or false
+end
+
 function CMS.IsActive()
-	return ns.Get and ns.Get(PREFIX .. "cdmSkinEnabled") and not isGamepad() and CMS.IsViewerEnabled() or false
+	return not nativeUI() and ns.Get and ns.Get(PREFIX .. "cdmSkinEnabled") and not isGamepad() and CMS.IsViewerEnabled() or false
 end
 
 local function snapshot(read, object)
@@ -277,6 +282,7 @@ end
 
 if Theme and Theme.OnChanged then Theme.OnChanged(CMS.Refresh) end
 if ns.On then
+	ns.On("NATIVE_UI_CHANGED", function() CMS.Refresh() end)
 	ns.On("SETTING_CHANGED", function(path)
 		if type(path) == "string" and (path == "" or path == "combat" or path:match("^combat%.")) then
 			CMS.Refresh()

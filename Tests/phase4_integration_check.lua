@@ -233,6 +233,41 @@ nativeDebuffs:Hide() -- All debuffs expire while the replacement is active.
 O.ApplyPreset(combatPresetsCtrl.presets, "default")
 assert(nativeBuffs:IsShown() and not nativeDebuffs:IsShown(), "Default preserves native buff visibility without forcing empty debuffs to show")
 
+-- Classic is the game's own UI: every replacement stands down (toggles kept), and leaving it brings them back.
+O.ApplyPreset(ufPresetsCtrl.presets, "forever_clean")
+ns.Set("unitFrames.raidEnabled", true)
+O.ApplyPreset(combatPresetsCtrl.presets, "full_hud")
+nativeBuffs:Show()
+assert(nativePlayer:GetParent() == AzerothRouteUnitFrameHider and nativeBuffs:GetParent() == AzerothRouteAuraHider, "replacements active before Classic")
+assert(AzerothRouteClassResources and AzerothRouteClassResources:IsShown(), "class resources shown before Classic")
+inCombat = true
+ns.Set("ui.skin", "classicwow")
+assert(ns.Theme.NativeUI() == true)
+assert(nativePlayer:GetParent() == AzerothRouteUnitFrameHider, "Classic defers native unit frames during combat")
+inCombat = false
+mock:Fire("PLAYER_REGEN_ENABLED")
+assert(nativePlayer:GetParent() == UIParent and nativePlayer:IsShown(), "Classic restores the native player frame")
+assert(nativeTarget:GetParent() == UIParent, "Classic restores the native target frame")
+assert(not ns.UnitFrames._frames.player.frame:IsShown(), "Classic hides the custom player frame")
+assert(nativeBuffs:GetParent() == UIParent and nativeBuffs:IsShown(), "Classic restores Blizzard's buff frame")
+assert(not AzerothRoutePlayerBuffs:IsShown() and not AzerothRoutePlayerDebuffs:IsShown(), "Classic hides the replacement aura frames")
+assert(not AzerothRouteClassResources:IsShown(), "Classic hides the class resources")
+assert(not (AzerothRouteBossHolder and AzerothRouteBossHolder:IsShown()), "Classic hides the custom boss frames")
+assert(not (AzerothRouteRaidHolder and AzerothRouteRaidHolder:IsShown()), "Classic hides the custom raid frames")
+assert(ns.CooldownManagerSkin == nil or not ns.CooldownManagerSkin.IsActive(), "Classic stands the Cooldown Manager skin down")
+for _, key in ipairs({ "unitFrames.mainEnabled", "unitFrames.bossEnabled", "unitFrames.raidEnabled", "auras.playerEnabled",
+	"combat.cdmSkinEnabled", "combat.resourcesEnabled" }) do
+	assert(ns.Get(key) == true, "Classic keeps the saved toggle " .. key)
+end
+ns.Set("ui.skin", "polestar")
+assert(ns.Theme.NativeUI() == false)
+assert(nativePlayer:GetParent() == AzerothRouteUnitFrameHider and ns.UnitFrames._frames.player.frame:IsShown(), "leaving Classic brings the unit frames back")
+assert(nativeBuffs:GetParent() == AzerothRouteAuraHider, "leaving Classic brings the player auras back")
+assert(AzerothRouteClassResources:IsShown(), "leaving Classic brings the class resources back")
+O.ApplyPreset(combatPresetsCtrl.presets, "default")
+O.ApplyPreset(ufPresetsCtrl.presets, "default")
+ns.Set("unitFrames.raidEnabled", nil)
+
 -- 3. Active Movers have valid spec.settings control keys resolvable by O.ControlByKey
 assert(type(M.Spec) == "function", "Movers.Spec(key) accessor required")
 local moverKeys = {
