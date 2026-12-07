@@ -88,6 +88,11 @@ shown the creature, or the existing action icon otherwise.
   data (`Core/GatherData.lua`, read through `Gather.Spots`): no route is copied from a guide.
 - `tools/fork/patches.lua` can also replace a whole file (`overwrite = true`): AzerothRoute owns
   `Talents/View.lua` that way (`tools/fork/files/Talents/View.lua`).
+- Longer patch lists live beside it and are appended to it: `colour_workspace.lua`, `target_card.lua`
+  and `skin_chrome.lua` (the hooks that let a registered skin paint its own chrome).
+- `luajit Tests/fork_patches_check.lua` checks every patch's text is in `addon/`; given the Polestar
+  addons folder it also regenerates `addon/` into a temporary folder and fails on any file that differs,
+  which catches an edit made straight in `addon/` with no patch behind it.
 
 Left out of `addon/` (see THIRD_PARTY.md): Polestar's Doom arcade and the race guide parts (only
 `Legs.lua`, made with Leffe's navigation maps under a permission given to Polestar's author). The
@@ -97,13 +102,18 @@ QuestDB, Codex and Experimental packs ship as Polestar ships them, QuestieDB-der
 To update to a new Polestar release:
 
 ```bash
+luajit Tests/fork_patches_check.lua "<path to the current Polestar addons folder>"
 luajit tools/fork_polestar.lua "<path to the Polestar addons folder>"
 luajit Tests/load_check.lua
 ```
 
+The first line, against the Polestar release `addon/` was built from, confirms nothing was edited in
+`addon/` without a patch before the update overwrites it.
+
 ## Checks
 
 ```bash
+luajit Tests/fork_patches_check.lua
 luajit Tests/load_check.lua
 luajit Tests/appearance_check.lua
 luajit Tests/unit_frames_check.lua
