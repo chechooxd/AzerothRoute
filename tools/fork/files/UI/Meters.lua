@@ -771,7 +771,7 @@ local function isWindowMinimized(win)
 	return false
 end
 
-local function layoutWindowBackdrop(win, st, hdr, showRule, isClassic, ar, ag, ab, resizeBtn, stripHdr)
+local function layoutWindowBackdrop(win, st, hdr, showRule, ar, ag, ab, resizeBtn, stripHdr)
 	if not (st and st.bd) then return end
 	local minimized = isWindowMinimized(win)
 	local prevMinimized = st.minimized
@@ -802,11 +802,7 @@ local function layoutWindowBackdrop(win, st, hdr, showRule, isClassic, ar, ag, a
 				st.rule:SetPoint("TOPLEFT", st.bd, "TOPLEFT", 2, -26)
 				st.rule:SetPoint("TOPRIGHT", st.bd, "TOPRIGHT", -2, -26)
 			end
-			if isClassic then
-				st.rule:SetVertexColor(0.79, 0.60, 0.18, 0.85)
-			else
-				st.rule:SetVertexColor(ar, ag, ab, 0.42)
-			end
+			st.rule:SetVertexColor(ar, ag, ab, 0.42)
 			st.rule:Show()
 		elseif st.rule then
 			st.rule:Hide()
@@ -836,12 +832,11 @@ local function syncWindowCollapsedState(win)
 	if not (st and get("enabled")) then return end
 	local hdr = rawget(win, "Header") or rawget(win, "HeaderBar") or rawget(win, "TopBar") or rawget(win, "TitleBar")
 	local resizeBtn = rawget(win, "ResizeButton")
-	local isClassic = Theme and Theme.SkinId and Theme.SkinId() == "classicwow" or false
 	local cleanHdr = get("cleanHeader") ~= false
-	local stripHdr = cleanHdr and not isClassic
+	local stripHdr = cleanHdr
 	local showRule = get("headerRule") ~= false
 	local ar, ag, ab = accentRGB()
-	layoutWindowBackdrop(win, st, hdr, showRule, isClassic, ar, ag, ab, resizeBtn, stripHdr)
+	layoutWindowBackdrop(win, st, hdr, showRule, ar, ag, ab, resizeBtn, stripHdr)
 end
 
 local function hookCollapseSignals(win, hdr)
@@ -1155,8 +1150,7 @@ local function skinWindow(win, enable)
 	end
 
 	local alpha = max(0.1, min(1.0, tonumber(get("bgAlpha")) or 0.88))
-	local isClassic = Theme and Theme.SkinId and Theme.SkinId() == "classicwow" or false
-	local useAlpha = isClassic and min(alpha, 0.72) or alpha
+	local useAlpha = alpha
 	if not st then
 		if inCombat() then
 			pendingRefresh = true
@@ -1194,7 +1188,7 @@ local function skinWindow(win, enable)
 	end
 
 	local ar, ag, ab = accentRGB()
-	local tr, tg, tb = themeColor(isClassic and "text" or "title", ar, ag, ab, 1)
+	local tr, tg, tb = themeColor("title", ar, ag, ab, 1)
 	local icR, icG, icB = themeColor("icon", 0.84, 0.82, 0.76, 0.9)
 	local light = isLightGround()
 	local bdBg = rawget(st.bd, "Bg")
@@ -1217,7 +1211,7 @@ local function skinWindow(win, enable)
 
 	local hdr = rawget(win, "Header") or rawget(win, "HeaderBar") or rawget(win, "TopBar") or rawget(win, "TitleBar")
 	local cleanHdr = get("cleanHeader") ~= false
-	local stripHdr = cleanHdr and not isClassic
+	local stripHdr = cleanHdr
 	local showRule = get("headerRule") ~= false
 	local fScale = max(0.75, min(1.5, tonumber(get("fontScale")) or 1.0))
 
@@ -1332,7 +1326,7 @@ local function skinWindow(win, enable)
 	end
 
 	hookCollapseSignals(win, hdr)
-	layoutWindowBackdrop(win, st, hdr, showRule, isClassic, ar, ag, ab, resizeBtn, stripHdr)
+	layoutWindowBackdrop(win, st, hdr, showRule, ar, ag, ab, resizeBtn, stripHdr)
 
 	if not st.minimized then
 		visitScrollBox(win, true)
