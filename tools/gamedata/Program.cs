@@ -37,7 +37,8 @@ switch (rest[0])
 
 static string Csv(object? v)
 {
-    var s = v is Array a ? string.Join(" ", a.Cast<object>()) : v?.ToString() ?? "";
+    // One line per row: a line break inside a text field becomes a space.
+    var s = (v is Array a ? string.Join(" ", a.Cast<object>()) : v?.ToString() ?? "").Replace("\r", " ").Replace("\n", " ");
     return s.Contains(',') || s.Contains('"') || s.Contains('\n') ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
 }
 
