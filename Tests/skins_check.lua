@@ -56,11 +56,14 @@ end
 
 -- 1. Verify all procedural TGA skin art files exist on disk.
 for _, tga in ipairs({
-	"classic-frame.tga", "classic-panel.tga", "classic-check-box.tga",
-	"classic-check-mark.tga", "classic-diamond.tga", "classic-arrow.tga",
+	"classic-panel.tga", "classic-check-mark.tga", "classic-diamond.tga", "classic-arrow.tga",
 	"marble.tga", "scanlines.tga",
 }) do
 	check(readFile(ROOT .. "/AzerothRoute/Media/UI/" .. tga) ~= nil, "missing media file " .. tga)
+end
+-- Classic draws with the game's own art: its two imitations are gone (the rest still serve Marble and Terminal).
+for _, tga in ipairs({ "classic-frame.tga", "classic-check-box.tga" }) do
+	check(readFile(ROOT .. "/AzerothRoute/Media/UI/" .. tga) == nil, "Classic no longer ships " .. tga)
 end
 
 -- 2. Load AzerothRoute + AzerothRoute_Options.
@@ -246,6 +249,85 @@ local function paintTargets() buttons.PaintListFaces(list, target, entries, "rig
 local savedSkin = ns.Get("ui.skin")
 local white, round = Theme.Media("white"), Theme.Media("round-8")
 
+-- The Blizzard pieces Classic reads, stubbed: atlases the client may have, templates it draws its own art
+-- from ("donors"), and the backdrop mixin. The plain mock has none of them, so by default Classic must fall
+-- back to the game's interface files.
+local blizzard = { atlases = {} }
+do
+	local meta = getmetatable(UIParent)
+	local base = meta.__index
+	meta.__index = function(t, k)
+		if k == "SetAtlas" then return function(self, a) self._atlas = a; self._texture = nil end end
+		if k == "GetAtlas" then return function(self) return self._atlas end end
+		if k == "SetTexture" then
+			return function(self, x) self._atlas = nil; self._texture = x return true end
+		end
+		if k == "SetBackdrop" then return function(self, bd) self._backdrop = bd end end
+		return base(t, k)
+	end
+	_G.C_Texture = { GetAtlasInfo = function(name) return blizzard.atlases[name] and { width = 16, height = 16 } or nil end }
+	_G.BackdropTemplateMixin = {}
+	local realCreate = CreateFrame
+	local function piece(owner, atlas, w, h)
+		local t = owner:CreateTexture()
+		t:SetAtlas(atlas)
+		if w then t.GetSize = function() return w, h end end
+		return t
+	end
+	local function nineSlice(owner, tag)
+		local n = {}
+		for _, k in ipairs({ "TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner" }) do
+			n[k] = piece(owner, tag .. "-" .. k, 16, 16)
+		end
+		for _, k in ipairs({ "TopEdge", "BottomEdge", "LeftEdge", "RightEdge" }) do n[k] = piece(owner, tag .. "-" .. k) end
+		return n
+	end
+	function blizzard.install()
+		_G.CreateFrame = function(kind, name, parent, template)
+			local f = realCreate(kind, name, parent, template)
+			if template == "ButtonFrameTemplateNoPortrait" then
+				f.NineSlice = nineSlice(f, "donor-window")
+				f.Bg = piece(f, "donor-window-bg")
+			elseif template == "InsetFrameTemplate" then
+				f.NineSlice = nineSlice(f, "donor-inset")
+			elseif template == "UICheckButtonTemplate" then
+				local box, mark = piece(f, "donor-checkbox"), piece(f, "donor-checkmark")
+				f.GetNormalTexture, f.GetCheckedTexture = function() return box end, function() return mark end
+			elseif template == "UIPanelCloseButton" then
+				local tex = {}
+				for _, state in ipairs({ "Normal", "Pushed", "Disabled", "Highlight" }) do
+					tex[state] = piece(f, "donor-close-" .. state)
+					f["Get" .. state .. "Texture"] = function() return tex[state] end
+				end
+			end
+			return f
+		end
+		Theme.Chrome.ResetDonors()
+	end
+	function blizzard.remove()
+		_G.CreateFrame = realCreate
+		blizzard.atlases = {}
+		Theme.Chrome.ResetDonors()
+	end
+end
+-- Every texture the mock has drawn: none may be one of AzerothRoute's own classic-*.tga.
+local function classicArtLeft(shownOnly)
+	local found = {}
+	for _, f in ipairs(mock.frames) do
+		local t = f._texture
+		if type(t) == "string" and t:lower():find("classic%-") then
+			local visible = true
+			local p = f
+			while p and visible do
+				visible = p:IsShown() and true or false
+				p = p._parent
+			end
+			if not shownOnly or visible then found[#found + 1] = t end
+		end
+	end
+	return found
+end
+
 -- =========================================================================
 -- 5. CLASSIC (classicwow) FULL-UI CHECKS
 -- =========================================================================
@@ -254,10 +336,12 @@ check(Theme.SkinId() == "classicwow", "Classic must be active")
 local win = frames.window
 check(win.psSkin.bg:GetTexture() == white, "Classic: window must be square")
 check(not (win.psSkin.ring and win.psSkin.ring:IsShown()), "Classic: rounded edge must be hidden")
-check(own(win).edge and own(win).edge:IsShown() and art(own(win).edge.Tex, "classic-frame"),
-	"Classic: window must use classic-frame border")
-check(own(tip).edge and own(tip).edge:IsShown() and art(own(tip).edge.Tex, "classic-panel"),
-	"Classic: tooltip must use classic-panel border")
+-- Without a Blizzard template to copy, the window and panels wear the game's own border files.
+local function backdropFile(f) return own(f).edge and own(f).edge._bdFrame and own(f).edge._bdFrame._backdrop and own(f).edge._bdFrame._backdrop.edgeFile end
+check(own(win).edge and own(win).edge:IsShown() and tostring(backdropFile(win)):find("UI-DialogBox-Border", 1, true),
+	"Classic: window must use the game's UI-DialogBox-Border")
+check(own(tip).edge and own(tip).edge:IsShown() and tostring(backdropFile(tip)):find("UI-Tooltip-Border", 1, true),
+	"Classic: tooltip must use the game's UI-Tooltip-Border")
 
 -- Buttons: crimson panel art + press state + gold text
 check(btn.psSkin.red and btn.psSkin.red[2]:IsShown(), "Classic: button must use red panel art")
@@ -274,8 +358,8 @@ check(primary.psSkin.red and primary.psSkin.red[2]:IsShown(), "Classic: primary 
 -- Toggle: square bronze-rimmed checkbox + gold checkmark, capsule hidden
 local tog = chrome(toggleRow, "toggle")
 check(tog.box and tog.box:IsShown(), "Classic: toggle must show square checkbox")
-check(art(tog.box.Bg, "classic-check-box"), "Classic: toggle box must use classic-check-box")
-check(tog.box.Mark:IsShown() and art(tog.box.Mark, "classic-check-mark"), "Classic: checked toggle must show classic-check-mark")
+check(art(tog.box.Bg, "UI-CheckBox-Up"), "Classic: toggle box must use the game's UI-CheckBox-Up")
+check(tog.box.Mark:IsShown() and art(tog.box.Mark, "UI-CheckBox-Check"), "Classic: checked toggle must show the game's UI-CheckBox-Check")
 check(not toggleRow.Track.Fill:IsShown() and not toggleRow.Knob:IsShown(), "Classic: capsule switch must be hidden")
 toggleVal = false
 toggleRow:Refresh()
@@ -284,14 +368,16 @@ toggleVal = true
 toggleRow:Refresh()
 
 -- Real Checkbox
-check(art(checkbox.psSkin.box.psSkin.bg, "classic-check-box"), "Classic: W.Checkbox must use classic-check-box")
-check(art(checkbox.psSkin.check, "classic-check-mark"), "Classic: W.Checkbox must use classic-check-mark")
+check(art(checkbox.psSkin.box.psSkin.bg, "UI-CheckBox-Up"), "Classic: W.Checkbox must use the game's UI-CheckBox-Up")
+check(art(checkbox.psSkin.check, "UI-CheckBox-Check"), "Classic: W.Checkbox must use the game's UI-CheckBox-Check")
 
 -- Slider: diamond thumb, steppers < > click behavior, gold label & value
 local sChrome = chrome(sliderRow, "slider")
 trackSize(sChrome.track.Fill)
 sliderRow:Refresh()
-check(art(sliderRow.Thumb, "classic-diamond"), "Classic: slider thumb must be classic-diamond")
+check(art(sliderRow.Thumb, "UI-SliderBar-Button-Horizontal"), "Classic: slider thumb must be the game's slider button")
+check(art(sChrome.prev.Arrow, "UI-SpellbookIcon-PrevPage-Up") and art(sChrome.next.Arrow, "UI-SpellbookIcon-NextPage-Up"),
+	"Classic: slider steppers must use the game's page arrows")
 check(sChrome.track and sChrome.track:IsShown(), "Classic: slider must show custom track")
 check(sChrome.prev and sChrome.prev:IsShown() and sChrome.next and sChrome.next:IsShown(), "Classic: slider must show < > steppers")
 check(sliderRow.psStepBack == 16 and sliderRow.psStepForward == 16, "Classic: slider must reserve stepper insets")
@@ -322,6 +408,11 @@ local sbChrome = chrome(sb, "scrollbar")
 check(sb.psCustomThumb and sb:GetWidth() == 12, "Classic: scrollbar must use 12px minimal width")
 check(sbChrome.track and not sbChrome.track:IsShown(), "Classic: minimal scrollbar hides heavy channel box")
 check(sbChrome.up and sbChrome.up:IsShown() and sbChrome.down and sbChrome.down:IsShown(), "Classic: scrollbar must show ▲ ▼ arrows")
+check(art(sbChrome.up.Arrow, "UI-ScrollBar-ScrollUpButton-Up") and art(sbChrome.down.Arrow, "UI-ScrollBar-ScrollDownButton-Up"),
+	"Classic: scrollbar arrows must be the game's own")
+check(art(dChrome.prev.Arrow, "UI-SpellbookIcon-PrevPage-Up") and art(dChrome.next.Arrow, "UI-SpellbookIcon-NextPage-Up"),
+	"Classic: dropdown steppers must use the game's page arrows")
+check(art(dChrome.prev.Bg, "UI-Panel-Button-Up"), "Classic: dropdown steppers must wear the game's panel button")
 sbChrome.down:GetScript("OnClick")(sbChrome.down)
 check(scroll:GetVerticalScroll() == 60, "Classic: scrollbar ▼ button must scroll down")
 sbChrome.up:GetScript("OnClick")(sbChrome.up)
@@ -351,10 +442,10 @@ copy.ApplyStyle()
 copy.RenderTabs()
 local guideArt = guideTab.psClassicTab
 local railTab = hub.railButtons[1]
-check(guideArt and guideArt.style == "opciones-tab" and guideArt.body:IsShown() and guideArt.top:IsShown() and not guideArt.bottom:IsShown() and not guideTab.Bar:IsShown(),
-	"Classic: guide tab uses Opciones-style open-bottom bronze folder tab")
-check(railTab.psClassicTab and railTab.psClassicTab.style == "opciones-tab" and railTab.psClassicTab.body:IsShown() and not railTab.Under:IsShown(),
-	"Classic: hub tab uses Opciones-style bronze folder tab")
+check(guideArt and guideArt.style == "file-tab" and guideArt.state == "active" and guideArt[2]:IsShown() and art(guideArt[2], "UI-OptionsFrame-ActiveTab") and not guideTab.Bar:IsShown(),
+	"Classic: the active guide tab wears the game's own active tab")
+check(railTab.psClassicTab and railTab.psClassicTab.style == "file-tab" and railTab.psClassicTab[2]:IsShown() and not railTab.Under:IsShown(),
+	"Classic: hub tab wears the game's own tab")
 check(not copy.parts.band:IsShown(), "Classic: Polestar contour band must be hidden on GuideFrame")
 check(copy.parts.foot.Status and copy.parts.foot.Status:IsShown() and not copy.parts.foot.Line:IsShown(),
 	"Classic: GuideFrame must show classic framed UI-StatusBar progress bar")
@@ -374,6 +465,38 @@ paintTargets()
 local function ruby(bg) local r, g, b = bg:GetVertexColor(); return bg:IsShown() and r > 0.28 and g < 0.15 and b < 0.11 end
 check(ruby(list.mark.Bg) and ruby(list.rows[1].Bg) and gold(list.rows[1].Name) and gold(list.rows[1].Face), "Classic: target list styling")
 check(not Theme.SkinInfo("classicwow").failed, "Classic skin had runtime failure")
+check(hub.BarClose.psClassicIcon and art(hub.BarClose.psClassicIcon[1], "UI-Panel-MinimizeButton-Up")
+	and art(hub.BarClose.psClassicIcon[2], "UI-Panel-MinimizeButton-Down"), "Classic: the close button must wear the game's own close art")
+do
+	local left = classicArtLeft()
+	check(#left == 0, "Classic: AzerothRoute's own classic-*.tga still painted: " .. tostring(left[1]))
+end
+
+-- With the client's own templates and atlases present, Classic copies them instead of the plain files.
+blizzard.install()
+blizzard.atlases = { ["checkbox-minimal"] = true, ["Minimal_Slider_Thumb"] = true }
+ns.Set("ui.skin", "marble")
+ns.Set("ui.skin", "classicwow")
+check(own(win).edge and own(win).edge:IsShown() and own(win).edge._kind == "nineslice"
+	and own(win).edge._ns9.TopLeftCorner._atlas == "donor-window-TopLeftCorner",
+	"Classic: window must copy the game's ButtonFrameTemplate border")
+check(own(win).nativeBg and own(win).nativeBg:IsShown() and own(win).nativeBg._atlas == "donor-window-bg",
+	"Classic: window must show the template's own background")
+check(win.psSkin.bg:GetTexture() == white, "Classic: the window ground stays a plain colour over it")
+check(own(tip).edge and own(tip).edge._kind == "nineslice" and own(tip).edge._ns9.TopLeftCorner._atlas == "donor-inset-TopLeftCorner",
+	"Classic: panels must copy the game's InsetFrameTemplate border")
+check(chrome(toggleRow, "toggle").box.Bg._atlas == "donor-checkbox" and chrome(toggleRow, "toggle").box.Mark._atlas == "donor-checkmark",
+	"Classic: toggle must copy the game's UICheckButtonTemplate")
+check(checkbox.psSkin.box.psSkin.bg._atlas == "donor-checkbox" and checkbox.psSkin.check._atlas == "donor-checkmark",
+	"Classic: W.Checkbox must copy the game's UICheckButtonTemplate")
+check(sliderRow.Thumb._atlas == "Minimal_Slider_Thumb", "Classic: slider thumb must use the game's atlas when it has one")
+check(hub.BarClose.psClassicIcon[1]._atlas == "donor-close-Normal" and hub.BarClose.psClassicIcon[2]._atlas == "donor-close-Pushed",
+	"Classic: close button must copy the game's UIPanelCloseButton")
+do
+	local left = classicArtLeft(true) -- Marble's own pieces, painted meanwhile, are hidden
+	check(#left == 0, "Classic (templates): AzerothRoute's own classic-*.tga still painted: " .. tostring(left[1]))
+end
+blizzard.remove()
 
 -- =========================================================================
 -- 6. MARBLE (marble) FULL-UI CHECKS
@@ -389,7 +512,7 @@ check(art(sliderRow.Thumb, "classic-diamond") and chrome(sliderRow, "slider").ne
 check(chrome(ddRow, "dropdown").next:IsShown(), "Marble: stepped dropdown shown")
 check(chrome(sb, "scrollbar").up:IsShown(), "Marble: scrollbar arrows shown")
 copy.ApplySkin(); copy.ApplyStyle(); copy.RenderTabs()
-check(guideTab.Bar:IsShown() and not guideArt.body:IsShown(), "Marble: guide tab bar restored")
+check(guideTab.Bar:IsShown() and not guideArt[2]:IsShown(), "Marble: guide tab bar restored")
 check(not copy.parts.band:IsShown(), "Marble: Polestar contour band must stay hidden")
 check(railTab.Under:IsShown() and hub.Rail.Band:IsShown(), "Marble: hub tab underline and band shown")
 local mr, mg, mb = Theme.PrimaryText()

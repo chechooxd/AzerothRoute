@@ -116,37 +116,6 @@ local function writeTGA(filename, w, h, fn)
 	print(filename .. ": written")
 end
 
--- Classic (WoW Forever Settings) sculpted cylindrical dark-bronze 9-slice outer window frame (48x48, margin 12).
--- Features a 1px cast-iron shadow, curved directional antique-bronze molding peak, dark inner groove, and thin inner bevel.
-writeTGA("classic-frame.tga", 48, 48, function(x, y, w, h)
-	local d = min(x, y, w - 1 - x, h - 1 - y)
-	if d >= 7 then return 0, 0, 0, 0 end
-	local grain = (hash(x % 48, y % 48, 19) - 0.5) * 6
-	local topLeft = (x == d or y == d)
-	local lit = topLeft and 1.14 or 0.84
-	if d == 0 then
-		return 14, 10, 7, 255
-	elseif d == 1 then
-		-- Rising outer bevel into cylindrical bronze ridge
-		return 98 * lit + grain, 74 * lit + grain, 42 * lit + grain, 255
-	elseif d == 2 then
-		-- Cylindrical metallic bronze ridge peak
-		return 144 * lit + grain, 112 * lit + grain, 66 * lit + grain, 255
-	elseif d == 3 then
-		-- Rounding shoulder of bronze molding
-		return 112 * lit + grain, 85 * lit + grain, 48 * lit + grain, 255
-	elseif d == 4 then
-		-- Dark recessed inner groove
-		return 34 + grain * 0.4, 24 + grain * 0.4, 14 + grain * 0.4, 255
-	elseif d == 5 then
-		-- Secondary thin bronze inner trim
-		return 82 * lit + grain * 0.4, 62 * lit + grain * 0.4, 34 * lit + grain * 0.4, 245
-	else -- d == 6
-		-- Crisp dark interior contour shadow
-		return 18, 14, 10, 220
-	end
-end)
-
 -- Classic sleek 3D pewter-bronze beveled 9-slice frame (32x32, margin 6) for panels, dropdowns, editboxes, cards, tooltips.
 writeTGA("classic-panel.tga", 32, 32, function(x, y, w, h)
 	local d = min(x, y, w - 1 - x, h - 1 - y)
@@ -160,26 +129,6 @@ writeTGA("classic-panel.tga", 32, 32, function(x, y, w, h)
 		return 124 * k + grain, 106 * k + grain, 82 * k + grain, 255
 	else -- d == 2
 		return 31 + grain * 0.4, 25 + grain * 0.4, 19 + grain * 0.4, 235
-	end
-end)
-
--- Classic sunken dark obsidian checkbox square with clearly visible 2px metallic pewter-bronze bevel rim (24x24).
-writeTGA("classic-check-box.tga", 24, 24, function(x, y, w, h)
-	local d = min(x, y, w - 1 - x, h - 1 - y)
-	local topLeft = (x + y < w)
-	if d == 0 then
-		return 20, 16, 12, 255
-	elseif d == 1 then
-		local k = topLeft and 1.14 or 0.84
-		return 132 * k, 114 * k, 88 * k, 255
-	elseif d == 2 then
-		local k = topLeft and 1.05 or 0.78
-		return 88 * k, 74 * k, 56 * k, 255
-	elseif d == 3 then
-		return 16, 13, 10, 255
-	else
-		local t = y / h
-		return 9 + t * 10, 7 + t * 9, 6 + t * 7, 248
 	end
 end)
 

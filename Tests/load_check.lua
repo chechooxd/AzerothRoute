@@ -1451,8 +1451,8 @@ do
     copy.RenderTabs()
     local guideArt = guideTab.psClassicTab
     local railTab = hub.railButtons[1]
-    if not (guideArt and guideArt.style == "opciones-tab" and guideArt.body:IsShown() and guideArt.top:IsShown()
-        and not guideArt.bottom:IsShown() and not guideTab.Bar:IsShown()) then
+    if not (guideArt and guideArt.style == "file-tab" and guideArt.state == "active" and guideArt[2]:IsShown()
+        and art(guideArt[2], "UI-OptionsFrame-ActiveTab") and not guideTab.Bar:IsShown()) then
         fail("Classic: the active guide tab does not open into the guide")
     end
     local picked, showPicker = nil, ns.UI.ShowPicker
@@ -1470,7 +1470,7 @@ do
     if classicIcon(add).tbBg ~= addArt then fail("Classic: changing back to add did not reuse the square plate") end
     selected, nTabs = 2, 6
     copy.RenderTabs()
-    if not (guideArt and guideArt.body:IsShown() and guideArt.bottom:IsShown()) then fail("Classic: the inactive guide tab has no bottom edge") end
+    if not (guideArt and guideArt.state == "inactive" and art(guideArt[2], "UI-OptionsFrame-InActiveTab")) then fail("Classic: the inactive guide tab does not wear the game's inactive tab") end
     for _, button in ipairs(iconButtons) do
         local st, tier = classicIcon(button), button == close and "bare" or "toolbar"
         local plated = st.tbBg and st.tbBg:IsShown() or false
@@ -1479,16 +1479,16 @@ do
         end
         if st.closeRim and st.closeRim[1]:IsShown() then fail("Classic: a window close rim remained on " .. button.psIconName) end
     end
-    if not (windowClose.psClassicIconStyle == "close" and art(windowClose:GetNormalTexture(), "UI-Panel-Button-Up")
-        and art(windowClose:GetPushedTexture(), "UI-Panel-Button-Down")
-        and art(windowClose:GetDisabledTexture(), "UI-Panel-Button-Disabled")
-        and art(windowClose:GetHighlightTexture(), "UI-Panel-Button-Highlight") and gold(windowClose.Icon)) then
-        fail("Classic: the window close lost its red panel states or gold glyph")
+    if not (windowClose.psClassicIconStyle == "close" and art(windowClose:GetNormalTexture(), "UI-Panel-MinimizeButton-Up")
+        and art(windowClose:GetPushedTexture(), "UI-Panel-MinimizeButton-Down")
+        and art(windowClose:GetDisabledTexture(), "UI-Panel-MinimizeButton-Disabled")
+        and art(windowClose:GetHighlightTexture(), "UI-Panel-MinimizeButton-Highlight") and gold(windowClose.Icon)) then
+        fail("Classic: the window close lost the game's own close states or gold glyph")
     end
     if add:IsEnabled() then fail("Classic: the add tab button is enabled at the tab limit") end
     local railArt = railTab.psClassicTab
-    if not (railArt and railArt.style == "opciones-tab" and railArt.body:IsShown() and not railTab.Under:IsShown()) then
-        fail("Classic: the hub tab does not use the bronze folder tab")
+    if not (railArt and railArt.style == "file-tab" and railArt[2]:IsShown() and not railTab.Under:IsShown()) then
+        fail("Classic: the hub tab does not use the game's own tab")
     end
     if hub.Rail.Band:IsShown() then fail("Classic: the modern top-bar band is visible") end
     if not own(frames.tab).classicTab then fail("Classic: shared tabs have no native tab art") end
@@ -1521,8 +1521,8 @@ do
     selected, nTabs = 1, 2
     copy.ApplySkin()
     copy.RenderTabs()
-    if not guideTab.Bar:IsShown() or (guideArt and guideArt.body:IsShown()) then fail("Marble: the ordinary guide tab did not return") end
-    if not (railTab.Under:IsShown() and hub.Rail.Band:IsShown()) or (railArt and railArt.body:IsShown()) then fail("Marble: the ordinary hub tab bar did not return") end
+    if not guideTab.Bar:IsShown() or (guideArt and guideArt[2]:IsShown()) then fail("Marble: the ordinary guide tab did not return") end
+    if not (railTab.Under:IsShown() and hub.Rail.Band:IsShown()) or (railArt and railArt[2]:IsShown()) then fail("Marble: the ordinary hub tab bar did not return") end
     if not close.Icon:IsShown() then fail("Marble: the ordinary close glyph did not return") end
     if not add:IsEnabled() then fail("Marble: the add button remained disabled") end
     if add:GetNormalTexture() ~= priorAdd then fail("Marble: the previous add button texture did not return") end
