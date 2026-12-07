@@ -461,11 +461,20 @@ Own.PACKED = { __index = function(goal, k)
 	return spots
 end }
 
--- Checked steps: their goals with packed spots read them through Own.PACKED.
+-- Checked steps: their goals with packed spots read them through Own.PACKED; a
+-- craft goal takes the reagents the installed game gives its spell where the
+-- two differ (Core/GameCrafts.lua, written by tools/gamedata), a copy per goal.
 function Own.packedGoals(steps)
+	local game = ns.GameCrafts and ns.GameCrafts.reagents
 	for _, step in ipairs(steps) do
 		for _, goal in ipairs(step.goals) do
 			if rawget(goal, "spotsPacked") ~= nil and getmetatable(goal) == nil then setmetatable(goal, Own.PACKED) end
+			local list = game and goal.t == "craft" and game[goal.spell]
+			if list then
+				local reagents = {}
+				for i, r in ipairs(list) do reagents[i] = { item = r.item, itemName = r.itemName, count = r.count } end
+				goal.reagents = reagents
+			end
 		end
 	end
 end

@@ -4,6 +4,8 @@ using GameData;
 // AzerothRoute's game-data tool: reads the installed WoW Forever client and writes the addon's data.
 //   dotnet run --project tools/gamedata -- dump <Table> [<file.csv>]   a table as CSV (to look at)
 //   dotnet run --project tools/gamedata -- talents                     Talents/GameTree.lua (+ its fork copy)
+//   dotnet run --project tools/gamedata -- professions                 lists where the addon's profession data and the game
+//                                                                       differ; Core/GameCrafts.lua (+ its fork copy) fixes the safe ones
 // Options: --wow <install folder> (default C:\Program Files (x86)\World of Warcraft), --product <tact product> (wowf).
 
 var opts = new Dictionary<string, string> { ["wow"] = @"C:\Program Files (x86)\World of Warcraft", ["product"] = "wowf" };
@@ -14,7 +16,7 @@ for (int i = 0; i < args.Length; i++)
     else rest.Add(args[i]);
 }
 var repo = Repo.Root();
-if (rest.Count == 0) { Console.WriteLine("usage: dump <Table> [file.csv] | talents"); return 1; }
+if (rest.Count == 0) { Console.WriteLine("usage: dump <Table> [file.csv] | talents | professions"); return 1; }
 
 var game = new Game(opts["wow"], opts["product"], Path.Combine(repo, "tools", "gamedata", "cache"));
 Console.WriteLine($"{opts["product"]} {game.Version}");
@@ -30,6 +32,8 @@ switch (rest[0])
         return 0;
     case "talents":
         return Talents.Write(game, repo);
+    case "professions":
+        return Professions.Write(game, repo);
     default:
         Console.WriteLine("unknown command " + rest[0]);
         return 1;

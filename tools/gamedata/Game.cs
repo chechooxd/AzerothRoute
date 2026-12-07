@@ -9,11 +9,13 @@ namespace GameData;
 sealed class Game
 {
     public string Version { get; }
+    public string Product { get; }
     readonly DBCD.DBCD dbcd;
     readonly Dictionary<string, IDBCDStorage> tables = new(StringComparer.OrdinalIgnoreCase);
 
     public Game(string wowDir, string product, string cacheDir)
     {
+        Product = product;
         // TACTSharp (its CDN cache) and DBCD (DBDCache, EnumCache) keep their files under the working folder:
         // all of it goes in the tool's own cache.
         Directory.CreateDirectory(cacheDir);

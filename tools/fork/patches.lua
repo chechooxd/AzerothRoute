@@ -2183,6 +2183,74 @@ local function carriedGuide()
         replace = '\t<Script file="Movers.lua"/>\n\t<Script file="EditMode.lua"/>\n',
         why = "loads the Edit Mode bridge after the movers' door",
     },
+    -- Profession data from the installed game (odd/tasks/profession-data.md).
+    {
+        file = "AzerothRoute/Core/GameCrafts.lua", create = true, replace = read("Core/GameCrafts.lua"),
+        why = "the recipe ranks and craft reagents where the installed game differs (tools/gamedata professions)",
+    },
+    {
+        file = "AzerothRoute/Core/Core.xml",
+        find = '\t<Script file="Identity.lua"/>\n',
+        replace = '\t<Script file="Identity.lua"/>\n\t<Script file="GameCrafts.lua"/>\n',
+        why = "loads GameCrafts.lua",
+    },
+    {
+        file = "AzerothRoute/Core/Guides.lua",
+        find = [==[
+-- Checked steps: their goals with packed spots read them through Own.PACKED.
+function Own.packedGoals(steps)
+	for _, step in ipairs(steps) do
+		for _, goal in ipairs(step.goals) do
+			if rawget(goal, "spotsPacked") ~= nil and getmetatable(goal) == nil then setmetatable(goal, Own.PACKED) end
+		end
+	end
+end
+]==],
+        replace = [==[
+-- Checked steps: their goals with packed spots read them through Own.PACKED; a
+-- craft goal takes the reagents the installed game gives its spell where the
+-- two differ (Core/GameCrafts.lua, written by tools/gamedata), a copy per goal.
+function Own.packedGoals(steps)
+	local game = ns.GameCrafts and ns.GameCrafts.reagents
+	for _, step in ipairs(steps) do
+		for _, goal in ipairs(step.goals) do
+			if rawget(goal, "spotsPacked") ~= nil and getmetatable(goal) == nil then setmetatable(goal, Own.PACKED) end
+			local list = game and goal.t == "craft" and game[goal.spell]
+			if list then
+				local reagents = {}
+				for i, r in ipairs(list) do reagents[i] = { item = r.item, itemName = r.itemName, count = r.count } end
+				goal.reagents = reagents
+			end
+		end
+	end
+end
+]==],
+        why = "a guide craft goal takes the installed game's reagents (GameCrafts.lua)",
+    },
+    {
+        file = "AzerothRoute/Lookup/Codex.lua",
+        find = [==[
+		if src then rec.sources[#rec.sources + 1] = src end
+	end
+	return rec
+end
+
+local function decodeNpc(group, id, s)
+]==],
+        replace = [==[
+		if src then rec.sources[#rec.sources + 1] = src end
+	end
+	-- The skill and rank the installed game asks of a recipe, where they differ
+	-- (Core/GameCrafts.lua, written by tools/gamedata).
+	local game = ns.GameCrafts and ns.GameCrafts.recipes[id]
+	if game then rec.reqSkill, rec.reqSkillRank = game[1], game[2] end
+	return rec
+end
+
+local function decodeNpc(group, id, s)
+]==],
+        why = "a Codex recipe takes the installed game's skill rank (GameCrafts.lua)",
+    },
 }
 
 for _, file in ipairs({ "colour_workspace.lua", "target_card.lua", "skin_chrome.lua", "hub_groups.lua" }) do

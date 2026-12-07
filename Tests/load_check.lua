@@ -2013,5 +2013,39 @@ do
     end
 end
 
+-- 36. Profession data from the installed game (Core/GameCrafts.lua, tools/gamedata professions): a Codex
+-- recipe takes the game's required skill rank; a guide's craft goal takes the game's reagents.
+do
+    local GC, Codex, Guides = ns.GameCrafts, ns.Codex, ns.Guides
+    if not (GC and GC.build and GC.recipes and GC.reagents) then fail("no GameCrafts") else
+        local plans = Codex and Codex.Item(7994)
+        if not (plans and plans.reqSkill == 164 and plans.reqSkillRank == 205) then
+            fail("Plans: Orcish War Leggings needs Blacksmithing " .. tostring(plans and plans.reqSkillRank) .. ", the game says 205")
+        end
+        GC.reagents[990501] = { { item = 2840, itemName = "Copper Bar", count = 4 }, { item = 2880, itemName = "Weak Flux", count = 1 } }
+        local okReg, why = ns.RegisterGuide({
+            id = "draft/test-game-reagents", pack = "guides", title = "Game reagents", category = "Professions", author = "AzerothRoute",
+            steps = { { title = "Craft", goals = {
+                { t = "craft", spell = 990501, spellName = "Test Bar", item = 990502, itemName = "Test Bar", skillLine = 164,
+                  reagents = { { item = 2840, itemName = "Copper Bar", count = 6 } } },
+                { t = "craft", spell = 990503, spellName = "Other Bar", item = 990504, itemName = "Other Bar", skillLine = 164,
+                  reagents = { { item = 2842, itemName = "Silver Bar", count = 2 } } },
+            } } },
+        })
+        if not okReg then fail("the test guide was refused: " .. tostring(why)) else
+            local goals = Guides.Get("draft/test-game-reagents").steps[1].goals
+            local r = goals[1].reagents
+            if not (#r == 2 and r[1].item == 2840 and r[1].count == 4 and r[2].item == 2880 and r[2].itemName == "Weak Flux") then
+                fail("a craft goal keeps the guide's reagents over the game's")
+            end
+            if r == GC.reagents[990501] then fail("a craft goal shares the game's reagent table") end
+            local o = goals[2].reagents
+            if not (#o == 1 and o[1].item == 2842 and o[1].count == 2) then fail("a craft goal the game agrees with changed") end
+        end
+        GC.reagents[990501] = nil
+        print("game crafts: checked")
+    end
+end
+
 print(failures == 0 and "OK" or (failures .. " failure(s)"))
 os.exit(failures == 0 and 0 or 1)
