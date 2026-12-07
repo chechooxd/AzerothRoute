@@ -1442,9 +1442,9 @@ local function paintTab(index, enable)
 	if ind then
 		if selected then
 			if skinId == "classicwow" then
-				ind.cap:SetVertexColor(0.36, 0.25, 0.10, 0.28)
+				ind.cap:SetVertexColor(0.22, 0.24, 0.28, 0.55)
 				ind.cap:Show()
-				ind.line:SetHeight(1)
+				ind.line:SetHeight(2)
 				ind.line:SetVertexColor(ar, ag, ab, 0.85)
 				ind.line:Show()
 			else

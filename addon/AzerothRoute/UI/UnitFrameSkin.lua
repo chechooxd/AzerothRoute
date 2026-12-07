@@ -777,11 +777,12 @@ function UFS.PaintTheme(view)
 	if view.ClassicEdge then view.ClassicEdge:Hide() end
 
 	if skin == "classicwow" then
-		plateR, plateG, plateB = 0.05, 0.04, 0.035
-		nameR, nameG, nameB = 0.09, 0.07, 0.05
-		borderR, borderG, borderB = 1.0, 0.82, 0.0
-		borderAlpha = 0.92
-		nameTextR, nameTextG, nameTextB = 0.96, 0.93, 0.85
+		-- Modern Blizzard unit frames: dark slate plates, grey-metal rims, white names.
+		plateR, plateG, plateB = 0.05, 0.055, 0.065
+		nameR, nameG, nameB = 0.09, 0.10, 0.12
+		borderR, borderG, borderB = 0.46, 0.48, 0.52
+		borderAlpha = 0.95
+		nameTextR, nameTextG, nameTextB = 1, 1, 1
 		if not view.ClassicEdge and BackdropTemplateMixin and view.BarBox then
 			local ce = CreateFrame("Frame", nil, view.BarBox, "BackdropTemplate")
 			if ce.EnableMouse then ce:EnableMouse(false) end
@@ -797,7 +798,7 @@ function UFS.PaintTheme(view)
 		end
 		if view.ClassicEdge then
 			if view.ClassicEdge.SetBackdropBorderColor then
-				view.ClassicEdge:SetBackdropBorderColor(0.85, 0.75, 0.55, 1)
+				view.ClassicEdge:SetBackdropBorderColor(0.62, 0.64, 0.68, 1)
 			end
 			view.ClassicEdge:Show()
 		end
@@ -1247,8 +1248,8 @@ function UFS.PaintCastTheme(cb)
 			cb.Scan:Show()
 		end
 	elseif skin == "classicwow" then
-		bgR, bgG, bgB = 0.05, 0.04, 0.035
-		edgeR, edgeG, edgeB = 1.0, 0.82, 0.0
+		bgR, bgG, bgB = 0.05, 0.055, 0.065
+		edgeR, edgeG, edgeB = 0.46, 0.48, 0.52
 	end
 
 	cb.IconBg:SetVertexColor(bgR, bgG, bgB, 0.95)

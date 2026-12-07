@@ -210,6 +210,11 @@ ns.Set("unitFrames.healthText", "percent")
 
 ns.Set("ui.skin", "classicwow")
 ns.Theme.Refresh()
+do
+	-- Classic is the modern Blizzard look: neutral grey-metal rims, not the old warm gold.
+	local r, g, b = pf.view.PortraitRing:GetVertexColor()
+	assert(math.abs(r - b) < 0.1 and math.abs(r - g) < 0.1 and r < 0.8, "Classic unit frame rim is neutral metal, got " .. r .. "," .. g .. "," .. b)
+end
 ns.Set("ui.skin", "polestar")
 UnitHealthPercent, CurveConstants = origPct, origCurves
 -- Restore readable target values.
