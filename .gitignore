@@ -1,0 +1,10 @@
+# Build output (release ZIPs, branding renders)
+/output/
+
+# Local agent tooling
+/.atl/
+/opencode.json
+/.gentle-ai-default-agent.json
+
+# CurseForge listing assets (kept locally)
+/docs/curseforge/
