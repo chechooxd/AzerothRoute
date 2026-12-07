@@ -658,7 +658,7 @@ do
 		local borderLevel = view.ThreatBorder:GetFrameLevel()
 		assert(borderLevel < view.PortraitBox:GetFrameLevel(), "the threat border must not cover the portrait")
 		assert(borderLevel > view.HealthBar:GetFrameLevel(), "the threat border must remain above the bars")
-		assert(borderLevel > view.ClassicEdge:GetFrameLevel(), "Classic skin chrome must not cover the threat border")
+		assert(borderLevel > view.SkinEdge:GetFrameLevel(), "Classic skin chrome must not cover the threat border")
 		assert(view.ThreatText:GetParent():GetFrameLevel() > borderLevel, "threat text stays on the foreground overlay")
 	end
 end

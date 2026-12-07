@@ -178,6 +178,15 @@ local PAINT = {
 
 if Theme.RegisterChrome and C then
 	Theme.RegisterChrome(ID, {
+		-- The surfaces modules draw themselves (Theme.ChromeLook).
+		look = {
+			unitFrame = {
+				plate = { 0.02, 0.03, 0.04 }, name = { 0.03, 0.05, 0.07 }, border = { 0, 0.9, 1 },
+				borderAlpha = 0.90, nameText = { 0.55, 1.0, 0.68 }, divAlpha = 0.45,
+				barTile = { media = "scanlines", size = 64, alpha = 0.65 },
+			},
+			castBar = { bg = { 0.02, 0.03, 0.04 }, edge = { 0, 0.9, 1 }, barTile = { media = "scanlines", size = 64, alpha = 0.55 } },
+		},
 		-- Sharp rectangular cyberpunk switch: black well, cyan border, square neon block left/right.
 		toggle = function(owner, on, enabled, hover)
 			local track = owner.Track

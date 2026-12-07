@@ -218,6 +218,17 @@ local PAINT = {
 
 if Theme.RegisterChrome and C then
 	Theme.RegisterChrome(ID, {
+		-- The surfaces modules draw themselves (Theme.ChromeLook).
+		look = {
+			unitFrame = {
+				plate = { 0.14, 0.12, 0.10 }, name = { 0.93, 0.90, 0.85 }, border = { 0.72, 0.55, 0.24 },
+				borderAlpha = 0.95, borderSize = 2, nameText = { 0.96, 0.94, 0.88 },
+				nameTile = { media = "marble", size = 512, tint = { 1, 0.97, 0.91, 0.96 } },
+				-- Forever's name bar is the bright marble: dark text without an outline.
+				forever = { nameText = { 0.13, 0.11, 0.09 }, nameOutline = "" },
+			},
+			castBar = { bg = { 0.14, 0.12, 0.10 }, edge = { 0.72, 0.55, 0.24 }, edgeSize = 2 },
+		},
 		toggle = function(owner, on, enabled, hover)
 			return C.BoxToggle(owner, on, enabled, hover, {
 				size = 20,

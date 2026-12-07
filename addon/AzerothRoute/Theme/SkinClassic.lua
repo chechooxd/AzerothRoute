@@ -592,6 +592,13 @@ if Theme.RegisterChrome and C then
 		-- The surfaces modules draw themselves (Theme.ChromeLook).
 		look = {
 			meters = { groundMax = 0.72, titleToken = "text", rule = { 0.79, 0.60, 0.18, 0.85 } },
+			-- Modern Blizzard unit frames: dark slate plates, grey-metal rims, white names.
+			unitFrame = {
+				plate = { 0.05, 0.055, 0.065 }, name = { 0.09, 0.10, 0.12 }, border = { 0.46, 0.48, 0.52 },
+				borderAlpha = 0.95, nameText = { 1, 1, 1 },
+				edge = { file = "Interface\\Tooltips\\UI-Tooltip-Border", size = 12, inset = 3, color = { 0.62, 0.64, 0.68, 1 } },
+			},
+			castBar = { bg = { 0.05, 0.055, 0.065 }, edge = { 0.46, 0.48, 0.52 } },
 			chat = { tabCap = { 0.22, 0.24, 0.28, 0.55 }, tabLine = 0.85, groundMax = 0.72, headerAlpha = 0.35, ruleAlpha = 0.55 },
 		},
 

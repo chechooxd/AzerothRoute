@@ -754,9 +754,27 @@ function UFS.ApplyStyle(view, style, opts)
 	UFS.PaintTheme(view)
 end
 
+-- The active skin's look for a surface (Theme.ChromeLook): the skin declares it in its own file.
+local function skinLook(section)
+	return Theme and Theme.ChromeLook and Theme.ChromeLook(section) or {}
+end
+
+-- A repeating skin texture over a box: spec = { media, size (texels per repeat), tint or alpha }.
+local function tileOver(tex, spec, box, w0, h0)
+	if not (tex and spec and spec.media) then return end
+	tex:SetTexture(media(spec.media), "REPEAT", "REPEAT")
+	if tex.SetHorizTile then tex:SetHorizTile(true); tex:SetVertTile(true) end
+	local w = (box and box.GetWidth and box:GetWidth()) or w0
+	local h = (box and box.GetHeight and box:GetHeight()) or h0
+	local size = spec.size or 64
+	if tex.SetTexCoord then tex:SetTexCoord(0, w / size, 0, h / size) end
+	local t = spec.tint or { 1, 1, 1, spec.alpha or 1 }
+	tex:SetVertexColor(t[1], t[2], t[3], t[4] or 1)
+	tex:Show()
+end
+
 function UFS.PaintTheme(view)
 	if not view then return end
-	local skin = Theme and Theme.SkinId and Theme.SkinId() or ""
 	local ar, ag, ab = themeAccent()
 	local br, bg, bb = themeColor("bg", 0.04, 0.10, 0.20, 1)
 	local pr, pg, pb = themeColor("panel", 0.06, 0.14, 0.28, 1)
@@ -774,75 +792,54 @@ function UFS.PaintTheme(view)
 
 	if view.SkinTex then view.SkinTex:Hide() end
 	if view.NameStone then view.NameStone:Hide() end
-	if view.ClassicEdge then view.ClassicEdge:Hide() end
+	if view.SkinEdge then view.SkinEdge:Hide() end
 
-	if skin == "classicwow" then
-		-- Modern Blizzard unit frames: dark slate plates, grey-metal rims, white names.
-		plateR, plateG, plateB = 0.05, 0.055, 0.065
-		nameR, nameG, nameB = 0.09, 0.10, 0.12
-		borderR, borderG, borderB = 0.46, 0.48, 0.52
-		borderAlpha = 0.95
-		nameTextR, nameTextG, nameTextB = 1, 1, 1
-		if not view.ClassicEdge and BackdropTemplateMixin and view.BarBox then
+	-- The active skin's unit frame look (Theme.ChromeLook "unitFrame"); a style may override it
+	-- (look[view.style]). Empty: the theme colours above.
+	local look = skinLook("unitFrame")
+	local over = view.style and look[view.style] or {}
+	local function pick(key) if over[key] ~= nil then return over[key] end return look[key] end
+	local c = pick("plate")
+	if c then plateR, plateG, plateB = c[1], c[2], c[3] end
+	c = pick("name")
+	if c then nameR, nameG, nameB = c[1], c[2], c[3] end
+	c = pick("border")
+	if c then borderR, borderG, borderB = c[1], c[2], c[3] end
+	c = pick("nameText")
+	if c then nameTextR, nameTextG, nameTextB = c[1], c[2], c[3] end
+	borderAlpha = pick("borderAlpha") or borderAlpha
+	borderSize = pick("borderSize") or borderSize
+	nameOutline = pick("nameOutline") or nameOutline
+	local divAlpha = pick("divAlpha") or 0.35
+
+	tileOver(view.SkinTex, pick("barTile"), view.BarBox, 220, 54)
+	tileOver(view.NameStone, pick("nameTile"), view.NameBar, 180, 18)
+	local edge = pick("edge")
+	if edge then
+		if not view.SkinEdge and BackdropTemplateMixin and view.BarBox then
 			local ce = CreateFrame("Frame", nil, view.BarBox, "BackdropTemplate")
 			if ce.EnableMouse then ce:EnableMouse(false) end
-			ce:SetPoint("TOPLEFT", view.BarBox, "TOPLEFT", -3, 3)
-			ce:SetPoint("BOTTOMRIGHT", view.BarBox, "BOTTOMRIGHT", 3, -3)
 			if ce.SetFrameLevel then
 				ce:SetFrameLevel(view.ThreatBorder:GetFrameLevel() - 1)
 			end
-			if ce.SetBackdrop then
-				ce:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })
-			end
-			view.ClassicEdge = ce
+			view.SkinEdge = ce
 		end
-		if view.ClassicEdge then
-			if view.ClassicEdge.SetBackdropBorderColor then
-				view.ClassicEdge:SetBackdropBorderColor(0.62, 0.64, 0.68, 1)
-			end
-			view.ClassicEdge:Show()
-		end
-	elseif skin == "marble" then
-		plateR, plateG, plateB = 0.14, 0.12, 0.10
-		nameR, nameG, nameB = 0.93, 0.90, 0.85
-		borderR, borderG, borderB = 0.72, 0.55, 0.24
-		borderAlpha = 0.95
-		borderSize = 2
-		if view.NameStone then
-			view.NameStone:SetTexture(media("marble"), "REPEAT", "REPEAT")
-			if view.NameStone.SetHorizTile then view.NameStone:SetHorizTile(true); view.NameStone:SetVertTile(true) end
-			local nw = (view.NameBar and view.NameBar.GetWidth and view.NameBar:GetWidth()) or 180
-			local nh = (view.NameBar and view.NameBar.GetHeight and view.NameBar:GetHeight()) or 18
-			if view.NameStone.SetTexCoord then view.NameStone:SetTexCoord(0, nw / 512, 0, nh / 512) end
-			view.NameStone:SetVertexColor(1, 0.97, 0.91, 0.96)
-			view.NameStone:Show()
-		end
-		if view.style == "forever" then
-			nameTextR, nameTextG, nameTextB = 0.13, 0.11, 0.09
-			nameOutline = ""
-		else
-			nameTextR, nameTextG, nameTextB = 0.96, 0.94, 0.88
-		end
-	elseif skin == "terminal" then
-		plateR, plateG, plateB = 0.02, 0.03, 0.04
-		nameR, nameG, nameB = 0.03, 0.05, 0.07
-		borderR, borderG, borderB = 0, 0.9, 1
-		borderAlpha = 0.90
-		nameTextR, nameTextG, nameTextB = 0.55, 1.0, 0.68
-		if view.SkinTex then
-			view.SkinTex:SetTexture(media("scanlines"), "REPEAT", "REPEAT")
-			if view.SkinTex.SetHorizTile then view.SkinTex:SetHorizTile(true); view.SkinTex:SetVertTile(true) end
-			local w = (view.BarBox and view.BarBox.GetWidth and view.BarBox:GetWidth()) or 220
-			local h = (view.BarBox and view.BarBox.GetHeight and view.BarBox:GetHeight()) or 54
-			if view.SkinTex.SetTexCoord then view.SkinTex:SetTexCoord(0, w / 64, 0, h / 64) end
-			view.SkinTex:SetVertexColor(1, 1, 1, 0.65)
-			view.SkinTex:Show()
+		local ce = view.SkinEdge
+		if ce then
+			local inset = edge.inset or 3
+			ce:ClearAllPoints()
+			ce:SetPoint("TOPLEFT", view.BarBox, "TOPLEFT", -inset, inset)
+			ce:SetPoint("BOTTOMRIGHT", view.BarBox, "BOTTOMRIGHT", inset, -inset)
+			if ce.SetBackdrop then ce:SetBackdrop({ edgeFile = edge.file, edgeSize = edge.size or 12 }) end
+			local ec = edge.color or { 1, 1, 1, 1 }
+			if ce.SetBackdropBorderColor then ce:SetBackdropBorderColor(ec[1], ec[2], ec[3], ec[4] or 1) end
+			ce:Show()
 		end
 	end
 
 	view.Bg:SetVertexColor(plateR, plateG, plateB, 0.95)
 	view.NameBg:SetVertexColor(nameR, nameG, nameB, 0.96)
-	view.NameDiv:SetVertexColor(borderR, borderG, borderB, skin == "terminal" and 0.45 or 0.35)
+	view.NameDiv:SetVertexColor(borderR, borderG, borderB, divAlpha)
 	view.HealthTrack:SetVertexColor(plateR, plateG, plateB, 0.95)
 	view.PowerTrack:SetVertexColor(plateR * 0.85, plateG * 0.85, plateB * 0.95, 0.95)
 	view.PowerDiv:SetVertexColor(0, 0, 0, 0.9)
@@ -1220,7 +1217,6 @@ end
 
 function UFS.PaintCastTheme(cb)
 	if not cb then return end
-	local skin = Theme and Theme.SkinId and Theme.SkinId() or ""
 	local ar, ag, ab = themeAccent()
 	local bgr, bgg, bgb = themeColor("bg", 0.04, 0.10, 0.20, 1)
 	local brR, brG, brB, brA = themeColor("border", ar, ag, ab, 0.85)
@@ -1231,26 +1227,12 @@ function UFS.PaintCastTheme(cb)
 	local edgeSize = 1
 	if cb.Scan then cb.Scan:Hide() end
 
-	if skin == "marble" then
-		bgR, bgG, bgB = 0.14, 0.12, 0.10
-		edgeR, edgeG, edgeB = 0.72, 0.55, 0.24
-		edgeSize = 2
-	elseif skin == "terminal" then
-		bgR, bgG, bgB = 0.02, 0.03, 0.04
-		edgeR, edgeG, edgeB = 0, 0.9, 1
-		if cb.Scan then
-			cb.Scan:SetTexture(media("scanlines"), "REPEAT", "REPEAT")
-			if cb.Scan.SetHorizTile then cb.Scan:SetHorizTile(true); cb.Scan:SetVertTile(true) end
-			local w = (cb.BarBox and cb.BarBox.GetWidth and cb.BarBox:GetWidth()) or 208
-			local h = (cb.BarBox and cb.BarBox.GetHeight and cb.BarBox:GetHeight()) or 24
-			if cb.Scan.SetTexCoord then cb.Scan:SetTexCoord(0, w / 64, 0, h / 64) end
-			cb.Scan:SetVertexColor(1, 1, 1, 0.55)
-			cb.Scan:Show()
-		end
-	elseif skin == "classicwow" then
-		bgR, bgG, bgB = 0.05, 0.055, 0.065
-		edgeR, edgeG, edgeB = 0.46, 0.48, 0.52
-	end
+	-- The active skin's cast bar look (Theme.ChromeLook "castBar"). Empty: the theme colours above.
+	local look = skinLook("castBar")
+	if look.bg then bgR, bgG, bgB = look.bg[1], look.bg[2], look.bg[3] end
+	if look.edge then edgeR, edgeG, edgeB = look.edge[1], look.edge[2], look.edge[3] end
+	edgeSize = look.edgeSize or edgeSize
+	tileOver(cb.Scan, look.barTile, cb.BarBox, 208, 24)
 
 	cb.IconBg:SetVertexColor(bgR, bgG, bgB, 0.95)
 	cb.Bg:SetVertexColor(bgR, bgG, bgB, 0.95)
