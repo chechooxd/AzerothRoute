@@ -635,7 +635,9 @@ end
 
 -- Layer the threat border above the bars, but below either portrait.
 do
-	local create = CreateFrame
+	local create, oldSkinId, oldBackdrop = CreateFrame, ns.Theme.SkinId, BackdropTemplateMixin
+	ns.Theme.SkinId = function() return "classicwow" end
+	BackdropTemplateMixin = BackdropTemplateMixin or {}
 	CreateFrame = function(kind, name, parent, template)
 		local f = create(kind, name, parent, template)
 		f._drawLevel = parent and parent:GetFrameLevel() + 1 or 1
@@ -646,10 +648,12 @@ do
 	local playerView = UFS.BuildUnitFrame(CreateFrame("Frame", nil, UIParent), { kind = "player", style = "forever" })
 	local targetView = UFS.BuildUnitFrame(CreateFrame("Frame", nil, UIParent), { kind = "target", style = "flare", mirrored = true })
 	CreateFrame = create
+	ns.Theme.SkinId, BackdropTemplateMixin = oldSkinId, oldBackdrop
 	for _, view in ipairs({ playerView, targetView }) do
 		local borderLevel = view.ThreatBorder:GetFrameLevel()
 		assert(borderLevel < view.PortraitBox:GetFrameLevel(), "the threat border must not cover the portrait")
 		assert(borderLevel > view.HealthBar:GetFrameLevel(), "the threat border must remain above the bars")
+		assert(borderLevel > view.ClassicEdge:GetFrameLevel(), "Classic skin chrome must not cover the threat border")
 		assert(view.ThreatText:GetParent():GetFrameLevel() > borderLevel, "threat text stays on the foreground overlay")
 	end
 end

@@ -204,16 +204,8 @@ local function drawPresetCard(colors)
 	end
 end
 
--- Classic is the game's own UI (Theme.NativeUI): the replacements are unavailable, and say why.
-local function nativeUI()
-	return Theme and Theme.NativeUI and Theme.NativeUI() or false
-end
-local function nativeWhy()
-	if nativeUI() then return L["Classic uses the game's own frames. Choose another skin to turn this on."] end
-end
-
-local function playerAurasOff() return nativeUI() or not ns.Get("auras.playerEnabled") end
-local function resourcesOff() return nativeUI() or not ns.Get("combat.resourcesEnabled") end
+local function playerAurasOff() return not ns.Get("auras.playerEnabled") end
+local function resourcesOff() return not ns.Get("combat.resourcesEnabled") end
 
 local aurasTab = L["Player auras"]
 local combatTab = L["Cooldowns & resources"]
@@ -267,25 +259,25 @@ local specs = {
 		preview = (not (O and O.PresetCards)) and buildCombatPreview or nil,
 		previewBeside = not (O and O.PresetCards),
 		controls = {
-			{ kind = "toggle", key = "auras.playerEnabled", disabled = nativeUI, disabledWhy = nativeWhy, label = L["Replace player auras"],
+			{ kind = "toggle", key = "auras.playerEnabled", label = L["Replace player auras"],
 				search = "player buffs debuffs weapon enchants private aura anchors",
 				help = L["Replaces Blizzard's default buff and debuff frames with AzerothRoute's styled containers, weapon enchants and private aura anchors."] },
-			{ kind = "slider", key = "auras.iconSize", label = L["Icon size"], disabled = playerAurasOff, disabledWhy = nativeWhy,
+			{ kind = "slider", key = "auras.iconSize", label = L["Icon size"], disabled = playerAurasOff,
 				min = 22, max = 44, step = 2, format = px,
 				search = "player aura icon size",
 				help = L["Size of player buff and debuff icons."] },
-			{ kind = "slider", key = "auras.perRow", label = L["Icons per row"], disabled = playerAurasOff, disabledWhy = nativeWhy,
+			{ kind = "slider", key = "auras.perRow", label = L["Icons per row"], disabled = playerAurasOff,
 				min = 6, max = 18, step = 1, format = "%d",
 				search = "player aura icons per row wrap",
 				help = L["Number of icons before wrapping to a new row."] },
-			{ kind = "slider", key = "auras.spacing", label = L["Spacing"], disabled = playerAurasOff, disabledWhy = nativeWhy,
+			{ kind = "slider", key = "auras.spacing", label = L["Spacing"], disabled = playerAurasOff,
 				min = 0, max = 10, step = 1, format = px,
 				search = "player aura spacing gap",
 				help = L["Space between player aura icons."] },
-			{ kind = "toggle", key = "auras.showTimers", label = L["Duration timers"], disabled = playerAurasOff, disabledWhy = nativeWhy,
+			{ kind = "toggle", key = "auras.showTimers", label = L["Duration timers"], disabled = playerAurasOff,
 				search = "player aura timer text remaining duration",
 				help = L["Display remaining duration text beneath player auras."] },
-			{ kind = "toggle", key = "auras.showEnchants", label = L["Weapon enchants"], disabled = playerAurasOff, disabledWhy = nativeWhy,
+			{ kind = "toggle", key = "auras.showEnchants", label = L["Weapon enchants"], disabled = playerAurasOff,
 				search = "weapon enchant poison oil stone timer",
 				help = L["Show timed main-hand and off-hand weapon enchants."] },
 		},
@@ -297,23 +289,23 @@ local specs = {
 		tab = combatTab, section = L["Cooldowns & resources"], move = "combat_resources",
 		preview = buildCombatPreview, previewBeside = true,
 		controls = {
-			{ kind = "toggle", key = "combat.cdmSkinEnabled", disabled = nativeUI, disabledWhy = nativeWhy, label = L["Cooldown Manager skin"],
+			{ kind = "toggle", key = "combat.cdmSkinEnabled", label = L["Cooldown Manager skin"],
 				search = "blizzard cooldown manager viewer skin essential utility buff bar",
 				help = L["Skin Blizzard's built-in Cooldown Manager viewers with AzerothRoute's active look without altering secure state."]
 					.. "\n\n" .. CDM_REQUIRED },
-			{ kind = "toggle", key = "combat.resourcesEnabled", disabled = nativeUI, disabledWhy = nativeWhy, label = L["Show class resources"],
+			{ kind = "toggle", key = "combat.resourcesEnabled", label = L["Show class resources"],
 				search = "class resources combo points druid shift mana five second rule",
 				help = L["Show segmented Combo Points, Druid shapeshift mana, spell cost preview and the Five-Second Rule bar."] },
-			{ kind = "toggle", key = "combat.resourcesShowCombo", label = L["Combo points"], disabled = resourcesOff, disabledWhy = nativeWhy,
+			{ kind = "toggle", key = "combat.resourcesShowCombo", label = L["Combo points"], disabled = resourcesOff,
 				search = "combo points rogue druid pips",
 				help = L["Show five segmented Combo Point pips."] },
-			{ kind = "toggle", key = "combat.resourcesShowShiftMana", label = L["Druid shift mana"], disabled = resourcesOff, disabledWhy = nativeWhy,
+			{ kind = "toggle", key = "combat.resourcesShowShiftMana", label = L["Druid shift mana"], disabled = resourcesOff,
 				search = "druid shapeshift mana cat bear bar",
 				help = L["Show your underlying mana bar while in Cat or Bear form."] },
-			{ kind = "toggle", key = "combat.resourcesShowFSR", label = L["Five-Second Rule timer"], disabled = resourcesOff, disabledWhy = nativeWhy,
+			{ kind = "toggle", key = "combat.resourcesShowFSR", label = L["Five-Second Rule timer"], disabled = resourcesOff,
 				search = "five second rule fsr spirit mana regen timer",
 				help = L["Show the 5-second mana regeneration timer triggered after spending mana on a cast."] },
-			{ kind = "toggle", key = "combat.resourcesShowManaCost", label = L["Spell mana cost preview"], disabled = resourcesOff, disabledWhy = nativeWhy,
+			{ kind = "toggle", key = "combat.resourcesShowManaCost", label = L["Spell mana cost preview"], disabled = resourcesOff,
 				search = "mana cost castbar preview overlay",
 				help = L["Highlight the mana cost of the spell you are currently casting."] },
 		},

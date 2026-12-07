@@ -1361,11 +1361,6 @@ end
 local function whyOff(c)
 	local s = c.psSection
 	if s and s.toggle ~= c and sectionOff(s) then return string.format(L["Turn on %s first."], labelOf(s.toggle) or "") end
-	-- AzerothRoute: a setting's own reason (disabledWhy), while its `disabled` holds and it gives one.
-	if type(c.disabledWhy) == "function" then
-		local ok, why = pcall(c.disabledWhy)
-		if ok and type(why) == "string" and why ~= "" then return why end
-	end
 	local parent = c.psParent or c.psOwner
 	if parent and parent.kind == "toggle" and parent.key and not ns.Get(parent.key) then
 		return string.format(L["Turn on %s first."], labelOf(parent) or "")

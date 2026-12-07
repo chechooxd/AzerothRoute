@@ -708,26 +708,3 @@ local function register()
 	Theme.ClassicSkin = { id = ID, ok = ok, why = why }
 end
 if ns.OnLogin then ns.OnLogin(register) else register() end
-
--- Classic is the game's own UI: while it is the player's skin, every module that replaces or
--- restyles Blizzard's frames (unit, boss and raid frames, player auras, class resources, the
--- Cooldown Manager, Chat, the damage meter) stands down and Blizzard's frames are back, 100%
--- native. The modules' own toggles stay saved: leaving Classic brings back what was on.
--- Read from the saved choice, so it holds before the skin registers at login and if it failed.
-function Theme.NativeUI()
-	return ns.Get ~= nil and ns.Get("ui.skin") == ID
-end
-
--- NATIVE_UI_CHANGED (native): the modules above refresh when Classic starts or stops.
-local native = Theme.NativeUI()
--- The saved choice is read at login (saved variables are not loaded while this file runs).
-if ns.OnLogin then ns.OnLogin(function() native = Theme.NativeUI() end) end
-if ns.On and ns.Fire then
-	ns.On("SETTING_CHANGED", function(path)
-		if path ~= "" and path ~= "ui" and path ~= "ui.skin" then return end
-		local now = Theme.NativeUI()
-		if now == native then return end
-		native = now
-		ns.Fire("NATIVE_UI_CHANGED", now)
-	end)
-end
