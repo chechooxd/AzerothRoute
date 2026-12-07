@@ -814,6 +814,7 @@ function C.SteppedDropdown(row, button, arrow, opts)
 			else
 				b.Arrow:SetVertexColor(opts.arrow[1], opts.arrow[2], opts.arrow[3], opts.arrow[4] or 1)
 			end
+			if opts.stepArrowSize then b.Arrow:SetSize(opts.stepArrowSize, opts.stepArrowSize) end
 			if opts.stepNative then
 				-- The game's own button face under the arrow.
 				if not (opts.stepAtlases and C.TryAtlas(b.Bg, opts.stepAtlases, false)) then C.NativeButtonFace(b.Bg) end

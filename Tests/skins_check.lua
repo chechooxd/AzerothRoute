@@ -527,6 +527,21 @@ do
 	check(dc.prev.Arrow._atlas == "Minimal_SliderBar_Button_Left" and dc.prev.Bg._atlas == "common-button-square-gray-up",
 		"Classic atlases: dropdown steppers are grey square buttons with the slider arrows")
 	check(frames.dropdown.psSkin.bg._atlas == "common-dropdown-textholder", "Classic atlases: dropdown field is common-dropdown-textholder")
+	do
+		-- The selector arrows sit small inside their 22px grey buttons, not stretched to fill them.
+		local sizes = {}
+		for _, k in ipairs({ "prev", "next" }) do
+			local key = k
+			dc[key].Arrow.SetSize = function(_, w, h) sizes[key] = { w, h } end
+		end
+		ddRow:Refresh()
+		local ok = true
+		for _, k in ipairs({ "prev", "next" }) do
+			local s = sizes[k]
+			ok = ok and s and s[1] <= 14 and s[2] <= 14
+		end
+		check(ok, "Classic atlases: selector arrows are at most 14px, not the 22px button")
+	end
 	local es = own(lineBox).search
 	check(es and es[1]._atlas == "common-search-border-left" and es[2]._atlas == "common-search-border-middle"
 		and es[3]._atlas == "common-search-border-right" and es[2]:IsShown(), "Classic atlases: a single-line edit box wears the common-search border")

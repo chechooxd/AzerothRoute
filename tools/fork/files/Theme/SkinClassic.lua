@@ -648,6 +648,8 @@ if Theme.RegisterChrome and C then
 		dropdown = function(row, button, arrow)
 			return C.SteppedDropdown(row, button, arrow, {
 				stepSize = 22,
+				-- The slider arrow art is small: stretched to the 22px button it looked oversized.
+				stepArrowSize = 12,
 				stepBox = true,
 				stepNative = true,
 				stepAtlases = { ATLAS.square.up },
