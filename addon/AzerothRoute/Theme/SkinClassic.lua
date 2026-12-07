@@ -500,12 +500,14 @@ local PAINT = {
 		kit.hoverWash(frame):SetVertexColor(1, 0.82, 0, 0.08)
 	end,
 	-- Edit/search wells: sunken dark slate in the modern search border (gold when focused).
+	-- The search border is one-line art: a taller (multi-line) well wears the inset edge instead.
 	editbox = function(frame, base, kit)
 		base(frame)
 		kit.fill(frame):SetVertexColor(0.028, 0.03, 0.036, 0.94)
 		local own = kit.store(frame)
 		local sp = own.search
-		if hasAll(ATLAS.search) then
+		local h = frame.GetHeight and frame:GetHeight() or 0
+		if h > 0 and h <= 40 and hasAll(ATLAS.search) then
 			-- The modern search box border (common-search-border), gold when focused.
 			kit.hideBorder(frame)
 			if own.edge then own.edge:Hide() end

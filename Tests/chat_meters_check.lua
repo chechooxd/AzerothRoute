@@ -648,6 +648,7 @@ assert(copyText._focused and copyText._mouseEnabled, "copy text accepts manual s
 assert(copyText._textInsets[3] == 0 and copyText._textInsets[4] == 0,
 	"Copy Chat keeps vertical padding outside the multiline editor so it retains the caret and selection")
 assert(AzerothRouteChatCopyFrame.Hint:GetText() == "Select text to copy, then press Ctrl+C.")
+assert(AzerothRouteChatCopyFrame.Close.psIconName == "close", "Copy Chat closes with the standard close icon button the skins paint")
 local origGetNum, origGetMsg = ChatFrame1.GetNumMessages, ChatFrame1.GetMessageInfo
 local lastScroll = 0
 local origSetScroll = AzerothRouteChatCopyFrame.Scroll.SetVerticalScroll
