@@ -939,25 +939,15 @@ for _, skin in ipairs({ "classicwow", "marble", "terminal", "polestar" }) do
 	assert(ns.Theme.SkinId() == skin)
 	local chatBd = CH._backdrop()
 	local chatDock = CH._utilityDock()
-	local mState = MT._skinnedWindows[win]
+	assert(chatBd.TextWell:IsShown() == (skin == "marble"), "Marble shows readable dark TextWell for bright chat colors, dark skins keep native ground")
+	assert(chatDock and chatDock.psSkin and chatDock.psSkin.skin == (skin == "polestar" and "polestar" or (skin .. "/polestar")), "Chat utility dock repaints for skin " .. skin)
+	assert(winState.bd.psSkin and winState.bd.psSkin.skin == (skin == "polestar" and "polestar" or (skin .. "/polestar")), "DamageMeter backdrop repaints for skin " .. skin)
 	if skin == "classicwow" then
-		-- Classic is the game's own UI: Chat and the damage meter are Blizzard's, the saved toggles untouched.
-		assert(ns.Theme.NativeUI() == true, "Classic is the native UI")
-		assert(ns.Get("chat.enabled") == true and ns.Get("meters.enabled") == true, "Classic keeps the saved Chat and Meters toggles")
-		assert(not chatBd:IsShown() and not chatDock:IsShown() and ChatFrame1Tab.Left.alpha == 1, "Classic restores Blizzard's chat chrome")
-		assert(QuickJoinToastButton:GetParent() == UIParent, "Classic restores Blizzard's chat utility buttons")
-		assert(not (mState and mState.bd:IsShown()) and winBgTex:GetAlpha() == 0.65 and win.SettingsDropdown._bg:GetAlpha() == 0.85, "Classic restores Blizzard's damage meter")
-	else
-		assert(ns.Theme.NativeUI() == false, skin .. " is not the native UI")
-		assert(chatBd:IsShown() and chatBd.TextWell:IsShown() == (skin == "marble"), "Marble shows readable dark TextWell for bright chat colors, dark skins keep native ground")
-		assert(chatDock and chatDock.psSkin and chatDock.psSkin.skin == (skin == "polestar" and "polestar" or (skin .. "/polestar")), "Chat utility dock repaints for skin " .. skin)
-		assert(mState and mState.bd:IsShown() and mState.bd.psSkin and mState.bd.psSkin.skin == (skin == "polestar" and "polestar" or (skin .. "/polestar")), "DamageMeter backdrop repaints for skin " .. skin)
-		if skin == "polestar" then
-			assert(win.SettingsDropdown._bg:GetAlpha() == 0, "Polestar DamageMeter dims Blizzard header buttons")
-		end
+		assert(win.SettingsDropdown._bg:GetAlpha() == 0.85, "Classic DamageMeter preserves native Blizzard header buttons")
+	elseif skin == "polestar" then
+		assert(win.SettingsDropdown._bg:GetAlpha() == 0, "Polestar DamageMeter dims Blizzard header buttons")
 	end
 end
-winState = MT._skinnedWindows[win]
 ns.Set("chat.enabled", false)
 
 -- Preview panel must set Font before SetText on every FontString.

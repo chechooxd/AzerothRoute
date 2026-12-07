@@ -28,11 +28,9 @@ minimap button settings carry over on the first login.
 
 ## Appearance
 
-- **Classic skin:** the game's own UI. AzerothRoute's windows use Blizzard's frames, buttons,
-  checkboxes and close boxes. The modules that replace or restyle Blizzard's UI (unit, boss and
-  raid frames, player auras, class resources, the Cooldown Manager skin, Chat and the damage
-  meter skin) are off while Classic is active, and their settings say why. Their saved toggles
-  stay as they were, so they return when you pick another skin.
+- **Skins change the look, never what is on.** Every module you turn on works the same in every
+  skin. The Classic skin draws AzerothRoute in the game's modern art (Blizzard's frames, buttons,
+  checkboxes and close boxes).
 - **Settings > Look > Unit frames:** opt-in custom unit frames (player, target, pet, target of
   target, focus, party, and player cast bar) with three selectable visual styles (Forever,
   Modern, Addon) that adapt to the active skin, configurable health text display (percentage,

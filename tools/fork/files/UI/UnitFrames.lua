@@ -79,13 +79,8 @@ local function inCombat()
 	return InCombatLockdown and InCombatLockdown() and true or false
 end
 
--- Classic is the game's own UI (Theme.NativeUI): the module stands down, its toggles kept.
-local function nativeUI()
-	return ns.Theme and ns.Theme.NativeUI and ns.Theme.NativeUI() or false
-end
-
 local function isEnabled(key)
-	return not nativeUI() and ns.Get and ns.Get(PREFIX .. key) and true or false
+	return ns.Get and ns.Get(PREFIX .. key) and true or false
 end
 
 local function activeStyle()
@@ -2679,7 +2674,6 @@ end
 
 if Theme and Theme.OnChanged then Theme.OnChanged(refreshLayoutAndVisuals) end
 if ns.On then
-	ns.On("NATIVE_UI_CHANGED", refreshAll)
 	ns.On("SETTING_CHANGED", function(path)
 		if type(path) == "string" and (path == "" or path == "unitFrames" or path:match("^unitFrames%.")) then
 			refreshAll()

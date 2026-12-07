@@ -774,9 +774,35 @@ function UFS.PaintTheme(view)
 
 	if view.SkinTex then view.SkinTex:Hide() end
 	if view.NameStone then view.NameStone:Hide() end
+	if view.ClassicEdge then view.ClassicEdge:Hide() end
 
-	-- Classic is the game's own UI: these frames stand down under it (Theme.NativeUI).
-	if skin == "marble" then
+	if skin == "classicwow" then
+		-- Modern Blizzard unit frames: dark slate plates, grey-metal rims, white names.
+		plateR, plateG, plateB = 0.05, 0.055, 0.065
+		nameR, nameG, nameB = 0.09, 0.10, 0.12
+		borderR, borderG, borderB = 0.46, 0.48, 0.52
+		borderAlpha = 0.95
+		nameTextR, nameTextG, nameTextB = 1, 1, 1
+		if not view.ClassicEdge and BackdropTemplateMixin and view.BarBox then
+			local ce = CreateFrame("Frame", nil, view.BarBox, "BackdropTemplate")
+			if ce.EnableMouse then ce:EnableMouse(false) end
+			ce:SetPoint("TOPLEFT", view.BarBox, "TOPLEFT", -3, 3)
+			ce:SetPoint("BOTTOMRIGHT", view.BarBox, "BOTTOMRIGHT", 3, -3)
+			if ce.SetFrameLevel then
+				ce:SetFrameLevel(view.ThreatBorder:GetFrameLevel() - 1)
+			end
+			if ce.SetBackdrop then
+				ce:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })
+			end
+			view.ClassicEdge = ce
+		end
+		if view.ClassicEdge then
+			if view.ClassicEdge.SetBackdropBorderColor then
+				view.ClassicEdge:SetBackdropBorderColor(0.62, 0.64, 0.68, 1)
+			end
+			view.ClassicEdge:Show()
+		end
+	elseif skin == "marble" then
 		plateR, plateG, plateB = 0.14, 0.12, 0.10
 		nameR, nameG, nameB = 0.93, 0.90, 0.85
 		borderR, borderG, borderB = 0.72, 0.55, 0.24
@@ -1221,6 +1247,9 @@ function UFS.PaintCastTheme(cb)
 			cb.Scan:SetVertexColor(1, 1, 1, 0.55)
 			cb.Scan:Show()
 		end
+	elseif skin == "classicwow" then
+		bgR, bgG, bgB = 0.05, 0.055, 0.065
+		edgeR, edgeG, edgeB = 0.46, 0.48, 0.52
 	end
 
 	cb.IconBg:SetVertexColor(bgR, bgG, bgB, 0.95)

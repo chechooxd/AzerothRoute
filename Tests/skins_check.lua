@@ -473,8 +473,100 @@ do
 end
 
 -- With the client's own templates and atlases present, Classic copies them instead of the plain files.
+-- The probe: with no atlas at all, every one Classic paints with is reported missing.
+do
+	local names = Theme.ClassicAtlasNames()
+	check(#names > 40, "Classic: the atlas list is the one table the painters read")
+	local found, total, missing = Theme.ClassicAtlasReport()
+	check(found == 0 and total == #names and #missing == #names, "Classic: no atlas in the client -> all reported missing")
+end
+
+-- With the modern atlases present, Classic draws with them directly (the templates, when also present, lose).
+do
+	local names = Theme.ClassicAtlasNames()
+	blizzard.install()
+	blizzard.atlases = {}
+	for _, n in ipairs(names) do blizzard.atlases[n] = true end
+	ns.Set("ui.skin", "marble")
+	ns.Set("ui.skin", "classicwow")
+	sliderRow:Refresh(); toggleRow:Refresh(); ddRow:Refresh(); W.SetScrollContent(scroll, 400, 100)
+	copy.ApplySkin(); copy.ApplyStyle(); copy.RenderTabs()
+	W.SetProgress(prog, 0.6, 120, false)
+	mock:RunTimers(1)
+	for _, b in ipairs(iconButtons) do W.SetIcon(b, b.psIconName) end
+	local sc, tc, dc = chrome(sliderRow, "slider"), chrome(toggleRow, "toggle"), chrome(ddRow, "dropdown")
+	check(sliderRow.Thumb._atlas == "Minimal_SliderBar_Button", "Classic atlases: slider thumb is Minimal_SliderBar_Button")
+	check(sc.prev.Arrow._atlas == "Minimal_SliderBar_Button_Left" and sc.next.Arrow._atlas == "Minimal_SliderBar_Button_Right",
+		"Classic atlases: slider steppers are Minimal_SliderBar_Button_Left/Right")
+	check(sc.trackPieces and sc.trackPieces[1]._atlas == "Minimal_SliderBar_Left" and sc.trackPieces[2]._atlas == "_Minimal_SliderBar_Middle"
+		and sc.trackPieces[3]._atlas == "Minimal_SliderBar_Right", "Classic atlases: slider track is the three Minimal_SliderBar pieces")
+	check(tc.box.Bg._atlas == "checkbox-minimal" and tc.box.Mark._atlas == "checkmark-minimal",
+		"Classic atlases: toggle is checkbox-minimal + checkmark-minimal, not the template's")
+	check(checkbox.psSkin.box.psSkin.bg._atlas == "checkbox-minimal" and checkbox.psSkin.check._atlas == "checkmark-minimal",
+		"Classic atlases: W.Checkbox is checkbox-minimal + checkmark-minimal")
+	local ch = checkbox.psSkin.check
+	local cr, cg, cb, ca = ch:GetVertexColor()
+	check(cr == 1 and cg == 1 and cb == 1 and (ca or 1) == 1, "Classic atlases: the checkmark is drawn untinted (full strength)")
+	local sb2 = chrome(sb, "scrollbar")
+	check(sb2.up.Arrow._atlas == "minimal-scrollbar-arrow-top" and sb2.down.Arrow._atlas == "minimal-scrollbar-arrow-bottom",
+		"Classic atlases: scrollbar arrows are minimal-scrollbar-arrow-top/-bottom")
+	local sbThumb = sb.Thumb or sb.psThumb
+	check(sbThumb and sbThumb._atlas == "minimal-scrollbar-small-thumb-middle", "Classic atlases: scrollbar thumb")
+	check(sb2.track and sb2.track:IsShown() and sb2.track.Bg._atlas == "!minimal-scrollbar-track-middle", "Classic atlases: scrollbar track")
+	check(dc.prev.Arrow._atlas == "Minimal_SliderBar_Button_Left" and dc.prev.Bg._atlas == "common-button-square-gray-up",
+		"Classic atlases: dropdown steppers are grey square buttons with the slider arrows")
+	check(frames.dropdown.psSkin.bg._atlas == "common-dropdown-textholder", "Classic atlases: dropdown field is common-dropdown-textholder")
+	local es = own(frames.editbox).search
+	check(es and es[1]._atlas == "common-search-border-left" and es[2]._atlas == "common-search-border-middle"
+		and es[3]._atlas == "common-search-border-right" and es[2]:IsShown(), "Classic atlases: edit box wears the common-search border")
+	local close = hub.BarClose.psClassicIcon
+	check(close[1]._atlas == "RedButton-Exit" and close[2]._atlas == "RedButton-exit-pressed" and close[3]._atlas == "RedButton-Exit-Disabled"
+		and close[4]._atlas == "RedButton-Highlight", "Classic atlases: window close is the RedButton-Exit set, not the template's")
+	for _, button in ipairs({ add, nav.Prev, nav.Next, nav.Nearby, nav.Report, nav.Lookup, nav.Menu }) do
+		local p = button.psClassicIcon
+		check(p and p.active and p[1]._atlas == "common-button-square-gray-up" and p[2]._atlas == "common-button-square-gray-down",
+			"Classic atlases: icon button " .. tostring(button.psIconName) .. " is a common-button-square-gray")
+		check(p and p[4]:GetTexture() == button.Icon:GetTexture() and gold(button.Icon), "Classic atlases: its glyph is gold and its highlight is the glyph")
+		check(not (chrome(button, "iconButton").tbBg and chrome(button, "iconButton").tbBg:IsShown()), "Classic atlases: no flat plate under the grey square")
+	end
+	local gt = guideTab.psClassicTab
+	check(gt and gt.style == "atlas-tab" and gt[1]._atlas == "Options_Tab_Active_Left" and gt[2]._atlas == "Options_Tab_Active_Middle",
+		"Classic atlases: tabs are the Options_Tab set")
+	check(chrome(hub.navButtons[1], "navRow").hdr._atlas == "Options_CategoryHeader_1", "Classic atlases: nav heading is Options_CategoryHeader_1")
+	local on = chrome(hub.navButtons[2], "navRow")
+	check(on.sel and on.sel:IsShown() and on.sel._atlas == "Options_List_Active", "Classic atlases: the open nav row is Options_List_Active")
+	check(on.hover and on.hover._atlas == "Options_List_Hover", "Classic atlases: nav rows hover with Options_List_Hover")
+	check(chrome(section, "sectionCard").hdr._atlas == "Options_CategoryHeader_2", "Classic atlases: section header is Options_CategoryHeader_2")
+	check(prog.Track._atlas == "common-stat-bar-BG" and prog.Fill._atlas == "common-stat-bar-white", "Classic atlases: progress is the common-stat-bar")
+	check(own(win).edge._kind == "nineslice" and own(win).edge._ns9.TopLeftCorner._atlas == "donor-window-TopLeftCorner",
+		"Classic atlases: the game's own window template keeps the frame while it has one")
+	local found, total, missing = Theme.ClassicAtlasReport()
+	check(found == #names and total == #names and #missing == 0, "Classic atlases: probe reports nothing missing when all exist")
+	do
+		local lines = {}
+		local print0 = ns.Print
+		ns.Print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+		blizzard.atlases["Options_List_Hover"] = nil
+		blizzard.atlases["minimal-scrollbar-arrow-top"] = nil
+		ns.RunCommand("atlas")
+		ns.Print = print0
+		local line = table.concat(lines, "\n")
+		local f2, t2, m2 = Theme.ClassicAtlasReport()
+		check(f2 == #names - 2 and #m2 == 2, "Classic atlases: probe counts exactly the missing ones")
+		check(line:find("Options_List_Hover", 1, true) and line:find("minimal-scrollbar-arrow-top", 1, true)
+			and not line:find("Options_List_Active", 1, true), "Classic atlases: /ar atlas names exactly the missing ones: " .. line)
+		check(line:find(tostring(#names - 2), 1, true), "Classic atlases: /ar atlas says how many exist")
+	end
+	do
+		local left = classicArtLeft(true)
+		check(#left == 0, "Classic (atlases): AzerothRoute's own classic-*.tga still painted: " .. tostring(left[1]))
+	end
+	blizzard.remove()
+end
+
+-- Atlases missing but the client's templates present: Classic copies the templates.
 blizzard.install()
-blizzard.atlases = { ["checkbox-minimal"] = true, ["Minimal_Slider_Thumb"] = true }
+blizzard.atlases = { ["Minimal_SliderBar_Button"] = true }
 ns.Set("ui.skin", "marble")
 ns.Set("ui.skin", "classicwow")
 check(own(win).edge and own(win).edge:IsShown() and own(win).edge._kind == "nineslice"
@@ -489,7 +581,7 @@ check(chrome(toggleRow, "toggle").box.Bg._atlas == "donor-checkbox" and chrome(t
 	"Classic: toggle must copy the game's UICheckButtonTemplate")
 check(checkbox.psSkin.box.psSkin.bg._atlas == "donor-checkbox" and checkbox.psSkin.check._atlas == "donor-checkmark",
 	"Classic: W.Checkbox must copy the game's UICheckButtonTemplate")
-check(sliderRow.Thumb._atlas == "Minimal_Slider_Thumb", "Classic: slider thumb must use the game's atlas when it has one")
+check(sliderRow.Thumb._atlas == "Minimal_SliderBar_Button", "Classic: slider thumb must use the game's atlas when it has one")
 check(hub.BarClose.psClassicIcon[1]._atlas == "donor-close-Normal" and hub.BarClose.psClassicIcon[2]._atlas == "donor-close-Pushed",
 	"Classic: close button must copy the game's UIPanelCloseButton")
 do

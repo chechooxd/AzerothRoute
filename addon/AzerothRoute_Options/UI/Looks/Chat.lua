@@ -8,14 +8,6 @@ local floor = math.floor
 local PAGE = L["Chat"]
 local KEY = "chat"
 
--- Classic is the game's own UI (Theme.NativeUI): the replacements are unavailable, and say why.
-local function nativeUI()
-	return Theme and Theme.NativeUI and Theme.NativeUI() or false
-end
-local function nativeWhy()
-	if nativeUI() then return L["Classic uses the game's own frames. Choose another skin to turn this on."] end
-end
-
 local function buildPreview(host)
 	local panel = CreateFrame("Frame", nil, host)
 	Theme.Skin(panel, "panel")
@@ -156,7 +148,7 @@ local specs = {
 		subtitle = L["Clean chat frame, tabs, edit box and quick channel bar."],
 		tab = PAGE, section = L["Chat window"], preview = buildPreview, previewBeside = true,
 		controls = {
-			{ kind = "toggle", key = "chat.enabled", disabled = nativeUI, disabledWhy = nativeWhy, label = L["Style chat window"],
+			{ kind = "toggle", key = "chat.enabled", label = L["Style chat window"],
 				search = "chat window frame tabs scroll hide buttons clean",
 				help = L["Dark framed chat window with clean flat tabs, mousewheel scroll, and hidden button clutter."] },
 			{ kind = "slider", key = "chat.bgAlpha", label = L["Backdrop opacity"],

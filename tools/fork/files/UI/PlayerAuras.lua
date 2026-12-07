@@ -52,13 +52,8 @@ local function isGamepad()
 	return ns.GamepadUI and ns.GamepadUI() and true or false
 end
 
--- Classic is the game's own UI (Theme.NativeUI): the module stands down, its toggles kept.
-local function nativeUI()
-	return ns.Theme and ns.Theme.NativeUI and ns.Theme.NativeUI() or false
-end
-
 local function isPlayerEnabled()
-	return (not nativeUI() and ns.Get and ns.Get(PREFIX .. "playerEnabled") and not isGamepad()) and true or false
+	return (ns.Get and ns.Get(PREFIX .. "playerEnabled") and not isGamepad()) and true or false
 end
 
 local function getSetting(k, def)
@@ -571,7 +566,6 @@ if Theme and Theme.OnChanged then
 	end)
 end
 if ns.On then
-	ns.On("NATIVE_UI_CHANGED", refreshAll)
 	ns.On("SETTING_CHANGED", function(path)
 		if path == "unitFrames.scale" or path == "unitFrames" then
 			refreshScale()

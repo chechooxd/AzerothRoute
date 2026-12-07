@@ -322,7 +322,27 @@ end
 -- Paint `holder` with the game's own border: `mode` "window" copies SettingsPanel's (the Options window) or a
 -- ButtonFrameTemplate's NineSlice, any other mode an InsetFrameTemplate's; with neither, the game's
 -- dialog / tooltip border files on a backdrop. Never AzerothRoute's own art.
-function C.ApplyNativeBorder(holder, mode, r, g, b, a)
+-- A NineSlice-shaped table read from atlas names (`set`: TopLeftCorner ... RightEdge -> atlas name), or nil
+-- when the client lacks any of them. Corner sizes are the atlases' own, capped where copyNineSlice reads them.
+local function atlasNineSlice(set)
+	if type(set) ~= "table" then return nil end
+	local src = {}
+	for _, k in ipairs(NINESLICE_CORNERS) do
+		local name = set[k]
+		if not C.HasAtlas(name) then return nil end
+		local info = C_Texture.GetAtlasInfo(name)
+		local w, h = min(48, info.width or 16), min(48, info.height or 16)
+		src[k] = { GetAtlas = function() return name end, GetSize = function() return w, h end }
+	end
+	for _, k in ipairs(NINESLICE_EDGES) do
+		local name = set[k]
+		if not C.HasAtlas(name) then return nil end
+		src[k] = { GetAtlas = function() return name end, GetSize = function() return 16, 16 end }
+	end
+	return src
+end
+
+function C.ApplyNativeBorder(holder, mode, r, g, b, a, atlasSet)
 	local isWindow = (mode == "window")
 	local copied = false
 	if isWindow then
@@ -337,6 +357,9 @@ function C.ApplyNativeBorder(holder, mode, r, g, b, a)
 				break
 			end
 		end
+	end
+	if not copied and atlasSet then
+		copied = copyNineSlice(holder, atlasNineSlice(atlasSet), isWindow and 20 or 12, r, g, b, a)
 	end
 	if copied then
 		if holder._bdFrame then holder._bdFrame:Hide() end
@@ -401,7 +424,8 @@ end
 
 -- The game's own check box (`part` "box") or check mark ("mark"): UICheckButtonTemplate's art, else the
 -- `atlases` the client has, else UI-CheckBox-Up / UI-CheckBox-Check. -> "atlas" | "file"
-function C.NativeCheck(tex, part, atlases)
+function C.NativeCheck(tex, part, atlases, atlasFirst)
+	if atlasFirst and atlases and C.TryAtlas(tex, atlases, false) then return "atlas" end
 	local kind = C.DonorArt("UICheckButtonTemplate", part == "box" and "GetNormalTexture" or "GetCheckedTexture", tex, "CheckButton")
 	if kind then return kind end
 	if atlases and C.TryAtlas(tex, atlases, false) then return "atlas" end
@@ -520,7 +544,7 @@ function C.BoxToggle(owner, on, enabled, hover, opts)
 	box:SetPoint("CENTER", track, "CENTER", 0, 0)
 	box:SetAlpha(enabled == false and 0.45 or 1)
 	-- opts.native: the game's own check box and mark (its template's art, else its interface files).
-	local nativeBox = native and C.NativeCheck(box.Bg, "box", opts.boxAtlases)
+	local nativeBox = native and C.NativeCheck(box.Bg, "box", opts.boxAtlases, opts.atlasFirst)
 	if nativeBox then
 		if st.boxEdge then for i = 1, 4 do st.boxEdge[i]:Hide() end end
 		if st.boxInner then for i = 1, 4 do st.boxInner[i]:Hide() end end
@@ -551,8 +575,11 @@ function C.BoxToggle(owner, on, enabled, hover, opts)
 	end
 	box.Hover:SetVertexColor(opts.hover[1], opts.hover[2], opts.hover[3], hover and (opts.hover[4] or 0.22) or 0)
 	local ms = floor(size * 0.72 + 0.5)
-	local nativeMark = native and C.NativeCheck(box.Mark, "mark", opts.markAtlases)
+	local markAtlases = opts.markAtlases
+	if enabled == false and opts.markDisabledAtlases then markAtlases = opts.markDisabledAtlases end
+	local nativeMark = native and C.NativeCheck(box.Mark, "mark", markAtlases, opts.atlasFirst)
 	if nativeMark == "file" then ms = opts.fileSize or size end
+	if nativeMark == "atlas" and opts.atlasMarkSize then ms = opts.atlasMarkSize end
 	box.Mark:SetSize(ms, ms)
 	local markAtlas = not nativeMark and opts.markAtlases and C.TryAtlas(box.Mark, opts.markAtlases, false)
 	if nativeMark then
@@ -595,9 +622,37 @@ function C.SliderSteppers(owner, slider, thumb, valueHit, opts)
 	track:SetPoint("LEFT", slider, "LEFT", 0, 0)
 	track:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
 	track:SetFrameLevel(slider:GetFrameLevel())
-	track.Bg:SetTexture(Theme.Media("white"))
-	track.Bg:SetVertexColor(opts.trackBg[1], opts.trackBg[2], opts.trackBg[3], opts.trackBg[4] or 0.95)
-	C.BorderLines(st, "trackEdge", track, opts.trackEdge[1], opts.trackEdge[2], opts.trackEdge[3], opts.trackEdge[4] or 0.9, 1, 0, "BORDER")
+	-- opts.trackAtlases: the game's three-piece bar (left, middle, right) when the client has all three.
+	local modernTrack = false
+	local tp = opts.trackAtlases
+	if tp and C.HasAtlas(tp[1]) and C.HasAtlas(tp[2]) and C.HasAtlas(tp[3]) then
+		modernTrack = true
+		local pieces = st.trackPieces
+		if not pieces then
+			pieces = {}
+			for i = 1, 3 do pieces[i] = track:CreateTexture(nil, "BACKGROUND", nil, -1) end
+			st.trackPieces = pieces
+		end
+		local pw = opts.trackPieceW or 8
+		for i = 1, 3 do
+			pieces[i]:SetAtlas(tp[i], false)
+			pieces[i]:SetVertexColor(1, 1, 1, 1)
+			pieces[i]:ClearAllPoints()
+		end
+		pieces[1]:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0); pieces[1]:SetPoint("BOTTOMLEFT", track, "BOTTOMLEFT", 0, 0); pieces[1]:SetWidth(pw)
+		pieces[3]:SetPoint("TOPRIGHT", track, "TOPRIGHT", 0, 0); pieces[3]:SetPoint("BOTTOMRIGHT", track, "BOTTOMRIGHT", 0, 0); pieces[3]:SetWidth(pw)
+		pieces[2]:SetPoint("TOPLEFT", pieces[1], "TOPRIGHT", 0, 0); pieces[2]:SetPoint("BOTTOMRIGHT", pieces[3], "BOTTOMLEFT", 0, 0)
+		for i = 1, 3 do pieces[i]:Show() end
+		track:SetHeight(opts.trackAtlasH or opts.trackH or 8)
+		track.Bg:Hide()
+		if st.trackEdge then for i = 1, 4 do st.trackEdge[i]:Hide() end end
+	else
+		if st.trackPieces then for i = 1, 3 do st.trackPieces[i]:Hide() end end
+		track.Bg:Show()
+		track.Bg:SetTexture(Theme.Media("white"))
+		track.Bg:SetVertexColor(opts.trackBg[1], opts.trackBg[2], opts.trackBg[3], opts.trackBg[4] or 0.95)
+		C.BorderLines(st, "trackEdge", track, opts.trackEdge[1], opts.trackEdge[2], opts.trackEdge[3], opts.trackEdge[4] or 0.9, 1, 0, "BORDER")
+	end
 	track:Show()
 
 	local lo, hi = owner.psMin, owner.psMax
@@ -610,7 +665,7 @@ function C.SliderSteppers(owner, slider, thumb, valueHit, opts)
 	local function updateFill(o, f)
 		local w = max(1, (o.psTrackW or slider:GetWidth() or 100) - 2)
 		track.Fill:SetWidth(max(0.01, w * f))
-		track.Fill:SetShown(f > 0 and opts.fill[4] ~= 0)
+		track.Fill:SetShown(f > 0 and opts.fill[4] ~= 0 and not modernTrack)
 	end
 	updateFill(owner, frac)
 	owner.psChromeFill = updateFill
@@ -761,7 +816,7 @@ function C.SteppedDropdown(row, button, arrow, opts)
 			end
 			if opts.stepNative then
 				-- The game's own button face under the arrow.
-				C.NativeButtonFace(b.Bg)
+				if not (opts.stepAtlases and C.TryAtlas(b.Bg, opts.stepAtlases, false)) then C.NativeButtonFace(b.Bg) end
 				b.Bg:SetVertexColor(1, 1, 1, 1)
 				b.Rim:Hide()
 				for _, edgeKey in ipairs({ "prevEdge", "nextEdge" }) do
@@ -802,7 +857,7 @@ function C.SteppedDropdown(row, button, arrow, opts)
 		button.Label:SetPoint("RIGHT", button, "RIGHT", -24, 0)
 		button.Label:SetJustifyH("LEFT")
 		if arrow then
-			local own = C.SetArrow(arrow, "down", opts.nativeArrow)
+			local own = (opts.arrowAtlases and C.TryAtlas(arrow, opts.arrowAtlases, false)) and true or C.SetArrow(arrow, "down", opts.nativeArrow)
 			arrow:SetSize(11, 11)
 			arrow:ClearAllPoints()
 			arrow:SetPoint("RIGHT", button, "RIGHT", -8, 0)
@@ -838,7 +893,17 @@ function C.Scrollbar(bar, opts)
 	end
 	if isMinimal then
 		if st.trackEdge then for i = 1, 4 do st.trackEdge[i]:Hide() end end
-		track:Hide()
+		if opts.trackAtlas and C.HasAtlas(opts.trackAtlas) then
+			track:ClearAllPoints()
+			track:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, -inset)
+			track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, inset)
+			track.Bg:SetAtlas(opts.trackAtlas, false)
+			track.Bg:SetVertexColor(1, 1, 1, 1)
+			track.Bg:Show()
+			track:Show()
+		else
+			track:Hide()
+		end
 	else
 		track:ClearAllPoints()
 		track:SetPoint("TOPLEFT", bar, "TOPLEFT", 2, -inset)
