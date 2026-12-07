@@ -2251,6 +2251,17 @@ local function decodeNpc(group, id, s)
 ]==],
         why = "a Codex recipe takes the installed game's skill rank (GameCrafts.lua)",
     },
+    -- Item data from the installed game (odd/tasks/gamedata-tool.md, S6).
+    {
+        file = "AzerothRoute_ItemDB/Game.lua", create = true, replace = read("ItemDB/Game.lua"),
+        why = "items as the installed game has them (tools/gamedata items), over the Era table and its Forever overlay",
+    },
+    {
+        file = "AzerothRoute_ItemDB/AzerothRoute_ItemDB.toc",
+        find = "Items.lua\r\nForever.lua\r\n",
+        replace = "Items.lua\r\nForever.lua\r\nGame.lua\r\n",
+        why = "loads Game.lua after the Forever overlay",
+    },
 }
 
 for _, file in ipairs({ "colour_workspace.lua", "target_card.lua", "skin_chrome.lua", "hub_groups.lua" }) do

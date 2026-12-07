@@ -4,9 +4,12 @@ using GameData;
 // AzerothRoute's game-data tool: reads the installed WoW Forever client and writes the addon's data.
 //   dotnet run --project tools/gamedata -- dump <Table> [<file.csv>]   a table as CSV (to look at)
 //   dotnet run --project tools/gamedata -- talents                     Talents/GameTree.lua (+ its fork copy)
+//   dotnet run --project tools/gamedata -- items                       AzerothRoute_ItemDB/Game.lua (+ its fork copy): items as the
+//                                                                       game has them, over the Era table and its overlay
 //   dotnet run --project tools/gamedata -- professions                 lists where the addon's profession data and the game
 //                                                                       differ; Core/GameCrafts.lua (+ its fork copy) fixes the safe ones
-// Options: --wow <install folder> (default C:\Program Files (x86)\World of Warcraft), --product <tact product> (wowf).
+// Options: --wow <install folder> (default C:\Program Files (x86)\World of Warcraft), --product <tact product> (wowf),
+// --hotfix <DBCache.bin> | none (default: the product's own, <install>/_<flavor>_/Cache/ADB/enUS/DBCache.bin).
 
 var opts = new Dictionary<string, string> { ["wow"] = @"C:\Program Files (x86)\World of Warcraft", ["product"] = "wowf" };
 var rest = new List<string>();
@@ -16,10 +19,11 @@ for (int i = 0; i < args.Length; i++)
     else rest.Add(args[i]);
 }
 var repo = Repo.Root();
-if (rest.Count == 0) { Console.WriteLine("usage: dump <Table> [file.csv] | talents | professions"); return 1; }
+if (rest.Count == 0) { Console.WriteLine("usage: dump <Table> [file.csv] | talents | professions | items"); return 1; }
 
-var game = new Game(opts["wow"], opts["product"], Path.Combine(repo, "tools", "gamedata", "cache"));
-Console.WriteLine($"{opts["product"]} {game.Version}");
+var hotfix = opts.GetValueOrDefault("hotfix") is { } h ? (h == "none" ? null : h) : Game.FindHotfix(opts["wow"], opts["product"]);
+var game = new Game(opts["wow"], opts["product"], Path.Combine(repo, "tools", "gamedata", "cache"), hotfix);
+Console.WriteLine($"{opts["product"]} {game.Version}" + (hotfix != null ? $", hotfixes {hotfix}" : ", no hotfixes"));
 switch (rest[0])
 {
     case "dump":
@@ -34,6 +38,8 @@ switch (rest[0])
         return Talents.Write(game, repo);
     case "professions":
         return Professions.Write(game, repo);
+    case "items":
+        return Items.Write(game, repo);
     default:
         Console.WriteLine("unknown command " + rest[0]);
         return 1;
