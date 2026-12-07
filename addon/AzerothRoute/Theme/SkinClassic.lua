@@ -592,6 +592,7 @@ if Theme.RegisterChrome and C then
 		-- The surfaces modules draw themselves (Theme.ChromeLook).
 		look = {
 			meters = { groundMax = 0.72, titleToken = "text", rule = { 0.79, 0.60, 0.18, 0.85 } },
+			chat = { tabCap = { 0.22, 0.24, 0.28, 0.55 }, tabLine = 0.85, groundMax = 0.72, headerAlpha = 0.35, ruleAlpha = 0.55 },
 		},
 
 		toggle = function(owner, on, enabled, hover)
