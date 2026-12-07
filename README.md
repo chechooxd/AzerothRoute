@@ -111,6 +111,26 @@ commands and bindings carry AzerothRoute's names, loads the load-on-demand packs
 Codex, Experimental, ItemDB, Options, Nav, esMX), and checks AzerothRoute 1's settings carry over once.
 Drawing, game data and protected actions are only checked in game.
 
+## Releases
+
+Build release ZIPs from committed addon files with PowerShell 7 and Git. Start with a clean
+tracked working tree so the archive and its tag both identify the same commit.
+
+1. Run `pwsh -File tools/release.ps1 -Bump Patch` for a bugfix (for example, `0.8.0` → `0.8.1`).
+   Use `Minor` for a compatible feature release or `Major` for a breaking release.
+2. Update `CHANGELOG.md` and the in-game release notes as needed, run the checks, and commit the
+   release changes. The bump updates `VERSION`, the TOCs, and the guide pack versions; it does not commit.
+3. Run `pwsh -File tools/release.ps1 -Tag` to create `output/releases/AzerothRoute-<version>.zip`
+   and an annotated local `v<version>` tag. Omit `-Tag` to package without tagging.
+
+The ZIP contains only the committed addon folders, at the archive root for direct extraction into
+`Interface/AddOns`. The script never overwrites an existing archive or tag, pushes anything, or creates
+a GitHub release. When ready to publish, push the release commit and its exact tag (for example,
+`git push origin refs/tags/v0.8.1`), then attach the ZIP to the release for that tag on GitHub.
+
+To test the release workflow without touching the checkout's version or tags:
+`pwsh -File Tests/release_check.ps1`.
+
 ## Plan
 
 `odd/tasks/azerothroute-2-polestar-base.md` lists every user story (setup wizard, guide window,
