@@ -398,7 +398,10 @@ check(math.abs(sliderVal - 6.0) < 0.01, "Classic: slider > stepper must incremen
 sChrome.prev:GetScript("OnClick")(sChrome.prev)
 check(math.abs(sliderVal - 5.5) < 0.01, "Classic: slider < stepper must decrement value back to 5.5")
 check(not sliderRow.ValueHit.psSkin.bg:IsShown(), "Classic: slider value box background must hide at rest")
-check(gold(sliderRow.Label), "Classic: compact option row label must be WoW gold")
+do
+	local r, g, b = sliderRow.Label:GetVertexColor()
+	check(r > 0.95 and g > 0.95 and b > 0.95, "Classic: compact option row label is white, as in the modern Settings panel")
+end
 
 -- Stepped Dropdown: ◀ [ Mayús ] ▶ click cycling & strict width fit
 local dChrome = chrome(ddRow, "dropdown")

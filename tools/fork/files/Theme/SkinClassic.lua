@@ -28,7 +28,7 @@ local TOKENS = {
 	shade = "#000000", scrim = "#08090b", onAccent = "#1a1206",
 	accent = "#ffd100",
 	title = "#ffd100", buttonText = "#ffd100", icon = "#ffd100", iconHover = "#fff1a8",
-	tabRest = "#d4d5d9", navRest = "#e6e7ea", rowLabel = "#ffd100",
+	tabRest = "#d4d5d9", navRest = "#e6e7ea", rowLabel = "#ffffff",
 	border = "#4c4f57", divider = "#3b3e45", separator = "#464951", rowLine = "#2b2d33",
 	hover = "#ffd1001c", selected = "#ffd10028",
 	control = "#1e2025", inputBg = "#090a0c", menuBg = "#111317",
