@@ -12,7 +12,7 @@ local cv = {
 	SoftTargetInteractRange = "10",
 	graphicsOutlineMode = "2",
 	outlineModeShowLootEffectWhenDisabled = "0",
-	-- The outline settings RXPGuides also turns off: with them on, Forever's sparkle also lands on quest givers.
+	-- The outline settings RXPGuides also turns off; AzerothRoute leaves them as the player set them.
 	OutlineEngineMode = "2",
 	raidGraphicsOutlineMode = "2",
 	RAIDOutlineEngineMode = "2",
@@ -80,8 +80,8 @@ loadPack("AzerothRoute_Options", {})
 local Glow = assert(ns.ObjectGlow, "ns.ObjectGlow missing")
 local db = assert(_G.AzerothRouteDB, "AzerothRouteDB missing")
 
--- The outline settings stay as the player set them: with the outline off, Forever puts the sparkle on quest
--- givers too (as RXPGuides' option does); with it on, only the objects sparkle (as Forever Loot Sparkles).
+-- The outline settings stay as the player set them (as Forever Loot Sparkles leaves them). The sparkle also
+-- lands on NPCs with a quest for the player, outline on or off: the client offers no way to leave them out.
 local OUTLINES = { "graphicsOutlineMode", "OutlineEngineMode", "raidGraphicsOutlineMode", "RAIDOutlineEngineMode" }
 local function outlinesAre(v)
 	for _, name in ipairs(OUTLINES) do if cv[name] ~= v then return false, name end end
@@ -143,7 +143,7 @@ assert(cv.outlineModeShowLootEffectWhenDisabled == "0", "must stay off when qol.
 assert(cv.graphicsOutlineMode == "1", "must not override graphicsOutlineMode when OFF")
 
 -- 6. An install where an earlier AzerothRoute turned the outline off (and kept the player's values) gets
--- its outline back, so quest givers stop sparkling; the sparkle stays on.
+-- its outline back; the sparkle stays on.
 for _, name in ipairs(OUTLINES) do cv[name] = "0" end
 cv.outlineModeShowLootEffectWhenDisabled = "1"
 db.lootSparklesCVars = { graphicsOutlineMode = "2", OutlineEngineMode = "2", raidGraphicsOutlineMode = "2",
@@ -168,6 +168,17 @@ ns.Set("qol.objectGlow", true)
 ns.Set("qol.lootSparkles", false)
 assert(cv.SoftTargetInteract == "3", "disabling lootSparkles must keep objectGlow active")
 assert(cv.outlineModeShowLootEffectWhenDisabled == "0", "disabling lootSparkles sets CVar to 0")
+
+-- 7b. Switching it off in AzerothRoute's settings says in chat that the game must restart (the sparkles shown
+-- stay until then; /reload is not enough), once per switch.
+local said = {}
+local realPrint = ns.Print
+ns.Print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+ns.Set("qol.lootSparkles", true)
+assert(#said == 0, "switching sparkles on must say nothing")
+ns.Set("qol.lootSparkles", false)
+ns.Print = realPrint
+assert(#said == 1 and said[1]:lower():find("restart", 1, true), "switching sparkles off must tell the player to restart the game")
 
 -- 8. Options registration under Questing > Quests > World objects.
 local foundSection
