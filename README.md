@@ -167,9 +167,13 @@ shown the creature, or the existing action icon otherwise.
   15-day low / typical / high with the price's status, cheap, normal, rising or expensive, how reliable that
   history is by the days kept, "History: N days" low (under 5, yellow), fair (under 10) or good (green), and
   how old the data is, yellow after 10 minutes and red after 2 hours; for an item nobody sells now, the
-  suggested price from its history's high × 1.2 and "No competition"; nothing for bound items or items never priced), `auction_options.lua` (its switch in the settings) and
+  suggested price from its history's high × 1.2 and "No competition"; nothing for bound items or items never priced), `auction_options.lua` (its switch in the settings),
   `coin_money.lua` (every price on screen, `ns.MoneyText`, written the game's way with its gold, silver and
-  copper icons, `GetMoneyString`; the coin letters only where the client has none).
+  copper icons, `GetMoneyString`; the coin letters only where the client has none) and
+  `auction_gaps_buy.lua` (the buy list moves on: the item searched, bought to the last of it, the next item
+  left is searched at the open house, in the side panel's Buy mode or the list window; each row starts with
+  its buy status against the 15-day history, Good price, Fair price, Rising or Better wait, in green, white,
+  orange or red; the materials window and the list refresh once when a full scan ends).
 - `luajit Tests/fork_patches_check.lua` checks every patch's text is in `addon/`; given the Polestar
   addons folder it also regenerates `addon/` into a temporary folder and fails on any file that differs,
   which catches an edit made straight in `addon/` with no patch behind it.

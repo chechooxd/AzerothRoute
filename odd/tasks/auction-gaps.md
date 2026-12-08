@@ -50,3 +50,26 @@ PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Tests/fork_
   check "342 patches in addon/, 772 regenerated files identical". In-game (not run by the worker): hover an item
   whose newest full scan missed it -> "Suggested" at high x 1.2 and "No competition"; a scanned item shows
   "History: N days (...)" in its colour; the What to sell row of an empty-market item is judged, not "No price yet".
+- L-T2 (T2, worker B, wt/gaps-buy, S2, S3, S5, S6): Materials.Search remembers the item searched
+  (Materials.Searched(), cleared when the house closes) and fires MATERIALS_SEARCH(item, count). UI/AuctionBuys.lua:
+  AU.BuyList() (quest items, hand-added, materials: the panel's and the window's order), AU.MoveOn(done): on
+  AUCTION_BOUGHT of the searched item, 0.3 s later (the lists recounted), if it left the list, the first item after it
+  in the list as it was at the search (else the list's first) is searched with Materials.Search(item, count), only with
+  the house open and the panel in Buy mode or the list window shown; nothing when nothing is left. The panel marks the
+  searched row (Mark). Buy status (AU.BuyStatus(item, count): Materials.Price's info.each through AuctionScan.Status),
+  first in each row's second line, panel and window (window: in fill(), so quest, hand-added and material rows):
+  "Good price" cheap green (0.3,1,0.3), "Fair price" normal white, "Rising" orange (1,0.6,0.1; AUCTION_PANEL_LOCALES'
+  string), "Better wait" expensive red (1,0.2,0.2), the tooltip's colours; none without a trend or a price. S5: UI/
+  Materials.lua and UI/AuctionBuys.lua listen to AUCTION_SCAN_CHANGED and refresh through their own debounced
+  relayout (shown only) when the state goes scanning -> idle (an aborted scan too; querying/failed -> idle is not a
+  scan's end); no MATERIALS_PRICES fired. Patches tools/fork/auction_gaps_buy.lua (7, after coin_money.lua; finds kept
+  out of earlier patches' replace texts: the quick check needs those intact); UI/SellAdvice.lua and its copy; 3
+  strings in AUCTION_GAPS_BUY_LOCALES (8 locales, Identity.lua and its copy); README.
+  RED: Tests/auction_gaps_buy_check.lua failed "UI/AuctionBuys.lua must offer AuctionBuys.BuyStatus(item, count)".
+  GREEN: it passes (move on in the panel and the window with exact item and count, none with some left, nothing left
+  or the house closed; the 6 price boundaries 99/100/250/251/300/301 against lo 100 md 200 hi 300, none without trend
+  or price, rows of both; one refresh each after scanning -> idle, none during the scan, none for querying -> failed
+  -> idle, none hidden; translations). 33/33 Tests/*_check.lua pass; full fork check: "349 patches in addon/, 772
+  regenerated files identical". In-game checks open: Engine.MaterialRows dropping a bought material within 0.3 s
+  (else no move on for materials); the auto search's Blizzard view and the count filled; the won message and the
+  purchase event both told (one move only); the status words' fit on the rows' second line. Commit: left to parent.

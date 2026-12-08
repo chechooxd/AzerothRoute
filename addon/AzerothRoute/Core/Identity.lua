@@ -4374,6 +4374,52 @@ local AUCTION_GAPS_PRICE_LOCALES = {
 AUCTION_GAPS_PRICE_LOCALES.esES = AUCTION_GAPS_PRICE_LOCALES.es
 AUCTION_GAPS_PRICE_LOCALES.esMX = AUCTION_GAPS_PRICE_LOCALES.es
 
+-- The buy list's status, for the buyer (UI/AuctionBuys.lua, UI/SellAdvice.lua's Buy mode). "Rising" is AUCTION_PANEL_LOCALES'.
+local AUCTION_GAPS_BUY_LOCALES = {
+	es = {
+		["Good price"] = "Buen precio",
+		["Fair price"] = "Precio justo",
+		["Better wait"] = "Mejor esperar",
+	},
+	deDE = {
+		["Good price"] = "Guter Preis",
+		["Fair price"] = "Fairer Preis",
+		["Better wait"] = "Lieber warten",
+	},
+	frFR = {
+		["Good price"] = "Bon prix",
+		["Fair price"] = "Prix correct",
+		["Better wait"] = "Mieux vaut attendre",
+	},
+	ptBR = {
+		["Good price"] = "Bom preço",
+		["Fair price"] = "Preço justo",
+		["Better wait"] = "Melhor esperar",
+	},
+	ruRU = {
+		["Good price"] = "Хорошая цена",
+		["Fair price"] = "Обычная цена",
+		["Better wait"] = "Лучше подождать",
+	},
+	koKR = {
+		["Good price"] = "좋은 가격",
+		["Fair price"] = "적정 가격",
+		["Better wait"] = "기다리는 게 좋음",
+	},
+	zhCN = {
+		["Good price"] = "价格划算",
+		["Fair price"] = "价格合理",
+		["Better wait"] = "最好再等等",
+	},
+	zhTW = {
+		["Good price"] = "價格划算",
+		["Fair price"] = "價格合理",
+		["Better wait"] = "最好再等等",
+	},
+}
+AUCTION_GAPS_BUY_LOCALES.esES = AUCTION_GAPS_BUY_LOCALES.es
+AUCTION_GAPS_BUY_LOCALES.esMX = AUCTION_GAPS_BUY_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -4422,4 +4468,7 @@ if loc and AUCTION_PANEL_LOCALES[loc] then
 end
 if loc and AUCTION_GAPS_PRICE_LOCALES[loc] then
 	for k, v in pairs(AUCTION_GAPS_PRICE_LOCALES[loc]) do L[k] = v end
+end
+if loc and AUCTION_GAPS_BUY_LOCALES[loc] then
+	for k, v in pairs(AUCTION_GAPS_BUY_LOCALES[loc]) do L[k] = v end
 end
