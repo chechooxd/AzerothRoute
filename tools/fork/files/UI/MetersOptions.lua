@@ -53,6 +53,21 @@ local function buildPreview(host)
 	return panel
 end
 
+-- The game's own damage meter (CVar damageMeterEnabled): the same switch as in the game's settings.
+local NATIVE_CVAR = "damageMeterEnabled"
+local function nativeOn()
+	local C = C_CVar
+	local v = C and C.GetCVar and C.GetCVar(NATIVE_CVAR) or (GetCVar and GetCVar(NATIVE_CVAR))
+	return v ~= nil and tostring(v) ~= "0"
+end
+-- on nil (a reset of the page): the game's setting is left as it is.
+local function setNative(on)
+	if on == nil or on == nativeOn() then return end
+	local C = C_CVar
+	local set = C and C.SetCVar or SetCVar
+	if set then pcall(set, NATIVE_CVAR, on and "1" or "0") end
+end
+
 local function percent(v) return floor(v * 100 + 0.5) .. "%" end
 local function pixels(v) return floor(v + 0.5) .. " px" end
 
@@ -63,6 +78,9 @@ local specs = {
 		tab = PAGE, section = L["Combat & threat meter"],
 		preview = buildPreview, previewBeside = true,
 		controls = {
+			{ kind = "toggle", label = L["Show Blizzard damage meter"], get = nativeOn, set = setNative,
+				search = "meters blizzard damage meter show enable native game cvar",
+				help = L["Turns the game's own damage meter on or off, the same switch as in the game's settings. The styling below applies to it."] },
 			{ kind = "toggle", key = "meters.enabled", label = L["Style Blizzard damage meter"],
 				search = "meters blizzard damage meter skin healing threat enable",
 				help = L["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] },
