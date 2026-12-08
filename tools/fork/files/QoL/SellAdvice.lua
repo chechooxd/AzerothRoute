@@ -23,7 +23,22 @@
 --       over 1s: 5c; else 1c), never under 1 | nil without a price
 --   SellAdvice.Suggest(item) -> each (the lowest listing undercut), lowest, source, age | nil without a listing
 --   SellAdvice.Post(entry) -> true when the item went into the game's sell view (AuctionHouseFrame:SetPostItem)
---   SELL_ADVICE_CHANGED: a scan started, moved on or ended, or an item's data came in
+--
+-- The sell flow (Zygor's Auction Tools' Appraiser, reimplemented): Fill puts an auction row's item in the game's sell
+-- view and fills its window's quantity and price inputs; the player presses the game's Post (this file never posts).
+-- The game's post (C_AuctionHouse.PostCommodity / PostItem, hooksecurefunc) records the price the player posted with:
+-- one unlike the suggestion is remembered for the item, account-wide per auction house (DB().sellPrices[house]), one
+-- at the suggestion forgets it. Once the posted item's count in the bags drops (BAG_UPDATE_DELAYED, ITEM_COUNT_CHANGED,
+-- AUCTION_OWNED_LIST_UPDATE), the same item while some is left, else the first auction row, is filled next.
+--   SellAdvice.Quantity(entry) -> the whole count; 1 for an item that does not stack (gear)
+--   SellAdvice.PriceFor(item) -> each (the remembered price, else Suggest's), remembered (true when it is) | nil
+--   SellAdvice.Fill(entry) -> true when an auction row's item went into the sell view, its inputs filled
+--   SellAdvice.Active() -> the item last filled in, until it is posted | nil
+--   SellAdvice.Remembered(item) -> copper | nil ; SellAdvice.Forget(item) ; SellAdvice.NotePosted(item, each)
+--   Hidden items (per character, CharState().sellHidden), left out of the sell list and of the next item:
+--   SellAdvice.HideItem(item) / .ShowItem(item) / .IsHidden(item) -> bool / .Hidden() -> { item, ... } (sorted)
+--   SELL_ADVICE_CHANGED: a scan started, moved on or ended, an item's data came in, an item was filled, posted,
+--   hidden or shown, or its remembered price changed
 local ADDON, ns = ...
 local Compat = ns.Compat
 
@@ -277,3 +292,229 @@ function SellAdvice.Post(e)
 	if not bag then return false end
 	return (pcall(F.SetPostItem, F, ItemLocation:CreateFromBagAndSlot(bag, slot)))
 end
+
+---------------------------------------------------------------------------
+-- Hidden items, remembered prices
+---------------------------------------------------------------------------
+
+local function hiddenSet()
+	local s = ns.CharState()
+	if type(s.sellHidden) ~= "table" then s.sellHidden = {} end
+	return s.sellHidden
+end
+
+function SellAdvice.IsHidden(item) return hiddenSet()[item] == true end
+
+function SellAdvice.HideItem(item)
+	if type(item) ~= "number" then return end
+	hiddenSet()[item] = true
+	ns.Fire("SELL_ADVICE_CHANGED")
+end
+
+function SellAdvice.ShowItem(item)
+	if type(item) ~= "number" then return end
+	hiddenSet()[item] = nil
+	ns.Fire("SELL_ADVICE_CHANGED")
+end
+
+function SellAdvice.Hidden()
+	local out = {}
+	for item, v in pairs(hiddenSet()) do
+		if v == true and type(item) == "number" then out[#out + 1] = item end
+	end
+	table.sort(out)
+	return out
+end
+
+local function priceBook(make)
+	local db = ns.DB()
+	local M = ns.Materials
+	local h = M and M.House and M.House() or "?"
+	if type(db.sellPrices) ~= "table" then
+		if not make then return nil end
+		db.sellPrices = {}
+	end
+	local book = db.sellPrices[h]
+	if type(book) ~= "table" then
+		if not make then return nil end
+		book = {}
+		db.sellPrices[h] = book
+	end
+	return book
+end
+
+function SellAdvice.Remembered(item)
+	local book = priceBook(false)
+	local p = book and book[item]
+	return type(p) == "number" and p > 0 and p or nil
+end
+
+function SellAdvice.Forget(item)
+	local book = priceBook(false)
+	if not (book and book[item]) then return end
+	book[item] = nil
+	ns.Fire("SELL_ADVICE_CHANGED")
+end
+
+-- The price the player posted item with: remembered when it is not the suggestion, else forgotten.
+function SellAdvice.NotePosted(item, each)
+	if type(item) ~= "number" or type(each) ~= "number" or each < 1 then return end
+	each = math.floor(each)
+	if each == SellAdvice.Suggest(item) then return SellAdvice.Forget(item) end
+	priceBook(true)[item] = each
+	ns.Fire("SELL_ADVICE_CHANGED")
+end
+
+function SellAdvice.PriceFor(item)
+	local mine = SellAdvice.Remembered(item)
+	if mine then return mine, true end
+	local each = SellAdvice.Suggest(item)
+	return each, false
+end
+
+function SellAdvice.Quantity(e)
+	local C = C_Item
+	if C and type(C.GetItemInfo) == "function" then
+		local stack = select(8, C.GetItemInfo(e.item))
+		if type(stack) == "number" and stack <= 1 then return 1 end
+	end
+	return math.max(1, e.count or 1)
+end
+
+---------------------------------------------------------------------------
+-- The sell flow: fill the game's sell window, then the next item after a post
+---------------------------------------------------------------------------
+
+local active -- { item, q, p, at, refilled }: the item last filled in
+local pending -- { item, count }: the item posted, its count in the bags then
+
+function SellAdvice.Active() return active and active.item or nil end
+
+-- The game's sell window on screen: the commodities' or the items'.
+local function sellWindow()
+	local A = AuctionHouseFrame
+	if not A then return nil end
+	for _, key in ipairs({ "CommoditiesSellFrame", "ItemSellFrame" }) do
+		local f = A[key]
+		if type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() then return f end
+	end
+end
+
+local function call(obj, method, ...)
+	if type(obj) ~= "table" or type(obj[method]) ~= "function" then return false end
+	local ok = pcall(obj[method], obj, ...)
+	return ok
+end
+
+local function apply()
+	local a = active
+	local f = a and sellWindow()
+	if not f then return end
+	call(f.QuantityInput, "SetQuantity", a.q)
+	if a.p then
+		local input = f.PriceInput
+		if not call(input, "SetAmount", a.p) and type(input) == "table" then call(input.MoneyInputFrame, "SetAmount", a.p) end
+	end
+end
+
+function SellAdvice.Fill(e)
+	if not (e and e.verdict == "auction") then return false end
+	if not SellAdvice.Post(e) then return false end
+	active = { item = e.item, q = SellAdvice.Quantity(e), p = (SellAdvice.PriceFor(e.item)), at = GetTime() }
+	apply()
+	-- Again once the game's window has taken the item (Zygor waits a frame too).
+	local a = active
+	ns.After(0, function() if active == a then apply() end end)
+	ns.Fire("SELL_ADVICE_CHANGED")
+	return true
+end
+
+-- The game's window prices the item from its own search when its listings come: ours goes back in, once.
+local function searched(_, key)
+	local item = type(key) == "table" and key.itemID or key
+	item = Compat.Readable(item)
+	local a = active
+	if not (a and item == a.item) or a.refilled or GetTime() - a.at > SellAdvice.TIMEOUT then return end
+	a.refilled = true
+	ns.After(0, function() if active == a then apply() end end)
+end
+ns.RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED", searched)
+ns.RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", searched)
+
+local function bagCount(item)
+	for _, e in ipairs(bagItems()) do
+		if e.item == item then return e.count end
+	end
+	return 0
+end
+
+local function posted(loc, each)
+	local item
+	local C = C_Item
+	if loc ~= nil and C and type(C.GetItemID) == "function" then
+		local ok, id = pcall(C.GetItemID, loc)
+		item = ok and Compat.Readable(id) or nil
+	end
+	if type(item) ~= "number" then item = active and active.item end
+	if type(item) ~= "number" then return end
+	SellAdvice.NotePosted(item, each)
+	pending = { item = item, count = bagCount(item) }
+	active = nil
+	ns.Fire("SELL_ADVICE_CHANGED")
+end
+
+-- The game's posts, watched (hooksecurefunc: the call itself is the game's, untouched).
+local hooked
+local function hookPosts()
+	local AH = C_AuctionHouse
+	if type(AH) ~= "table" or hooked == AH then return end
+	if type(AH.PostCommodity) == "function" then
+		hooksecurefunc(AH, "PostCommodity", function(loc, _, _, unitPrice) posted(loc, unitPrice) end)
+	end
+	if type(AH.PostItem) == "function" then
+		hooksecurefunc(AH, "PostItem", function(loc, _, _, _, buyout) posted(loc, buyout) end)
+	end
+	hooked = AH
+end
+hookPosts()
+ns.RegisterEvent("AUCTION_HOUSE_SHOW", hookPosts)
+
+-- After a post, once the item's count in the bags dropped: the same item while some is left and worth it, else the
+-- first auction row not hidden.
+local function nextItem()
+	local p = pending
+	if not p then return end
+	if not auctionOpen() then pending = nil return end
+	local list = SellAdvice.Items()
+	local same
+	for _, e in ipairs(list) do
+		if e.item == p.item then same = e end
+	end
+	if same and same.count >= p.count then return end -- the bags have not changed yet: the next event
+	pending = nil
+	local pick
+	if same and same.verdict == "auction" and not SellAdvice.IsHidden(same.item) then
+		pick = same
+	else
+		for _, e in ipairs(list) do
+			if e.verdict == "auction" and not SellAdvice.IsHidden(e.item) then pick = e break end
+		end
+	end
+	if pick then SellAdvice.Fill(pick) end
+end
+
+local nextDue = false
+local function afterPost()
+	if not pending or nextDue then return end
+	nextDue = true
+	ns.After(0.2, function()
+		nextDue = false
+		nextItem()
+	end)
+end
+for _, event in ipairs({ "BAG_UPDATE_DELAYED", "ITEM_COUNT_CHANGED", "AUCTION_OWNED_LIST_UPDATE" }) do
+	ns.RegisterEvent(event, afterPost)
+end
+ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function()
+	active, pending = nil, nil
+end)

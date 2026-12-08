@@ -96,3 +96,31 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   purchase?) and whether COMMODITY_PURCHASED/ITEM_PURCHASED also fire (the dedup); Shift-click into the box with
   and without a chat box open (no double insert); the box and rows' layout docked at the Auction House; at 0 no
   next item is auto-selected (Zygor does; left for T2's panel).
+- L7 (T2, worker, wt/auction-panel, S2, S3, S7, S8, S10, D2): UI/SellAdvice.lua is now the side panel (the tab is
+  gone): frame AzerothRouteSellAdvice parented to AuctionHouseFrame, TOPLEFT/BOTTOMLEFT at its TOPRIGHT/BOTTOMRIGHT
+  +4 px, 398 px wide; hooksecurefunc(AuctionHouseFrame, "SetDisplayMode") only (no Tabs or other Blizzard table
+  written): ItemSell/CommoditiesSell -> Sell, Buy/ItemBuy/CommoditiesBuy -> Buy, anything else (Auctions, WoW token)
+  -> hidden; the opening mode from GetDisplayMode, else Buy. Close button -> a "Side panel" button on the house's
+  right edge brings it back (closed state per character, CharState().auctionPanelClosed). While open the panel hides
+  UI/AuctionBuys.lua's docked list window (its public AU.Hide(); that file untouched: both docked at the same spot).
+  Sell rows: icon, name, count, price (the remembered one as "Your price X", else Suggest's), lowest + merchant line,
+  chip = AuctionScan.Status (Normal/Rising/Expensive/Cheap) for auction rows with a trend, else the verdict (merchant
+  rows keep "Merchant" so the click doing nothing reads right). Footer: Full scan / Stop scan, progress line and
+  "Scanning N of M", cooldown/timeout in plain words, last full scan's age, Price my bags (Sell mode only).
+  Buy mode: AuctionBuys.List("all") (when On), .Own(), Materials.BuyRows(); a click -> Materials.Search(item, count).
+  QoL/SellAdvice.lua: Fill (Post + QuantityInput:SetQuantity whole count / 1 when the item stacks to 1 +
+  PriceInput:SetAmount, MoneyInputFrame fallback; again a frame later and once after the item's search results come,
+  within TIMEOUT s), never posts; hooksecurefunc C_AuctionHouse.PostCommodity/PostItem records the posted price
+  (remembered when unlike the suggestion, forgotten when equal; account-wide per auction house, DB().sellPrices[house]);
+  after a post, BAG_UPDATE_DELAYED / ITEM_COUNT_CHANGED / AUCTION_OWNED_LIST_UPDATE (0.2 s debounce) fill the same item
+  while some is left, else the first auction row not hidden; hidden items per character (CharState().sellHidden),
+  right-click menu Hide / Show again / Forget my price, "Hidden (N)" toggle. 25 strings in AUCTION_PANEL_LOCALES
+  (8 locales). No Polestar file changed: no tools/fork/auction_panel.lua (copies in tools/fork/files/ identical).
+  Evidence: RED Tests/auction_panel_check.lua "SellAdvice.Fill is missing", Tests/sell_advice_check.lua "the What to
+  sell tab is gone"; GREEN both pass; all 30 Tests/*_check.lua pass; fork_patches_check against
+  F:/addons/Polestar-0.4.1.1: "338 patches in addon/, 771 regenerated files identical". Open in-game checks: the
+  panel's place and height beside the house (scale, screen edge); SetDisplayMode's argument identity against
+  AuctionHouseFrameDisplayMode and GetDisplayMode on Forever; QuantityInput:SetQuantity / PriceInput:SetAmount taking
+  effect (Post button's total updates) and Blizzard's own default price not overwriting ours after its search;
+  ItemSellFrame's price input (PriceInput:SetAmount vs MoneyInputFrame); PostItem's buyout per unit; the next item
+  after a post (bag event order vs AUCTION_OWNED_LIST_UPDATE); right-click menu placement; the Side panel button.
