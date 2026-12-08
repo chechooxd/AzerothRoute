@@ -75,3 +75,10 @@ something to test.
   load_check allows no in-game string naming it. Left: Core/Ids.lua's alias table and the third-party notices in
   Maps/RouteLines.lua:16 and Maps/RouteStrokes.lua:13 (kept intact, S3). Suite 33/33. NOTICE.txt needs a
   legal-only rewrite (T4).
+- L8 (worker, T3c U3, 9c07584): UI, Nav, Theme, QoL, Quests and Rares no longer name it (110 files, ~650 comment
+  lines); generated-file headers say "Generated from <sources>. Do not edit by hand."; Fitz credits dropped. Removed
+  feature: the old base's founder alert (card + target-and-wave macro; setting rares.founder, default off); old saves
+  keep rares.founder/founderAt, unread. Kept (S3): the Cillian Berragan "Portions Copyright ... adapted for ..."
+  lines in Nav/Alerts, Journey, Nearby, Prompts, Transit, TravelData, Walk (x2), UI/JourneyPanel.lua:39,
+  QoL/Flight.lua:25. An outside checkout to master at 20:13 interrupted the first run (reverted by the worker; the
+  rerun used an isolated worktree). Suite 33/33.
