@@ -244,6 +244,10 @@ register(QUESTING, L["Quests"], L["Quest log and tooltips"], {
 	{ kind = "toggle", key = "qol.auctionBuys", label = L["Auction house buys"],
 		help = L["Lists the quest items you can buy at an auction house instead of farming them: tradeable, sold by no vendor, and slow to farm or dropped by nothing. A card when a guide opens, and a reminder once per visit to a town with an auction house. The guide window's menu lists them too."],
 		search = "auction house, ah, auctioneer, buy, materials, shopping list, quest items, reagents" },
+	-- QoL/AuctionTooltip.lua: auction prices on item tooltips (odd/tasks/auction-zygor.md, S5).
+	{ kind = "toggle", key = "qol.auctionTooltip", label = L["Auction prices on tooltips"],
+		help = L["Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips."],
+		search = "auction house, ah, auction prices, tooltip, item tooltip, market value, price history, trend, price status" },
 	C.instanceTrack(),
 })
 

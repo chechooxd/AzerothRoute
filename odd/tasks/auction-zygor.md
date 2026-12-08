@@ -145,3 +145,16 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   effect (Post button's total updates) and Blizzard's own default price not overwriting ours after its search;
   ItemSellFrame's price input (PriceInput:SetAmount vs MoneyInputFrame); PostItem's buyout per unit; the next item
   after a post (bag event order vs AUCTION_OWNED_LIST_UPDATE); right-click menu placement; the Side panel button.
+- L-T5a (T5 part, worker, wt/auction-options, S5, S10): the settings switch for qol.auctionTooltip, a toggle right
+  after "Auction house buys" in AzerothRoute_Options/QoL/Options.lua (Questing > Quests > Quest log and tooltips):
+  "Auction prices on tooltips", help "Shows the lowest listing, the suggested price, the 15-day low, typical and
+  high prices with the price's status, and how old the data is on item tooltips.", search keywords (auction house,
+  ah, auction prices, tooltip, item tooltip, market value, price history, trend, price status). Patch in
+  tools/fork/auction_options.lua, listed in patches.lua after auction_tooltip.lua; the 2 strings in the 8 locales
+  (AUCTION_TOOLTIP_LOCALES, Core/Identity.lua and its byte-identical copy in tools/fork/files/Core/).
+  RED: Tests/auction_tooltip_check.lua (extended: the options registry's toggle, its label / help / keywords, placed
+  right after qol.auctionBuys in the same page / tab / section; off removes the lines, on brings them back through
+  the toggle's key; the 2 strings translated in esMX, esES and the 7 others) failed "the settings offer a toggle for
+  qol.auctionTooltip" before the change. GREEN: it passes; all 30 Tests/*_check.lua pass; full fork check against
+  F:/addons/Polestar-0.4.1.1: "341 patches in addon/, 772 regenerated files identical". Open in-game check: the
+  toggle shows in the settings window and turns the tooltip lines off/on live. Commit: left to the parent.
