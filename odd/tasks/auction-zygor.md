@@ -54,7 +54,7 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   add items by hand; test. Commit: a8b2900
 - T2 (S2, S3, S7, S8, D2) after T1: the side panel, the sell flow (fill price and quantity, next item, remembered
   price, tiered undercut), hide items per character; the tab removed. Commit: -
-- T3 (S5) after T1: tooltip lines (lowest, suggested, age coloured). Commit: -
+- T3 (S5) after T1: tooltip lines (lowest, suggested, age coloured). Commit: acdbb34
 - T5 (S10) parent: merge, translations reconciled, README, full suite, in-game check list. Commit: -
 
 ## Log
