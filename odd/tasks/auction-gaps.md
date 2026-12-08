@@ -25,9 +25,9 @@ PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Tests/fork_
 
 ## Tasks
 
-- T1 (S1, S4, S6) worker A, worktree gaps-price: AuctionScan quality, SellAdvice empty-market price, tooltip. Commit: -
-- T2 (S2, S3, S5, S6) worker B, worktree gaps-buy: buy list next item and status, refresh after a scan. Commit: -
-- T3 parent: merge, suite, fork check, merge to master on the user's word. Commit: -
+- T1 (S1, S4, S6) worker A, worktree gaps-price: AuctionScan quality, SellAdvice empty-market price, tooltip. Commit: 9beb692
+- T2 (S2, S3, S5, S6) worker B, worktree gaps-buy: buy list next item and status, refresh after a scan. Commit: 28ff575
+- T3 parent: merge, suite, fork check, merge to master on the user's word. Commit: be3e6b3
 
 ## Log
 
@@ -73,3 +73,5 @@ PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Tests/fork_
   regenerated files identical". In-game checks open: Engine.MaterialRows dropping a bought material within 0.3 s
   (else no move on for materials); the auto search's Blizzard view and the count filled; the won message and the
   purchase event both told (one move only); the status words' fit on the rows' second line. Commit: left to parent.
+- L3 (T3, parent): T1 (9beb692) and T2 (28ff575) merged (be3e6b3); Identity.lua loaders and README list joined by hand. 33/33
+  Tests/*_check.lua pass; full fork check "349 patches in addon/, 772 regenerated files identical". Merge to master on the user's word.
