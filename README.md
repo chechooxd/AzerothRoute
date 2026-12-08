@@ -139,7 +139,9 @@ shown the creature, or the existing action icon otherwise.
   fails on any module that does.
 - Longer patch lists live beside it and are appended to it: `colour_workspace.lua`, `target_card.lua`,
   `skin_chrome.lua` (the hooks that let a registered skin paint its own chrome), `hub_groups.lua`
-  (grouped hub sections) and `boss_journal.lua` (a dungeon's Bosses tab laid out like the game's
+  (grouped hub sections), `settings_homes.lua` (each setting a row on one page of the options window
+  only: the page of what it is for, Questing, then Guide, Map, Discovery, Quality of Life; the Essentials
+  rows and the switches beside a look row still reach it) and `boss_journal.lua` (a dungeon's Bosses tab laid out like the game's
   Dungeon Journal: the bosses listed on the left, the selected one on the right as a model to turn, with
   its quests and drops; a boss the client has not met is drawn once the server has told it about the boss;
   rares, events and optional ones are listed after the bosses under "Others").
