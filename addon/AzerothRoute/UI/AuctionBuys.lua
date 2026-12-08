@@ -36,7 +36,13 @@
 -- Another heads-up on the card goes first: these wait for it to be dismissed
 -- (HEADS_UP_HIDDEN), the newest of each kind kept. Colours are Theme tokens.
 --
+-- AzerothRoute: under the hint, an Add box takes the player's own items to buy (AuctionBuys.Add): Shift-click an
+-- item while it has focus, or type its id or name, a count before it ("20 Silk Cloth"); Enter or "Add to the list"
+-- adds it, else the window says why not. They are listed after the quest items, marked "Added by hand", each with a
+-- remove button; the auctions won of an item lower its count (AuctionBuys.lua).
+--
 --   UI.AuctionBuys.Show() / .Hide() / .Layout()      the list window
+--   UI.AuctionBuys.AddText(text) -> true | false      the Add box's text added, or why not shown
 --   UI.AuctionBuys.CardModel(kind, list, town) -> model   kind "guide" | "town"
 --   UI.AuctionBuys.CheckGuide(id) / .CheckTown() -> true when a card shows
 --   UI.AuctionBuys.MenuItem() -> the guide menu's entry | nil
@@ -312,7 +318,50 @@ local function build()
 	F.MatHead:SetJustifyH("LEFT")
 	F.MatHead:SetWordWrap(false)
 
-	F.rows, F.mrows = {}, {}
+	-- AzerothRoute: Add, for items of the player's own (AuctionBuys.Add).
+	local box = CreateFrame("EditBox", nil, F)
+	box:SetAutoFocus(false)
+	box:SetHeight(28)
+	box:SetTextInsets(10, 10, 0, 0)
+	box:SetMaxLetters(255)
+	Theme.Font(box, "label")
+	W.Color(box, "text")
+	Theme.Skin(box, "editbox")
+	box.Placeholder = W.Text(box, "label", "textMuted")
+	box.Placeholder:SetPoint("LEFT", box, "LEFT", 10, 0)
+	box.Placeholder:SetPoint("RIGHT", box, "RIGHT", -10, 0)
+	box.Placeholder:SetJustifyH("LEFT")
+	box.Placeholder:SetWordWrap(false)
+	box.Placeholder:SetText(L["Shift-click an item, or type its name or id"])
+	box:SetScript("OnEditFocusGained", function(self) Theme.SetFocused(self, true) end)
+	box:SetScript("OnEditFocusLost", function(self) Theme.SetFocused(self, false) end)
+	box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+	box:SetScript("OnEnterPressed", function(self) AU.AddText(self:GetText()) end)
+	box:SetScript("OnTextChanged", function(self, typing)
+		self.Placeholder:SetShown((self:GetText() or "") == "")
+		if typing and F.AddError:IsShown() then
+			F.AddError:Hide()
+			AU.Layout()
+		end
+	end)
+	F.AddBox = box
+	F.AddButton = W.Button(F, L["Add to the list"], function() AU.AddText(F.AddBox:GetText()) end, { height = 28 })
+	F.AddError = W.Text(F, "note", "danger")
+	F.AddError:SetJustifyH("LEFT")
+	F.AddError:SetWordWrap(true)
+	F.AddError:SetWidth(WIDTH - PAD * 2)
+	F.AddError:Hide()
+	-- A Shift-click on an item (the chat's link insertion) fills the box while it has focus.
+	local function insert(link)
+		if not (type(link) == "string" and box:HasFocus()) then return end
+		local t = GetTime and GetTime() or 0
+		if box.psLink == link and box.psLinkAt == t then return end -- told by both names of the insertion
+		box.psLink, box.psLinkAt = link, t
+		box:Insert(link)
+	end
+	if ChatFrameUtil and ChatFrameUtil.InsertLink then hooksecurefunc(ChatFrameUtil, "InsertLink", insert) end
+	if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", insert) end
+	F.rows, F.mrows, F.orows = {}, {}, {}
 	F:SetScript("OnShow", function(self) Anim.To(self, "alpha", 0, 1, Anim.FAST, "out") end)
 	ns.CloseOnEscape("AzerothRouteAuctionBuys")
 	if ns.Gamepad and ns.Gamepad.Register then ns.Gamepad.Register(F, {}) end
@@ -378,14 +427,39 @@ local function auctionOpen()
 	return M and M.AuctionOpen and M.AuctionOpen() or false
 end
 
+-- AzerothRoute: the items added by hand (AuctionBuys.Own), the quest items on or off.
+local function ownItems()
+	local A = AB()
+	return A and A.Own and A.Own() or {}
+end
+
+function AU.AddText(text)
+	if not F then return false end
+	local ok = AB().Add(text)
+	if ok then
+		F.AddBox:SetText("")
+		F.AddBox:ClearFocus()
+		F.AddError:SetText("")
+		F.AddError:Hide()
+	else
+		F.AddError:SetText(format(L["No item found for \"%s\". Shift-click an item, or type its name or id."], (tostring(text or ""):match("^%s*(.-)%s*$"))))
+		F.AddError:Show()
+	end
+	AU.Layout()
+	return ok and true or false
+end
+
 -- Fill the list from what the quests and the profession guide need now.
 function AU.Layout()
 	if not (F and F:IsShown()) then return end
 	local list = on() and AB().List("all") or {}
 	local mats = materials()
+	local owned = ownItems()
 	local open = auctionOpen()
 	local hint
-	if #list == 0 and #mats > 0 then
+	if #list == 0 and #mats == 0 and #owned > 0 then
+		hint = L["Items you added by hand. Each comes off the list as you win its auctions."]
+	elseif #list == 0 and #mats > 0 then
 		hint = L["Your profession guide buys these at the Auction House: what is still to get after your bags, bank and mail."]
 	elseif not on() then
 		hint = L["Auction house buys are off. Turn them back on under Options > Questing > Quests."]
@@ -394,9 +468,21 @@ function AU.Layout()
 	else
 		hint = L["The quests ahead in your guide and in your quest log need these. No vendor sells them, and farming them is slow or not possible: the auction house usually has them."]
 	end
-	if open and (#list + #mats) > 0 then hint = hint .. " " .. L["Search opens one in the Auction House with the count filled in; buying is your click."] end
+	if open and (#list + #mats + #owned) > 0 then hint = hint .. " " .. L["Search opens one in the Auction House with the count filled in; buying is your click."] end
 	F.Hint:SetText(hint)
 	local y = HEAD_H + 12 + F.Hint:GetStringHeight() + 12
+	-- AzerothRoute: the Add box under the hint, then why the last text was not added.
+	F.AddButton:ClearAllPoints()
+	F.AddButton:SetPoint("TOPRIGHT", F, "TOPRIGHT", -PAD, -y)
+	F.AddBox:ClearAllPoints()
+	F.AddBox:SetPoint("TOPLEFT", F, "TOPLEFT", PAD, -y)
+	F.AddBox:SetPoint("RIGHT", F.AddButton, "LEFT", -8, 0)
+	y = y + 28 + 10
+	if F.AddError:IsShown() then
+		F.AddError:ClearAllPoints()
+		F.AddError:SetPoint("TOPLEFT", F, "TOPLEFT", PAD, -(y - 4))
+		y = y + F.AddError:GetStringHeight() + 8
+	end
 	for i, e in ipairs(list) do
 		local r = row(i)
 		r:ClearAllPoints()
@@ -413,6 +499,33 @@ function AU.Layout()
 		y = y + ROW_H + 6
 	end
 	for i = #list + 1, #F.rows do F.rows[i]:Hide() end
+	-- AzerothRoute: the items added by hand, after the guide's, marked so, each with its remove button.
+	for i, e in ipairs(owned) do
+		local r = row(i, F.orows)
+		if not rawget(r, "Remove") then
+			r.Remove = W.IconButton(r, "close", 22, L["Remove from the list"], function(self)
+				local item = self:GetParent().psItem
+				if item then AB().Remove(item) end
+			end, 11)
+			r.Remove:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+			r.Search:ClearAllPoints()
+			r.Search:SetPoint("RIGHT", r.Remove, "LEFT", -6, 0)
+		end
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", F, "TOPLEFT", PAD, -y)
+		r:SetPoint("TOPRIGHT", F, "TOPRIGHT", -PAD, -y)
+		local parts = { L["Added by hand"] }
+		local M = ns.Materials
+		local price = M and M.Price and M.Price(e.item, e.need)
+		if price then parts[#parts + 1] = format(L["≈ %s"], ns.MoneyText(price)) end
+		fill(r, e.item, e.need, format(L["%d %s"], e.need, e.name), concat(parts, DOT), open)
+		local right = open and r.Search or r.Remove
+		r.Title:SetPoint("RIGHT", right, "LEFT", -8, 0)
+		r.Why:SetPoint("RIGHT", right, "LEFT", -8, 0)
+		r:Show()
+		y = y + ROW_H + 6
+	end
+	for i = #owned + 1, #F.orows do F.orows[i]:Hide() end
 	-- The profession guide's materials, under a heading naming the guide.
 	F.MatHead:SetShown(#mats > 0)
 	if #mats > 0 then
@@ -436,7 +549,7 @@ function AU.Layout()
 	end
 	for i = #mats + 1, #F.mrows do F.mrows[i]:Hide() end
 	-- At the Auction House already, nothing to point the arrow at.
-	local go = (#list + #mats) > 0 and not open
+	local go = (#list + #mats + #owned) > 0 and not open
 	F.Go:ClearAllPoints()
 	F.Go:SetPoint("TOPRIGHT", F, "TOPRIGHT", -PAD, -y)
 	F.Go:SetShown(go)
@@ -457,8 +570,7 @@ UI.ShowAuctionBuys = AU.Show
 
 -- The guide window's menu: "Auction house buys (N)" while there are any.
 function AU.MenuItem()
-	if not on() then return nil end
-	local n = #AB().List("all")
+	local n = (on() and #AB().List("all") or 0) + #ownItems()
 	if n == 0 then return nil end
 	return { text = format(L["Auction house buys (%d)"], n), icon = "icon-buy", onClick = AU.Show }
 end
@@ -549,7 +661,7 @@ ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()
 	ns.After(0, function()
 		local AHF = AuctionHouseFrame
 		if not (AHF and AHF.IsShown and AHF:IsShown()) or ns.Hidden() then return end
-		if (on() and #AB().List("all") or 0) + #materials() == 0 then
+		if (on() and #AB().List("all") or 0) + #materials() + #ownItems() == 0 then
 			AU.Layout()
 			return
 		end

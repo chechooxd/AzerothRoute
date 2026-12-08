@@ -51,7 +51,7 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
 
 - T1 (S4, S6, D1) worker A, worktree auction-scan: Core/AuctionScan.lua, its Materials.Price patch, test. Commit: f29ffb8
 - T4 (S9) worker B, worktree auction-buys: auction-buys list: lower the count when a buy is won (ERR_AUCTION_WON_S),
-  add items by hand; test. Commit: -
+  add items by hand; test. Commit: a8b2900
 - T2 (S2, S3, S7, S8, D2) after T1: the side panel, the sell flow (fill price and quantity, next item, remembered
   price, tiered undercut), hide items per character; the tab removed. Commit: -
 - T3 (S5) after T1: tooltip lines (lowest, suggested, age coloured). Commit: -
@@ -80,3 +80,19 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   stacks can no longer be posted). In-game checks open: unit price on a stack row; a throttled ReplicateItems leaves
   the count unchanged (5 s -> "cooldown"); the count arriving whole; ownerFullName's form for own auctions; rows
   without hasAllInfo resolving within 30 s; BATCH 1000 rows per frame without hitches. Commit: left to the parent.
+- L6 (T4, worker B, a8b2900, S9, S10): CHAT_MSG_SYSTEM equal to ERR_AUCTION_WON_S formatted with the name of an
+  item on the hand-added list, the quest items or the profession guide's materials to buy calls Materials.Won(item):
+  one counted as coming (Materials.Have) unless the house's purchase event for that item came within 10 s (then
+  the event's count wins, never added twice); AUCTION_BOUGHT(item, n) lowers a hand-added item, removed at 0.
+  Hand-add UX: an Add box under the list window's hint (Enter or "Add to the list"): a Shift-clicked item while
+  it has focus (ChatEdit_InsertLink / ChatFrameUtil.InsertLink hooked), an item id or a cached name, an optional
+  count before it ("20 Silk Cloth", "20x ..."); the same item adds to its count; a bad input stays in the box with
+  "No item found for ..." under it. Saved per character (CharState().auctionOwn), rows after the quest items marked
+  "Added by hand", an X removes one; they count in the menu entry and open the list at the Auction House.
+  Patches: tools/fork/auction_buys.lua (Materials, Quests/AuctionBuys, UI/AuctionBuys); 6 strings in 8 locales.
+  Evidence: RED Tests/auction_buys_more_check.lua failed ("must offer AuctionBuys.Own, .Add and .Remove"); GREEN
+  it passes; all 28 Tests/*_check.lua pass (fork_patches_check: 332 patches in addon/). Full fork check against
+  the Polestar folder not run. Open in-game checks: the message text on Forever (ERR_AUCTION_WON_S, one message per
+  purchase?) and whether COMMODITY_PURCHASED/ITEM_PURCHASED also fire (the dedup); Shift-click into the box with
+  and without a chat box open (no double insert); the box and rows' layout docked at the Auction House; at 0 no
+  next item is auto-selected (Zygor does; left for T2's panel).

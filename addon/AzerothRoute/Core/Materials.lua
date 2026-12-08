@@ -22,6 +22,8 @@
 --   Materials.Price(item, count) -> copper | nil, info { each, age, source = "search" | "scan" | "auctionator", short }
 --   Materials.House() -> the auction house's key (realm and faction) prices are kept under
 --   Materials.NoteSearch(item, rows): rows { { price = unit copper, quantity } } a search the player made showed
+--   Materials.Won(item): AzerothRoute: an auction of item won (its chat message, ERR_AUCTION_WON_S): one counted as
+--     bought, unless the house's purchase event told the same purchase; AUCTION_BOUGHT(item, n) fires for each count
 --   Materials.Tracked() -> { [item] = true }: the materials counted
 --   Materials.OwnCounts() -> { [item] = n } | nil: this character's (bags, bank, mail), for the Characters page
 --
@@ -359,12 +361,32 @@ ns.RegisterEvent("MAIL_INBOX_UPDATE", function()
 end)
 
 -- Bought at the Auction House (any item): on its way by mail until the next look at the inbox.
-local function bought(item, quantity)
+-- AzerothRoute: a won auction's chat message (Materials.Won) tells a purchase too, often with the house's purchase
+-- event for the same one: the second of the two within WON_WINDOW seconds corrects the first instead of adding to it
+-- (the message says no count: one; the event's count wins). AUCTION_BOUGHT(item, n) says what was added.
+local WON_WINDOW = 10
+local lastBuy = {} -- item -> { t, n, won }: the purchase last counted, told by its message (won) or its event
+local function bought(item, quantity, won)
 	item = Compat.Readable(item)
 	if type(item) ~= "number" then return end
+	local n = max(1, Compat.Readable(quantity) or 1)
+	local now, last = Compat.Now(), lastBuy[item]
+	won = won and true or false
+	if last and now - last.t <= WON_WINDOW and last.won ~= won then
+		lastBuy[item] = nil
+		if won then return end
+		n = n - last.n
+		if n <= 0 then return end
+	else
+		lastBuy[item] = { t = now, n = n, won = won }
+	end
 	local coming = state().coming
-	coming[item] = (coming[item] or 0) + max(1, Compat.Readable(quantity) or 1)
+	coming[item] = (coming[item] or 0) + n
+	ns.Fire("AUCTION_BOUGHT", item, n)
 	counted()
+end
+function Materials.Won(item)
+	bought(item, 1, true)
 end
 ns.RegisterEvent("COMMODITY_PURCHASED", function(_, item, quantity) bought(item, quantity) end)
 ns.RegisterEvent("ITEM_PURCHASED", function(_, item) bought(item, 1) end)
