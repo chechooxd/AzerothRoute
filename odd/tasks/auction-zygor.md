@@ -53,9 +53,9 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
 - T4 (S9) worker B, worktree auction-buys: auction-buys list: lower the count when a buy is won (ERR_AUCTION_WON_S),
   add items by hand; test. Commit: a8b2900
 - T2 (S2, S3, S7, S8, D2) after T1: the side panel, the sell flow (fill price and quantity, next item, remembered
-  price, tiered undercut), hide items per character; the tab removed. Commit: -
+  price, tiered undercut), hide items per character; the tab removed. Commit: 73f8641
 - T3 (S5) after T1: tooltip lines (lowest, suggested, age coloured). Commit: acdbb34
-- T5 (S10) parent: merge, translations reconciled, README, full suite, in-game check list. Commit: -
+- T5 (S10) parent: merge, translations reconciled, README, full suite, in-game check list. Commit: 51f463d, f5b1e17 (settings switch)
 
 ## Log
 
@@ -158,3 +158,12 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   qol.auctionTooltip" before the change. GREEN: it passes; all 30 Tests/*_check.lua pass; full fork check against
   F:/addons/Polestar-0.4.1.1: "341 patches in addon/, 772 regenerated files identical". Open in-game check: the
   toggle shows in the settings window and turns the tooltip lines off/on live. Commit: left to the parent.
+- L8 (T5, parent): T1, T4, T3, T2 and the settings switch merged into feat/auction-zygor; Identity.lua conflicts were
+  separate locale blocks (kept both; one shared `end` restored after a merge broke the file, caught by the suite).
+  Evidence: 31/31 Tests/*_check.lua pass; full fork check against F:/addons/Polestar-0.4.1.1: "341 patches in addon/,
+  772 regenerated files identical". Accepted worker choices: merchant rows keep the Merchant chip; the panel hides
+  the auction-buys docked window while open; remembered prices per auction house, hidden items per character.
+  In-game checks (none run yet): the panel's place and Sell/Buy/hidden switching; the filled count and price
+  stick and the Post total updates; next item after a post; Full scan (duration, cooldown, unit buyout of
+  GetReplicateItemInfo); the won-auction message on Forever; Shift-click into the Add box; tooltip lines and the
+  settings switch; no "action blocked" errors when buying or posting.
