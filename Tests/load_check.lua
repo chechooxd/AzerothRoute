@@ -923,6 +923,54 @@ do
     end
 end
 
+-- 16b. Cards shown together stand in a column at the top of the screen: the first shown on top, the next
+-- under it, and one that closes lets the one under it move up (level 30 with a talent point waiting showed
+-- the milestone card and the talent card one over the other).
+do
+    local Ms, T, Cards = ns.UI and ns.UI.Milestone, ns.Talents, ns.UI and ns.UI.Cards
+    local TT = T and T.Toast
+    local data = T and T.Data and T.Data("PALADIN")
+    if not (Ms and TT and Cards and data) then fail("no card column (UI.Cards)") else
+        local build = T.BuildByKey(data, "holy")
+        local s = { status = "behind", unspent = 1, next = build.picks[4], done = 3, total = #build.picks }
+        local talent = { data = data, build = build, valid = { names = {}, map = {}, back = {}, ok = true, missing = {} }, state = s, staged = s }
+        local splits = {}
+        for l = 20, 29 do splits[l] = { seconds = 600, kills = 40, quests = 10, deaths = 0 } end
+        local level = { level = 30, splits = splits }
+        local function spy(f)
+            f.SetPoint = function(self, point, rel, relPoint, x, y) self.psAt = { point, rel, relPoint, x, y } end
+        end
+        local function under(f, other)
+            local at = f.psAt
+            return at and at[1] == "TOP" and at[2] == other and at[3] == "BOTTOM"
+        end
+        local function onTop(f)
+            local at = f.psAt
+            return at and at[1] == "TOP" and at[2] == UIParent and at[3] == "TOP"
+        end
+        ns.Set("qol.milestoneCard", true)
+        ns.Set("talents.toast", true)
+        Ms.Notify(30, level)
+        TT.Notify(talent)
+        spy(Ms.frame)
+        spy(TT.frame)
+        Ms.Hide()
+        TT.Hide()
+        Ms.Notify(30, level)
+        TT.Notify(talent)
+        if not onTop(Ms.frame) then fail("the first card shown is not at the top") end
+        if not under(TT.frame, Ms.frame) then fail("the talent card does not stand under the milestone card") end
+        Ms.Hide()
+        if not onTop(TT.frame) then fail("the talent card did not move up when the milestone card closed") end
+        Ms.Notify(30, level)
+        if not under(Ms.frame, TT.frame) then fail("a card shown second does not stand under the first") end
+        TT.Hide()
+        if not onTop(Ms.frame) then fail("the milestone card did not move up when the talent card closed") end
+        Ms.Hide()
+        print("card column: checked")
+    end
+end
+
 -- 17. Self-found: a self-found character (C_PlayerInfo.IsSelfFoundActive) gets no auction house buys
 -- (card, reminder, list), whatever the setting; anyone else follows qol.auctionBuys.
 do

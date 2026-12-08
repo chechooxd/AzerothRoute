@@ -92,7 +92,7 @@ local function build()
 	frame = f
 	Ms.frame = f
 	f:SetSize(WIDTH, HEIGHT)
-	f:SetPoint("TOP", UIParent, "TOP", 0, -110)
+	if UI.Cards then UI.Cards.Add(f, -110) else f:SetPoint("TOP", UIParent, "TOP", 0, -110) end
 	f:SetFrameStrata("HIGH")
 	f:SetClampedToScreen(true)
 	f:EnableMouse(true)
@@ -156,13 +156,13 @@ function Ms.Notify(level, st)
 	f.Title:SetText(format(L["Level %d!"], level))
 	f.Text:SetText(table.concat(lines, "\n"))
 	hideAt = GetTime and (GetTime() + SECONDS) or nil
-	f:Show()
+	if UI.Cards then UI.Cards.Show(f) else f:Show() end
 	return true
 end
 
 function Ms.Hide()
 	hideAt = nil
-	if frame then frame:Hide() end
+	if frame then if UI.Cards then UI.Cards.Hide(frame) else frame:Hide() end end
 end
 
 -- After a level-up, once the XP tracker has closed the level (a moment later).
