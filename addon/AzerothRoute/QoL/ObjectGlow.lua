@@ -98,8 +98,8 @@ end
 Glow.Apply = apply
 ---------------------------------------------------------------------------
 -- Native WoW Forever loot sparkles (outlineModeShowLootEffectWhenDisabled), as Forever Loot Sparkles sets
--- them: the sparkle on, the outline left as the player set it. With the outline off (as RXPGuides' option
--- sets it, and an earlier AzerothRoute did) the client puts the sparkle on quest givers too.
+-- them: the sparkle on, the outline left as the player set it. The client puts the same sparkle on NPCs
+-- with a quest for the player, with the outline on or off: no setting leaves them out (seen in game).
 ---------------------------------------------------------------------------
 
 local SPARKLE_CVARS = {
@@ -405,6 +405,8 @@ if ns.On then
 	ns.On("SETTING_CHANGED", function(path)
 		if path == "qol.objectGlow" or path == "qol.objectGlowRange" or path == "qol" or path == "" then apply() end
 		if path == "qol.lootSparkles" or path == "qol" or path == "" then applySparkles(not sparkleWanted()) end
+		-- The sparkles shown stay until the game restarts: say so when the player switches them off.
+		if path == "qol.lootSparkles" and not sparkleWanted() and ns.Print then ns.Print(L["Restart the game to remove the loot sparkles. /reload is not enough."]) end
 		if type(path) == "string" and (path:find("^qol%.objectGlow") or path == "qol" or path == "") then Glow.Refresh() end
 	end)
 end
