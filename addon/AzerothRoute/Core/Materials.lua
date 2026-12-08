@@ -14,6 +14,8 @@
 --     (MATERIALS_CHANGED, guideId; Gather all and Buy all clear the picks, Mix keeps them)
 --   Materials.BuyRows() -> the running guide's materials to buy, for the shopping list at the Auction House
 --   Materials.Search(item, count) -> true: the game's buy view of item at the open Auction House, count filled in
+--   Materials.Searched() -> item | nil: AzerothRoute: the item the last search opened, until the house closes;
+--     MATERIALS_SEARCH(item, count) fires on each search
 --   Materials.ToAuctionator(title, list) -> true: Auctionator's shopping list of { { item, name, count } }
 --   Materials.Have(item) -> total, parts { bags, bank, mail, coming, alts = { { name, count } }, altsCounted }
 --   Materials.Stored(item) -> bank, mail, coming: this character's, out of the bags
@@ -597,12 +599,19 @@ local function openItem(item)
 	AuctionHouseFrame:SelectBrowseResult({ itemKey = key, minPrice = 0, totalQuantity = 0 })
 end
 
+-- AzerothRoute: the item the last search opened (the buy list's selected item), until the house closes.
+local searched
+function Materials.Searched() return searched end
+
 function Materials.Search(item, count)
 	if type(item) ~= "number" or not (Materials.AuctionOpen() and AuctionHouseFrame.SelectBrowseResult) then return false end
 	searching[item] = max(1, count or 1)
+	searched = item
 	openItem(item)
+	ns.Fire("MATERIALS_SEARCH", item, searching[item])
 	return true
 end
+ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() searched = nil end)
 
 -- A stackable's listings (COMMODITY_SEARCH_RESULTS_UPDATED): priced per unit, cheapest first; then the count to buy
 -- of a search Polestar opened, through the window's own quantity event (its buy panel and its list both take it).

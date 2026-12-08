@@ -15,7 +15,9 @@
 -- lists the hidden items too.
 -- Buy mode: the auction-buys list's items (Quests/AuctionBuys.lua: the quests' and those added by hand; the
 -- profession guide's materials, Materials.BuyRows), each a click away from the house's search with the count filled
--- in (Materials.Search). The docked list window (UI/AuctionBuys.lua) gives way to the panel while it is open.
+-- in (Materials.Search). Each row starts with its buy status (UI.AuctionBuys.BuyStatus: Good price, Fair price, Rising,
+-- Better wait), the item searched last is marked, and when it is bought to the last of it the list moves on to the
+-- next item (UI.AuctionBuys.MoveOn). The docked list window (UI/AuctionBuys.lua) gives way to the panel while it is open.
 -- The footer: Full scan (AuctionScan.Start; its progress, Stop scan while it runs, why it failed), Price my bags
 -- (SellAdvice.Scan) and the last full scan's age.
 --
@@ -371,7 +373,8 @@ local function layoutBuy(w)
 	F.Totals:SetText("")
 	F.Hint:SetText(#list > 0 and L["Search opens one in the Auction House with the count filled in; buying is your click."] or "")
 	F.HiddenToggle:Hide()
-	local M = ns.Materials
+	local M, AU = ns.Materials, UI.AuctionBuys
+	local searched = M and M.Searched and M.Searched()
 	local y = 4
 	for i, e in ipairs(list) do
 		local r = buyRow(i)
@@ -382,10 +385,15 @@ local function layoutBuy(w)
 		W.Color(r.Name, "text")
 		r.Name:SetWidth(w - ICON - 20)
 		local parts = { e.why }
+		if AU and AU.BuyStatus then
+			local _, status = AU.BuyStatus(e.item, e.count)
+			if status then table.insert(parts, 1, status) end
+		end
 		local price = M and M.Price and M.Price(e.item, e.count)
 		if price then parts[#parts + 1] = format(L["\226\137\136 %s"], ns.MoneyText(price)) end
 		r.Why:SetText(table.concat(parts, DOT))
 		r.Why:SetWidth(w - ICON - 20)
+		r.Mark:SetShown(searched ~= nil and searched == e.item)
 		y = place(r, y, w)
 	end
 	for i = #list + 1, #buyRows do buyRows[i]:Hide() end
@@ -511,7 +519,7 @@ local function relayout()
 		SA.Layout()
 	end)
 end
-for _, msg in ipairs({ "SELL_ADVICE_CHANGED", "MATERIALS_PRICES", "AUCTION_SCAN_CHANGED", "AUCTION_BUYS_CHANGED", "MATERIALS_COUNTS" }) do
+for _, msg in ipairs({ "SELL_ADVICE_CHANGED", "MATERIALS_PRICES", "AUCTION_SCAN_CHANGED", "AUCTION_BUYS_CHANGED", "MATERIALS_COUNTS", "MATERIALS_SEARCH" }) do
 	ns.On(msg, relayout)
 end
 ns.RegisterEvent("BAG_UPDATE_DELAYED", relayout)

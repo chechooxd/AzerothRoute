@@ -569,5 +569,12 @@ local function relayout()
 end
 for _, msg in ipairs({ "MATERIALS_CHANGED", "MATERIALS_COUNTS", "MATERIALS_PRICES", "GUIDE_CHANGED", "STEP_CHANGED" }) do ns.On(msg, relayout) end
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "PLAYER_MONEY" }) do ns.RegisterEvent(event, relayout) end
+-- AzerothRoute: a full scan's end (AuctionScan back to idle after scanning) brings its prices in, once.
+local scanState
+ns.On("AUCTION_SCAN_CHANGED", function(state)
+	local ended = scanState == "scanning" and state == "idle"
+	scanState = state
+	if ended then relayout() end
+end)
 
 ns.RegisterCommand("materials", function() MA.Show() end, L["Show how the profession guide gets its materials"])
