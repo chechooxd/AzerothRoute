@@ -151,7 +151,9 @@ shown the creature, or the existing action icon otherwise.
   its right as Zygor's Auction Tools' is, following the game's own views: on a Sell view, What to sell, the
   bags' items worth more at auction than at a merchant, priced from the listings seen, the full scan or
   Auctionator's, the unpriced ones searched one at a time with Price my bags, each with the price's status
-  against the 15-day history; a click puts an item in the game's sell window with its count and price
+  against the 15-day history; an item nobody sells now (the newest full scan did not see it) but with a
+  15-day history is priced at that history's high × 1.2 and judged against the merchant with it, marked as
+  without competition; a click puts an item in the game's sell window with its count and price
   filled in (the lowest listing undercut, or the price you last posted it at, remembered per auction house),
   you press Post and the next item follows; right-click hides an item, per character, "Hidden (N)" shows
   them again; on a Buy view, the auction house buys list, a click searching the house; the footer runs the
@@ -162,8 +164,10 @@ shown the creature, or the existing action icon otherwise.
   your own, a Shift-clicked item, an item id or name with an optional count before it, "20 Silk Cloth", saved
   per character, listed after the guide's items as "Added by hand" with a button to remove them) and
   `auction_tooltip.lua` (auction prices on item tooltips: the lowest listing, the suggested price, the
-  15-day low / typical / high with the price's status, cheap, normal, rising or expensive, and how old the
-  data is, yellow after 10 minutes and red after 2 hours; nothing for bound items or items never priced), `auction_options.lua` (its switch in the settings) and
+  15-day low / typical / high with the price's status, cheap, normal, rising or expensive, how reliable that
+  history is by the days kept, "History: N days" low (under 5, yellow), fair (under 10) or good (green), and
+  how old the data is, yellow after 10 minutes and red after 2 hours; for an item nobody sells now, the
+  suggested price from its history's high × 1.2 and "No competition"; nothing for bound items or items never priced), `auction_options.lua` (its switch in the settings) and
   `coin_money.lua` (every price on screen, `ns.MoneyText`, written the game's way with its gold, silver and
   copper icons, `GetMoneyString`; the coin letters only where the client has none).
 - `luajit Tests/fork_patches_check.lua` checks every patch's text is in `addon/`; given the Polestar

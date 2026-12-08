@@ -288,6 +288,18 @@ assert(A.Trend(200) == nil and A.Latest(300) == nil and A.Status(200, 50) == nil
 price, info = M.Price(300, 1)
 assert(price == nil, "nor priced: " .. tostring(info and info.source))
 
+-- 9. The history's reliability (odd/tasks/auction-gaps.md, S4), from the days kept: none (0), low (under 5), fair
+-- (under 10), good.
+assert(A.Quality(400) == "none", "no day: none, " .. tostring(A.Quality(400)))
+local start = serverNow
+local want = { [1] = "low", [4] = "low", [5] = "fair", [9] = "fair", [10] = "good" }
+for d = 1, 10 do
+	scanAt(start + (d - 1) * DAY, { { 400, 1, 100 } })
+	assert(A.Trend(400).days == d, "days kept: " .. tostring(A.Trend(400).days))
+	if want[d] then assert(A.Quality(400) == want[d], d .. " days: " .. tostring(A.Quality(400)) .. ", wants " .. want[d]) end
+end
+assert(A.Quality(999) == "none", "an item never seen: none")
+
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("auction scan: checked")
 print("OK")

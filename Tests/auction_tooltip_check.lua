@@ -94,7 +94,7 @@ end
 local function colour(line)
 	return string.format("%.2f,%.2f,%.2f", line.r or -1, line.g or -1, line.b or -1)
 end
-local WHITE, YELLOW, RED = "1.00,1.00,1.00", "1.00,0.93,0.00", "1.00,0.20,0.20"
+local WHITE, YELLOW, RED, GREEN = "1.00,1.00,1.00", "1.00,0.93,0.00", "1.00,0.20,0.20", "0.30,1.00,0.30"
 
 -- The history (D1): a scan record a day ago for item 10, so the trend exists while the search stays the freshest.
 local day = math.floor(now / 86400)
@@ -103,14 +103,26 @@ db.auctionScan = { [M.House()] = { last = now - 86400, days = { [day - 1] = {
 	[10] = { min = 11000, lo = 10000, md = 15000, hi = 20000, n = 50, t = now - 86400 },
 	[14] = { min = 11000, lo = 10000, md = 15000, hi = 20000, n = 50, t = now - 86400 },
 } } } }
+-- Item 15: last seen two days ago, not by the newest scan (an empty market); 16: five days kept; 17: ten.
+local days = db.auctionScan[M.House()].days
+for d = 1, 10 do
+	local t = days[day - d] or {}
+	days[day - d] = t
+	local r = { min = 11000, lo = 10000, md = 15000, hi = 20000, n = 50, t = now - d * 86400 }
+	if d == 2 then t[15] = r end
+	if d <= 5 then t[16] = r end
+	t[17] = r
+end
 
--- 1. A known price and a trend: lowest, suggested (undercut a step), low / typical / high, status, age.
+-- 1. A known price and a trend: lowest, suggested (undercut a step), low / typical / high, status, the history's
+-- reliability (S4: low under 5 days, yellow), age.
 M.NoteSearch(10, { { price = 12345, quantity = 4 }, { price = 13000, quantity = 2 } })
 now = now + 300
 local lines = hover(10)
 assert(texts(lines) == "Auction: 1g 23s 45c | Suggested: 1g 22s 45c | Low / Typical / High: 1g / 1g 50s / 2g"
-	.. " | Price status: normal | Updated 5 min ago", "the lines of a priced item with a trend: " .. texts(lines))
-assert(colour(lines[5]) == WHITE, "five minutes old: the normal colour, " .. colour(lines[5]))
+	.. " | Price status: normal | History: 1 day (low) | Updated 5 min ago", "the lines of a priced item with a trend: " .. texts(lines))
+assert(colour(lines[5]) == YELLOW, "a low history: yellow, " .. colour(lines[5]))
+assert(colour(lines[6]) == WHITE, "five minutes old: the normal colour, " .. colour(lines[6]))
 
 -- 2. The status word follows the price against the trend, coloured.
 M.NoteSearch(10, { { price = 9000, quantity = 1 } })
@@ -158,13 +170,32 @@ l = ageLine(3 * 86400 + 5)
 assert(l.text == "Updated 3 d ago" and colour(l) == RED, "days old: " .. l.text)
 now = base
 
+-- 4b. An empty market (S1): the newest scan did not see the item, its history did. No "Auction:" line (no listing
+-- now), the suggested price the history's high x 1.2, "No competition", the trend and the history; no status, no age.
+lines = hover(15)
+assert(texts(lines) == "Suggested: 2g 40s | No competition | Low / Typical / High: 1g / 1g 50s / 2g | History: 1 day (low)",
+	"an empty market: " .. texts(lines))
+assert(colour(lines[2]) == WHITE and colour(lines[4]) == YELLOW, "the note and a low history's colours")
+
+-- 4c. The history's reliability by days kept: fair (5 to 9) in the normal colour, good (10 or more) green.
+local function historyLine(item)
+	for _, h in ipairs(hover(item)) do
+		if h.text:find("^History") then return h end
+	end
+end
+l = historyLine(16)
+assert(l and l.text == "History: 5 days (fair)" and colour(l) == WHITE, "five days: " .. texts(added))
+l = historyLine(17)
+assert(l and l.text == "History: 10 days (good)" and colour(l) == GREEN, "ten days: " .. texts(added))
+assert(historyLine(11) == nil, "no trend: no history line")
+
 -- 5. Nothing for an item never priced, one bound on pickup, or a soulbound copy.
 assert(#hover(12) == 0, "no price, no lines: " .. texts(added))
 M.NoteSearch(13, { { price = 700, quantity = 1 } })
 assert(#hover(13) == 0, "a bind-on-pickup item gets no prices: " .. texts(added))
 M.NoteSearch(14, { { price = 700, quantity = 1 } })
 assert(#hover(14, { "Item 14", "|cffffffffSoulbound|r" }) == 0, "a soulbound item gets no prices: " .. texts(added))
-assert(#hover(14, { "Item 14", "Binds when equipped" }) == 5, "the same item unbound gets them: " .. texts(added))
+assert(#hover(14, { "Item 14", "Binds when equipped" }) == 6, "the same item unbound gets them: " .. texts(added))
 
 -- 6. The option turns them off: a toggle in the settings window, beside the auction-house buys (S5, S10).
 loadPack("AzerothRoute_Options", {})
@@ -196,7 +227,8 @@ for _, locale in ipairs({ "esMX", "esES", "deDE", "frFR", "ptBR", "ruRU", "koKR"
 	assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", t)
 	for _, text in ipairs({ "Auction: %s", "Suggested: %s", "Low / Typical / High: %s / %s / %s",
 		"Price status: cheap", "Price status: normal", "Price status: rising", "Price status: expensive", "Updated just now", "Updated today", "Updated %d min ago",
-		"Updated %d h ago", "Updated %d d ago", "Auction prices on tooltips",
+		"Updated %d h ago", "Updated %d d ago", "Auction prices on tooltips", "No competition", "History: 1 day (low)",
+		"History: %d days (low)", "History: %d days (fair)", "History: %d days (good)",
 		"Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips." }) do
 		assert(t.L[text] ~= text, locale .. " translation missing: " .. text)
 	end

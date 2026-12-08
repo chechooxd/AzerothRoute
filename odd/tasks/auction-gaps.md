@@ -33,3 +33,20 @@ PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Tests/fork_
 
 - L1 (user): "de la ultima revision que hicimos donde comparamos funcionalidades entre zygor y AzerothRoute que nos
   falta implementar para ir mejorando ?" — answer: items 1-5 (the S above) recommended first. User: "dale con ello".
+- L-T1 (worker A, worktree gaps-price; S1, S4, S6). Decision (parent, on the worker's query): Trend exists exactly
+  when AuctionScan.Latest does and Materials.Price falls back to Latest's scan.min, so "no listing" alone never
+  happens; an empty market is also a price whose source is "scan" from a record older than AuctionScan.LastScan()
+  (the newest full scan did not see the item). A fresher search's listing wins; Auctionator stays as it is;
+  Materials.lua untouched. Shipped: SellAdvice.Suggest(item) -> floor(trend.hi * SellAdvice.OVERPRICE (1.2)), nil,
+  "trend", nil in an empty market; Items() entries carry each = that price, source "trend", age nil,
+  noCompetition = true, judged auction/vendor against the merchant; Price my bags still searches them.
+  AuctionScan.Quality(item) -> "none" | "low" (< 5 days) | "fair" (< 10) | "good". Tooltip: empty market ->
+  "Suggested: <price> | No competition | Low / Typical / High | History: ..." (no Auction, status or age lines);
+  "History: 1 day (low)" / "History: N days (low|fair|good)" after the status, low yellow, fair white, good green.
+  New locale block AUCTION_GAPS_PRICE_LOCALES (8 locales) with its own loader; fork copies identical; README
+  sell_advice / auction_tooltip wording. RED: sell_advice_check.lua:244 "the last scan did not see it: the high x
+  1.2, 795 800 scan 86400"; auction_scan_check.lua:293 "attempt to call field 'Quality' (a nil value)";
+  auction_tooltip_check.lua:122 (no History line). GREEN: the three pass; all 32 Tests/*_check.lua pass; full fork
+  check "342 patches in addon/, 772 regenerated files identical". In-game (not run by the worker): hover an item
+  whose newest full scan missed it -> "Suggested" at high x 1.2 and "No competition"; a scanned item shows
+  "History: N days (...)" in its colour; the What to sell row of an empty-market item is judged, not "No price yet".

@@ -13,6 +13,8 @@
 --   AuctionScan.Trend(item) -> { lo, md, hi, days } | nil: the median of each day's lo, md and hi over the days kept
 --   AuctionScan.Status(item, price) -> "expensive" (over hi) | "rising" (over (md + hi) / 2) | "cheap" (under lo)
 --     | "normal" | nil (no trend or no price)
+--   AuctionScan.Quality(item) -> how far to trust the trend and the status, from the days kept (Trend's days):
+--     "none" (0) | "low" (under 5) | "fair" (under 10) | "good"
 --
 -- AUCTION_SCAN_CHANGED fires on every state change and when a scan's prices are stored.
 --
@@ -123,6 +125,14 @@ function AuctionScan.Trend(item)
 		lo[i], md[i], hi[i] = e.rec.lo, e.rec.md, e.rec.hi
 	end
 	return { lo = median(lo), md = median(md), hi = median(hi), days = #d }
+end
+
+function AuctionScan.Quality(item)
+	local days = #daysOf(item)
+	if days < 1 then return "none" end
+	if days < 5 then return "low" end
+	if days < 10 then return "fair" end
+	return "good"
 end
 
 function AuctionScan.Status(item, price)
