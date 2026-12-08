@@ -130,12 +130,17 @@ local modes = {}
 AHF.SetDisplayMode = function(_, mode) modes[#modes + 1] = mode end
 local auctionsTab = CreateFrame("Button", nil, AHF)
 AHF.Tabs = { CreateFrame("Button", nil, AHF), CreateFrame("Button", nil, AHF), auctionsTab }
--- The game's tab template puts each tab it makes in its parent's Tabs, and a frame cannot anchor to itself.
+-- The house's own tab templates put each tab they make in its parent's Tabs (a Blizzard table the addon must not
+-- write to: taint), and a frame cannot anchor to itself.
+local joined
 local realCreate = _G.CreateFrame
 _G.CreateFrame = function(kind, name, parent, template, ...)
 	local made = realCreate(kind, name, parent, template, ...)
-	if template == "AuctionHouseFrameDisplayModeTabTemplate" and parent and type(parent.Tabs) == "table" then
-		table.insert(parent.Tabs, made)
+	if parent == AHF and kind == "Button" then
+		if template == "AuctionHouseFrameDisplayModeTabTemplate" or template == "AuctionHouseFrameTabTemplate" then
+			table.insert(parent.Tabs, made)
+			joined = true
+		end
 		local setPoint = made.SetPoint
 		made.SetPoint = function(self, point, rel, ...)
 			if rel == self then error("Cannot anchor to itself") end
@@ -153,6 +158,7 @@ mock:RunTimers(1)
 local SAU = assert(ns.UI.SellAdvice, "UI/SellAdvice.lua must set UI.SellAdvice")
 local tab = assert(SAU.Tab(), "the Auction House has a What to sell tab")
 assert(tab.psAnchor == auctionsTab, "the tab comes after the house's own last tab, not after itself")
+assert(not joined, "the tab is made with a template that leaves the house's Tabs alone")
 assert(#AHF.Tabs == 3 and AHF.Tabs[3] == auctionsTab, "the house's own tab list is left as it was")
 assert(tab:IsShown() and tab:GetParent() == AHF, "the tab is the house's own")
 tab:Click()
@@ -199,6 +205,33 @@ for _, text in ipairs({ "What to sell", "Price my bags", "Auction", "Merchant", 
 	"At auction: %s  \194\183  At a merchant: %s", "Pricing %d of %d\226\128\166" }) do
 	assert(esNs.L[text] ~= text, "esMX translation missing: " .. text)
 end
+
+-- 6. An item whose data the client has not loaded yet: no merchant price known, so no verdict but "No price yet";
+-- its data is asked for, and when it comes the advice changes.
+slots[#slots + 1] = { 19, 1, 1 }
+vendor[19] = 30
+M.NoteSearch(19, { { price = 5000, quantity = 1 } })
+local loaded, requested = false, {}
+local realInfo = C_Item.GetItemInfo
+C_Item.GetItemInfo = function(id)
+	if id == 19 and not loaded then return nil end
+	return realInfo(id)
+end
+C_Item.RequestLoadItemDataByID = function(id) requested[#requested + 1] = id end
+local function find(id)
+	for _, e in ipairs((S.Items())) do if e.item == id then return e end end
+end
+assert(find(19).verdict == "unpriced", "an item without its merchant price is not judged: " .. tostring(find(19).verdict))
+assert(requested[1] == 19, "the item's data is asked for")
+local changed = 0
+ns.On("SELL_ADVICE_CHANGED", function() changed = changed + 1 end)
+loaded = true
+mock:Fire("GET_ITEM_INFO_RECEIVED", 19, true)
+assert(changed == 1, "the item's data coming in changes the advice")
+mock:Fire("GET_ITEM_INFO_RECEIVED", 99, true)
+assert(changed == 1, "another item's data does not")
+local e19 = find(19)
+assert(e19.verdict == "auction" and e19.vendorEach == 30, "then the item is judged: " .. tostring(e19.verdict))
 
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("sell advice: checked")

@@ -14,12 +14,13 @@
 --         (copper the whole count gains at auction over the merchant) } }: auction (by gain), unpriced, vendor
 --       totals: { items, auction (copper the auction rows fetch, after the house's cut), vendor (copper
 --         the others fetch at a merchant) }
---       Verdict "auction": the listing less the house's CUT is worth more than MARGIN times the merchant's price,
+--       Verdict "unpriced": no listing seen, or the merchant's price not loaded yet (asked for; GET_ITEM_INFO_RECEIVED
+--       fires SELL_ADVICE_CHANGED). Verdict "auction": the listing less the house's CUT is worth more than MARGIN times the merchant's price,
 --       and the count gains at least MIN_GAIN.
 --   SellAdvice.Scan() -> true when searches started (the Auction House is open and some item needs one)
 --   SellAdvice.Scanning() -> done, total | nil
 --   SellAdvice.Post(entry) -> true when the item went into the game's sell view (AuctionHouseFrame:SetPostItem)
---   SELL_ADVICE_CHANGED: a scan started, moved on or ended
+--   SELL_ADVICE_CHANGED: a scan started, moved on or ended, or an item's data came in
 local ADDON, ns = ...
 local Compat = ns.Compat
 
@@ -36,12 +37,30 @@ local BAGS = { 0, 1, 2, 3, 4, 5 }
 local QUEST_CLASS = 12
 local RANK = { auction = 1, unpriced = 2, vendor = 3 }
 
+-- Items whose data the client was asked to load: GET_ITEM_INFO_RECEIVED changes the advice.
+local loading = {}
+
+-- The merchant's price each; nil while the client has not loaded the item (its load asked for).
 local function vendorPrice(item)
 	local C = C_Item
 	if not (C and type(C.GetItemInfo) == "function") then return 0 end
-	local price = select(11, C.GetItemInfo(item))
+	local name, _, _, _, _, _, _, _, _, _, price = C.GetItemInfo(item)
+	if name == nil then
+		if not loading[item] and type(C.RequestLoadItemDataByID) == "function" then
+			loading[item] = true
+			pcall(C.RequestLoadItemDataByID, item)
+		end
+		return nil
+	end
 	return type(price) == "number" and price or 0
 end
+
+ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, item)
+	item = Compat.Readable(item)
+	if not loading[item] then return end
+	loading[item] = nil
+	ns.Fire("SELL_ADVICE_CHANGED")
+end)
 
 local function questItem(item)
 	local C = C_Item
@@ -86,14 +105,16 @@ local function bagItems()
 end
 
 local function judge(e)
-	e.vendorEach = vendorPrice(e.item)
+	local vendorEach = vendorPrice(e.item)
+	e.vendorEach = vendorEach or 0
 	e.name = Compat.GetItemName and Compat.GetItemName(e.item) or nil
 	local M = ns.Materials
 	local _, info
 	if M and type(M.Price) == "function" then _, info = M.Price(e.item, 1) end
 	e.each = info and info.each or nil
 	e.age, e.source = info and info.age or nil, info and info.source or nil
-	if not e.each then
+	-- No listing, or no merchant price yet (the item still loading): no verdict.
+	if not e.each or not vendorEach then
 		e.verdict, e.gain = "unpriced", 0
 		return e
 	end
@@ -187,7 +208,7 @@ function SellAdvice.Scan()
 	local list = SellAdvice.Items()
 	local q = {}
 	for _, e in ipairs(list) do
-		if e.verdict == "unpriced" or (e.source == "search" and (e.age or 0) > SellAdvice.STALE) then q[#q + 1] = e.item end
+		if not e.each or (e.source == "search" and (e.age or 0) > SellAdvice.STALE) then q[#q + 1] = e.item end
 	end
 	if #q == 0 then return false end
 	queue, done, total = q, 0, #q

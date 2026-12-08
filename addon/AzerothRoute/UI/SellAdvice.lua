@@ -20,7 +20,9 @@ UI.SellAdvice = SA
 local HEAD_H, PAD, ROW_H, ICON = 64, 20, 44, 32
 -- The page over the house's content: under its title bar, inside its border.
 local INSET_L, INSET_T, INSET_R, INSET_B = 7, 27, 5, 6
-local TAB_TEMPLATES = { "AuctionHouseFrameDisplayModeTabTemplate", "AuctionHouseFrameTabTemplate" }
+-- The look of the house's tabs without their parentArray: the house's own templates put the tab in
+-- AuctionHouseFrame.Tabs, a Blizzard table an addon must not write to (taint).
+local TAB_TEMPLATES = { "PanelTabButtonTemplate", "CharacterFrameTabButtonTemplate" }
 local F, tab
 local rows = {}
 
@@ -192,7 +194,7 @@ function SA.Frame() return F end
 function SA.Tab() return tab end
 function SA.Rows() return rows end
 
--- The tab: the house's own template where the client has one, after its last tab.
+-- The tab: a game tab template where the client has one, after the house's last tab.
 local function makeTab(AHF)
 	local t
 	for _, template in ipairs(TAB_TEMPLATES) do
@@ -202,12 +204,8 @@ local function makeTab(AHF)
 	if not t then t = W.Button(AHF, L["What to sell"], nil, { height = 32 }) end
 	if t.SetText then t:SetText(L["What to sell"]) end
 	if type(PanelTemplates_TabResize) == "function" then pcall(PanelTemplates_TabResize, t, 0) end
-	-- The game's template puts the tab it makes in AHF.Tabs: taken out again, so the house's own tab code runs on
-	-- its own tabs only, and the tab goes after the last of those (never after itself).
+	-- After the house's own last tab, never after itself (read only: the house's list is left alone).
 	local tabs = type(AHF.Tabs) == "table" and AHF.Tabs or {}
-	for i = #tabs, 1, -1 do
-		if tabs[i] == t then table.remove(tabs, i) end
-	end
 	local last = tabs[#tabs] or _G.AuctionHouseFrameAuctionsTab
 	if last == t then last = nil end
 	t:ClearAllPoints()

@@ -52,3 +52,10 @@ Branch: feat/sell-advice. Delivery: ask-on-risk (local commits, merge into maste
   attempted from: AzerothRouteSellAdviceTab:SetPoint." Cause: the game's tab template adds the tab it makes to
   AuctionHouseFrame.Tabs, so the "last tab" was the new one. Fix: the tab is taken out of the house's list again
   and anchored after the house's own last tab; the test reproduces the template (RED, then GREEN).
+- L6 (2026-12-08, user, after a review of the last changes): "dale empieza por ellos" (1: the tab wrote to
+  AuctionHouseFrame.Tabs, a Blizzard table: taint risk; 4: an item the client has not loaded had a merchant price
+  of 0 and could be judged "auction"). Fix on branch fix/sell-advice-tab-taint: the tab is made with
+  PanelTabButtonTemplate (no parentArray), the house's Tabs only read; an item without its merchant price is
+  "unpriced", its data asked for (C_Item.RequestLoadItemDataByID), and GET_ITEM_INFO_RECEIVED fires
+  SELL_ADVICE_CHANGED. RED then GREEN (Tests/sell_advice_check.lua sections 4 and 6); 27 checks pass.
+  Pending: in-game check of the tab's look and place with PanelTabButtonTemplate.
