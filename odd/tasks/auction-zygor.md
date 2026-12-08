@@ -49,7 +49,7 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
 
 ## Tasks
 
-- T1 (S4, S6, D1) worker A, worktree auction-scan: Core/AuctionScan.lua, its Materials.Price patch, test. Commit: -
+- T1 (S4, S6, D1) worker A, worktree auction-scan: Core/AuctionScan.lua, its Materials.Price patch, test. Commit: f29ffb8
 - T4 (S9) worker B, worktree auction-buys: auction-buys list: lower the count when a buy is won (ERR_AUCTION_WON_S),
   add items by hand; test. Commit: -
 - T2 (S2, S3, S7, S8, D2) after T1: the side panel, the sell flow (fill price and quantity, next item, remembered
