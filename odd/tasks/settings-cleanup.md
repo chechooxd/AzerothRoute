@@ -17,11 +17,18 @@ Branch: feat/settings-cleanup. Delivery: ask-on-risk (local commits, merge into 
   interact targeting it turns on. Verified: the glow needs SoftTargetInteract=3 with keyboard and mouse, so the
   CVar stays while the glow is on.
 
+- S4. No Essentials tab on the look pages: its rows repeated the page's own. The presets it held stand first
+  on the page's first tab.
+- S5. Quality of Life: the tab "Trackers & map" (only experience and instances left) is "Experience &
+  instances"; "Hearth and travel" (one row left) joins "Flights" as "Flights and hearth"; the subtitle says
+  what the page holds.
+
 ## Tasks
 
 - T1 (S3) inline: halo default off + help. Done: 600c2ed.
 - T2 (S1) inline: one home per setting (tools/fork/settings_homes.lua on AzerothRoute_Options/UI/Options.lua `add`). Done: 9c4080d.
-- T3 (S2) inline: one advanced group. Done: see the merge.
+- T3 (S2) inline: one advanced group. Done: 2347f74.
+- T4 (S4, S5) inline: arrange() in tools/fork/settings_homes.lua (branch feat/settings-layout).
 
 ## Log
 
@@ -36,3 +43,8 @@ Branch: feat/settings-cleanup. Delivery: ask-on-risk (local commits, merge into 
 - L4: the game-interface pages were already grouped ("Game interface"), Aura Studio aside as a solo tab; the
   audit missed it. Aura Studio joins the group: its editor now has the group's sidebar beside it (it was full
   width as a solo tab).
+- L5 (2026-12-08, user): "dale porfa arregla todas las configuraciones, todos los addon qeu me inspire para
+  azerothRoute estan en la ruta F:/addons, lo que necesito es que reorganices todo, si hay ajustes "duplicados"
+  limpialos y bueno ya sabes el resto". Survey of RXPGuides, Zygor, FlareUI, EverAuras, FollowTheArrow: topical
+  pages, appearance apart, profiles on their own page, no summary tab repeating a page's rows. Proposal: drop
+  Essentials (79 repeated rows), tidy Quality of Life. User on dropping Essentials: "Sí, quítalas".

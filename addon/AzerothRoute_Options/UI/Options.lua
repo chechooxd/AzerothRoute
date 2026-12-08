@@ -146,9 +146,9 @@ local HOME = {
 	["behavior.trainReminder"] = { "Guide", "Automation", "Guides" },
 	["dungeons.headsUp"] = { "Discovery", "Lookup", "Dungeons and characters" },
 	["maps.coords"] = { "Map", "Rares, travel & zones", "Zones and coordinates" },
-	["maps.flightTimer"] = { "Quality of Life", "Travel", "Flights" },
-	["maps.instanceDisplay"] = { "Quality of Life", "Trackers & map", "Instances" },
-	["maps.instances"] = { "Quality of Life", "Trackers & map", "Instances" },
+	["maps.flightTimer"] = { "Quality of Life", "Travel", "Flights and hearth" },
+	["maps.instanceDisplay"] = { "Quality of Life", "Experience & instances", "Instances" },
+	["maps.instances"] = { "Quality of Life", "Experience & instances", "Instances" },
 	["maps.minimapButton"] = { "Guide", "Window", "Show and hide" },
 	["maps.minimapCoords"] = { "Map", "Rares, travel & zones", "Zones and coordinates" },
 	["nav.alertBanner"] = { "Guide", "Arrow & routes", "Along the route" },
@@ -182,7 +182,7 @@ local HOME = {
 	["qol.skipGossip"] = { "Questing", "Quests", "Faster questing" },
 	["qol.stepInteract"] = { "Questing", "Buttons", "Action buttons" },
 	["qol.targetPlate"] = { "Questing", "Buttons", "Targeting" },
-	["qol.xpTargetMark"] = { "Quality of Life", "Trackers & map", "Experience" },
+	["qol.xpTargetMark"] = { "Quality of Life", "Experience & instances", "Experience" },
 	["rares.alerts"] = { "Discovery", "Rares", "When a rare shows up" },
 	["rares.combatAlerts"] = { "Discovery", "Rares", "When a rare shows up" },
 	["rares.soundKit"] = { "Discovery", "Rares", "When a rare shows up" },
@@ -204,8 +204,37 @@ local function away(spec, c)
 	return spec.page ~= L[h[1]] or (spec.tab or "") ~= L[h[2]] or (spec.section or "") ~= L[h[3]]
 end
 
+-- AzerothRoute: tabs and sections renamed per page (S5), and no Essentials tab (S4).
+local ESSENTIALS = L["Essentials"]
+local RENAME = {
+	[L["Quality of Life"] ] = {
+		tabs = { [L["Trackers & map"] ] = L["Experience & instances"] },
+		sections = { [L["Flights"] ] = L["Flights and hearth"], [L["Hearth and travel"] ] = L["Flights and hearth"] },
+	},
+}
+
+-- Puts spec where it now goes. An Essentials spec loses its reference rows; what it holds of its own (the
+-- presets) goes first on the page's first tab (spec.psTop), and one with nothing left only declares its
+-- page (spec.psMeta: icon, order, group).
+local function arrange(spec)
+	local r = RENAME[spec.page]
+	if r then
+		spec.tab = r.tabs[spec.tab] or spec.tab
+		spec.section = r.sections[spec.section] or spec.section
+	end
+	if spec.tab ~= ESSENTIALS or spec.psTop or spec.psMeta then return end
+	local own = {}
+	for _, c in ipairs(spec.controls or {}) do
+		if not rawget(c, "ref") then own[#own + 1] = c end
+	end
+	spec.controls, spec.lead, spec.jump = own, nil, nil
+	if spec.toggle and rawget(spec.toggle, "ref") then spec.toggle = nil end
+	if #own > 0 or spec.toggle then spec.psTop = true else spec.psMeta = true end
+end
+
 local function add(spec, builtin)
 	Index.spec = nil
+	arrange(spec)
 	local p = pageOf(spec.page, spec.icon, spec.order, builtin, spec.key)
 	p.psNewList = nil
 	if spec.subtitle then p.subtitle = spec.subtitle end
@@ -214,6 +243,22 @@ local function add(spec, builtin)
 	if spec.empty then p.empty = spec.empty end
 	if spec.group then p.group = spec.group end
 	if spec.general then p.general = true end
+	-- AzerothRoute: no Essentials tab. What it held of its own goes on the page's first tab, once the page
+	-- has one (until then it waits in p.psPending).
+	if spec.psMeta then return end
+	if spec.psTop then
+		local first
+		for _, t in ipairs(p.tabs) do
+			if t.name ~= ESSENTIALS then first = t break end
+		end
+		if not first then
+			p.psPending = p.psPending or {}
+			p.psPending[#p.psPending + 1] = spec
+			return
+		end
+		spec.tab = first.name
+		if first.preview then spec.preview = nil end
+	end
 	local tab = tabOf(p, spec.tab)
 	-- The page's lead tab (Essentials): first, whatever registered before it.
 	if spec.lead and not tab.lead then
@@ -230,6 +275,12 @@ local function add(spec, builtin)
 	if spec.previewBeside then tab.previewBeside = true end
 	local s = sectionOf(tab, spec.section)
 	s.psOff = nil
+	if spec.psTop then
+		for i, x in ipairs(tab.sections) do
+			if x == s then table.remove(tab.sections, i) break end
+		end
+		table.insert(tab.sections, 1, s)
+	end
 	-- jump = { tab, section }: a More link in the section's header that opens
 	-- that tab of the page and lights that section (Essentials).
 	if spec.jump then s.jump = spec.jump end
@@ -264,6 +315,12 @@ local function add(spec, builtin)
 			if c.child then c.psParent = s.psLastParent else s.psLastParent = c end
 			s.controls[#s.controls + 1] = c
 		end
+	end
+	-- AzerothRoute: presets that waited for the page's first tab.
+	if p.psPending and not spec.psTop then
+		local list = p.psPending
+		p.psPending = nil
+		for _, x in ipairs(list) do add(x, builtin) end
 	end
 	-- A page or tab already on screen picks up late registrations.
 	if win and win:IsShown() then
@@ -643,7 +700,7 @@ for _, list in ipairs({
 		{ L["Dungeons"], { L["Dungeons in leveling guides"] } },
 		{ L["Rares"], { L["When a rare shows up"], L["How rares are noticed"] } },
 	}),
-	declare(QOL, "qualityoflife", "qol-toggles", 60, L["Small conveniences: questing, travel, invitations, merchants, bags, trackers and the map."], {
+	declare(QOL, "qualityoflife", "qol-toggles", 60, L["Small conveniences: travel, invitations, merchants, bags, experience and instances."], {
 		-- Conveniences that also live on their home pages (Questing, Guide, Map): players look for them here (Fitz, 2026-11-05).
 		{ L["Quests"], { L["Faster questing"], L["Rewards, buttons and tracker"] } },
 		{ L["Travel"], { L["Flights"], L["Hearth and travel"], L["Death"] } },

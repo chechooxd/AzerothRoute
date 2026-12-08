@@ -3342,6 +3342,9 @@ local UI_UX_LOCALES = {
 	es = {
 		["Game interface"] = "Interfaz de juego",
 		["Game interface (advanced)"] = "Interfaz de juego (avanzado)",
+		["Experience & instances"] = "Experiencia e instancias",
+		["Flights and hearth"] = "Vuelos y hogar",
+		["Small conveniences: travel, invitations, merchants, bags, experience and instances."] = "Pequeñas comodidades: viajes, invitaciones, comerciantes, bolsas, experiencia e instancias.",
 		["Compatible addons"] = "Addons compatibles",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"Marcos personalizados de jugador, objetivo, foco, mascota, grupo, jefes y banda.",
@@ -3358,6 +3361,9 @@ local UI_UX_LOCALES = {
 	deDE = {
 		["Game interface"] = "Spieloberfläche",
 		["Game interface (advanced)"] = "Spieloberfläche (erweitert)",
+		["Experience & instances"] = "Erfahrung & Instanzen",
+		["Flights and hearth"] = "Flüge und Ruhestein",
+		["Small conveniences: travel, invitations, merchants, bags, experience and instances."] = "Kleine Annehmlichkeiten: Reisen, Einladungen, Händler, Taschen, Erfahrung und Instanzen.",
 		["Compatible addons"] = "Kompatible Addons",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"Eigene Einheitenfenster für Spieler, Ziel, Fokus, Begleiter, Gruppe, Bosse und Schlachtzug.",
@@ -3374,6 +3380,9 @@ local UI_UX_LOCALES = {
 	frFR = {
 		["Game interface"] = "Interface de jeu",
 		["Game interface (advanced)"] = "Interface de jeu (avancé)",
+		["Experience & instances"] = "Expérience et instances",
+		["Flights and hearth"] = "Vols et pierre de foyer",
+		["Small conveniences: travel, invitations, merchants, bags, experience and instances."] = "Petits conforts : voyages, invitations, marchands, sacs, expérience et instances.",
 		["Compatible addons"] = "Addons compatibles",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"Cadres personnalisés pour joueur, cible, focalisation, familier, groupe, boss et raid.",
@@ -3390,6 +3399,9 @@ local UI_UX_LOCALES = {
 	ptBR = {
 		["Game interface"] = "Interface do jogo",
 		["Game interface (advanced)"] = "Interface do jogo (avançado)",
+		["Experience & instances"] = "Experiência e instâncias",
+		["Flights and hearth"] = "Voos e pedra de regresso",
+		["Small conveniences: travel, invitations, merchants, bags, experience and instances."] = "Pequenas conveniências: viagens, convites, mercadores, bolsas, experiência e instâncias.",
 		["Compatible addons"] = "Addons compatíveis",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"Quadros personalizados para jogador, alvo, foco, ajudante, grupo, chefes e raide.",
@@ -3406,6 +3418,9 @@ local UI_UX_LOCALES = {
 	ruRU = {
 		["Game interface"] = "Игровой интерфейс",
 		["Game interface (advanced)"] = "Игровой интерфейс (расширенный)",
+		["Experience & instances"] = "Опыт и подземелья",
+		["Flights and hearth"] = "Полёты и камень возвращения",
+		["Small conveniences: travel, invitations, merchants, bags, experience and instances."] = "Мелкие удобства: путешествия, приглашения, торговцы, сумки, опыт и подземелья.",
 		["Compatible addons"] = "Совместимые аддоны",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"Настраиваемые рамки игрока, цели, фокуса, питомца, группы, боссов и рейда.",
@@ -3422,6 +3437,9 @@ local UI_UX_LOCALES = {
 	koKR = {
 		["Game interface"] = "게임 인터페이스",
 		["Game interface (advanced)"] = "게임 인터페이스 (고급)",
+		["Experience & instances"] = "경험치 및 인스턴스",
+		["Flights and hearth"] = "비행 및 귀환석",
+		["Small conveniences: travel, invitations, merchants, bags, experience and instances."] = "작은 편의 기능: 이동, 초대, 상인, 가방, 경험치 및 인스턴스.",
 		["Compatible addons"] = "호환 애드온",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"플레이어, 대상, 주시 대상, 소환수, 파티, 우두머리 및 공격대 사용자 지정 프레임.",
@@ -3438,6 +3456,9 @@ local UI_UX_LOCALES = {
 	zhCN = {
 		["Game interface"] = "游戏界面",
 		["Game interface (advanced)"] = "游戏界面（高级）",
+		["Experience & instances"] = "经验与副本",
+		["Flights and hearth"] = "飞行与炉石",
+		["Small conveniences: travel, invitations, merchants, bags, experience and instances."] = "小便利：旅行、邀请、商人、背包、经验与副本。",
 		["Compatible addons"] = "兼容插件",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"自定义玩家、目标、焦点、宠物、小队、首领与团队框体。",
@@ -3454,6 +3475,9 @@ local UI_UX_LOCALES = {
 	zhTW = {
 		["Game interface"] = "遊戲介面",
 		["Game interface (advanced)"] = "遊戲介面（進階）",
+		["Experience & instances"] = "經驗與副本",
+		["Flights and hearth"] = "飛行與爐石",
+		["Small conveniences: travel, invitations, merchants, bags, experience and instances."] = "小便利：旅行、邀請、商人、背包、經驗與副本。",
 		["Compatible addons"] = "相容插件",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"自訂玩家、目標、專注目標、寵物、小隊、首領與團隊框架。",
