@@ -978,7 +978,8 @@ local CHAT_METERS_KEYS = {
 	"Backdrop opacity", "Chat font size", "Copy chat", "Scroll to bottom",
 	"Select text to copy, then press Ctrl+C.",
 	"Style Blizzard damage meter", "Clean header backdrop", "Header divider",
-	"Satin flat bars", "Bar borders", "Bar height", "Text size", "Damage Done",
+	"Satin flat bars", "Bar borders", "Bar height", "Text size", "Damage Done", "Show Blizzard damage meter",
+	"Turns the game's own damage meter on or off, the same switch as in the game's settings. The styling below applies to it.",
 }
 local origLocale = GetLocale
 for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do

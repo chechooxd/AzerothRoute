@@ -2985,6 +2985,9 @@ CHAT_METERS_LOCALES.esMX = CHAT_METERS_LOCALES.es
 local NATIVE_METER_LOCALES = {
 	es = {
 		["Style Blizzard damage meter"] = "Estilizar medidor de daño de Blizzard",
+		["Show Blizzard damage meter"] = "Mostrar medidor de daño de Blizzard",
+		["Turns the game's own damage meter on or off, the same switch as in the game's settings. The styling below applies to it."] =
+			"Activa o desactiva el medidor de daño propio del juego, el mismo interruptor que en los ajustes del juego. El estilo de abajo se aplica a él.",
 		["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] =
 			"Estiliza las ventanas integradas del medidor de daño de Blizzard con el aspecto activo de AzerothRoute, fondo oscuro nítido, bordes y barras satinadas.",
 		["Clean header backdrop"] = "Fondo de cabecera limpio",
@@ -3006,6 +3009,9 @@ local NATIVE_METER_LOCALES = {
 	},
 	deDE = {
 		["Style Blizzard damage meter"] = "Blizzard-Schadensanzeige gestalten",
+		["Show Blizzard damage meter"] = "Blizzard-Schadensanzeige anzeigen",
+		["Turns the game's own damage meter on or off, the same switch as in the game's settings. The styling below applies to it."] =
+			"Schaltet die spieleigene Schadensanzeige ein oder aus, wie der Schalter in den Spieleinstellungen. Die Gestaltung unten gilt für sie.",
 		["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] =
 			"Gestaltet Blizzards integrierte Schadensanzeige im aktiven AzerothRoute-Look mit dunklem Hintergrund, Rahmen und satinierten Leisten.",
 		["Clean header backdrop"] = "Schlichter Kopfbereich",
@@ -3027,6 +3033,9 @@ local NATIVE_METER_LOCALES = {
 	},
 	frFR = {
 		["Style Blizzard damage meter"] = "Styliser le compteur de Blizzard",
+		["Show Blizzard damage meter"] = "Afficher le compteur de Blizzard",
+		["Turns the game's own damage meter on or off, the same switch as in the game's settings. The styling below applies to it."] =
+			"Active ou désactive le compteur de dégâts du jeu, comme l'option dans les paramètres du jeu. Le style ci-dessous s'y applique.",
 		["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] =
 			"Habille les fenêtres du compteur intégré de Blizzard avec l'apparence active d'AzerothRoute, fond sombre, bordures et barres satinées.",
 		["Clean header backdrop"] = "En-tête épuré",
@@ -3048,6 +3057,9 @@ local NATIVE_METER_LOCALES = {
 	},
 	ptBR = {
 		["Style Blizzard damage meter"] = "Estilizar medidor da Blizzard",
+		["Show Blizzard damage meter"] = "Mostrar medidor da Blizzard",
+		["Turns the game's own damage meter on or off, the same switch as in the game's settings. The styling below applies to it."] =
+			"Liga ou desliga o medidor de dano do próprio jogo, o mesmo botão das configurações do jogo. O estilo abaixo se aplica a ele.",
 		["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] =
 			"Estiliza as janelas integradas do medidor de dano da Blizzard com o visual ativo do AzerothRoute, fundo escuro, bordas e barras acetinadas.",
 		["Clean header backdrop"] = "Fundo de cabeçalho limpo",
@@ -3069,6 +3081,9 @@ local NATIVE_METER_LOCALES = {
 	},
 	ruRU = {
 		["Style Blizzard damage meter"] = "Оформить счётчик Blizzard",
+		["Show Blizzard damage meter"] = "Показать счётчик Blizzard",
+		["Turns the game's own damage meter on or off, the same switch as in the game's settings. The styling below applies to it."] =
+			"Включает или выключает встроенный счётчик урона игры — тот же переключатель, что в настройках игры. Оформление ниже применяется к нему.",
 		["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] =
 			"Оформляет встроенные окна счётчика урона Blizzard в стиле активной темы AzerothRoute с тёмным фоном, рамками и гладкими полосами.",
 		["Clean header backdrop"] = "Чистый фон заголовка",
@@ -3090,6 +3105,9 @@ local NATIVE_METER_LOCALES = {
 	},
 	koKR = {
 		["Style Blizzard damage meter"] = "블리자드 미터기 스타일 적용",
+		["Show Blizzard damage meter"] = "블리자드 미터기 표시",
+		["Turns the game's own damage meter on or off, the same switch as in the game's settings. The styling below applies to it."] =
+			"게임 자체 피해 미터기를 켜거나 끕니다. 게임 설정의 옵션과 같습니다. 아래 스타일이 여기에 적용됩니다.",
 		["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] =
 			"블리자드 기본 피해량 미터기 창에 AzerothRoute 테마의 어두운 배경, 테두리, 매끄러운 막대 스타일을 적용합니다.",
 		["Clean header backdrop"] = "깔끔한 헤더 배경",
@@ -3111,6 +3129,9 @@ local NATIVE_METER_LOCALES = {
 	},
 	zhCN = {
 		["Style Blizzard damage meter"] = "美化暴雪伤害统计",
+		["Show Blizzard damage meter"] = "显示暴雪伤害统计",
+		["Turns the game's own damage meter on or off, the same switch as in the game's settings. The styling below applies to it."] =
+			"开启或关闭游戏自带的伤害统计，与游戏设置中的选项相同。下方的美化设置作用于它。",
 		["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] =
 			"使用 AzerothRoute 当前皮肤美化暴雪内置伤害统计窗口，提供深色背景、边框与平滑计量条。",
 		["Clean header backdrop"] = "简洁标题背景",
@@ -3132,6 +3153,9 @@ local NATIVE_METER_LOCALES = {
 	},
 	zhTW = {
 		["Style Blizzard damage meter"] = "美化暴雪傷害統計",
+		["Show Blizzard damage meter"] = "顯示暴雪傷害統計",
+		["Turns the game's own damage meter on or off, the same switch as in the game's settings. The styling below applies to it."] =
+			"開啟或關閉遊戲內建的傷害統計，與遊戲設定中的選項相同。下方的美化設定作用於它。",
 		["Skins Blizzard's built-in Damage Meter windows with AzerothRoute's active look, crisp dark backdrop, borders and satin bars."] =
 			"使用 AzerothRoute 目前外觀美化暴雪內建傷害統計視窗，提供深色背景、邊框與柔滑計量條。",
 		["Clean header backdrop"] = "簡潔標題背景",
