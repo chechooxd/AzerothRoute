@@ -1,0 +1,173 @@
+-- Sell advice at the auction house (QoL/SellAdvice.lua, UI/SellAdvice.lua): the bags' items worth more at
+-- auction than at a merchant, priced from the listings seen, the unpriced ones searched one at a time.
+-- Run with luajit Tests/sell_advice_check.lua [generated addon directory].
+local root = arg[1] or "addon"
+local mock = require("Tests.mock_wow")
+mock.player.locale = "enUS"
+
+local function loadPack(name, namespace)
+	local function loadManifest(path)
+		local file = assert(io.open(path, "rb"))
+		local content = file:read("*a")
+		file:close()
+		local directory = path:match("^(.*/)")
+		local entries = {}
+		if path:sub(-4) == ".toc" then
+			for list in content:gmatch("## SavedVariables[%w]*:%s*([^\r\n]+)") do
+				for variable in list:gmatch("[%w_]+") do mock.saved[variable] = true end
+			end
+			for line in content:gmatch("[^\r\n]+") do
+				if not line:match("^%s*#") then
+					local entry = line:match("^%s*(%S.-)%s*$")
+					if entry then entries[#entries + 1] = entry end
+				end
+			end
+		else
+			for tag, entry in content:gmatch('<(%a+) file="([^"]+)"') do
+				if tag == "Script" or tag == "Include" then entries[#entries + 1] = entry end
+			end
+		end
+		for _, entry in ipairs(entries) do
+			local child = directory .. entry:gsub("\\", "/")
+			if child:sub(-4) == ".lua" then
+				assert(loadfile(child))(name, namespace)
+			elseif child:sub(-4) == ".xml" then
+				loadManifest(child)
+			end
+		end
+	end
+	loadManifest(root .. "/" .. name .. "/" .. name .. ".toc")
+end
+local ns = {}
+loadPack("AzerothRoute", ns)
+mock:Fire("ADDON_LOADED", "AzerothRoute")
+mock:Fire("PLAYER_LOGIN")
+mock:Fire("PLAYER_ENTERING_WORLD", true, false)
+mock:RunTimers(3)
+local L = ns.L
+local S = assert(ns.SellAdvice, "QoL/SellAdvice.lua must set ns.SellAdvice")
+local M = ns.Materials
+
+-- The bags: { item, count, quality, bound }, the items' class and merchant price.
+local slots = {
+	{ 10, 20, 1 }, { 11, 1, 2 }, { 12, 1, 1 }, { 13, 1, 2, true }, { 14, 3, 0 },
+	{ 15, 1, 1 }, { 16, 1, 1 }, { 17, 1, 1 }, { 18, 3, 1 }, { 10, 5, 1 },
+}
+local class = { [15] = 12 }
+local vendor = { [10] = 13, [11] = 500, [12] = 50, [13] = 100, [14] = 7, [15] = 0, [16] = 40, [17] = 40, [18] = 0 }
+_G.C_Container = {
+	GetContainerNumSlots = function(bag) return bag == 0 and #slots or 0 end,
+	GetContainerItemInfo = function(bag, slot)
+		local s = bag == 0 and slots[slot]
+		if not s then return nil end
+		return { itemID = s[1], stackCount = s[2], quality = s[3], isBound = s[4] or false, hyperlink = "|Hitem:" .. s[1] .. "|h[Item " .. s[1] .. "]|h" }
+	end,
+}
+_G.C_Item = _G.C_Item or {}
+C_Item.GetItemInfoInstant = function(id) return id, "", "", "", 0, class[id] or 2, 0 end
+C_Item.GetItemInfo = function(id) return "Item " .. id, nil, 1, 10, 1, "", "", 20, "", 0, vendor[id] end
+ns.QoL.Marks.Protected = function(id) return id == 16 end
+ns.QuestDB.IsItemNeeded = function(id) return id == 17 end
+
+-- Listings seen: linen at 1s each, the sword at 6s, the cheap thing at 20c.
+M.NoteSearch(10, { { price = 100, quantity = 40 } })
+M.NoteSearch(11, { { price = 600, quantity = 1 } })
+M.NoteSearch(18, { { price = 20, quantity = 10 } })
+
+-- 1. The bags' tradeable items, once each, auction first, then unpriced, then the merchant's.
+local list, totals = S.Items()
+local order = {}
+for i, e in ipairs(list) do order[i] = e.item end
+assert(table.concat(order, ",") == "10,12,11,18", "items and order: " .. table.concat(order, ","))
+local linen = list[1]
+assert(linen.count == 25 and linen.verdict == "auction", "linen: 25 in two stacks, worth auctioning")
+assert(linen.each == 100 and linen.vendorEach == 13, "linen's prices each: " .. tostring(linen.each) .. " / " .. tostring(linen.vendorEach))
+assert(linen.gain == (95 - 13) * 25, "the gain is the auction's take, less the house's cut, over the merchant's: " .. tostring(linen.gain))
+assert(list[2].verdict == "unpriced", "no listing seen: unpriced")
+assert(list[3].verdict == "vendor", "a listing barely over the merchant: sell it at the merchant")
+assert(list[4].verdict == "vendor", "a gain under a silver: not worth listing")
+assert(totals.auction == 95 * 25 and totals.items == 4, "totals: " .. tostring(totals.auction))
+
+-- 2. Price my bags: one search at a time, the unpriced first, its listings recorded.
+local AHF = CreateFrame("Frame", "AuctionHouseFrame")
+AHF:Show()
+local sent = {}
+_G.C_AuctionHouse = {
+	MakeItemKey = function(id) return { itemID = id } end,
+	IsThrottledMessageSystemReady = function() return true end,
+	SendSearchQuery = function(key) sent[#sent + 1] = key.itemID end,
+	GetNumItemSearchResults = function() return 1 end,
+	GetItemSearchResultInfo = function(key) return { quantity = 1, buyoutAmount = 900 } end,
+}
+assert(S.Scan(), "Price my bags must start at an open auction house")
+mock:RunTimers(1)
+assert(sent[1] == 12 and #sent == 1, "the unpriced item is searched first, alone: " .. table.concat(sent, ","))
+local done, total = S.Scanning()
+assert(done == 0 and total == 1, "the scan counts what is left: " .. tostring(done) .. "/" .. tostring(total))
+mock:Fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 12 })
+mock:RunTimers(1)
+assert(S.Scanning() == nil, "the scan ends after the last search")
+list = S.Items()
+assert(list[2].item == 12 and list[2].verdict == "auction" and list[2].each == 900, "the search's listing prices the item")
+
+-- 3. A search the house never answers is passed over.
+M.NoteSearch(12, {})
+sent = {}
+assert(S.Scan())
+mock:RunTimers(1)
+assert(sent[1] == 12)
+mock:RunTimers(2)
+assert(S.Scanning() ~= nil, "a search is waited for")
+mock.now = mock.now + S.TIMEOUT + 1
+mock:RunTimers(3)
+assert(S.Scanning() == nil, "an unanswered search is given up after TIMEOUT seconds")
+
+-- 4. The window: the Auction House's What to sell button opens it beside the game's window; each row says its
+-- prices and verdict, and a click on an auction row puts the item in the game's sell view.
+M.NoteSearch(12, { { price = 900, quantity = 1 } })
+mock:Fire("AUCTION_HOUSE_SHOW")
+mock:RunTimers(1)
+local SAU = assert(ns.UI.SellAdvice, "UI/SellAdvice.lua must set UI.SellAdvice")
+local button = assert(SAU.Button(), "the Auction House has a What to sell button")
+assert(button:IsShown(), "the button shows at the Auction House")
+button:Click()
+local win = assert(SAU.Frame(), "no sell advice window")
+assert(win:IsShown() and win.psCount == 4, "the window lists the four sellable items: " .. tostring(win.psCount))
+local rowsUI = SAU.Rows()
+assert(rowsUI[1].Verdict.Text:GetText() == L["Auction"], "the best row says Auction")
+assert(rowsUI[1].Prices:GetText():find(ns.MoneyText(100), 1, true), "a row shows the auction price each")
+assert(rowsUI[4].Verdict.Text:GetText() == L["Merchant"], "a merchant row says Merchant")
+assert(win.Totals:GetText():find(ns.MoneyText(95 * 25 + math.floor(900 * 0.95)), 1, true), "the totals say what the auction rows fetch: " .. win.Totals:GetText())
+local posted
+AHF.SetPostItem = function(_, loc) posted = loc end
+_G.ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
+_G.IsShiftKeyDown, _G.IsControlKeyDown, _G.IsAltKeyDown = function() return false end, function() return false end, function() return false end
+rowsUI[1]:Click()
+assert(posted and posted.bag == 0 and posted.slot == 1, "a click on an auction row puts its item in the sell view")
+posted = nil
+rowsUI[4]:Click()
+assert(posted == nil, "a merchant row is not put up for auction")
+local tipped
+local realTip = ns.Widgets.ItemTip
+ns.Widgets.ItemTip = function(_, id) tipped = id end
+rowsUI[1]:GetScript("OnEnter")(rowsUI[1])
+ns.Widgets.ItemTip = realTip
+assert(tipped == 10, "hovering a row shows its item")
+mock:Fire("AUCTION_HOUSE_CLOSED")
+assert(not win:IsShown(), "the window goes with the Auction House")
+
+-- 5. Translations.
+local realGetLocale = _G.GetLocale
+_G.GetLocale = function() return "esMX" end
+local esNs = { L = setmetatable({}, { __index = function(_, k) return k end }) }
+assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", esNs)
+_G.GetLocale = realGetLocale
+for _, text in ipairs({ "What to sell", "Price my bags", "Auction", "Merchant", "No price yet", "Auction %s", "Merchant %s",
+	"At auction: %s  \194\183  At a merchant: %s", "Pricing %d of %d\226\128\166" }) do
+	assert(esNs.L[text] ~= text, "esMX translation missing: " .. text)
+end
+
+assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
+print("sell advice: checked")
+print("OK")
+os.exit(0)
