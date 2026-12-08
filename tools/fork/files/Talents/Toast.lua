@@ -47,7 +47,8 @@ local function build()
 	frame = f
 	TT.frame = f
 	f:SetSize(WIDTH, HEIGHT)
-	f:SetPoint("TOP", UIParent, "TOP", 0, -140)
+	local Cards = ns.UI and ns.UI.Cards
+	if Cards then Cards.Add(f, -140) else f:SetPoint("TOP", UIParent, "TOP", 0, -140) end
 	f:SetFrameStrata("HIGH")
 	f:SetClampedToScreen(true)
 	f:EnableMouse(true)
@@ -92,13 +93,15 @@ function TT.Show(c)
 	f.Title:SetText(s.unspent == 1 and L["Talent point"] or string.format(L["%d talent points"], s.unspent))
 	f.Text:SetText(string.format(L["Next: %s (%s plan)"], T.PickText(c.data, s.next, c.valid), c.build.specName or ""))
 	hideAt = GetTime and (GetTime() + SECONDS) or nil
-	f:Show()
+	local Cards = ns.UI and ns.UI.Cards
+	if Cards then Cards.Show(f) else f:Show() end
 	return true
 end
 
 function TT.Hide()
 	hideAt = nil
-	if frame then frame:Hide() end
+	local Cards = ns.UI and ns.UI.Cards
+	if frame then if Cards then Cards.Hide(frame) else frame:Hide() end end
 end
 
 -- Shows the card when the setting is on and a point waits on the followed plan.

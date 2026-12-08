@@ -1048,8 +1048,12 @@ end)
     {
         file = "AzerothRoute/UI/UI.xml",
         find = '\t<Script file="WhatsNew.lua"/>\n',
-        replace = '\t<Script file="WhatsNew.lua"/>\n\t<Script file="Pace.lua"/>\n\t<Script file="Milestone.lua"/>\n\t<Script file="Routes.lua"/>\n',
-        why = "loads the Leveling pace section after the hub (Picker.lua) and the milestone card",
+        replace = '\t<Script file="WhatsNew.lua"/>\n\t<Script file="Pace.lua"/>\n\t<Script file="Cards.lua"/>\n\t<Script file="Milestone.lua"/>\n\t<Script file="Routes.lua"/>\n',
+        why = "loads the Leveling pace section after the hub (Picker.lua), the top cards' column and the milestone card",
+    },
+    {
+        file = "AzerothRoute/UI/Cards.lua", create = true, replace = read("UI/Cards.lua"),
+        why = "the column the cards at the top of the screen stand in, so they never overlap",
     },
     {
         file = "AzerothRoute/Talents/Toast.lua", create = true, replace = read("Talents/Toast.lua"),

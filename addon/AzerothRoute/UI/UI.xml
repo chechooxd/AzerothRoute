@@ -56,6 +56,7 @@
 	<Script file="Welcome.lua"/>
 	<Script file="WhatsNew.lua"/>
 	<Script file="Pace.lua"/>
+	<Script file="Cards.lua"/>
 	<Script file="Milestone.lua"/>
 	<Script file="Routes.lua"/>
 	<Script file="Copy.lua"/>
