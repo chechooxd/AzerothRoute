@@ -69,3 +69,14 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   del precio"; price "Rebajar un poco la oferta más baja (recomendado)"; later "Ocultar objetos de la lista de venta,
   Mejoras en la lista de compra".
 - L4: no Engram memory tools in this session: this document is the only mirror.
+- L5 (T1, worker A, wt/auction-scan): Core/AuctionScan.lua (ns.AuctionScan: Start, Abort, State -> state, why
+  "cooldown" | "timeout", Progress, Latest, LastScan, Trend, Status; AUCTION_SCAN_CHANGED), history in
+  AzerothRouteDB.auctionScan[Materials.House()].days[server day][item] = { min, lo, md, hi, n, t }, 15 days;
+  Materials.Price takes the freshest of search / scan / Auctionator (Auctionator by whole days, ties to search then
+  scan); patches in tools/fork/auction_scan.lua, copy in tools/fork/files/Core/AuctionScan.lua.
+  RED: Tests/auction_scan_check.lua failed "Core/AuctionScan.lua must set ns.AuctionScan" before the code. GREEN: it
+  passes; all 28 Tests/*_check.lua pass, fork_patches_check 324 patches in addon/. Unit price = floor(buyout /
+  count) (Auctionator's and TSM's reading of GetReplicateItemInfo; Zygor's Forever code keeps buyout whole, noting
+  stacks can no longer be posted). In-game checks open: unit price on a stack row; a throttled ReplicateItems leaves
+  the count unchanged (5 s -> "cooldown"); the count arriving whole; ownerFullName's form for own auctions; rows
+  without hasAllInfo resolving within 30 s; BATCH 1000 rows per frame without hitches. Commit: left to the parent.
