@@ -539,6 +539,12 @@ end
 -- the searches Polestar opened and those the player makes for a tracked material.
 local searching = {} -- item -> the count to fill in when its listings come
 local keyWait -- an item whose auction key the client is still loading
+-- AzerothRoute: items whose listings are kept from any search while the Auction House is open (QoL/SellAdvice.lua's
+-- Price my bags), as a tracked material's are.
+local watched = {}
+function Materials.Watch(item)
+	if type(item) == "number" then watched[item] = true end
+end
 
 function Materials.AuctionOpen()
 	local F = AuctionHouseFrame
@@ -568,7 +574,7 @@ end
 ns.RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, item)
 	item = Compat.Readable(item)
 	local AH = C_AuctionHouse
-	if type(item) ~= "number" or not AH or not (searching[item] or Materials.Tracked()[item]) then return end
+	if type(item) ~= "number" or not AH or not (searching[item] or watched[item] or Materials.Tracked()[item]) then return end
 	local rows = {}
 	for i = 1, Compat.Readable(AH.GetNumCommoditySearchResults(item)) or 0 do
 		local r = AH.GetCommoditySearchResultInfo(item, i)
@@ -591,7 +597,7 @@ end)
 ns.RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", function(_, key)
 	local item = type(key) == "table" and Compat.Readable(key.itemID) or nil
 	local AH = C_AuctionHouse
-	if type(item) ~= "number" or not AH or not (searching[item] or Materials.Tracked()[item]) then return end
+	if type(item) ~= "number" or not AH or not (searching[item] or watched[item] or Materials.Tracked()[item]) then return end
 	searching[item] = nil
 	local rows = {}
 	for i = 1, Compat.Readable(AH.GetNumItemSearchResults(key)) or 0 do
@@ -608,5 +614,5 @@ ns.RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED", function(_, item)
 end)
 
 ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function()
-	searching, keyWait = {}, nil
+	searching, keyWait, watched = {}, nil, {}
 end)

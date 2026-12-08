@@ -147,7 +147,9 @@ shown the creature, or the existing action icon otherwise.
   rares, events and optional ones are listed after the bosses under "Others"), `abandon_all.lua` (the
   quest log cleanup's Abandon all) and `dungeon_upgrades.lua` (the Dungeons hub's Upgrades for you: the
   dungeons of your level ranked by the gear upgrades their bosses drop for you, each item with its slot,
-  boss, drop chance and gain).
+  boss, drop chance and gain) and `sell_advice.lua` (What to sell at the Auction House: the bags' items
+  worth more at auction than at a merchant, priced from the listings seen or Auctionator's, the unpriced
+  ones searched one at a time with Price my bags; a click puts an item in the game's sell view).
 - `luajit Tests/fork_patches_check.lua` checks every patch's text is in `addon/`; given the Polestar
   addons folder it also regenerates `addon/` into a temporary folder and fails on any file that differs,
   which catches an edit made straight in `addon/` with no patch behind it.

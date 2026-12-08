@@ -3775,6 +3775,116 @@ local DUNGEON_UPGRADES_LOCALES = {
 DUNGEON_UPGRADES_LOCALES.esES = DUNGEON_UPGRADES_LOCALES.es
 DUNGEON_UPGRADES_LOCALES.esMX = DUNGEON_UPGRADES_LOCALES.es
 
+-- Sell advice at the auction house (UI/SellAdvice.lua).
+local SELL_ADVICE_LOCALES = {
+	es = {
+		["What to sell"] = "Qué vender",
+		["Price my bags"] = "Poner precio a mis bolsas",
+		["Auction"] = "Subasta",
+		["Merchant"] = "Vendedor",
+		["No price yet"] = "Sin precio aún",
+		["Auction %s"] = "Subasta %s",
+		["Merchant %s"] = "Vendedor %s",
+		["No merchant price"] = "Sin precio de vendedor",
+		["At auction: %s  ·  At a merchant: %s"] = "En subasta: %s  ·  Al vendedor: %s",
+		["Pricing %d of %d…"] = "Buscando precio %d de %d…",
+		["Nothing in your bags sells at the auction house."] = "Nada en tus bolsas se vende en la casa de subastas.",
+	},
+	deDE = {
+		["What to sell"] = "Was verkaufen",
+		["Price my bags"] = "Taschen bewerten",
+		["Auction"] = "Auktion",
+		["Merchant"] = "Händler",
+		["No price yet"] = "Noch kein Preis",
+		["Auction %s"] = "Auktion %s",
+		["Merchant %s"] = "Händler %s",
+		["No merchant price"] = "Kein Händlerpreis",
+		["At auction: %s  ·  At a merchant: %s"] = "Im Auktionshaus: %s  ·  Beim Händler: %s",
+		["Pricing %d of %d…"] = "Preis %d von %d…",
+		["Nothing in your bags sells at the auction house."] = "Nichts in deinen Taschen lässt sich im Auktionshaus verkaufen.",
+	},
+	frFR = {
+		["What to sell"] = "Quoi vendre",
+		["Price my bags"] = "Estimer mes sacs",
+		["Auction"] = "Enchères",
+		["Merchant"] = "Marchand",
+		["No price yet"] = "Pas encore de prix",
+		["Auction %s"] = "Enchères %s",
+		["Merchant %s"] = "Marchand %s",
+		["No merchant price"] = "Pas de prix marchand",
+		["At auction: %s  ·  At a merchant: %s"] = "Aux enchères : %s  ·  Au marchand : %s",
+		["Pricing %d of %d…"] = "Estimation %d sur %d…",
+		["Nothing in your bags sells at the auction house."] = "Rien dans vos sacs ne se vend à l'hôtel des ventes.",
+	},
+	ptBR = {
+		["What to sell"] = "O que vender",
+		["Price my bags"] = "Avaliar minhas bolsas",
+		["Auction"] = "Leilão",
+		["Merchant"] = "Vendedor",
+		["No price yet"] = "Ainda sem preço",
+		["Auction %s"] = "Leilão %s",
+		["Merchant %s"] = "Vendedor %s",
+		["No merchant price"] = "Sem preço de vendedor",
+		["At auction: %s  ·  At a merchant: %s"] = "No leilão: %s  ·  No vendedor: %s",
+		["Pricing %d of %d…"] = "Avaliando %d de %d…",
+		["Nothing in your bags sells at the auction house."] = "Nada nas suas bolsas é vendido na casa de leilões.",
+	},
+	ruRU = {
+		["What to sell"] = "Что продать",
+		["Price my bags"] = "Оценить сумки",
+		["Auction"] = "Аукцион",
+		["Merchant"] = "Торговец",
+		["No price yet"] = "Цены пока нет",
+		["Auction %s"] = "Аукцион %s",
+		["Merchant %s"] = "Торговец %s",
+		["No merchant price"] = "Торговец не покупает",
+		["At auction: %s  ·  At a merchant: %s"] = "На аукционе: %s  ·  У торговца: %s",
+		["Pricing %d of %d…"] = "Оценка %d из %d…",
+		["Nothing in your bags sells at the auction house."] = "В ваших сумках нет ничего для аукциона.",
+	},
+	koKR = {
+		["What to sell"] = "판매할 것",
+		["Price my bags"] = "가방 시세 확인",
+		["Auction"] = "경매",
+		["Merchant"] = "상인",
+		["No price yet"] = "아직 시세 없음",
+		["Auction %s"] = "경매 %s",
+		["Merchant %s"] = "상인 %s",
+		["No merchant price"] = "상인 판매가 없음",
+		["At auction: %s  ·  At a merchant: %s"] = "경매장: %s  ·  상인: %s",
+		["Pricing %d of %d…"] = "시세 확인 %d / %d…",
+		["Nothing in your bags sells at the auction house."] = "가방에 경매장에서 팔 수 있는 것이 없습니다.",
+	},
+	zhCN = {
+		["What to sell"] = "该卖什么",
+		["Price my bags"] = "为背包估价",
+		["Auction"] = "拍卖",
+		["Merchant"] = "商人",
+		["No price yet"] = "暂无价格",
+		["Auction %s"] = "拍卖 %s",
+		["Merchant %s"] = "商人 %s",
+		["No merchant price"] = "商人不收购",
+		["At auction: %s  ·  At a merchant: %s"] = "拍卖行：%s  ·  商人：%s",
+		["Pricing %d of %d…"] = "正在估价 %d/%d…",
+		["Nothing in your bags sells at the auction house."] = "你的背包里没有能在拍卖行出售的物品。",
+	},
+	zhTW = {
+		["What to sell"] = "該賣什麼",
+		["Price my bags"] = "為背包估價",
+		["Auction"] = "拍賣",
+		["Merchant"] = "商人",
+		["No price yet"] = "暫無價格",
+		["Auction %s"] = "拍賣 %s",
+		["Merchant %s"] = "商人 %s",
+		["No merchant price"] = "商人不收購",
+		["At auction: %s  ·  At a merchant: %s"] = "拍賣場：%s  ·  商人：%s",
+		["Pricing %d of %d…"] = "正在估價 %d/%d…",
+		["Nothing in your bags sells at the auction house."] = "你的背包裡沒有能在拍賣場出售的物品。",
+	},
+}
+SELL_ADVICE_LOCALES.esES = SELL_ADVICE_LOCALES.es
+SELL_ADVICE_LOCALES.esMX = SELL_ADVICE_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -3808,4 +3918,7 @@ if loc and QUEST_ROOM_LOCALES[loc] then
 end
 if loc and DUNGEON_UPGRADES_LOCALES[loc] then
 	for k, v in pairs(DUNGEON_UPGRADES_LOCALES[loc]) do L[k] = v end
+end
+if loc and SELL_ADVICE_LOCALES[loc] then
+	for k, v in pairs(SELL_ADVICE_LOCALES[loc]) do L[k] = v end
 end
