@@ -3885,6 +3885,76 @@ local SELL_ADVICE_LOCALES = {
 SELL_ADVICE_LOCALES.esES = SELL_ADVICE_LOCALES.es
 SELL_ADVICE_LOCALES.esMX = SELL_ADVICE_LOCALES.es
 
+-- The auction-buys list's items added by hand (UI/AuctionBuys.lua).
+local AUCTION_BUYS_LOCALES = {
+	es = {
+		["Add to the list"] = "Añadir a la lista",
+		["Remove from the list"] = "Quitar de la lista",
+		["Added by hand"] = "Añadido a mano",
+		["Shift-click an item, or type its name or id"] = "Mayús-clic en un objeto, o escribe su nombre o id",
+		["No item found for \"%s\". Shift-click an item, or type its name or id."] = "No se encontró ningún objeto para \"%s\". Haz Mayús-clic en un objeto, o escribe su nombre o id.",
+		["Items you added by hand. Each comes off the list as you win its auctions."] = "Objetos que añadiste a mano. Cada uno sale de la lista al ganar sus subastas.",
+	},
+	deDE = {
+		["Add to the list"] = "Zur Liste hinzufügen",
+		["Remove from the list"] = "Von der Liste entfernen",
+		["Added by hand"] = "Von Hand hinzugefügt",
+		["Shift-click an item, or type its name or id"] = "Gegenstand mit Umschalt-Klick einfügen oder Name bzw. ID eingeben",
+		["No item found for \"%s\". Shift-click an item, or type its name or id."] = "Kein Gegenstand für \"%s\" gefunden. Füge einen mit Umschalt-Klick ein oder gib seinen Namen oder seine ID ein.",
+		["Items you added by hand. Each comes off the list as you win its auctions."] = "Von Hand hinzugefügte Gegenstände. Jeder verschwindet von der Liste, sobald du seine Auktionen gewinnst.",
+	},
+	frFR = {
+		["Add to the list"] = "Ajouter à la liste",
+		["Remove from the list"] = "Retirer de la liste",
+		["Added by hand"] = "Ajouté à la main",
+		["Shift-click an item, or type its name or id"] = "Maj-clic sur un objet, ou tapez son nom ou son id",
+		["No item found for \"%s\". Shift-click an item, or type its name or id."] = "Aucun objet trouvé pour \"%s\". Faites Maj-clic sur un objet, ou tapez son nom ou son id.",
+		["Items you added by hand. Each comes off the list as you win its auctions."] = "Les objets ajoutés à la main. Chacun quitte la liste quand vous remportez ses enchères.",
+	},
+	ptBR = {
+		["Add to the list"] = "Adicionar à lista",
+		["Remove from the list"] = "Remover da lista",
+		["Added by hand"] = "Adicionado à mão",
+		["Shift-click an item, or type its name or id"] = "Shift-clique em um item, ou digite o nome ou id",
+		["No item found for \"%s\". Shift-click an item, or type its name or id."] = "Nenhum item encontrado para \"%s\". Dê Shift-clique em um item, ou digite o nome ou id.",
+		["Items you added by hand. Each comes off the list as you win its auctions."] = "Itens que você adicionou à mão. Cada um sai da lista quando você ganha seus leilões.",
+	},
+	ruRU = {
+		["Add to the list"] = "Добавить в список",
+		["Remove from the list"] = "Убрать из списка",
+		["Added by hand"] = "Добавлено вручную",
+		["Shift-click an item, or type its name or id"] = "Shift-клик по предмету или введите его название или ID",
+		["No item found for \"%s\". Shift-click an item, or type its name or id."] = "Предмет \"%s\" не найден. Сделайте Shift-клик по предмету или введите его название или ID.",
+		["Items you added by hand. Each comes off the list as you win its auctions."] = "Предметы, добавленные вручную. Каждый уходит из списка, когда вы выигрываете его аукционы.",
+	},
+	koKR = {
+		["Add to the list"] = "목록에 추가",
+		["Remove from the list"] = "목록에서 제거",
+		["Added by hand"] = "직접 추가함",
+		["Shift-click an item, or type its name or id"] = "아이템을 Shift-클릭하거나 이름 또는 ID 입력",
+		["No item found for \"%s\". Shift-click an item, or type its name or id."] = "\"%s\"에 해당하는 아이템이 없습니다. 아이템을 Shift-클릭하거나 이름 또는 ID를 입력하세요.",
+		["Items you added by hand. Each comes off the list as you win its auctions."] = "직접 추가한 아이템입니다. 경매에서 낙찰받으면 목록에서 빠집니다.",
+	},
+	zhCN = {
+		["Add to the list"] = "加入列表",
+		["Remove from the list"] = "从列表移除",
+		["Added by hand"] = "手动添加",
+		["Shift-click an item, or type its name or id"] = "Shift-点击物品，或输入其名称或ID",
+		["No item found for \"%s\". Shift-click an item, or type its name or id."] = "未找到“%s”对应的物品。请Shift-点击物品，或输入其名称或ID。",
+		["Items you added by hand. Each comes off the list as you win its auctions."] = "你手动添加的物品。赢得其拍卖后会从列表中移除。",
+	},
+	zhTW = {
+		["Add to the list"] = "加入清單",
+		["Remove from the list"] = "從清單移除",
+		["Added by hand"] = "手動加入",
+		["Shift-click an item, or type its name or id"] = "Shift-點擊物品，或輸入其名稱或ID",
+		["No item found for \"%s\". Shift-click an item, or type its name or id."] = "找不到「%s」對應的物品。請Shift-點擊物品，或輸入其名稱或ID。",
+		["Items you added by hand. Each comes off the list as you win its auctions."] = "你手動加入的物品。贏得其拍賣後會從清單中移除。",
+	},
+}
+AUCTION_BUYS_LOCALES.esES = AUCTION_BUYS_LOCALES.es
+AUCTION_BUYS_LOCALES.esMX = AUCTION_BUYS_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -3921,4 +3991,7 @@ if loc and DUNGEON_UPGRADES_LOCALES[loc] then
 end
 if loc and SELL_ADVICE_LOCALES[loc] then
 	for k, v in pairs(SELL_ADVICE_LOCALES[loc]) do L[k] = v end
+end
+if loc and AUCTION_BUYS_LOCALES[loc] then
+	for k, v in pairs(AUCTION_BUYS_LOCALES[loc]) do L[k] = v end
 end
