@@ -116,6 +116,17 @@ _G.GetLocale = realGetLocale
 for _, text in ipairs({ "Abandon all (%d)", "Abandon these %d quests? This can't be undone." }) do
 	assert(esNs.L[text] ~= text, "esMX translation missing: " .. text)
 end
+-- The buttons say it in the infinitive, as Abandon all does; "Abandon" stays the guide step's verb ("Abandona",
+-- with "Acepta" and "Entrega").
+assert(esNs.L["Abandon quest"] == "Abandonar", "the Abandon buttons read Abandonar in Spanish")
+assert(esNs.L["Abandon all (%d)"]:find("^Abandonar"), "Abandon all reads Abandonar too")
+local rowButton = F.rows[1] and F.rows[1].Abandon
+local rowText = rowButton and ((rowButton.Label and rowButton.Label:GetText()) or rowButton:GetText())
+assert(rowText == L["Abandon quest"], "a row's button must use Abandon quest, not the step verb: " .. tostring(rowText))
+local guideFrame = assert(io.open(root .. "/AzerothRoute/UI/GuideFrame.lua", "rb"))
+local guideSrc = guideFrame:read("*a")
+guideFrame:close()
+assert(guideSrc:find('{ text = L["Abandon quest"], icon = "close"', 1, true), "the guide's quest menu must use Abandon quest")
 
 C.IsOnQuest = realOn
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
