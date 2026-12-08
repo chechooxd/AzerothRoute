@@ -28,7 +28,7 @@ Branch: feat/settings-cleanup. Delivery: ask-on-risk (local commits, merge into 
 - T1 (S3) inline: halo default off + help. Done: 600c2ed.
 - T2 (S1) inline: one home per setting (tools/fork/settings_homes.lua on AzerothRoute_Options/UI/Options.lua `add`). Done: 9c4080d.
 - T3 (S2) inline: one advanced group. Done: 2347f74.
-- T4 (S4, S5) inline: arrange() in tools/fork/settings_homes.lua (branch feat/settings-layout).
+- T4 (S4, S5) inline: arrange() in tools/fork/settings_homes.lua. Done: 1edff98.
 
 ## Log
 
@@ -48,3 +48,9 @@ Branch: feat/settings-cleanup. Delivery: ask-on-risk (local commits, merge into 
   limpialos y bueno ya sabes el resto". Survey of RXPGuides, Zygor, FlareUI, EverAuras, FollowTheArrow: topical
   pages, appearance apart, profiles on their own page, no summary tab repeating a page's rows. Proposal: drop
   Essentials (79 repeated rows), tidy Quality of Life. User on dropping Essentials: "Sí, quítalas".
+- L6 (2026-12-08): Classic hover fix 912a744. Loot sparkles: a graphics restart on switching them off (2ad4e20)
+  was dropped at the user's request ("es como que el juego se crashea"); switching them off says in chat to
+  close and reopen the game (cb8405c).
+- L7 (2026-12-08, user, in game): hover, one home per setting, no Essentials, Quality of Life tabs, the
+  advanced group, glow off by default and the sparkle notice: "1 ok, 2 ok, 3 ok, 4 ok, 5 ok, 6 ok, 7 ok".
+  Feature closed.
