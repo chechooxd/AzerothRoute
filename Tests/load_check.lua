@@ -1801,12 +1801,14 @@ end
 do
     local Glow = ns.ObjectGlow
     if not Glow then fail("no object glow") else
-        if ns.GetDefault("qol.objectGlow") ~= true then fail("the object glow is not on by default") end
+        -- Off by default: the client's interact targeting it turns on has side effects (settings cleanup, S3).
+        if ns.GetDefault("qol.objectGlow") ~= false then fail("the object glow is not off by default") end
         local cv = { SoftTargetInteract = "1", SoftTargetIconGameObject = "0", SoftTargetNameplateInteract = "0", SoftTargetInteractRange = "10" }
         local realCVar, realUnitName, realPlate = _G.C_CVar, _G.UnitName, _G.C_NamePlate
         _G.C_CVar = { GetCVar = function(n) return cv[n] end, SetCVar = function(n, v) cv[n] = tostring(v) return true end }
         local db = _G.AzerothRouteDB
         db.objectGlowCVars = nil
+        ns.Set("qol.objectGlow", true)
         Glow.Apply()
         if not (cv.SoftTargetInteract == "3" and cv.SoftTargetIconGameObject == "1" and cv.SoftTargetNameplateInteract == "1" and cv.SoftTargetInteractRange == "15") then
             fail("the interact targeting is not set for the glow")
@@ -1889,7 +1891,7 @@ do
         end
         if db.lootSparklesCVars then fail("kept loot sparkles CVars were not cleared") end
         ns.Set("qol.lootSparkles", true)
-        ns.Set("qol.objectGlow", true)
+        ns.Set("qol.objectGlow", nil)
         ns.Set("qol.objectGlowRange", nil)
         Q.ObjectivesForObject, Q.ObjectivesForObjectName, G.KindOf, G.Kind = byId, byName, kindOf, kindRec
         _G.C_CVar, _G.UnitName, _G.C_NamePlate = realCVar, realUnitName, realPlate
