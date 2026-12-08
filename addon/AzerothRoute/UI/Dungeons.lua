@@ -76,8 +76,11 @@ local CHAIN_H = 26
 local TIE_H = 24
 local LIST_W, ROW_H, LOOT_H = 260, 48, 40 -- the Bosses tab's list, a boss's row in it, a drop's row
 -- The selected boss's model: its height, how long (s) it waits for the client to know the boss, the radians
--- a pixel of drag turns it, and what it waits for (one table: the file is near Lua's 200 locals).
-local MODEL = { h = 240, wait = 30, turn = 0.012, waits = {}, gaveUp = {}, timer = false }
+-- a pixel of drag turns it, its camera distance (a scale of the whole-body view: the one it starts from, the
+-- closest and furthest the wheel goes, a wheel notch), and what it waits for (one table: the file is near
+-- Lua's 200 locals).
+local MODEL = { h = 240, wait = 30, turn = 0.012, zoom = 1.3, near = 0.4, far = 3, step = 0.15,
+	waits = {}, gaveUp = {}, timer = false }
 local MAP_H = 360
 local DOT = "  \194\183  "
 
@@ -1997,14 +2000,26 @@ local function lootArea()
 	lootBlock.Rule:SetPoint("TOPRIGHT", lootBlock, "TOPRIGHT", -PAD, -64)
 	lootBlock.Label = label(lootBlock, L["Drops"])
 	lootBlock.NoLoot = label(lootBlock, L["No boss drops known"])
-	-- The boss's model on a dark ground; drag to turn it (as Lookup's preview, UI/Preview.lua).
+	-- The boss's model on a dark ground; drag to turn it (as Lookup's preview, UI/Preview.lua), the wheel
+	-- brings it closer or further. The model keeps the preview's proportions in the middle of the ground: a
+	-- wider one crops the creature's head and feet.
 	local st = CreateFrame("Frame", nil, lootBlock)
 	st:SetHeight(MODEL.h)
 	st.Ground = W.Fill(st, "scrim", "BACKGROUND", 0)
 	st.Model = CreateFrame("PlayerModel", nil, st)
-	st.Model:SetPoint("TOPLEFT", st, "TOPLEFT", 1, -1)
-	st.Model:SetPoint("BOTTOMRIGHT", st, "BOTTOMRIGHT", -1, 1)
+	st.Model:SetPoint("TOP", st, "TOP", 0, -1)
+	st.Model:SetPoint("BOTTOM", st, "BOTTOM", 0, 1)
+	st.Model:SetWidth(floor(MODEL.h * 1.5))
 	st.Model:EnableMouse(true)
+	st.Model:EnableMouseWheel(true)
+	st.Model:SetScript("OnMouseWheel", function(self, delta)
+		self.psZoom = max(MODEL.near, min(MODEL.far, (self.psZoom or MODEL.zoom) - delta * MODEL.step))
+		if self.SetCamDistanceScale then self:SetCamDistanceScale(self.psZoom) end
+	end)
+	-- The camera is placed once the creature has loaded: place it again then.
+	if st.Model:HasScript("OnModelLoaded") then
+		st.Model:SetScript("OnModelLoaded", function(self) MODEL.camera(self) end)
+	end
 	st.Model:SetScript("OnMouseDown", function(self) self.psDragX = GetCursorPosition and GetCursorPosition() or nil end)
 	st.Model:SetScript("OnMouseUp", function(self) self.psDragX = nil end)
 	st.Model:SetScript("OnUpdate", function(self)
@@ -2019,6 +2034,14 @@ local function lootArea()
 	st.Wait:SetText(RETRIEVING_DATA or "")
 	lootBlock.Stage = st
 	return lootBlock
+end
+
+-- The whole creature in view (no portrait zoom), at the model's camera distance.
+function MODEL.camera(m)
+	if m.SetPortraitZoom then m:SetPortraitZoom(0) end
+	if m.RefreshCamera then m:RefreshCamera() end
+	if m.SetCamDistanceScale then m:SetCamDistanceScale(m.psZoom or MODEL.zoom) end
+	if m.SetPosition then m:SetPosition(0, 0, 0) end
 end
 
 -- The selected boss's model. PlayerModel's SetCreature draws a creature only from the client's cache (an
@@ -2059,6 +2082,8 @@ function MODEL.paint(npc)
 	m:SetCreature(npc)
 	m.psFacing = 0
 	if m.SetFacing then m:SetFacing(0) end
+	m.psZoom = MODEL.zoom
+	MODEL.camera(m)
 	m.psNpc = npc
 	return "drawn"
 end
