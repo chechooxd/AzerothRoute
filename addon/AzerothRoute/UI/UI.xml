@@ -50,6 +50,7 @@
 	<Script file="QuestLinks.lua"/>
 	<Script file="Preview.lua"/>
 	<Script file="Lookup.lua"/>
+	<Script file="DungeonUpgrades.lua"/>
 	<Script file="Dungeons.lua"/>
 	<Script file="RouteChoice.lua"/>
 	<Script file="GuideEnd.lua"/>

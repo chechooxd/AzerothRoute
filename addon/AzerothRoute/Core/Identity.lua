@@ -3649,6 +3649,132 @@ local QUEST_ROOM_LOCALES = {
 QUEST_ROOM_LOCALES.esES = QUEST_ROOM_LOCALES.es
 QUEST_ROOM_LOCALES.esMX = QUEST_ROOM_LOCALES.es
 
+-- The Dungeons hub's Upgrades for you (UI/DungeonUpgrades.lua).
+local DUNGEON_UPGRADES_LOCALES = {
+	es = {
+		["Upgrades for you"] = "Mejoras para ti",
+		["Level %d  \194\183  1 dungeon drops upgrades for you"] = "Nivel %d  \194\183  1 mazmorra suelta mejoras para ti",
+		["Level %d  \194\183  %d dungeons drop upgrades for you"] = "Nivel %d  \194\183  %d mazmorras sueltan mejoras para ti",
+		["1 upgrade"] = "1 mejora",
+		["%d upgrades"] = "%d mejoras",
+		["Empty slot"] = "Ranura vacía",
+		["%s%% drop"] = "%s%% de botín",
+		["Gear advice is off"] = "Los consejos de equipo están desactivados",
+		["Turn on gear advice in the settings to see which dungeons drop upgrades for you."] = "Activa los consejos de equipo en la configuración para ver qué mazmorras sueltan mejoras para ti.",
+		["Item data is not loaded"] = "Los datos de objetos no están cargados",
+		["Enable AzerothRoute's item data to see which dungeons drop upgrades for you."] = "Activa los datos de objetos de AzerothRoute para ver qué mazmorras sueltan mejoras para ti.",
+		["No upgrades found"] = "No hay mejoras",
+		["No dungeon for your level drops something better than what you wear."] = "Ninguna mazmorra de tu nivel suelta algo mejor que lo que llevas puesto.",
+	},
+	deDE = {
+		["Upgrades for you"] = "Verbesserungen für dich",
+		["Level %d  \194\183  1 dungeon drops upgrades for you"] = "Stufe %d  \194\183  1 Dungeon hat Verbesserungen für dich",
+		["Level %d  \194\183  %d dungeons drop upgrades for you"] = "Stufe %d  \194\183  %d Dungeons haben Verbesserungen für dich",
+		["1 upgrade"] = "1 Verbesserung",
+		["%d upgrades"] = "%d Verbesserungen",
+		["Empty slot"] = "Leerer Platz",
+		["%s%% drop"] = "%s%% Dropchance",
+		["Gear advice is off"] = "Ausrüstungsratschläge sind aus",
+		["Turn on gear advice in the settings to see which dungeons drop upgrades for you."] = "Schalte die Ausrüstungsratschläge in den Einstellungen ein, um zu sehen, welche Dungeons Verbesserungen für dich haben.",
+		["Item data is not loaded"] = "Gegenstandsdaten nicht geladen",
+		["Enable AzerothRoute's item data to see which dungeons drop upgrades for you."] = "Aktiviere die Gegenstandsdaten von AzerothRoute, um zu sehen, welche Dungeons Verbesserungen für dich haben.",
+		["No upgrades found"] = "Keine Verbesserungen",
+		["No dungeon for your level drops something better than what you wear."] = "Kein Dungeon deiner Stufe hat etwas Besseres als das, was du trägst.",
+	},
+	frFR = {
+		["Upgrades for you"] = "Améliorations pour vous",
+		["Level %d  \194\183  1 dungeon drops upgrades for you"] = "Niveau %d  \194\183  1 donjon contient des améliorations pour vous",
+		["Level %d  \194\183  %d dungeons drop upgrades for you"] = "Niveau %d  \194\183  %d donjons contiennent des améliorations pour vous",
+		["1 upgrade"] = "1 amélioration",
+		["%d upgrades"] = "%d améliorations",
+		["Empty slot"] = "Emplacement vide",
+		["%s%% drop"] = "%s%% de butin",
+		["Gear advice is off"] = "Les conseils d'équipement sont désactivés",
+		["Turn on gear advice in the settings to see which dungeons drop upgrades for you."] = "Activez les conseils d'équipement dans les paramètres pour voir quels donjons contiennent des améliorations pour vous.",
+		["Item data is not loaded"] = "Données d'objets non chargées",
+		["Enable AzerothRoute's item data to see which dungeons drop upgrades for you."] = "Activez les données d'objets d'AzerothRoute pour voir quels donjons contiennent des améliorations pour vous.",
+		["No upgrades found"] = "Aucune amélioration",
+		["No dungeon for your level drops something better than what you wear."] = "Aucun donjon de votre niveau ne contient mieux que ce que vous portez.",
+	},
+	ptBR = {
+		["Upgrades for you"] = "Melhorias para você",
+		["Level %d  \194\183  1 dungeon drops upgrades for you"] = "Nível %d  \194\183  1 masmorra tem melhorias para você",
+		["Level %d  \194\183  %d dungeons drop upgrades for you"] = "Nível %d  \194\183  %d masmorras têm melhorias para você",
+		["1 upgrade"] = "1 melhoria",
+		["%d upgrades"] = "%d melhorias",
+		["Empty slot"] = "Espaço vazio",
+		["%s%% drop"] = "%s%% de saque",
+		["Gear advice is off"] = "As dicas de equipamento estão desativadas",
+		["Turn on gear advice in the settings to see which dungeons drop upgrades for you."] = "Ative as dicas de equipamento nas configurações para ver quais masmorras têm melhorias para você.",
+		["Item data is not loaded"] = "Dados de itens não carregados",
+		["Enable AzerothRoute's item data to see which dungeons drop upgrades for you."] = "Ative os dados de itens do AzerothRoute para ver quais masmorras têm melhorias para você.",
+		["No upgrades found"] = "Nenhuma melhoria",
+		["No dungeon for your level drops something better than what you wear."] = "Nenhuma masmorra do seu nível tem algo melhor do que o que você usa.",
+	},
+	ruRU = {
+		["Upgrades for you"] = "Улучшения для вас",
+		["Level %d  \194\183  1 dungeon drops upgrades for you"] = "Уровень %d  \194\183  в 1 подземелье есть улучшения для вас",
+		["Level %d  \194\183  %d dungeons drop upgrades for you"] = "Уровень %d  \194\183  подземелий с улучшениями для вас: %d",
+		["1 upgrade"] = "1 улучшение",
+		["%d upgrades"] = "Улучшений: %d",
+		["Empty slot"] = "Пустая ячейка",
+		["%s%% drop"] = "шанс %s%%",
+		["Gear advice is off"] = "Советы по экипировке отключены",
+		["Turn on gear advice in the settings to see which dungeons drop upgrades for you."] = "Включите советы по экипировке в настройках, чтобы видеть, в каких подземельях есть улучшения для вас.",
+		["Item data is not loaded"] = "Данные о предметах не загружены",
+		["Enable AzerothRoute's item data to see which dungeons drop upgrades for you."] = "Включите данные о предметах AzerothRoute, чтобы видеть, в каких подземельях есть улучшения для вас.",
+		["No upgrades found"] = "Улучшений нет",
+		["No dungeon for your level drops something better than what you wear."] = "Ни в одном подземелье вашего уровня нет ничего лучше того, что на вас.",
+	},
+	koKR = {
+		["Upgrades for you"] = "나를 위한 향상",
+		["Level %d  \194\183  1 dungeon drops upgrades for you"] = "레벨 %d  \194\183  향상 아이템이 있는 던전 1곳",
+		["Level %d  \194\183  %d dungeons drop upgrades for you"] = "레벨 %d  \194\183  향상 아이템이 있는 던전 %d곳",
+		["1 upgrade"] = "향상 1개",
+		["%d upgrades"] = "향상 %d개",
+		["Empty slot"] = "빈 칸",
+		["%s%% drop"] = "획득 확률 %s%%",
+		["Gear advice is off"] = "장비 조언이 꺼져 있습니다",
+		["Turn on gear advice in the settings to see which dungeons drop upgrades for you."] = "설정에서 장비 조언을 켜면 어떤 던전에 향상 아이템이 있는지 볼 수 있습니다.",
+		["Item data is not loaded"] = "아이템 데이터가 로드되지 않았습니다",
+		["Enable AzerothRoute's item data to see which dungeons drop upgrades for you."] = "AzerothRoute 아이템 데이터를 켜면 어떤 던전에 향상 아이템이 있는지 볼 수 있습니다.",
+		["No upgrades found"] = "향상 아이템 없음",
+		["No dungeon for your level drops something better than what you wear."] = "내 레벨의 던전에는 지금 착용한 것보다 좋은 아이템이 없습니다.",
+	},
+	zhCN = {
+		["Upgrades for you"] = "适合你的提升",
+		["Level %d  \194\183  1 dungeon drops upgrades for you"] = "等级 %d  \194\183  1个地下城掉落你的提升装备",
+		["Level %d  \194\183  %d dungeons drop upgrades for you"] = "等级 %d  \194\183  %d个地下城掉落你的提升装备",
+		["1 upgrade"] = "1件提升",
+		["%d upgrades"] = "%d件提升",
+		["Empty slot"] = "空栏位",
+		["%s%% drop"] = "掉率 %s%%",
+		["Gear advice is off"] = "装备建议已关闭",
+		["Turn on gear advice in the settings to see which dungeons drop upgrades for you."] = "在设置中开启装备建议，即可查看哪些地下城掉落你的提升装备。",
+		["Item data is not loaded"] = "物品数据未加载",
+		["Enable AzerothRoute's item data to see which dungeons drop upgrades for you."] = "启用AzerothRoute的物品数据，即可查看哪些地下城掉落你的提升装备。",
+		["No upgrades found"] = "没有提升",
+		["No dungeon for your level drops something better than what you wear."] = "你等级的地下城没有比你身上更好的装备。",
+	},
+	zhTW = {
+		["Upgrades for you"] = "適合你的提升",
+		["Level %d  \194\183  1 dungeon drops upgrades for you"] = "等級 %d  \194\183  1個地城掉落你的提升裝備",
+		["Level %d  \194\183  %d dungeons drop upgrades for you"] = "等級 %d  \194\183  %d個地城掉落你的提升裝備",
+		["1 upgrade"] = "1件提升",
+		["%d upgrades"] = "%d件提升",
+		["Empty slot"] = "空欄位",
+		["%s%% drop"] = "掉率 %s%%",
+		["Gear advice is off"] = "裝備建議已關閉",
+		["Turn on gear advice in the settings to see which dungeons drop upgrades for you."] = "在設定中開啟裝備建議，即可查看哪些地城掉落你的提升裝備。",
+		["Item data is not loaded"] = "物品資料未載入",
+		["Enable AzerothRoute's item data to see which dungeons drop upgrades for you."] = "啟用AzerothRoute的物品資料，即可查看哪些地城掉落你的提升裝備。",
+		["No upgrades found"] = "沒有提升",
+		["No dungeon for your level drops something better than what you wear."] = "你等級的地城沒有比你身上更好的裝備。",
+	},
+}
+DUNGEON_UPGRADES_LOCALES.esES = DUNGEON_UPGRADES_LOCALES.es
+DUNGEON_UPGRADES_LOCALES.esMX = DUNGEON_UPGRADES_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -3679,4 +3805,7 @@ if loc and HUB_LOCALES[loc] then
 end
 if loc and QUEST_ROOM_LOCALES[loc] then
 	for k, v in pairs(QUEST_ROOM_LOCALES[loc]) do L[k] = v end
+end
+if loc and DUNGEON_UPGRADES_LOCALES[loc] then
+	for k, v in pairs(DUNGEON_UPGRADES_LOCALES[loc]) do L[k] = v end
 end
