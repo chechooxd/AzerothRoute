@@ -58,16 +58,8 @@ local function ageLine(age, source)
 	return line(text, c)
 end
 
--- Money as the game writes it: the amounts with the gold, silver and copper icons (GetMoneyString, zero units left
--- out), else "1g 20s" in the client's coin letters (ns.MoneyText).
-local function money(c)
-	c = math.floor(c or 0)
-	if type(GetMoneyString) == "function" then
-		local ok, text = pcall(GetMoneyString, c)
-		if ok and type(text) == "string" and text ~= "" then return text end
-	end
-	return ns.MoneyText(c)
-end
+-- Money as the game writes it, with its coin icons (ns.MoneyText: GetMoneyString, else the coin letters).
+local function money(c) return ns.MoneyText(c) end
 
 function AuctionTooltip.Lines(item)
 	local S = ns.SellAdvice

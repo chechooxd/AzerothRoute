@@ -2303,7 +2303,7 @@ function Spells.Data(class)
 
 for _, file in ipairs({ "colour_workspace.lua", "target_card.lua", "skin_chrome.lua", "hub_groups.lua", "boss_journal.lua",
         "settings_homes.lua", "abandon_all.lua", "dungeon_upgrades.lua", "sell_advice.lua", "auction_scan.lua", "auction_buys.lua",
-        "auction_tooltip.lua", "auction_options.lua" }) do
+        "auction_tooltip.lua", "auction_options.lua", "coin_money.lua" }) do
     for _, patch in ipairs(dofile(root .. "/tools/fork/" .. file)) do
         patches[#patches + 1] = patch
     end

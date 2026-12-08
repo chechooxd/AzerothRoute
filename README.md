@@ -163,7 +163,9 @@ shown the creature, or the existing action icon otherwise.
   per character, listed after the guide's items as "Added by hand" with a button to remove them) and
   `auction_tooltip.lua` (auction prices on item tooltips: the lowest listing, the suggested price, the
   15-day low / typical / high with the price's status, cheap, normal, rising or expensive, and how old the
-  data is, yellow after 10 minutes and red after 2 hours; nothing for bound items or items never priced).
+  data is, yellow after 10 minutes and red after 2 hours; nothing for bound items or items never priced), `auction_options.lua` (its switch in the settings) and
+  `coin_money.lua` (every price on screen, `ns.MoneyText`, written the game's way with its gold, silver and
+  copper icons, `GetMoneyString`; the coin letters only where the client has none).
 - `luajit Tests/fork_patches_check.lua` checks every patch's text is in `addon/`; given the Polestar
   addons folder it also regenerates `addon/` into a temporary folder and fails on any file that differs,
   which catches an edit made straight in `addon/` with no patch behind it.

@@ -170,3 +170,9 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
 - L9 (user): "me gusta , pero en el tooltip seria bueno usar los indicadores de precio de wow, si es 1 de oro que salga
   1 y el icono de oro tal como lo hace wow". The tooltip writes money with GetMoneyString (the game's coin icons),
   ns.MoneyText only without it. RED (Tests/auction_tooltip_check.lua 3b) then GREEN; 31/31 pass, fork check identical.
+- L10 (user): "aplica lo mismo para todo el addon, todo lo que tenga relacion con precios usa ese mismo metodo".
+  Every price on screen goes through ns.MoneyText (Core/Init.lua; the others, SpellCards and SellWarning, already
+  used the game's coins): patched (tools/fork/coin_money.lua) to return GetMoneyString(copper, true), the coin
+  letters only without it or on an empty answer or error; AuctionTooltip uses it. RED (Tests/money_text_check.lua:
+  "the game's coins: 1g 23s 45c") then GREEN; 32/32 pass; full fork check "342 patches, 772 identical".
+  In-game: icons in the panel, buy list, materials, Alts, Lookup and guide goals; row widths with icons.
