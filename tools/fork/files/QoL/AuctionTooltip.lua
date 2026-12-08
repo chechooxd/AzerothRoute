@@ -58,12 +58,22 @@ local function ageLine(age, source)
 	return line(text, c)
 end
 
+-- Money as the game writes it: the amounts with the gold, silver and copper icons (GetMoneyString, zero units left
+-- out), else "1g 20s" in the client's coin letters (ns.MoneyText).
+local function money(c)
+	c = math.floor(c or 0)
+	if type(GetMoneyString) == "function" then
+		local ok, text = pcall(GetMoneyString, c)
+		if ok and type(text) == "string" and text ~= "" then return text end
+	end
+	return ns.MoneyText(c)
+end
+
 function AuctionTooltip.Lines(item)
 	local S = ns.SellAdvice
 	if type(item) ~= "number" or not (S and S.Suggest) then return nil end
 	local each, lowest, source, age = S.Suggest(item)
 	if not lowest then return nil end
-	local money = ns.MoneyText
 	local out = {
 		line(format(L["Auction: %s"], money(lowest)), TEXT),
 		line(format(L["Suggested: %s"], money(each)), TEXT),

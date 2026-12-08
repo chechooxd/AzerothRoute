@@ -132,6 +132,13 @@ M.NoteSearch(11, { { price = 500, quantity = 1 } })
 lines = hover(11)
 assert(texts(lines) == "Auction: 5s | Suggested: 4s 95c | Updated just now", "no trend, no trend lines: " .. texts(lines))
 
+-- 3b. Where the game writes money (GetMoneyString: the amounts with the gold, silver and copper icons), the
+-- tooltip writes it the game's way.
+_G.GetMoneyString = function(c) return "<coins " .. c .. ">" end
+lines = hover(11)
+_G.GetMoneyString = nil
+assert(texts(lines) == "Auction: <coins 500> | Suggested: <coins 495> | Updated just now", "the game's coins: " .. texts(lines))
+
 -- 4. The age's colour: the normal one up to 600 s, yellow over 600 s, red over 7200 s.
 local base = now
 local function ageLine(age)

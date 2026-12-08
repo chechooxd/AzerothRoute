@@ -167,3 +167,6 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   stick and the Post total updates; next item after a post; Full scan (duration, cooldown, unit buyout of
   GetReplicateItemInfo); the won-auction message on Forever; Shift-click into the Add box; tooltip lines and the
   settings switch; no "action blocked" errors when buying or posting.
+- L9 (user): "me gusta , pero en el tooltip seria bueno usar los indicadores de precio de wow, si es 1 de oro que salga
+  1 y el icono de oro tal como lo hace wow". The tooltip writes money with GetMoneyString (the game's coin icons),
+  ns.MoneyText only without it. RED (Tests/auction_tooltip_check.lua 3b) then GREEN; 31/31 pass, fork check identical.
