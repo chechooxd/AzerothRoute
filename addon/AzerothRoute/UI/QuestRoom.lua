@@ -181,7 +181,7 @@ local function row(i)
 	r.Why:SetPoint("TOPLEFT", r.Title, "BOTTOMLEFT", 0, -2)
 	r.Why:SetJustifyH("LEFT")
 	r.Why:SetWordWrap(false)
-	r.Abandon = W.Button(r, L["Abandon"], function(self)
+	r.Abandon = W.Button(r, L["Abandon quest"], function(self)
 		if not ns.Compat.AskAbandonQuest(self.psQuest) then ns.Print(L["Abandon it from your quest log."]) end
 	end, { ghost = true, danger = true, height = 24 })
 	r.Abandon:SetPoint("RIGHT", r, "RIGHT", 0, 0)

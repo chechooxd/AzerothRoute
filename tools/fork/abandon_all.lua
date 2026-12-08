@@ -106,6 +106,20 @@ local function build()
 ]=],
         why = "the quest room makes room for Abandon all",
     },
+    -- The Abandon buttons say "Abandon quest" (Spanish "Abandonar", as Abandon all): "Abandon" is the guide
+    -- step's verb ("Abandona", with "Acepta" and "Entrega").
+    {
+        file = "AzerothRoute/UI/QuestRoom.lua",
+        find = "\tr.Abandon = W.Button(r, L[\"Abandon\"], function(self)\n",
+        replace = "\tr.Abandon = W.Button(r, L[\"Abandon quest\"], function(self)\n",
+        why = "the quest room's row button has its own word, apart from the guide step's verb",
+    },
+    {
+        file = "AzerothRoute/UI/GuideFrame.lua",
+        find = "\t\t\t\t\t{ text = L[\"Abandon\"], icon = \"close\", onClick = function() ns.Compat.AskAbandonQuest(q) end },\n",
+        replace = "\t\t\t\t\t{ text = L[\"Abandon quest\"], icon = \"close\", onClick = function() ns.Compat.AskAbandonQuest(q) end },\n",
+        why = "the guide's quest menu has its own word for Abandon, apart from the guide step's verb",
+    },
     {
         file = "AzerothRoute/UI/QuestRoom.lua",
         find = "\tF.Switch:SetShown(switch)\n",

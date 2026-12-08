@@ -1581,7 +1581,7 @@ GF.Part(function(GF)
 				end
 				W.ShowMenu(self, {
 					{ text = L["Skip this quest"], icon = "skip", onClick = function() E.SkipBehind(q) end },
-					{ text = L["Abandon"], icon = "close", onClick = function() ns.Compat.AskAbandonQuest(q) end },
+					{ text = L["Abandon quest"], icon = "close", onClick = function() ns.Compat.AskAbandonQuest(q) end },
 				})
 				return
 			end
