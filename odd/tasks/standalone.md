@@ -28,7 +28,7 @@ something to test.
 - T1 (S2) explorer: map of every mention by kind (functional vs text) and of the tests/tools that read tools/fork.
 - T2 (S1, S2) worker: move tools/fork/{assets,icyveins,icyveins.lua,make_*.lua} to tools/art and tools/icyveins;
   delete tools/fork_polestar.lua, tools/fork/, Tests/fork_patches_check.lua; fix the tests and tools/gamedata that
-  read them; README build section. Commit: PENDING
+  read them; README build section. Commit: 2f4731d
 - T3a (S3, S4) worker: stored ids renamed with migration and aliases (skin, presets, pack, bag widgets, media). Commit: -
 - T3b-T3d (S3) workers, sequential: comments and texts by folder (explorer split U2-U4). Commit: -
 - T4 (S3) tests, tools, README, CHANGELOG, docs, odd/tasks scrub; legal notices only in the S3 places. Commit: -
