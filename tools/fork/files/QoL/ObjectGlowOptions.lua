@@ -14,7 +14,7 @@ ns.RegisterOptions({
 	controls = {
 		{ kind = "toggle", key = "qol.lootSparkles", label = L["Quest item loot sparkles"],
 			search = "sparkle, sparkles, glitter, loot, quest, objects, crate, ground, forever, outline, brillo, destello",
-			help = L["Keeps the classic golden loot sparkles on quest objects on the ground, even when a graphics preset tries to turn them off. The game also sparkles NPCs with a quest for you; no setting leaves them out. Your outline mode is left as you set it. Turning it off takes effect after restarting the game."] },
+			help = L["Keeps the classic golden loot sparkles on quest objects on the ground, even when a graphics preset tries to turn them off. The game also sparkles NPCs with a quest for you; no setting leaves them out. Your outline mode is left as you set it. Turning it off reloads the graphics for a moment so it takes effect at once."] },
 		{ kind = "toggle", key = "qol.objectGlow", label = L["Make world objects glow"],
 			search = "glow, highlight, sparkle, objects, interact, wood, crates, herbs, ore, soft target",
 			help = L["When you face an object a quest still needs, or a herb or ore vein, near you, it glows with an icon and its name. The game only tells addons about the nearest object in front of you, so that one glows. AzerothRoute turns on the game's interact targeting for objects while this is on and puts your own settings back when you turn it off. Off by default: with that targeting on, a helpful spell cast with no target can land on someone near you, and corpses can show empty nameplates."] },

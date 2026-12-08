@@ -169,16 +169,31 @@ ns.Set("qol.lootSparkles", false)
 assert(cv.SoftTargetInteract == "3", "disabling lootSparkles must keep objectGlow active")
 assert(cv.outlineModeShowLootEffectWhenDisabled == "0", "disabling lootSparkles sets CVar to 0")
 
--- 7b. Switching it off in AzerothRoute's settings says in chat that the game must restart (the sparkles shown
--- stay until then; /reload is not enough), once per switch.
-local said = {}
+-- 7b. The client keeps the sparkles it shows until its graphics restart (seen in game: /console gxRestart
+-- clears them; /reload does not). Switching them off in AzerothRoute's settings restarts the graphics, once,
+-- and says nothing; switching them on restarts nothing.
+local said, restarts = {}, {}
 local realPrint = ns.Print
 ns.Print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+_G.ConsoleExec = function(cmd) restarts[#restarts + 1] = cmd end
 ns.Set("qol.lootSparkles", true)
-assert(#said == 0, "switching sparkles on must say nothing")
+assert(#said == 0 and #restarts == 0, "switching sparkles on must say and restart nothing")
+ns.Set("qol.lootSparkles", false)
+assert(#restarts == 1 and restarts[1] == "gxRestart", "switching sparkles off must restart the graphics once")
+assert(#said == 0, "with the graphics restarted there is nothing to tell")
+-- Already off (a preset turned the sparkle off): nothing to restart.
+ns.Set("qol.lootSparkles", true)
+cv.outlineModeShowLootEffectWhenDisabled = "0"
+restarts = {}
+_G.ConsoleExec = function(cmd) restarts[#restarts + 1] = cmd end
+ns.Set("qol.lootSparkles", false)
+assert(#restarts == 0, "a sparkle already off needs no graphics restart")
+-- A client with no way to restart its graphics from an addon: the chat says to restart the game.
+_G.ConsoleExec = nil
+ns.Set("qol.lootSparkles", true)
 ns.Set("qol.lootSparkles", false)
 ns.Print = realPrint
-assert(#said == 1 and said[1]:lower():find("restart", 1, true), "switching sparkles off must tell the player to restart the game")
+assert(#said == 1 and said[1]:lower():find("restart", 1, true), "without a graphics restart the chat must say to restart the game")
 
 -- 8. Options registration under Questing > Quests > World objects.
 local foundSection
@@ -194,6 +209,8 @@ for _, ctrl in ipairs(foundSection.controls) do
 end
 assert(sparkleControl and sparkleControl.kind == "toggle", "qol.lootSparkles toggle missing in World objects")
 assert(foundSection.controls[1].key == "qol.lootSparkles", "qol.lootSparkles should be the first control in World objects")
+assert(sparkleControl.help:find("takes effect at once", 1, true) and not sparkleControl.help:find("restarting the game", 1, true),
+	"the sparkle help must say switching it off takes effect at once")
 -- The object glow starts off and its help says why: the interact targeting it turns on has side effects.
 local glowControl
 for _, ctrl in ipairs(foundSection.controls) do

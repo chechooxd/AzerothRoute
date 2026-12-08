@@ -143,8 +143,8 @@ local ES = {
 	-- World objects that glow (QoL/ObjectGlow.lua and its settings).
 	["World objects"] = "Objetos del mundo",
 	["Quest item loot sparkles"] = "Destellos de botín en objetos de misión",
-	["Keeps the classic golden loot sparkles on quest objects on the ground, even when a graphics preset tries to turn them off. The game also sparkles NPCs with a quest for you; no setting leaves them out. Your outline mode is left as you set it. Turning it off takes effect after restarting the game."] =
-		"Mantiene los destellos dorados clásicos de botín en los objetos de misión del suelo, incluso si un preajuste gráfico intenta desactivarlos. El juego también hace brillar a los PNJ con una misión para ti; ningún ajuste los deja fuera. Tu modo de contorno queda como lo tengas. Al desactivarlo, el cambio se aplica tras reiniciar el juego.",
+	["Keeps the classic golden loot sparkles on quest objects on the ground, even when a graphics preset tries to turn them off. The game also sparkles NPCs with a quest for you; no setting leaves them out. Your outline mode is left as you set it. Turning it off reloads the graphics for a moment so it takes effect at once."] =
+		"Mantiene los destellos dorados clásicos de botín en los objetos de misión del suelo, incluso si un preajuste gráfico intenta desactivarlos. El juego también hace brillar a los PNJ con una misión para ti; ningún ajuste los deja fuera. Tu modo de contorno queda como lo tengas. Al desactivarlo, los gráficos se recargan un momento y el cambio se aplica al instante.",
 	["Restart the game to remove the loot sparkles. /reload is not enough."] =
 		"Reinicia el juego para quitar los destellos de botín. Con /reload no basta.",
 	["Make world objects glow"] = "Hacer brillar objetos del mundo",
