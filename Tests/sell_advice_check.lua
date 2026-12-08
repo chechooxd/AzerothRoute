@@ -233,6 +233,21 @@ assert(changed == 1, "another item's data does not")
 local e19 = find(19)
 assert(e19.verdict == "auction" and e19.vendorEach == 30, "then the item is judged: " .. tostring(e19.verdict))
 
+-- 7. The suggested price: the lowest listing undercut by a step that grows with the price (over 100g: 1g; over 10g:
+-- 10s; over 1g: 1s; over 10s: 10c; over 1s: 5c; else 1c), never under a copper.
+local U = S.Undercut
+for _, case in ipairs({
+	{ 1000001, 1000001 - 10000 }, { 1000000, 1000000 - 1000 }, { 100001, 100001 - 1000 }, { 100000, 100000 - 100 },
+	{ 10001, 10001 - 100 }, { 10000, 10000 - 10 }, { 1001, 1001 - 10 }, { 1000, 1000 - 5 }, { 101, 101 - 5 },
+	{ 100, 99 }, { 2, 1 }, { 1, 1 },
+}) do
+	assert(U(case[1]) == case[2], "undercut of " .. case[1] .. ": " .. tostring(U(case[1])) .. ", not " .. case[2])
+end
+assert(U(nil) == nil and U(0) == nil, "no price, no undercut")
+local each, lowest, source = S.Suggest(10)
+assert(lowest == 100 and each == 99 and source == "search", "Suggest: the lowest listing undercut: " .. tostring(each))
+assert(S.Suggest(14) == nil, "Suggest: nothing without a listing")
+
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("sell advice: checked")
 print("OK")

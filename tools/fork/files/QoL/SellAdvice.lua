@@ -19,6 +19,9 @@
 --       and the count gains at least MIN_GAIN.
 --   SellAdvice.Scan() -> true when searches started (the Auction House is open and some item needs one)
 --   SellAdvice.Scanning() -> done, total | nil
+--   SellAdvice.Undercut(price) -> the price less a step (over 100g: 1g; over 10g: 10s; over 1g: 1s; over 10s: 10c;
+--       over 1s: 5c; else 1c), never under 1 | nil without a price
+--   SellAdvice.Suggest(item) -> each (the lowest listing undercut), lowest, source, age | nil without a listing
 --   SellAdvice.Post(entry) -> true when the item went into the game's sell view (AuctionHouseFrame:SetPostItem)
 --   SELL_ADVICE_CHANGED: a scan started, moved on or ended, or an item's data came in
 local ADDON, ns = ...
@@ -122,6 +125,27 @@ local function judge(e)
 	e.gain = math.floor((net - e.vendorEach) * e.count)
 	e.verdict = (net > e.vendorEach * SellAdvice.MARGIN and e.gain >= SellAdvice.MIN_GAIN) and "auction" or "vendor"
 	return e
+end
+
+-- The suggested price: the lowest listing undercut by a step that grows with it (copper over which each step
+-- applies), never under a copper.
+local STEPS = { { 1000000, 10000 }, { 100000, 1000 }, { 10000, 100 }, { 1000, 10 }, { 100, 5 } }
+function SellAdvice.Undercut(price)
+	if type(price) ~= "number" or price < 1 then return nil end
+	local step = 1
+	for _, s in ipairs(STEPS) do
+		if price > s[1] then step = s[2] break end
+	end
+	return math.max(1, math.floor(price) - step)
+end
+
+function SellAdvice.Suggest(item)
+	local M = ns.Materials
+	if not (M and type(M.Price) == "function") then return nil end
+	local _, info = M.Price(item, 1)
+	local lowest = info and info.each
+	if not lowest then return nil end
+	return SellAdvice.Undercut(lowest), lowest, info.source, info.age
 end
 
 function SellAdvice.Items()
