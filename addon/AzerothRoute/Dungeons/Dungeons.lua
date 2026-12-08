@@ -163,6 +163,49 @@ local function localise(N, t, key)
 	if type(t.item) == "number" and t.itemName then t.itemName = N.Item(t.item) or t.itemName end
 end
 
+-- Whether two names are one with at most two letters changed (Levenshtein distance), ignoring case.
+local function nearName(a, b)
+	if type(a) ~= "string" or type(b) ~= "string" or #a < 4 or math.abs(#a - #b) > 2 then return false end
+	a, b = lower(a), lower(b)
+	local prev = {}
+	for j = 0, #b do prev[j] = j end
+	for i = 1, #a do
+		local cur, best = { [0] = i }, i
+		for j = 1, #b do
+			local cost = a:byte(i) == b:byte(j) and 0 or 1
+			cur[j] = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+			if cur[j] < best then best = cur[j] end
+		end
+		if best > 2 then return false end
+		prev = cur
+	end
+	return prev[#b] <= 2
+end
+
+-- One boss under two spellings is one boss: the game's encounter list names Blackfathom's Gelihast
+-- "Geilhast", so its encounter came with no NPC while the NPC came as an optional boss of its own. An
+-- encounter with neither NPC nor object takes the non-encounter boss whose name is nearly its own: that
+-- boss's NPC, name, level, drops and quests, in the encounter's place.
+local function mergeBosses(bosses)
+	for _, b in ipairs(bosses) do
+		if not (b.role or b.npc or b.object) then
+			for j, o in ipairs(bosses) do
+				if o.role and o.npc and nearName(b.name, o.name) then
+					b.npc, b.name, b.level = o.npc, o.name, b.level or o.level
+					if not (b.loot and #b.loot > 0) then b.loot = o.loot end
+					if o.quests then
+						b.quests = b.quests or {}
+						for _, q in ipairs(o.quests) do b.quests[#b.quests + 1] = q end
+					end
+					table.remove(bosses, j)
+					break
+				end
+			end
+		end
+	end
+	return bosses
+end
+
 local function localisePage(p)
 	local N = ns.Names
 	if not (N and N.Localised()) then return end
@@ -213,7 +256,7 @@ local function page(key)
 	if not ok or type(p) ~= "table" then return nil end
 	p.quests = p.quests or {}
 	p.chain = p.chain or {}
-	p.bosses = p.bosses or {}
+	p.bosses = mergeBosses(p.bosses or {})
 	p.attunement = p.attunement or {}
 	localisePage(p)
 	openKey, openPage = key, p

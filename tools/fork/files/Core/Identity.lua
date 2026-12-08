@@ -3491,14 +3491,14 @@ TALENTS_UX_LOCALES.esMX = TALENTS_UX_LOCALES.es
 
 -- The hub's grouped sections (odd/tasks/hub-sections.md): Rares and Gathering routes share World.
 local HUB_LOCALES = {
-	es = { ["World"] = "Mundo" },
-	deDE = { ["World"] = "Welt" },
-	frFR = { ["World"] = "Monde" },
-	ptBR = { ["World"] = "Mundo" },
-	ruRU = { ["World"] = "Мир" },
-	koKR = { ["World"] = "세계" },
-	zhCN = { ["World"] = "世界" },
-	zhTW = { ["World"] = "世界" },
+	es = { ["World"] = "Mundo", ["Others"] = "Otros" },
+	deDE = { ["World"] = "Welt", ["Others"] = "Andere" },
+	frFR = { ["World"] = "Monde", ["Others"] = "Autres" },
+	ptBR = { ["World"] = "Mundo", ["Others"] = "Outros" },
+	ruRU = { ["World"] = "Мир", ["Others"] = "Другие" },
+	koKR = { ["World"] = "세계", ["Others"] = "기타" },
+	zhCN = { ["World"] = "世界", ["Others"] = "其他" },
+	zhTW = { ["World"] = "世界", ["Others"] = "其他" },
 }
 HUB_LOCALES.esES = HUB_LOCALES.es
 HUB_LOCALES.esMX = HUB_LOCALES.es
