@@ -682,8 +682,8 @@ check(not Theme.SkinInfo("terminal").failed, "Terminal skin had runtime failure"
 -- =========================================================================
 -- 8. POLESTAR ROUND-TRIP RESTORATION
 -- =========================================================================
-ns.Set("ui.skin", "polestar")
-check(Theme.SkinId() == "polestar", "Polestar must be active")
+ns.Set("ui.skin", "azeroth")
+check(Theme.SkinId() == "azeroth", "Polestar must be active")
 check(win.psSkin.bg:GetTexture() == round, "Polestar: rounded window restored")
 check(not own(win).scan or not win.psSkin.kit.api.terminal.scan:IsShown(), "Polestar: terminal scanlines hidden")
 check(not win.psSkin.kit.api.terminal.brackets[1]:IsShown(), "Polestar: terminal brackets hidden")

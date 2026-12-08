@@ -616,7 +616,7 @@ if O and O.PresetCards and O.Ref then
 		large["trackers." .. p .. ".scale"], large["trackers." .. p .. ".titleSize"], large["trackers." .. p .. ".bodySize"] = 1.25, 1.2, 1.15
 	end
 	local PRESETS = {
-		{ value = "polestar", label = L["AzerothRoute"], set = {}, draw = drawTrackerCard },
+		{ value = "azeroth", label = L["AzerothRoute"], set = {}, draw = drawTrackerCard },
 		{ value = "compact", label = L["Compact"], set = compact, draw = drawTrackerCard,
 			help = L["Every tracker smaller, the flight timer without its bar."] },
 		{ value = "large", label = L["Large"], set = large, draw = drawTrackerCard,

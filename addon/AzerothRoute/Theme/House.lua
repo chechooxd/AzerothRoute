@@ -185,7 +185,7 @@ function House.Bind(t)
 	Theme, fill, hoverWash, glyph, bare, hideBorder = t.Theme, t.fill, t.hoverWash, t.glyph, t.bare, t.hideBorder
 	shadowFor, isColor, get = t.shadowFor, t.isColor, t.get
 	function Theme.House(key)
-		if Theme.SkinId() ~= "polestar" then return nil end
+		if Theme.SkinId() ~= "azeroth" then return nil end
 		return TOKENS[key]
 	end
 	House.Bind = nil

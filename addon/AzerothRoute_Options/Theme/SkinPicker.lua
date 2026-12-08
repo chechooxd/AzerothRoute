@@ -334,7 +334,7 @@ local function paintButton(b, h)
 	if b.psBorder then for i = 1, 4 do b.psBorder[i]:SetVertexColor(r, g, bb, 1) end end
 	b.Label:SetTextColor(Theme.Color("onAccent"))
 	local hi = b.psTopHi
-	if Theme.SkinKey() == "polestar" then
+	if Theme.SkinKey() == "azeroth" then
 		if not hi then
 			hi = tex(b, "ARTWORK", 7)
 			hi:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
@@ -389,7 +389,7 @@ local function paintMini(p, w, h, alone, fit)
 		for _, t in ipairs(p.hintEdge) do t:SetVertexColor(er, eg, eb, 1) end
 	end
 	-- The band: Polestar's own look's, its media the skin's.
-	local band = look == "polestar" and Theme.ShowsBand()
+	local band = look == "azeroth" and Theme.ShowsBand()
 	p.sky:SetTexture(Theme.SkinMedia("band") or Theme.Media("band"))
 	p.stars:SetTexture(Theme.SkinMedia("bandStars") or Theme.Media("band-stars"))
 	p.sky:SetHeight(tabH)
@@ -643,7 +643,7 @@ end
 -- colours over it.
 function Theme.DrawSchemeCard(card, id)
 	if not (SCHEMES[id] or id == "ellesmere") then return end
-	draw(card, "polestar", nil, id)
+	draw(card, "azeroth", nil, id)
 end
 
 -- The settings' own pictures of a look (the Profiles page's cards, drawn

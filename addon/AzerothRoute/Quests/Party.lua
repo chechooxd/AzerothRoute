@@ -2021,7 +2021,7 @@ function Party.Roster()
 			local m = ns.Get("party.show") and (members[key] or (gone[key] and gone[key].m)) or nil
 			local info = Party.UnitInfo(unit, key)
 			local row = {
-				name = name, unit = unit, class = info.class, level = info.level, xp = info.xp, polestar = true,
+				name = name, unit = unit, class = info.class, level = info.level, xp = info.xp, withAddon = true,
 				offline = (UnitIsConnected and not UnitIsConnected(unit)) and true or false,
 				dead = (UnitIsDeadOrGhost and UnitIsDeadOrGhost(unit)) and true or false,
 				far = farAway(unit),

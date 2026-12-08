@@ -182,7 +182,7 @@ end
 
 -- The house style draws the night's extras; the other skins keep the band.
 local function house()
-	return Theme.SkinKey() == "polestar"
+	return Theme.SkinKey() == "azeroth"
 end
 
 local function colored(name, text)
@@ -2439,7 +2439,7 @@ do
 
 	-- What each built-in look is; a skin addon says it itself (its desc).
 	local LOOK_LINES = {
-		polestar = L["AzerothRoute's own: a night sky, gold accents."],
+		azeroth = L["AzerothRoute's own: a night sky, gold accents."],
 		halo = L["No frame, a soft dark veil."],
 		hearth = L["An inn by the fire: warm wood, ember light, parchment text."],
 		forever = L["Forever's own art: bronze metal frames."],
@@ -2626,7 +2626,7 @@ do
 			-- Beside the preview under the name: the colour scheme, the house
 			-- look's alone (a skin that brings its own ground colours leaves a
 			-- scheme nothing to change); else how the cards work.
-			local house = Theme.SkinKey() == "polestar" and not (Theme.SkinScheme and Theme.SkinScheme()) and not Theme.SkinToken("bg")
+			local house = Theme.SkinKey() == "azeroth" and not (Theme.SkinScheme and Theme.SkinScheme()) and not Theme.SkinToken("bg")
 			p.PreviewHint:SetShown(not house)
 			place(p.PreviewHint, SIDE_X, sy)
 			sy = house and laySchemes(p, SIDE_X, sy, CW - SIDE_X, true, 3) or laySchemes(p, SIDE_X, sy, CW - SIDE_X, false, 3) + p.PreviewHint:GetStringHeight()

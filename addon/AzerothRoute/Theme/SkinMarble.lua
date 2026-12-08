@@ -468,7 +468,7 @@ local function register()
 		addon = ADDON,
 		author = "AzerothRoute",
 		desc = L["White marble with beige veins and gold threads, gold trim and dark ink."],
-		base = "polestar",
+		base = "azeroth",
 		tokens = TOKENS,
 		font = "game",
 		textShadow = false,

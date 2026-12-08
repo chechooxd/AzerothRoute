@@ -876,7 +876,7 @@ function Gear.WeightsFor(class, key, level)
 		return withMeleeDps(withFormulaStats(withForeverRatings(pick.weights, authored), class, authored, level), class, key), pick
 	end
 	local w = authored
-	return withMeleeDps(withFormulaStats(w, class, authored, level), class, key), w and { source = "polestar", upTo = 60 } or nil
+	return withMeleeDps(withFormulaStats(w, class, authored, level), class, key), w and { source = "azerothroute", upTo = 60 } or nil
 end
 
 -- Talents that turn one stat into another, which Polestar's weights' sources

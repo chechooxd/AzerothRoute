@@ -58,3 +58,13 @@ something to test.
   tools/icyveins; tools/gamedata writes only into addon/ (dotnet build: 0 errors); README build section rewritten.
   Suite 32/32. Mentions of tools/fork left in CHANGELOG.md, THIRD_PARTY.md, addon/ comments, IcyVeins.lua's header
   and the 19 NOTICE.txt files: T3/T4. Art regenerated in tools/art must be copied into addon/ by hand.
+- L6 (worker, T3a): stored ids renamed: skin, icon pack and preset "polestar" -> "azeroth"; pack
+  "polestar-experimental" -> "azerothroute-experimental" (guide ids with it; old pack ids stay reserved); bag widgets
+  polestar_* -> azerothroute_*; Gear source, Party row flag, the options sample id, Report's version function, the
+  Nav cost class; Media/Map/medallion-polestar.tga -> medallion-azeroth.tga. Core/Ids.lua migrates at ADDON_LOADED,
+  before profiles load: saved tables re-keyed once (renamedIds = 1); settings migration "standaloneIds" moves
+  ui.skin, nav.mapIcons and the skin-variant key on every profile and old profile strings. Old ids still work as
+  aliases. The bag addon's own corner layout can't be migrated: moved markers go back to their default corner. New
+  Tests/standalone_ids_check.lua (RED 32 failures, then GREEN); 9 tests updated to the new ids; suite 33/33. Left:
+  Ids.lua's alias table (needed by the migration; removable once old saves are gone), the in-game credit line
+  (removed in T3b per S2), end-of-line comments.

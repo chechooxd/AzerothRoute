@@ -1407,6 +1407,8 @@ local function onAddonLoaded(_, name)
 	DB()
 	newCharacter = type(AzerothRouteCharData) ~= "table"
 	ns.CharState()
+	-- Saved guide and pack ids from before their rename, under the new ids (Core/Ids.lua).
+	if ns.Ids and ns.Ids.MigrateOnce then call(ns.Ids.MigrateOnce, AzerothRouteDB, AzerothRouteCharData) end
 	-- The character's settings profile into PolestarDB.settings and the
 	-- settings migrations, before anything reads a setting (Core/Profiles.lua).
 	if ns.Profiles and ns.Profiles.Load then call(ns.Profiles.Load) end

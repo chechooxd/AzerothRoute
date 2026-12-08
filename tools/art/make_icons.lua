@@ -583,7 +583,7 @@ for _, name in ipairs(sorted(MAP_ICONS)) do
     writeTGA(marked(assert(G[MAP_ICONS[name]], MAP_ICONS[name])), "Map/icon-" .. name)
     count = count + 1
 end
-writeTGA(medallion(), "Map/medallion-polestar")
+writeTGA(medallion(), "Map/medallion-azeroth")
 writeTGA(navPin(), "Nav/pin")
 count = count + 2
 print(string.format("%d icons", count))

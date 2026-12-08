@@ -4,8 +4,8 @@
 do
 	local function register()
 		AzerothRoute.RegisterGuide({
-			id = "polestar-experimental/hyjal-1",
-			pack = "polestar-experimental",
+			id = "azerothroute-experimental/hyjal-1",
+			pack = "azerothroute-experimental",
 			title = "{area:616}",
 			faction = "Alliance",
 			minLevel = 57,
@@ -1183,13 +1183,13 @@ do
 	register()
 end
 
-AzerothRoute.RetireGuides("polestar-experimental", {
-	"polestar-experimental/hyjal-2",
-	"polestar-experimental/hyjal-3",
-	"polestar-experimental/riverglades-alliance-2",
-	"polestar-experimental/riverglades-alliance-3",
-	"polestar-experimental/riverglades-alliance-4",
-	"polestar-experimental/riverglades-horde-2",
-	"polestar-experimental/riverglades-horde-3",
-	"polestar-experimental/riverglades-horde-4",
+AzerothRoute.RetireGuides("azerothroute-experimental", {
+	"azerothroute-experimental/hyjal-2",
+	"azerothroute-experimental/hyjal-3",
+	"azerothroute-experimental/riverglades-alliance-2",
+	"azerothroute-experimental/riverglades-alliance-3",
+	"azerothroute-experimental/riverglades-alliance-4",
+	"azerothroute-experimental/riverglades-horde-2",
+	"azerothroute-experimental/riverglades-horde-3",
+	"azerothroute-experimental/riverglades-horde-4",
 })

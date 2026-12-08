@@ -161,13 +161,13 @@ local visibleSkins = {}
 for _, r in ipairs(F.Skins or {}) do
 	if r:IsShown() and r.psLook then visibleSkins[r.psLook] = r end
 end
-for _, id in ipairs({ "polestar", "classicwow", "marble", "terminal" }) do
+for _, id in ipairs({ "azeroth", "classicwow", "marble", "terminal" }) do
 	assert(visibleSkins[id], "skin card missing for " .. id)
 end
 visibleSkins.terminal:Click("LeftButton")
 assert(ns.Get("ui.skin") == "terminal", "clicking terminal card should set ui.skin to terminal")
-visibleSkins.polestar:Click("LeftButton")
-assert(ns.Get("ui.skin") == "polestar", "clicking polestar card should set ui.skin to polestar")
+visibleSkins.azeroth:Click("LeftButton")
+assert(ns.Get("ui.skin") == "azeroth", "clicking azeroth card should set ui.skin to azeroth")
 
 -- 5. Interface page: Unit frames, style cards, Cleaner Chat, Damage Meter skin.
 WEL.Show("interface")

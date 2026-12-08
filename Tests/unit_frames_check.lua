@@ -215,7 +215,7 @@ do
 	local r, g, b = pf.view.PortraitRing:GetVertexColor()
 	assert(math.abs(r - b) < 0.1 and math.abs(r - g) < 0.1 and r < 0.8, "Classic unit frame rim is neutral metal, got " .. r .. "," .. g .. "," .. b)
 end
-ns.Set("ui.skin", "polestar")
+ns.Set("ui.skin", "azeroth")
 UnitHealthPercent, CurveConstants = origPct, origCurves
 -- Restore readable target values.
 unitState.target.hp, unitState.target.hpMax = 750, 1000
@@ -260,7 +260,7 @@ mock:Fire("PLAYER_REGEN_ENABLED")
 assert(pf.view.style == "flare", "deferred style change must apply on PLAYER_REGEN_ENABLED")
 ns.Set("unitFrames.style", "forever")
 
-for _, skin in ipairs({ "classicwow", "marble", "terminal", "polestar" }) do
+for _, skin in ipairs({ "classicwow", "marble", "terminal", "azeroth" }) do
 	ns.Set("ui.skin", skin)
 	assert(ns.Theme.SkinId() == skin)
 end

@@ -19795,15 +19795,15 @@ AzerothRoute.RetireGuides("guides", {
 	"forever/horde/orc-troll/02-the-barrens",
 	"forever/horde/orc/02-the-barrens",
 	"forever/horde/troll/02-the-barrens",
-	"polestar-experimental/riverglades-alliance-1",
-	"polestar-experimental/riverglades-horde-1",
-	"polestar-experimental/shendralas",
+	"azerothroute-experimental/riverglades-alliance-1",
+	"azerothroute-experimental/riverglades-horde-1",
+	"azerothroute-experimental/shendralas",
 })
 
 AzerothRoute.RegisterExperimental({
 	{
-		id = "polestar-experimental/hyjal-1",
-		pack = "polestar-experimental",
+		id = "azerothroute-experimental/hyjal-1",
+		pack = "azerothroute-experimental",
 		title = "{area:616}",
 		faction = "Alliance",
 		minLevel = 57,

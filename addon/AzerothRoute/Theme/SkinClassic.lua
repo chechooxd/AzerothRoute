@@ -932,7 +932,7 @@ local function register()
 		addon = ADDON,
 		author = "AzerothRoute",
 		desc = L["The game's own red buttons, gold-trimmed dialog frames and gold titles on dark grounds."],
-		base = "polestar",
+		base = "azeroth",
 		tokens = TOKENS,
 		font = "game",
 		textShadow = { 1, -1, 1 },

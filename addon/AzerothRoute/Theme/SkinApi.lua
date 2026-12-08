@@ -137,6 +137,7 @@ end
 -- version, desc, base, scheme, the Skin API version it was written for), or
 -- nil.
 function Theme.SkinInfo(id)
+	id = ns.Ids.Skin(id) -- an old id names its skin (Core/Ids.lua)
 	local s = SKINS[id]
 	if not s then return nil end
 	return { id = id, name = s.builtin and s.label() or s.name, addon = s.addon, author = s.author, version = s.version,
@@ -148,6 +149,7 @@ end
 -- a list of { id, name, desc } in the skin's order, or nil when it has none.
 -- The player's pick is ui.skinVariants.<skin id>.
 function Theme.SkinVariants(id)
+	id = ns.Ids.Skin(id)
 	local s = SKINS[id]
 	if not (s and s.variants) then return nil end
 	local out = {}
@@ -161,6 +163,7 @@ end
 -- The variant of skin `id` in use: the player's pick while the skin has it,
 -- else the skin's default; nil for a skin without variants.
 function Theme.SkinVariant(id)
+	id = ns.Ids.Skin(id)
 	local s = SKINS[id]
 	return s and variantOf(s) or nil
 end
@@ -252,6 +255,7 @@ end
 -- The palette skin `id` would give, with the player's own colours (a card's
 -- preview; the palette in use is Theme.Palette()).
 function Theme.PaletteFor(id)
+	id = ns.Ids.Skin(id)
 	if not SKINS[id] then return nil end
 	return resolve(id)
 end
@@ -376,7 +380,7 @@ local BUILTIN_SCHEME_LABEL = {
 	graphite = function() return ns.L["Graphite"] end,
 }
 local BUILTIN_SKIN_LABEL = {
-	polestar = function() return ns.L["AzerothRoute"] end,
+	azeroth = function() return ns.L["AzerothRoute"] end,
 	halo = function() return ns.L["Halo"] end,
 	hearth = function() return ns.L["Hearth"] end,
 	forever = function() return ns.L["WoW Forever"] end,

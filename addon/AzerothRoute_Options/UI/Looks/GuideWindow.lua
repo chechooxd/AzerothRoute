@@ -74,7 +74,7 @@ PART_OF["ui.showNotes"], PART_OF["ui.upcoming"], PART_OF["ui.upcomingOpen"] = "t
 local SAMPLE
 do
 	local MAP = 1429 -- Elwynn Forest
-	local GUIDE = { id = "polestar:sample", title = ns.Names.Or("area", 12, "Elwynn Forest"), category = "Leveling", minLevel = 1, maxLevel = 10, stepCount = 29 }
+	local GUIDE = { id = "azerothroute:sample", title = ns.Names.Or("area", 12, "Elwynn Forest"), category = "Leveling", minLevel = 1, maxLevel = 10, stepCount = 29 }
 	local TABS = { { guideId = GUIDE.id, title = GUIDE.title, category = GUIDE.category, minLevel = 1, maxLevel = 10,
 		stepIndex = 8, stepCount = 29, done = 11, total = 29 } }
 	-- A goal as the Engine's step view gives one (UI.GoalLine draws it).

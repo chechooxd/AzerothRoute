@@ -1163,10 +1163,10 @@ do
         local choices = Theme.SkinChoices()
         local offered = {}
         for _, c in ipairs(choices) do offered[#offered + 1] = c.value end
-        if table.concat(offered, ",") ~= "polestar,classicwow,marble,terminal" then fail("looks offered: " .. table.concat(offered, ",")) end
+        if table.concat(offered, ",") ~= "azeroth,classicwow,marble,terminal" then fail("looks offered: " .. table.concat(offered, ",")) end
         local saved = ns.Get("ui.skin")
         ns.Set("ui.skin", "halo")
-        if Theme.SkinId() ~= "polestar" then fail("a saved Polestar look is still drawn: " .. tostring(Theme.SkinId())) end
+        if Theme.SkinId() ~= "azeroth" then fail("a saved Polestar look is still drawn: " .. tostring(Theme.SkinId())) end
         ns.Set("ui.skin", saved)
         -- The target list: a common mob in the accent gold (not red), elites in quest blue, NPCs green.
         local Bt = ns.QoL and ns.QoL.Buttons
@@ -1519,7 +1519,7 @@ do
     end
     list:close()
     if own < 70 then fail("too few icons drawn: " .. own) end
-    if not read("tools/art/assets/AzerothRoute/Media/Map/medallion-polestar.tga") then fail("the medallion is not drawn") end
+    if not read("tools/art/assets/AzerothRoute/Media/Map/medallion-azeroth.tga") then fail("the medallion is not drawn") end
     local pin = read("tools/art/assets/AzerothRoute/Media/Nav/pin.tga")
     if not pin or pin ~= read(ROOT .. "/AzerothRoute/Media/Nav/pin.tga") then fail("the map point marker is not the drawn one") end
     print("own icons: " .. own)
@@ -1831,7 +1831,7 @@ do
     if win.psSkin.bg:GetTexture() ~= white then fail("Terminal: the window is still rounded") end
     if Theme.SkinInfo("terminal").failed then fail("Terminal failed painting: " .. tostring(Theme.SkinInfo("terminal").failed)) end
 
-    ns.Set("ui.skin", "polestar")
+    ns.Set("ui.skin", "azeroth")
     if win.psSkin.bg:GetTexture() ~= round then fail("back on AzerothRoute's look the window is not rounded") end
     if stone:IsShown() then fail("back on AzerothRoute's look the marble stayed") end
     -- own() reads the store of the skin in use; the Terminal's pieces live in its own store.

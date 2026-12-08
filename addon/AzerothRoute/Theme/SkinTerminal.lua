@@ -454,7 +454,7 @@ local function register()
 		addon = ADDON,
 		author = "AzerothRoute",
 		desc = L["A neon code terminal: phosphor green text on black under scanlines, cyan edges and HUD corners."],
-		base = "polestar",
+		base = "azeroth",
 		tokens = TOKENS,
 		font = "fira",
 		textShadow = false,

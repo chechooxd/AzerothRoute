@@ -104,8 +104,8 @@ local function needed(link)
 end
 
 -- Baganator and BagSmith place the quest icon and leftover border as corner widgets.
-local WIDGET = "polestar_quest_needed"
-local RED_WIDGET = "polestar_quest_leftover"
+local WIDGET = "azerothroute_quest_needed"
+local RED_WIDGET = "azerothroute_quest_leftover"
 local widgetBorders = setmetatable({}, { __mode = "k" })
 
 local function showNeeded(details)

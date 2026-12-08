@@ -780,7 +780,7 @@ function W.Button(parent, text, onClick, opts)
 			if Theme.PrimaryText then self.Label:SetTextColor(Theme.PrimaryText()) else self.Label:SetTextColor(Theme.Color("onAccent")) end
 			if icon then if Theme.PrimaryText then icon:SetVertexColor(Theme.PrimaryText()) else icon:SetVertexColor(Theme.Color("onAccent")) end end
 			-- The house primary: one lit line inside its top edge (not on the Battle.net look's rounded button).
-			if Theme.SkinKey() == "polestar" and not self.psGhost and not Theme.Battlenet then
+			if Theme.SkinKey() == "azeroth" and not self.psGhost and not Theme.Battlenet then
 				if not hi then
 					hi = self:CreateTexture(nil, "ARTWORK", nil, 7)
 					hi:SetTexture(WHITE)
@@ -798,7 +798,7 @@ function W.Button(parent, text, onClick, opts)
 			if hi then hi:Hide() end
 			-- The house danger button: red text over a red hairline and the
 			-- faintest red ground.
-			if self.psDanger and not self.psGhost and Theme.SkinKey() == "polestar" then
+			if self.psDanger and not self.psGhost and Theme.SkinKey() == "azeroth" then
 				local r, g, bb = Theme.Color("danger")
 				if d and d.bg then d.bg:SetVertexColor(r, g, bb, 0.07) end
 				if self.psBorder then for i = 1, 4 do self.psBorder[i]:SetVertexColor(r, g, bb, 0.45) end end
@@ -3280,7 +3280,7 @@ local function layoutRim(rim)
 end
 
 local function paintRim(rim)
-	local on = Theme.SkinKey() == "polestar" and not rim.psOwner.psBare and (not Theme.ShowsRim or Theme.ShowsRim())
+	local on = Theme.SkinKey() == "azeroth" and not rim.psOwner.psBare and (not Theme.ShowsRim or Theme.ShowsRim())
 	rim:SetShown(on)
 	if not on then return end
 	local px = Theme.Pixel(rim)
@@ -3362,7 +3362,7 @@ function W.Haze(parent, opts)
 		w = w or (parent:GetWidth() or 0) * 0.8
 		tex:SetSize(math.max(1, w), opts.height or 120)
 		tex:SetVertexColor(Theme.Color("haze"))
-		tex:SetShown(Theme.SkinKey() == "polestar" and Theme.ShowsBand())
+		tex:SetShown(Theme.SkinKey() == "azeroth" and Theme.ShowsBand())
 	end)
 	return t
 end
@@ -3378,7 +3378,7 @@ function W.Night(head, haze, own)
 	night:SetTexture(WHITE)
 	night:SetAllPoints(head)
 	W.Painter(night, function(t)
-		if not own then t:SetShown(Theme.SkinKey() == "polestar") end
+		if not own then t:SetShown(Theme.SkinKey() == "azeroth") end
 		local tr, tg, tb = Theme.Color("scrim")
 		local br, bg, bb = Theme.Color("bg")
 		if t.SetGradient and CreateColor then
@@ -3669,7 +3669,7 @@ local function navButton(f, i)
 		t:ClearAllPoints()
 		t:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 		t:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
-		if Theme.SkinKey() == "polestar" then
+		if Theme.SkinKey() == "azeroth" then
 			local r, g, bb = Theme.Accent()
 			t:SetWidth(((f.psSidebar or SHELL.sidebar) - 1) * 0.85)
 			gradient(t, r, g, bb, 0.12, r, g, bb, 0)

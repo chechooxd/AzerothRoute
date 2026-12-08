@@ -109,7 +109,7 @@ ns.RegisterDefaults("nav", {
 })
 
 -- The style a skin's arrow takes ("skin" in nav.arrowStyle).
-local SKIN_ARROW = { polestar = "3d", halo = "halo", hearth = "hearth", forever = "hearth", blizzard = "hearth", classic = "hearth" }
+local SKIN_ARROW = { azeroth = "3d", halo = "halo", hearth = "hearth", forever = "hearth", blizzard = "hearth", classic = "hearth" }
 local DART = 54          -- the skins' dart, in the 64-unit dial
 local DART_NEAR = 43.7   -- 40 m, in yards: the skins' darts turn to the arrival colour
 local SKIN_RING = 48     -- the skins' arrival ring
@@ -1200,7 +1200,7 @@ function Arrow.StyleFor(v)
 		-- A registered skin's own pick first (docs/SKINS-API.md), else the look it extends.
 		local own = Theme and Theme.SkinArrowStyle and Theme.SkinArrowStyle()
 		if own then return own end
-		return SKIN_ARROW[Theme and Theme.SkinKey and Theme.SkinKey() or "polestar"] or "3d"
+		return SKIN_ARROW[Theme and Theme.SkinKey and Theme.SkinKey() or "azeroth"] or "3d"
 	end
 	if v == "flat" or v == "halo" or v == "hearth" then return v end
 	return "3d"

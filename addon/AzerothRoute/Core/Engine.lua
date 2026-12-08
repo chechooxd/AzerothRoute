@@ -9754,6 +9754,7 @@ end
 -- the catch-up passes whole chains on to the next, as the login's pick does,
 -- instead of staying open, finished.
 function Engine.OpenTab(id, activate, auto)
+	id = ns.Ids.Guide(id) -- an old id names its guide (Core/Ids.lua)
 	if id and not Engine.TabIds()[id] then Own.withFeeders(id, true) end
 	local g = id and Guides.Get(id)
 	if not g or not ns.IsLoggedIn() then return nil end
@@ -9907,6 +9908,7 @@ function Engine.GetGuide() return guide end
 -- back at the step the player was looking at (Own.replaceTab). nil closes
 -- the active tab.
 function Engine.SetGuide(id)
+	id = ns.Ids.Guide(id)
 	if id ~= nil and not Guides.Get(id) then return false end
 	if not ns.IsLoggedIn() then
 		local s = ns.CharState()

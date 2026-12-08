@@ -99,7 +99,7 @@ local function paintRing(f)
 	local color = f.psNotice and "accent" or "place"
 	f.Glyph:SetTexture(Theme.Media(f.psNotice and "logo" or "icon-boat"))
 	f.Glyph:SetSize(f.psNotice and 20 or 16, f.psNotice and 20 or 16)
-	if skin == "polestar" then
+	if skin == "azeroth" then
 		f.Ring:SetTexture(Theme.Media("qol-ring"))
 		f.Ring:SetSize(RING, RING)
 		W.Color(f.Ring, color)
@@ -114,7 +114,7 @@ local function paintRing(f)
 		W.Uncolor(f.Glyph)
 		f.Glyph:SetVertexColor(1, 1, 1, 1)
 	else
-		W.Color(f.Glyph, skin == "polestar" and "place" or "accent")
+		W.Color(f.Glyph, skin == "azeroth" and "place" or "accent")
 	end
 end
 

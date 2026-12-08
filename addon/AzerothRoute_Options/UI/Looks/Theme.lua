@@ -31,7 +31,7 @@ local function px(v) return string.format(L["%d px"], floor(v + 0.5)) end
 
 -- Settings of the house style alone: every other skin brings its own grounds,
 -- no starlit band, haze or rim and no drop shadow (Theme.lua, "Skins").
-local function houseOnly() return Theme.SkinKey() ~= "polestar" end
+local function houseOnly() return Theme.SkinKey() ~= "azeroth" end
 local function borderOff() return not ns.Get("ui.border") end
 local function bandOff() return houseOnly() or not ns.Get("ui.band") end
 local function shadowOff() return houseOnly() or not ns.Get("ui.shadow") end
@@ -46,7 +46,7 @@ local function schemeLabel() return labelIn(Theme.SchemeChoices(), Theme.SchemeK
 -- Where a colour comes from while it is not your own: the skin's, or in the
 -- house style its scheme's.
 local function fromSkin()
-	if Theme.SkinKey() == "polestar" then return schemeLabel() end
+	if Theme.SkinKey() == "azeroth" then return schemeLabel() end
 	return skinLabel()
 end
 

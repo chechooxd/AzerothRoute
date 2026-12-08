@@ -116,7 +116,7 @@ end
 
 -- The version, its stage, and " (outdated: latest 0.3.7)" when a newer
 -- release is known (Core/Update.lua), so triage sees it.
-local function polestarVersion()
+local function addonVersion()
 	local U = ns.Update
 	return tostring(ns.version or "dev") .. (ns.stage and (" " .. ns.stage) or "") .. (U and U.Outdated() or "")
 end
@@ -127,7 +127,7 @@ local function versions()
 		local a, b = GetBuildInfo()
 		v, build = tostring(a or "?"), tostring(b or "?")
 	end
-	return cut((L["AzerothRoute %s"]):format(polestarVersion()) .. SEP .. (L["client %s (%s)"]):format(v, build) .. SEP .. (GetLocale and GetLocale() or "?"))
+	return cut((L["AzerothRoute %s"]):format(addonVersion()) .. SEP .. (L["client %s (%s)"]):format(v, build) .. SEP .. (GetLocale and GetLocale() or "?"))
 end
 
 local function character()
@@ -1135,7 +1135,7 @@ function R.IssueURL(description, details, spot)
 	local fields = {
 		{ "template", issue and "wrong-step.yml" or "bug-report.yml" },
 		{ "title", title },
-		{ "version", polestarVersion() },
+		{ "version", addonVersion() },
 	}
 	local body, bodySpot = "steps", spot
 	if issue then

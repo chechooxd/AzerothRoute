@@ -217,7 +217,7 @@ SKIN_PALETTES.classic = gamePalette({
 	control = hex("000000", 0.4), inputBg = hex("000000", 0.6), chip = hex("000000", 0.5),
 })
 Theme.SKIN_PALETTES = SKIN_PALETTES
-Theme.SKIN_ORDER = { "polestar", "halo", "hearth", "forever", "blizzard", "classic" }
+Theme.SKIN_ORDER = { "azeroth", "halo", "hearth", "forever", "blizzard", "classic" }
 -- Skins hidden from the picker while their issues are fixed. A saved value
 -- naming a hidden skin resolves to the house style at load; the raw saved
 -- value is left alone so the player's choice restores when the skin returns.
@@ -667,7 +667,7 @@ function Theme.SkinId()
 	local k = get("ui.skin")
 	-- AzerothRoute: its own designs only (its look and its own skins, Theme/SkinClassic.lua,
 	-- SkinMarble.lua); another saved choice is kept, never drawn.
-	local id = "polestar"
+	local id = "azeroth"
 	local own = SKINS[k]
 	if own and not own.builtin and own.addon == ADDON and not FAILED[k] then id = k end
 	if skinMemo then skinMemo.id = id end
@@ -685,7 +685,7 @@ function Theme.SkinChoices()
 	for _, id in ipairs(Theme.SKIN_ORDER) do
 		local s = SKINS[id]
 		-- AzerothRoute: its own designs only (its look and its own skins).
-		if s and (id == "polestar" or (not s.builtin and s.addon == ADDON)) and (Theme._testShowHidden or not HIDDEN_SKINS[id]) then
+		if s and (id == "azeroth" or (not s.builtin and s.addon == ADDON)) and (Theme._testShowHidden or not HIDDEN_SKINS[id]) then
 			if s.builtin then
 				out[#out + 1] = { value = id, text = s.label() }
 			else
@@ -761,8 +761,8 @@ function Theme.SkinKey()
 	local m = not drawing.id and skinMemo
 	if m and m.key then return m.key end
 	local s = SKINS[Theme.SkinId()]
-	local key = s and baseOf(s) or "polestar"
-	if (GAME_SKINS[key] or key == "hearth") and Theme.LoadLooks and not Theme.LoadLooks(key) then key = "polestar" end
+	local key = s and baseOf(s) or "azeroth"
+	if (GAME_SKINS[key] or key == "hearth") and Theme.LoadLooks and not Theme.LoadLooks(key) then key = "azeroth" end
 	if m then m.key = key end
 	return key
 end
@@ -945,9 +945,9 @@ end
 local function resolve(id, schemeKey)
 	id = id or Theme.SkinId()
 	local s = SKINS[id]
-	if s and baseOf(s) ~= "polestar" then
+	if s and baseOf(s) ~= "azeroth" then
 		-- A resolver that failed: the house style for the rest of the session.
-		return resolveSkin(id) or resolve("polestar", schemeKey)
+		return resolveSkin(id) or resolve("azeroth", schemeKey)
 	end
 	-- A skin on the house style may bring its own scheme (spec.scheme).
 	local own = s and not s.builtin and field(s, "scheme")
@@ -966,7 +966,7 @@ local function resolve(id, schemeKey)
 	if s and not s.builtin then
 		local _media, failed
 		stoks, _media, failed = effective(s)
-		if failed then return resolve("polestar", schemeKey) end
+		if failed then return resolve("azeroth", schemeKey) end
 		givenBy[out] = stoks
 		for name, c in pairs(stoks or {}) do
 			if name == "accent" then skinAccent = c else out[name] = copy(c) end
@@ -1054,7 +1054,7 @@ local function resolve(id, schemeKey)
 	derived("inputBg", { out.shade[1], out.shade[2], out.shade[3], 0.35 })
 	derived("accent2", { r, g, b, 1 })
 	out.arrowGlow = copy(stoks and stoks.glow or out.arrowNear)
-	out.skin, out.skinId = "polestar", id
+	out.skin, out.skinId = "azeroth", id
 	return out
 end
 
@@ -1452,7 +1452,7 @@ end
 
 -- The font a skin starts with (ui.font "skin", the default): the house
 -- style and the others use the game's, Halo uses Fira Sans.
-local SKIN_FONT = { polestar = "game", halo = "fira", hearth = "game", forever = "game", blizzard = "game", classic = "game" }
+local SKIN_FONT = { azeroth = "game", halo = "fira", hearth = "game", forever = "game", blizzard = "game", classic = "game" }
 
 -- A skin's own sizes, where they differ from the ladder above (the handoff's
 -- typography: DIRECTION_B_HALO.md §2, the same in DIRECTION_A_BLIZZARD.md §2).
@@ -2831,7 +2831,7 @@ local function paint(frame, kind)
 	frame.psSkin = frame.psSkin or {}
 	local id = Theme.SkinId()
 	local s = SKINS[id]
-	local base = s and baseOf(s) or "polestar"
+	local base = s and baseOf(s) or "azeroth"
 	-- A skin, and the look it is drawn from (a variant may change it).
 	local look = id == base and id or (id .. "/" .. base)
 	if frame.psSkin.skin ~= look then

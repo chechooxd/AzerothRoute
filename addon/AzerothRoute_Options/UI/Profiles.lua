@@ -549,7 +549,7 @@ local function paintWindow(art, values, w, h)
 	local pal
 	with(values, function()
 		local skin = ns.Get("ui.skin")
-		if not (type(skin) == "string" and Theme.PaletteFor and Theme.PaletteFor(skin)) then skin = "polestar" end
+		if not (type(skin) == "string" and Theme.PaletteFor and Theme.PaletteFor(skin)) then skin = "azeroth" end
 		pal = Theme.PaletteFor and Theme.PaletteFor(skin)
 		if UI.SkinWindow then UI.SkinWindow(win, skin) end
 	end)

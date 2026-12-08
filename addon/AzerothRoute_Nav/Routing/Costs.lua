@@ -10,7 +10,7 @@
 ---@class SPFNamespace
 local ns = select(2, ...)
 
----@class PolestarNavCosts
+---@class AzerothRouteNavCosts
 local Costs = {
 	CLASS = { NORMAL = 0, ROAD = 1, GENTLE = 2, STEEP = 3, INDOOR = 4, CITY = 5 },
 	HUB_ALLIANCE = 8,

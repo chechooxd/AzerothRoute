@@ -767,9 +767,11 @@ Guides.FORMATS = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [
 -- Polestar_Guides, and our experimental guides, Polestar_Experimental).
 -- Lookup's and the imported guides' packs register as their files load,
 -- before any pack can.
-Guides.RESERVED = { guides = true, forever = true, lookup = true, draft = true, polestar = true, imported = true, ["polestar-experimental"] = true }
+Guides.RESERVED = { guides = true, forever = true, lookup = true, draft = true, azerothroute = true, imported = true, ["azerothroute-experimental"] = true }
 local OFFICIAL_ADDON = "AzerothRoute_Guides"
-local RESERVED_ADDON = { guides = OFFICIAL_ADDON, ["polestar-experimental"] = "AzerothRoute_Experimental" }
+local RESERVED_ADDON = { guides = OFFICIAL_ADDON, ["azerothroute-experimental"] = "AzerothRoute_Experimental" }
+-- The ids our packs had before their rename (Core/Ids.lua) stay reserved for no one: an old id names our pack.
+for id in pairs(ns.Ids.RETIRED_PACKS) do Guides.RESERVED[id] = true end
 
 -- Is pack id `id` reserved, and `addon` not the addon it belongs to?
 local function reservedAgainst(id, addon)
@@ -782,7 +784,7 @@ end
 -- never on the Community guides page (Guides.Packs leaves their own record
 -- out). Polestar_Experimental is one: its guides are shown unless the
 -- player switched them off (Options, Guide: Show experimental guides).
-Guides.OWN_EXTRA = { ["polestar-experimental"] = "behavior.experimentalGuides" }
+Guides.OWN_EXTRA = { ["azerothroute-experimental"] = "behavior.experimentalGuides" }
 ns.RegisterDefaults("behavior", { experimentalGuides = true })
 
 -- Is record r the own record of one of Polestar's extra packs (its own
@@ -1212,6 +1214,7 @@ Own.demand = {}
 -- packs while its setting is on; a community one that loads on demand only
 -- once switched on.
 function Guides.PackShown(id)
+	id = ns.Ids.Pack(id)
 	local r = packs[id]
 	if r and r.internal then return true end
 	local setting = Guides.OWN_EXTRA[id]
@@ -1242,6 +1245,7 @@ end
 -- Switching on a pack that loads on demand loads its addon (never in combat:
 -- then once the fight ends), and its guides come in.
 function Guides.SetPackShown(id, shown)
+	id = ns.Ids.Pack(id)
 	if type(id) ~= "string" or (packs[id] and packs[id].internal) then return end
 	shown = shown and true or false
 	if packShown(id) == shown then return end
@@ -1284,6 +1288,7 @@ function Guides.SetPackShown(id, shown)
 end
 
 function Guides.Pack(id)
+	id = ns.Ids.Pack(id)
 	if id == nil then return nil end
 	local r = packs[id]
 	if r then return syncStatus(r) end
@@ -1682,6 +1687,7 @@ end)
 ---------------------------------------------------------------------------
 
 function Guides.Get(id)
+	id = ns.Ids.Guide(id) -- an old id names its guide (Core/Ids.lua)
 	local g = id and guides[id]
 	if g and visible(g) then return g end
 	return nil
@@ -1761,7 +1767,7 @@ Guides.Start = guideStart
 -- alpha) are listed with ours in the guide menu, with an "Experimental"
 -- chip, and followed only when the player opens one there or picks its zone
 -- where a route choice offers it.
-Guides.NEVER_SUGGESTED = { ["polestar-experimental"] = true }
+Guides.NEVER_SUGGESTED = { ["azerothroute-experimental"] = true }
 
 -- Is guide (or header) g one of Polestar's experimental guides?
 function Guides.IsExperimental(g)
@@ -2056,6 +2062,7 @@ function ns.RetireGuides(packId, list)
 end
 
 function Guides.IsRetired(id)
+	id = ns.Ids.Guide(id)
 	return retired[id] ~= nil
 end
 

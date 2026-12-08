@@ -612,7 +612,7 @@ if O and O.PresetCards and O.Ref then
 		large["toasts." .. k .. ".scale"], large["toasts." .. k .. ".titleSize"], large["toasts." .. k .. ".bodySize"] = 1.25, 1.15, 1.15
 	end
 	local PRESETS = {
-		{ value = "polestar", label = L["AzerothRoute"], set = {}, draw = drawAlertCard },
+		{ value = "azeroth", label = L["AzerothRoute"], set = {}, draw = drawAlertCard },
 		{ value = "quiet", label = L["Quiet"], set = quiet, draw = drawAlertCard,
 			help = L["No sounds and no taskbar flash; the alerts fade in instead of sliding."] },
 		{ value = "large", label = L["Large"], set = large, draw = drawAlertCard,
