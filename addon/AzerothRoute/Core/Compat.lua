@@ -598,6 +598,25 @@ function Compat.AskAbandonQuest(questID)
 	return true
 end
 
+-- AzerothRoute: abandon quests the player confirmed all at once (the quest room's Abandon all), each the way
+-- the game's own confirmation does: selected, marked, abandoned. A quest no longer in the log is passed over
+-- (selecting it would leave another one marked). -> how many were abandoned; 0 when the client offers no
+-- way, and with the gamepad interface (as AskAbandonQuest).
+function Compat.AbandonQuests(ids)
+	local QL = C_QuestLog
+	if ns.GamepadUI() or not (QL and QL.SetSelectedQuest and QL.SetAbandonQuest and QL.AbandonQuest) then return 0 end
+	local n = 0
+	for _, q in ipairs(ids or {}) do
+		if Compat.IsOnQuest(q) then
+			QL.SetSelectedQuest(q)
+			QL.SetAbandonQuest()
+			QL.AbandonQuest()
+			n = n + 1
+		end
+	end
+	return n
+end
+
 -- Share a quest with the party, as the quest log's Share button does. False
 -- when the client offers no way or says it cannot be shared.
 function Compat.ShareQuest(questID)
