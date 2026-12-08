@@ -16,9 +16,10 @@ Branch: feat/sell-advice. Delivery: ask-on-risk (local commits, merge into maste
   auction (by gain), unpriced, vendor.
 - S3. "Price my bags": searches the auction house for every unpriced or stale (over a day) item, one at a
   time as the house's throttle allows, and records the listings (Materials.NoteSearch).
-- S4. The window opens with a button on the Auction House ("What to sell"), docked beside it (beside the
-  auction house buys window when that one is docked), and closes with it. A row: icon, name, count, the
-  auction price each and the merchant price each, the verdict; hover shows the item; a click on an
+- S4. "el boton no podria estar como una pestaña mas abajo, donde esta comprar, vender, subastas ahi al lado
+  sea que vender, y dentro salga esa pantalla": a "What to sell" tab after the house's own tabs, its page inside
+  the house's window (opaque, over its content); another house tab takes the window back. A row: icon, name,
+  count, the auction price each and the merchant price each, the verdict; hover shows the item; a click on an
   auction row puts it in the game's sell view where the client offers one (AuctionHouseFrame:SetPostItem).
 - S5. Strings in English with the 8 locales of Core/Identity.lua; README.
 
@@ -41,3 +42,9 @@ Branch: feat/sell-advice. Delivery: ask-on-risk (local commits, merge into maste
   (one search at a time, unanswered given up after TIMEOUT), the window (button, rows, sell view, closes with
   the house), translations. fork_patches_check 318 patches, 770 files identical; every check passes.
   Pending: in-game check (the button's place over the house's window, the searches, SetPostItem on Forever).
+- L4 (2026-12-08, user, in game): the button and window worked, prices filled in; then "el boton no podria
+  estar como una pestaña mas abajo, donde esta comprar, vender, subastas ahi al lado sea que vender, y dentro
+  salga esa pantalla no se ?". S4 rewritten: What to sell is a tab after the house's Buy, Sell and Auctions
+  (its own tab template where the client has one), its page inside the house's window over its content,
+  opaque; another house tab (SetDisplayMode) takes the window back; the house opens on its own tab. T2
+  reopened and done on branch feat/sell-advice-tab; the separate window and its button are gone.
