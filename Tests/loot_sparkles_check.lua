@@ -80,39 +80,43 @@ loadPack("AzerothRoute_Options", {})
 local Glow = assert(ns.ObjectGlow, "ns.ObjectGlow missing")
 local db = assert(_G.AzerothRouteDB, "AzerothRouteDB missing")
 
--- 1. Default setting is ON and login applies both graphicsOutlineMode=0 and outlineModeShowLootEffectWhenDisabled=1.
-assert(ns.GetDefault("qol.lootSparkles") == true, "qol.lootSparkles should default to true")
-assert(ns.Get("qol.lootSparkles") == true, "qol.lootSparkles should be true initially")
-assert(cv.graphicsOutlineMode == "0", "graphicsOutlineMode should be set to 0")
-assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "outlineModeShowLootEffectWhenDisabled should be set to 1")
-assert(db.lootSparklesCVars and db.lootSparklesCVars.graphicsOutlineMode == "2", "original graphicsOutlineMode should be saved")
-assert(db.lootSparklesCVars.outlineModeShowLootEffectWhenDisabled == "0", "original outlineModeShowLootEffectWhenDisabled should be saved")
--- Only objects sparkle (as with RXPGuides): every outline engine off, the player's values kept.
-for _, name in ipairs({ "OutlineEngineMode", "raidGraphicsOutlineMode", "RAIDOutlineEngineMode" }) do
-	assert(cv[name] == "0", name .. " should be set to 0 so quest givers do not sparkle")
-	assert(db.lootSparklesCVars[name] == "2", "original " .. name .. " should be saved")
+-- The outline settings stay as the player set them: with the outline off, Forever puts the sparkle on quest
+-- givers too (as RXPGuides' option does); with it on, only the objects sparkle (as Forever Loot Sparkles).
+local OUTLINES = { "graphicsOutlineMode", "OutlineEngineMode", "raidGraphicsOutlineMode", "RAIDOutlineEngineMode" }
+local function outlinesAre(v)
+	for _, name in ipairs(OUTLINES) do if cv[name] ~= v then return false, name end end
+	return true
 end
 
--- 2. Graphics preset reset triggers re-enforcement via CVAR_UPDATE and GX_RESTARTED without re-entrant loops.
+-- 1. Default setting is ON and login turns the loot sparkle on, the outline left alone.
+assert(ns.GetDefault("qol.lootSparkles") == true, "qol.lootSparkles should default to true")
+assert(ns.Get("qol.lootSparkles") == true, "qol.lootSparkles should be true initially")
+assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "outlineModeShowLootEffectWhenDisabled should be set to 1")
+assert(outlinesAre("2"), "the outline settings must be left as the player set them")
+assert(db.lootSparklesCVars and db.lootSparklesCVars.outlineModeShowLootEffectWhenDisabled == "0", "original outlineModeShowLootEffectWhenDisabled should be saved")
+for _, name in ipairs(OUTLINES) do assert(db.lootSparklesCVars[name] == nil, name .. " must not be saved: it is not changed") end
+
+-- 2. A graphics preset that turns the sparkle off has it turned on again (CVAR_UPDATE, GX_RESTARTED), once,
+-- and the outline it set stays.
 fireCvarUpdateOnSet = true
-cv.graphicsOutlineMode = "2"
+cv.graphicsOutlineMode = "3"
 cv.outlineModeShowLootEffectWhenDisabled = "0"
 setCalls = 0
-mock:Fire("CVAR_UPDATE", "graphicsOutlineMode", "2")
+mock:Fire("CVAR_UPDATE", "graphicsOutlineMode", "3")
 mock:Fire("CVAR_UPDATE", "outlineModeShowLootEffectWhenDisabled", "0")
 mock:Fire("CVAR_UPDATE", "graphicsQuality", "5")
 mock:RunTimers(2)
-assert(cv.graphicsOutlineMode == "0", "CVAR_UPDATE should re-enforce graphicsOutlineMode=0")
 assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "CVAR_UPDATE should re-enforce outlineModeShowLootEffectWhenDisabled=1")
-assert(setCalls == 2, "expected exactly 2 SetCVar calls without loop, got " .. tostring(setCalls))
+assert(cv.graphicsOutlineMode == "3", "the preset's outline must stay")
+assert(setCalls == 1, "expected exactly 1 SetCVar call without loop, got " .. tostring(setCalls))
 
-cv.graphicsOutlineMode = "2"
 cv.outlineModeShowLootEffectWhenDisabled = "0"
 mock:Fire("GX_RESTARTED")
 mock:RunTimers(2)
-assert(cv.graphicsOutlineMode == "0", "GX_RESTARTED should re-enforce graphicsOutlineMode=0")
 assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "GX_RESTARTED should re-enforce outlineModeShowLootEffectWhenDisabled=1")
+assert(cv.graphicsOutlineMode == "3", "GX_RESTARTED must not touch the outline")
 fireCvarUpdateOnSet = false
+cv.graphicsOutlineMode = "2"
 
 -- 3. PLAYER_ENTERING_WORLD re-enforces when ON.
 cv.outlineModeShowLootEffectWhenDisabled = "0"
@@ -123,11 +127,10 @@ assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "PLAYER_ENTERING_WORLD s
 inCombat = true
 ns.Set("qol.lootSparkles", false)
 assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "must not mutate CVar during combat lockdown")
-assert(cv.graphicsOutlineMode == "0", "must not restore outline mode during combat lockdown")
 inCombat = false
 mock:Fire("PLAYER_REGEN_ENABLED")
 assert(cv.outlineModeShowLootEffectWhenDisabled == "0", "PLAYER_REGEN_ENABLED should turn sparkles off")
-assert(cv.graphicsOutlineMode == "2", "PLAYER_REGEN_ENABLED should restore original graphicsOutlineMode")
+assert(outlinesAre("2"), "turning sparkles off must not touch the outline")
 assert(db.lootSparklesCVars == nil, "lootSparklesCVars should be cleared when disabled")
 
 -- 5. Subsequent CVAR_UPDATE resets are ignored when OFF.
@@ -139,26 +142,27 @@ mock:RunTimers(2)
 assert(cv.outlineModeShowLootEffectWhenDisabled == "0", "must stay off when qol.lootSparkles is false")
 assert(cv.graphicsOutlineMode == "1", "must not override graphicsOutlineMode when OFF")
 
--- 6. Even if outlineModeShowLootEffectWhenDisabled was already "1" beforehand (e.g. ForeverLootSparkles
--- leftover), enabling then disabling qol.lootSparkles explicitly sets it to "0".
+-- 6. An install where an earlier AzerothRoute turned the outline off (and kept the player's values) gets
+-- its outline back, so quest givers stop sparkling; the sparkle stays on.
+for _, name in ipairs(OUTLINES) do cv[name] = "0" end
 cv.outlineModeShowLootEffectWhenDisabled = "1"
-cv.graphicsOutlineMode = "2"
-cv.OutlineEngineMode, cv.raidGraphicsOutlineMode, cv.RAIDOutlineEngineMode = "1", "1", "1"
+db.lootSparklesCVars = { graphicsOutlineMode = "2", OutlineEngineMode = "2", raidGraphicsOutlineMode = "2",
+	RAIDOutlineEngineMode = "2", outlineModeShowLootEffectWhenDisabled = "0" }
 ns.Set("qol.lootSparkles", true)
-assert(cv.graphicsOutlineMode == "0" and cv.outlineModeShowLootEffectWhenDisabled == "1")
+local back, which = outlinesAre("2")
+assert(back, "the outline an earlier version turned off must be put back: " .. tostring(which))
+assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "the sparkle stays on")
+for _, name in ipairs(OUTLINES) do assert(db.lootSparklesCVars[name] == nil, name .. " must be forgotten once put back") end
+assert(db.lootSparklesCVars.outlineModeShowLootEffectWhenDisabled == "0", "the sparkle's own original value is kept")
 ns.Set("qol.lootSparkles", false)
 assert(cv.outlineModeShowLootEffectWhenDisabled == "0", "disabling must explicitly set outlineModeShowLootEffectWhenDisabled=0")
-assert(cv.graphicsOutlineMode == "2", "disabling must restore graphicsOutlineMode=2")
-for _, name in ipairs({ "OutlineEngineMode", "raidGraphicsOutlineMode", "RAIDOutlineEngineMode" }) do
-	assert(cv[name] == "1", "disabling must restore " .. name)
-end
+assert(outlinesAre("2"), "disabling must leave the outline as it is")
 
 -- 7. Independence from qol.objectGlow.
 ns.Set("qol.lootSparkles", true)
 ns.Set("qol.objectGlow", false)
 assert(cv.SoftTargetInteract == "1", "disabling objectGlow restores SoftTargetInteract")
-assert(cv.outlineModeShowLootEffectWhenDisabled == "1" and cv.graphicsOutlineMode == "0",
-	"disabling objectGlow must keep lootSparkles active")
+assert(cv.outlineModeShowLootEffectWhenDisabled == "1", "disabling objectGlow must keep lootSparkles active")
 
 ns.Set("qol.objectGlow", true)
 ns.Set("qol.lootSparkles", false)

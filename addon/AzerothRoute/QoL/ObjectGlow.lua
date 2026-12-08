@@ -97,18 +97,16 @@ local function apply()
 end
 Glow.Apply = apply
 ---------------------------------------------------------------------------
--- Native WoW Forever loot sparkles (outlineModeShowLootEffectWhenDisabled), as RXPGuides' "Show Object
--- Sparkles" sets them: every outline engine off (world and raid), or the client sparkles quest givers too.
+-- Native WoW Forever loot sparkles (outlineModeShowLootEffectWhenDisabled), as Forever Loot Sparkles sets
+-- them: the sparkle on, the outline left as the player set it. With the outline off (as RXPGuides' option
+-- sets it, and an earlier AzerothRoute did) the client puts the sparkle on quest givers too.
 ---------------------------------------------------------------------------
 
 local SPARKLE_CVARS = {
-	graphicsOutlineMode = "0",
-	OutlineEngineMode = "0",
-	raidGraphicsOutlineMode = "0",
-	RAIDOutlineEngineMode = "0",
 	outlineModeShowLootEffectWhenDisabled = "1",
 }
--- The outline settings put back as they were when the sparkles go off.
+-- The outline settings an earlier AzerothRoute turned off, the player's own values kept in
+-- AzerothRouteDB.lootSparklesCVars: put back, then forgotten.
 local SPARKLE_OUTLINES = { "graphicsOutlineMode", "OutlineEngineMode", "raidGraphicsOutlineMode", "RAIDOutlineEngineMode" }
 Glow.SPARKLE_CVARS = SPARKLE_CVARS
 
@@ -119,6 +117,7 @@ local SPARKLE_WATCH = {
 	raidgraphicsoutlinemode = true,
 	raidoutlineenginemode = true,
 	graphicsquality = true,
+	raidgraphicsquality = true,
 	outline_mode_show_loot_effect_when_disabled = true,
 	graphics_outline_mode = true,
 	graphics_quality = true,
@@ -131,17 +130,27 @@ local sparkleForceOff = false
 local applyingSparkles = false
 local sparklePending = false
 
+-- The outline values an earlier AzerothRoute kept, put back where it is still off as it left it.
+local function restoreOutlines(saved)
+	if type(saved) ~= "table" then return end
+	for _, name in ipairs(SPARKLE_OUTLINES) do
+		local orig = saved[name]
+		if orig ~= nil then
+			local cur = getCVar(name)
+			if cur == "0" and orig ~= "0" then setCVar(name, orig) end
+			saved[name] = nil
+		end
+	end
+end
+
 local function applySparklesWork(explicitOff)
 	local db = store()
 	if not db then return end
 	if sparkleWanted() then
 		db.lootSparklesCVars = db.lootSparklesCVars or {}
 		local saved = db.lootSparklesCVars
-		local order = { "graphicsOutlineMode", "OutlineEngineMode", "raidGraphicsOutlineMode", "RAIDOutlineEngineMode",
-			"outlineModeShowLootEffectWhenDisabled" }
-		for i = 1, #order do
-			local name = order[i]
-			local want = SPARKLE_CVARS[name]
+		restoreOutlines(saved)
+		for name, want in pairs(SPARKLE_CVARS) do
 			local now = getCVar(name)
 			if now ~= nil then
 				if saved[name] == nil then saved[name] = now end
@@ -151,13 +160,7 @@ local function applySparklesWork(explicitOff)
 	elseif explicitOff or db.lootSparklesCVars ~= nil then
 		local now = getCVar("outlineModeShowLootEffectWhenDisabled")
 		if now ~= nil and now ~= "0" then setCVar("outlineModeShowLootEffectWhenDisabled", "0") end
-		for _, name in ipairs(SPARKLE_OUTLINES) do
-			local orig = db.lootSparklesCVars and db.lootSparklesCVars[name]
-			if orig ~= nil then
-				local cur = getCVar(name)
-				if cur ~= nil and cur ~= orig then setCVar(name, orig) end
-			end
-		end
+		restoreOutlines(db.lootSparklesCVars)
 		db.lootSparklesCVars = nil
 	end
 end
