@@ -9,19 +9,27 @@
 --
 --   SellAdvice.Items() -> list, totals
 --       list: { { item, link, name, count, quality, bag, slot (its first stack), each (the cheapest listing,
---         copper; nil: no price), vendorEach, age (seconds since that listing was seen, nil from Auctionator
---         without one), source ("search" | "auctionator"), verdict ("auction" | "vendor" | "unpriced"), gain
---         (copper the whole count gains at auction over the merchant) } }: auction (by gain), unpriced, vendor
+--         copper; in an empty market the trend price below; nil: no price), vendorEach, age (seconds since that
+--         listing was seen, nil from Auctionator without one or for the trend price), source ("search" | "scan" |
+--         "auctionator" | "trend"), noCompetition (true in an empty market: each is the trend price), verdict
+--         ("auction" | "vendor" | "unpriced"), gain (copper the whole count gains at auction over the merchant) } }:
+--         auction (by gain), unpriced, vendor
 --       totals: { items, auction (copper the auction rows fetch, after the house's cut), vendor (copper
 --         the others fetch at a merchant) }
---       Verdict "unpriced": no listing seen, or the merchant's price not loaded yet (asked for; GET_ITEM_INFO_RECEIVED
+--       An empty market (Zygor's, reimplemented): no listing seen, or the price only from a full-scan record older
+--       than the house's newest full scan (AuctionScan.LastScan: that scan did not see the item), while the item has a
+--       15-day trend (AuctionScan.Trend): priced at the trend's hi times OVERPRICE, floored, source "trend".
+--       A fresher search's listing (source "search") or Auctionator's price stays the listing.
+--       Verdict "unpriced": no listing seen and no trend, or the merchant's price not loaded yet (asked for; GET_ITEM_INFO_RECEIVED
 --       fires SELL_ADVICE_CHANGED). Verdict "auction": the listing less the house's CUT is worth more than MARGIN times the merchant's price,
 --       and the count gains at least MIN_GAIN.
---   SellAdvice.Scan() -> true when searches started (the Auction House is open and some item needs one)
+--   SellAdvice.Scan() -> true when searches started (the Auction House is open and some item needs one: without a
+--       listing, an empty market's included, or with a search over STALE seconds old)
 --   SellAdvice.Scanning() -> done, total | nil
 --   SellAdvice.Undercut(price) -> the price less a step (over 100g: 1g; over 10g: 10s; over 1g: 1s; over 10s: 10c;
 --       over 1s: 5c; else 1c), never under 1 | nil without a price
---   SellAdvice.Suggest(item) -> each (the lowest listing undercut), lowest, source, age | nil without a listing
+--   SellAdvice.Suggest(item) -> each (the lowest listing undercut), lowest, source, age
+--       | each (the trend's hi times OVERPRICE, floored), nil, "trend", nil in an empty market | nil without either
 --   SellAdvice.Post(entry) -> true when the item went into the game's sell view (AuctionHouseFrame:SetPostItem)
 --
 -- The sell flow (Zygor's Auction Tools' Appraiser, reimplemented): Fill puts an auction row's item in the game's sell
@@ -50,6 +58,7 @@ SellAdvice.MARGIN = 1.5
 SellAdvice.MIN_GAIN = 100
 SellAdvice.STALE = 86400
 SellAdvice.TIMEOUT = 5
+SellAdvice.OVERPRICE = 1.2 -- an empty market: the trend's hi times this
 
 local BAGS = { 0, 1, 2, 3, 4, 5 }
 local QUEST_CLASS = 12
@@ -122,16 +131,45 @@ local function bagItems()
 	return out
 end
 
+-- The item's price from a full-scan record older than the house's newest full scan: that scan did not see it.
+local function staleScan(item, info)
+	if info.source ~= "scan" then return false end
+	local A = ns.AuctionScan
+	if not (A and type(A.LastScan) == "function" and type(A.Latest) == "function") then return false end
+	local last, rec = A.LastScan(), A.Latest(item)
+	return type(last) == "number" and type(rec) == "table" and type(rec.t) == "number" and rec.t < last
+end
+
+-- The item's listing now (Materials.Price's info: each, age, source) | nil (none, or an empty market).
+local function listing(item)
+	local M = ns.Materials
+	if not (M and type(M.Price) == "function") then return nil end
+	local _, info = M.Price(item, 1)
+	if not (info and info.each) or staleScan(item, info) then return nil end
+	return info
+end
+
+-- An empty market's price: the trend's hi times OVERPRICE, floored | nil without a trend.
+local function trendPrice(item)
+	local A = ns.AuctionScan
+	local t = A and type(A.Trend) == "function" and A.Trend(item)
+	if not (t and type(t.hi) == "number" and t.hi > 0) then return nil end
+	return math.floor(t.hi * SellAdvice.OVERPRICE)
+end
+
 local function judge(e)
 	local vendorEach = vendorPrice(e.item)
 	e.vendorEach = vendorEach or 0
 	e.name = Compat.GetItemName and Compat.GetItemName(e.item) or nil
-	local M = ns.Materials
-	local _, info
-	if M and type(M.Price) == "function" then _, info = M.Price(e.item, 1) end
-	e.each = info and info.each or nil
-	e.age, e.source = info and info.age or nil, info and info.source or nil
-	-- No listing, or no merchant price yet (the item still loading): no verdict.
+	local info = listing(e.item)
+	if info then
+		e.each, e.age, e.source, e.noCompetition = info.each, info.age, info.source, nil
+	else
+		e.each, e.age = trendPrice(e.item), nil
+		e.source = e.each and "trend" or nil
+		e.noCompetition = e.each and true or nil
+	end
+	-- No price, or no merchant price yet (the item still loading): no verdict.
 	if not e.each or not vendorEach then
 		e.verdict, e.gain = "unpriced", 0
 		return e
@@ -155,12 +193,11 @@ function SellAdvice.Undercut(price)
 end
 
 function SellAdvice.Suggest(item)
-	local M = ns.Materials
-	if not (M and type(M.Price) == "function") then return nil end
-	local _, info = M.Price(item, 1)
-	local lowest = info and info.each
-	if not lowest then return nil end
-	return SellAdvice.Undercut(lowest), lowest, info.source, info.age
+	local info = listing(item)
+	if info then return SellAdvice.Undercut(info.each), info.each, info.source, info.age end
+	local each = trendPrice(item)
+	if each then return each, nil, "trend", nil end
+	return nil
 end
 
 function SellAdvice.Items()
@@ -247,7 +284,7 @@ function SellAdvice.Scan()
 	local list = SellAdvice.Items()
 	local q = {}
 	for _, e in ipairs(list) do
-		if not e.each or (e.source == "search" and (e.age or 0) > SellAdvice.STALE) then q[#q + 1] = e.item end
+		if not e.each or e.noCompetition or (e.source == "search" and (e.age or 0) > SellAdvice.STALE) then q[#q + 1] = e.item end
 	end
 	if #q == 0 then return false end
 	queue, done, total = q, 0, #q

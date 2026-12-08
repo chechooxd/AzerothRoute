@@ -6,8 +6,15 @@
 --   Suggested: <that listing undercut a step (SellAdvice.Suggest)>
 --   Low / Typical / High: <the 15-day trend (AuctionScan.Trend)>   -- only with a trend
 --   Price status: <cheap | normal | rising | expensive>            -- the lowest against that trend, coloured
+--   History: <N> days (low | fair | good)                           -- only with a trend: AuctionScan.Quality, low
+--                                                                      yellow, fair the normal colour, good green
 --   Updated <N> min / h / d ago                                     -- the normal colour up to AGE_YELLOW seconds,
 --                                                                      yellow over it, red over AGE_RED
+--
+-- An empty market (SellAdvice.Suggest's source "trend": no listing now, a trend): no Auction, status or age lines;
+--   Suggested: <the trend's high times SellAdvice.OVERPRICE>
+--   No competition
+--   Low / Typical / High: ... ; History: ...
 --
 -- No lines for an item without a price, or one that cannot be traded: bound on pickup or a quest item (its bind
 -- type), or the tooltip saying it is soulbound or account-bound (a bound copy of a tradeable item).
@@ -33,6 +40,8 @@ local RED = { 1, 0.2, 0.2 }
 local STATUS = { cheap = { 0.3, 1, 0.3 }, normal = TEXT, rising = { 1, 0.6, 0.1 }, expensive = RED }
 local STATUS_TEXT = { cheap = L["Price status: cheap"], normal = L["Price status: normal"],
 	rising = L["Price status: rising"], expensive = L["Price status: expensive"] }
+local HISTORY = { low = YELLOW, fair = TEXT, good = STATUS.cheap }
+local HISTORY_TEXT = { low = L["History: %d days (low)"], fair = L["History: %d days (fair)"], good = L["History: %d days (good)"] }
 local BOUND_TYPES = { [1] = true, [4] = true } -- bind on pickup, quest item
 -- The client's lines that mark a copy as bound (global strings; absent ones skipped).
 local BOUND_LINES = { "ITEM_SOULBOUND", "ITEM_BIND_ON_PICKUP", "ITEM_BIND_QUEST", "ITEM_CONJURED", "ITEM_ACCOUNTBOUND",
@@ -65,17 +74,22 @@ function AuctionTooltip.Lines(item)
 	local S = ns.SellAdvice
 	if type(item) ~= "number" or not (S and S.Suggest) then return nil end
 	local each, lowest, source, age = S.Suggest(item)
-	if not lowest then return nil end
-	local out = {
-		line(format(L["Auction: %s"], money(lowest)), TEXT),
-		line(format(L["Suggested: %s"], money(each)), TEXT),
-	}
+	if not each then return nil end
+	local out = {}
+	if lowest then out[#out + 1] = line(format(L["Auction: %s"], money(lowest)), TEXT) end
+	out[#out + 1] = line(format(L["Suggested: %s"], money(each)), TEXT)
+	if source == "trend" then out[#out + 1] = line(L["No competition"], TEXT) end
 	local A = ns.AuctionScan
 	local trend = A and A.Trend and A.Trend(item)
 	if trend then
 		out[#out + 1] = line(format(L["Low / Typical / High: %s / %s / %s"], money(trend.lo), money(trend.md), money(trend.hi)), TEXT)
-		local status = A.Status and A.Status(item, lowest)
+		local status = lowest and A.Status and A.Status(item, lowest)
 		if STATUS[status] then out[#out + 1] = line(STATUS_TEXT[status], STATUS[status]) end
+		local quality = A.Quality and A.Quality(item)
+		if HISTORY[quality] then
+			local text = trend.days == 1 and L["History: 1 day (low)"] or format(HISTORY_TEXT[quality], trend.days)
+			out[#out + 1] = line(text, HISTORY[quality])
+		end
 	end
 	if type(age) == "number" then out[#out + 1] = ageLine(math.max(0, age), source) end
 	return out

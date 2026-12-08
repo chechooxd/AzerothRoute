@@ -46,6 +46,17 @@
 --   UI.AuctionBuys.CardModel(kind, list, town) -> model   kind "guide" | "town"
 --   UI.AuctionBuys.CheckGuide(id) / .CheckTown() -> true when a card shows
 --   UI.AuctionBuys.MenuItem() -> the guide menu's entry | nil
+--
+-- AzerothRoute: each row starts with its buy status, for the buyer: its lowest price (Materials.Price) against the
+-- house's 15-day trend (AuctionScan.Status): Good price (cheap, green), Fair price (normal, white), Rising (orange),
+-- Better wait (expensive, red); none without a trend. The item last searched (Materials.Searched) bought to the
+-- last of it, the next item left to buy is searched, as a click on it would, while the house is open and the side
+-- panel's Buy mode or this window shows the list (Zygor's Auction Tools move on so). A full scan's end refreshes
+-- the window.
+--
+--   UI.AuctionBuys.BuyStatus(item, count) -> status, coloured word, word, { r, g, b } | nil
+--   UI.AuctionBuys.BuyList() -> { { item, count } }: what is left to buy, in the list's order
+--   UI.AuctionBuys.MoveOn(item) -> true when the next item's search started
 
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
@@ -97,6 +108,26 @@ end
 -- "15 Silk Cloth for Caught!"
 function AU.Line(e)
 	return format(L["%d %s for %s"], e.need, e.name, questNames(e))
+end
+
+-- AzerothRoute: buying now, against the house's 15-day trend (AuctionScan.Status), in the buyer's words and colours.
+AU.BUY_STATUS = {
+	cheap = { L["Good price"], { 0.3, 1, 0.3 } },
+	normal = { L["Fair price"], { 1, 1, 1 } },
+	rising = { L["Rising"], { 1, 0.6, 0.1 } },
+	expensive = { L["Better wait"], { 1, 0.2, 0.2 } },
+}
+
+function AU.BuyStatus(item, count)
+	local M, A = ns.Materials, ns.AuctionScan
+	if not (M and M.Price and A and A.Status) then return nil end
+	local _, info = M.Price(item, count)
+	local status = info and A.Status(item, info.each)
+	local s = status and AU.BUY_STATUS[status]
+	if not s then return nil end
+	local c = s[2]
+	local hex = format("%02x%02x%02x", math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+	return status, "|cff" .. hex .. s[1] .. "|r", s[1], c
 end
 
 local function turnOff()
@@ -408,7 +439,9 @@ local function fill(r, item, count, title, why, open)
 	r.psItem, r.psCount, r.Item.psItem = item, count, item
 	r.Item.Icon:SetTexture(ns.Compat.ItemIcon(item) or 134400)
 	r.Title:SetText(title)
-	r.Why:SetText(why)
+	-- AzerothRoute: the row's buy status first (AU.BuyStatus): the quest items', those added by hand, the materials'.
+	local _, status = AU.BuyStatus(item, count)
+	r.Why:SetText(status and (status .. DOT .. why) or why)
 	r.Search:SetShown(open)
 	local right = open and r.Search or r
 	local point = open and "LEFT" or "RIGHT"
@@ -693,5 +726,70 @@ local function relayout()
 	end)
 end
 for _, msg in ipairs({ "MATERIALS_CHANGED", "MATERIALS_COUNTS", "MATERIALS_PRICES", "STEP_CHANGED", "GUIDE_CHANGED" }) do ns.On(msg, relayout) end
+
+-- AzerothRoute: a full scan's end (AuctionScan back to idle after scanning) brings its prices in, once.
+local scanState
+ns.On("AUCTION_SCAN_CHANGED", function(state)
+	local ended = scanState == "scanning" and state == "idle"
+	scanState = state
+	if ended then relayout() end
+end)
+
+-- AzerothRoute: what is left to buy, in the list's order: the quest items, those added by hand, the materials.
+function AU.BuyList()
+	local out = {}
+	if on() then
+		for _, e in ipairs(AB().List("all")) do out[#out + 1] = { item = e.item, count = e.need } end
+	end
+	for _, e in ipairs(ownItems()) do out[#out + 1] = { item = e.item, count = e.need } end
+	for _, e in ipairs(materials()) do out[#out + 1] = { item = e.item, count = e.toBuy } end
+	return out
+end
+
+-- The list on screen: the side panel's Buy mode (UI/SellAdvice.lua), else this window.
+local function listShown()
+	local P = UI.SellAdvice
+	if P and P.Mode and P.Mode() == "buy" then return true end
+	return F ~= nil and F:IsShown()
+end
+
+-- The list's items when the last search started, in order: the next one is the first after the item done.
+local order = {}
+ns.On("MATERIALS_SEARCH", function()
+	order = {}
+	for i, e in ipairs(AU.BuyList()) do order[i] = e.item end
+end)
+
+function AU.MoveOn(done)
+	local M = ns.Materials
+	if not (M and M.Search and auctionOpen() and listShown()) then return false end
+	local list, left = AU.BuyList(), {}
+	for _, e in ipairs(list) do
+		if e.item == done then return false end -- some of it is still to buy
+		left[e.item] = e
+	end
+	local pick
+	for i, item in ipairs(order) do
+		if item == done then
+			for j = i + 1, #order do
+				pick = left[order[j]]
+				if pick then break end
+			end
+			break
+		end
+	end
+	pick = pick or list[1]
+	if not pick then return false end
+	return M.Search(pick.item, pick.count) and true or false
+end
+
+-- Bought (Materials' AUCTION_BOUGHT): once the lists have counted it, the item searched, done, moves the list on.
+ns.On("AUCTION_BOUGHT", function(item)
+	local M = ns.Materials
+	if not (M and M.Searched and M.Searched() == item) then return end
+	ns.After(0.3, function()
+		if M.Searched() == item then AU.MoveOn(item) end
+	end)
+end)
 
 ns.RegisterCommand("ah", function() AU.Show() end, L["Show the quest items to buy at the auction house"])

@@ -227,6 +227,52 @@ local each, lowest, source = S.Suggest(10)
 assert(lowest == 100 and each == 99 and source == "search", "Suggest: the lowest listing undercut: " .. tostring(each))
 assert(S.Suggest(14) == nil, "Suggest: nothing without a listing")
 
+-- 8. An empty market (odd/tasks/auction-gaps.md, S1): no listing now, but a 15-day history. The newest full scan did
+-- not see the item (its last record is older than that scan): the price is the history's high x 1.2, source "trend",
+-- judged against the merchant with it and marked as without competition. One seen in the newest scan is undercut as
+-- ever, a fresher search's listing wins, and an item with neither has no price.
+local now = ns.Compat.Now()
+local day = math.floor(now / 86400)
+local function rec(lo, md, hi, t) return { min = lo, lo = lo, md = md, hi = hi, n = 5, t = t } end
+ns.DB().auctionScan = { [M.House()] = { last = now - 60, days = {
+	[day - 1] = { [20] = rec(800, 900, 1000, now - 86400), [21] = rec(800, 900, 1000, now - 86400), [23] = rec(800, 900, 1001, now - 86400) },
+	[day] = { [22] = rec(2000, 2500, 3000, now - 60) },
+} } }
+for _, s in ipairs({ { 20, 1, 1 }, { 21, 1, 1 }, { 22, 1, 1 } }) do slots[#slots + 1] = s end
+vendor[20], vendor[21], vendor[22] = 10, 1000, 10
+local each, low, src, age = S.Suggest(20)
+assert(each == 1200 and low == nil and src == "trend" and age == nil,
+	"the last scan did not see it: the high x 1.2, " .. tostring(each) .. " " .. tostring(low) .. " " .. tostring(src) .. " " .. tostring(age))
+assert(S.Suggest(23) == 1201, "floored: " .. tostring(S.Suggest(23)))
+local e20, e21, e22 = find(20), find(21), find(22)
+assert(e20.verdict == "auction" and e20.each == 1200 and e20.source == "trend" and e20.noCompetition == true and e20.age == nil,
+	"judged with the trend price: " .. tostring(e20.verdict) .. " " .. tostring(e20.each) .. " " .. tostring(e20.source))
+assert(e20.gain == math.floor(1200 * 0.95 - 10), "its gain: " .. tostring(e20.gain))
+assert(e21.verdict == "vendor" and e21.noCompetition == true, "the trend price under the merchant's margin: vendor, " .. tostring(e21.verdict))
+assert(e22.verdict == "auction" and e22.each == 2000 and e22.source == "scan" and not e22.noCompetition, "seen in the last scan: its listing")
+each, low, src = S.Suggest(22)
+assert(each == 1990 and low == 2000 and src == "scan", "seen in the last scan: undercut, " .. tostring(each))
+assert(S.PriceFor(20) == 1200, "the sell window gets the trend price")
+-- No listing at all (Materials has none) but a history: the same price.
+local realPrice = M.Price
+M.Price = function() return nil end
+each, low, src = S.Suggest(20)
+M.Price = realPrice
+assert(each == 1200 and low == nil and src == "trend", "no listing, a history: " .. tostring(each))
+assert(S.Suggest(24) == nil, "no listing, no history: no price")
+-- A fresher search's listing beats the stale scan.
+M.NoteSearch(20, { { price = 700, quantity = 1 } })
+each, low, src = S.Suggest(20)
+assert(each == 695 and low == 700 and src == "search", "a search's listing wins: " .. tostring(each) .. " " .. tostring(src))
+e20 = find(20)
+assert(e20.each == 700 and e20.source == "search" and not e20.noCompetition, "and the verdict uses it")
+-- Translation of the UI's note.
+_G.GetLocale = function() return "esMX" end
+local esNs2 = { L = setmetatable({}, { __index = function(_, k) return k end }) }
+assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", esNs2)
+_G.GetLocale = realGetLocale
+assert(esNs2.L["No competition"] ~= "No competition", "esMX translation missing: No competition")
+
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("sell advice: checked")
 print("OK")

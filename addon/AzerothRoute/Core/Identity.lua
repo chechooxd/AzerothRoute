@@ -4311,6 +4311,115 @@ local AUCTION_PANEL_LOCALES = {
 AUCTION_PANEL_LOCALES.esES = AUCTION_PANEL_LOCALES.es
 AUCTION_PANEL_LOCALES.esMX = AUCTION_PANEL_LOCALES.es
 
+-- An empty market's price and the history's reliability (QoL/SellAdvice.lua, QoL/AuctionTooltip.lua,
+-- Core/AuctionScan.lua).
+local AUCTION_GAPS_PRICE_LOCALES = {
+	es = {
+		["No competition"] = "Sin competencia",
+		["History: 1 day (low)"] = "Historial: 1 día (baja)",
+		["History: %d days (low)"] = "Historial: %d días (baja)",
+		["History: %d days (fair)"] = "Historial: %d días (media)",
+		["History: %d days (good)"] = "Historial: %d días (buena)",
+	},
+	deDE = {
+		["No competition"] = "Keine Konkurrenz",
+		["History: 1 day (low)"] = "Verlauf: 1 Tag (gering)",
+		["History: %d days (low)"] = "Verlauf: %d Tage (gering)",
+		["History: %d days (fair)"] = "Verlauf: %d Tage (mittel)",
+		["History: %d days (good)"] = "Verlauf: %d Tage (gut)",
+	},
+	frFR = {
+		["No competition"] = "Aucune concurrence",
+		["History: 1 day (low)"] = "Historique : 1 jour (faible)",
+		["History: %d days (low)"] = "Historique : %d jours (faible)",
+		["History: %d days (fair)"] = "Historique : %d jours (moyen)",
+		["History: %d days (good)"] = "Historique : %d jours (bon)",
+	},
+	ptBR = {
+		["No competition"] = "Sem concorrência",
+		["History: 1 day (low)"] = "Histórico: 1 dia (baixa)",
+		["History: %d days (low)"] = "Histórico: %d dias (baixa)",
+		["History: %d days (fair)"] = "Histórico: %d dias (média)",
+		["History: %d days (good)"] = "Histórico: %d dias (boa)",
+	},
+	ruRU = {
+		["No competition"] = "Нет конкурентов",
+		["History: 1 day (low)"] = "История: 1 день (низкая)",
+		["History: %d days (low)"] = "История: %d дн. (низкая)",
+		["History: %d days (fair)"] = "История: %d дн. (средняя)",
+		["History: %d days (good)"] = "История: %d дн. (хорошая)",
+	},
+	koKR = {
+		["No competition"] = "경쟁 없음",
+		["History: 1 day (low)"] = "기록: 1일 (낮음)",
+		["History: %d days (low)"] = "기록: %d일 (낮음)",
+		["History: %d days (fair)"] = "기록: %d일 (보통)",
+		["History: %d days (good)"] = "기록: %d일 (좋음)",
+	},
+	zhCN = {
+		["No competition"] = "无竞争",
+		["History: 1 day (low)"] = "历史：1天（低）",
+		["History: %d days (low)"] = "历史：%d天（低）",
+		["History: %d days (fair)"] = "历史：%d天（中）",
+		["History: %d days (good)"] = "历史：%d天（好）",
+	},
+	zhTW = {
+		["No competition"] = "無競爭",
+		["History: 1 day (low)"] = "歷史：1天（低）",
+		["History: %d days (low)"] = "歷史：%d天（低）",
+		["History: %d days (fair)"] = "歷史：%d天（中）",
+		["History: %d days (good)"] = "歷史：%d天（佳）",
+	},
+}
+AUCTION_GAPS_PRICE_LOCALES.esES = AUCTION_GAPS_PRICE_LOCALES.es
+AUCTION_GAPS_PRICE_LOCALES.esMX = AUCTION_GAPS_PRICE_LOCALES.es
+
+-- The buy list's status, for the buyer (UI/AuctionBuys.lua, UI/SellAdvice.lua's Buy mode). "Rising" is AUCTION_PANEL_LOCALES'.
+local AUCTION_GAPS_BUY_LOCALES = {
+	es = {
+		["Good price"] = "Buen precio",
+		["Fair price"] = "Precio justo",
+		["Better wait"] = "Mejor esperar",
+	},
+	deDE = {
+		["Good price"] = "Guter Preis",
+		["Fair price"] = "Fairer Preis",
+		["Better wait"] = "Lieber warten",
+	},
+	frFR = {
+		["Good price"] = "Bon prix",
+		["Fair price"] = "Prix correct",
+		["Better wait"] = "Mieux vaut attendre",
+	},
+	ptBR = {
+		["Good price"] = "Bom preço",
+		["Fair price"] = "Preço justo",
+		["Better wait"] = "Melhor esperar",
+	},
+	ruRU = {
+		["Good price"] = "Хорошая цена",
+		["Fair price"] = "Обычная цена",
+		["Better wait"] = "Лучше подождать",
+	},
+	koKR = {
+		["Good price"] = "좋은 가격",
+		["Fair price"] = "적정 가격",
+		["Better wait"] = "기다리는 게 좋음",
+	},
+	zhCN = {
+		["Good price"] = "价格划算",
+		["Fair price"] = "价格合理",
+		["Better wait"] = "最好再等等",
+	},
+	zhTW = {
+		["Good price"] = "價格划算",
+		["Fair price"] = "價格合理",
+		["Better wait"] = "最好再等等",
+	},
+}
+AUCTION_GAPS_BUY_LOCALES.esES = AUCTION_GAPS_BUY_LOCALES.es
+AUCTION_GAPS_BUY_LOCALES.esMX = AUCTION_GAPS_BUY_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -4356,4 +4465,10 @@ if loc and AUCTION_TOOLTIP_LOCALES[loc] then
 end
 if loc and AUCTION_PANEL_LOCALES[loc] then
 	for k, v in pairs(AUCTION_PANEL_LOCALES[loc]) do L[k] = v end
+end
+if loc and AUCTION_GAPS_PRICE_LOCALES[loc] then
+	for k, v in pairs(AUCTION_GAPS_PRICE_LOCALES[loc]) do L[k] = v end
+end
+if loc and AUCTION_GAPS_BUY_LOCALES[loc] then
+	for k, v in pairs(AUCTION_GAPS_BUY_LOCALES[loc]) do L[k] = v end
 end
