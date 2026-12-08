@@ -1,7 +1,7 @@
 -- Junk and keep marks (qol.itemMarks, on by default): Ctrl+Alt-click an item
 -- in the bags, a loot slot or a chat link to mark it as junk; again to keep
 -- it; again to clear the mark. Or two keys of the player's choosing (Key
--- Bindings > Polestar: Mark as junk, Mark to keep; unbound by default), each
+-- Bindings > AzerothRoute: Mark as junk, Mark to keep; unbound by default), each
 -- pressed over an item: it takes that mark, or loses it when it has it
 -- already. The click can be turned off (qol.itemMarksClick, on by default)
 -- for players who mark with the keys only. Marks are per character, by item
@@ -10,14 +10,14 @@
 --   junk: sold at a merchant along with the grey items (QoL/Vendor.lua), and
 --     one of the items the bag button can delete (QoL/Space.lua) when it is
 --     of common quality or below.
---   keep: never sold or deleted by Polestar, grey or not.
+--   keep: never sold or deleted by AzerothRoute, grey or not.
 -- An item a later step still needs (QoL.Kept, QoL/Keep.lua) is
 -- kept whatever its mark says.
 --
--- Client: HandleModifiedItemClick, through Polestar.Hooks.ItemClick
+-- Client: HandleModifiedItemClick, through AzerothRoute.Hooks.ItemClick
 -- (Core/Hooks.lua); IsControlKeyDown, IsAltKeyDown, IsShiftKeyDown;
 -- GetBindingKey, GetBindingText; the hovered item through
--- Polestar.Hooks.HoveredItem, its tooltip shown again by Hooks.RefreshItem.
+-- AzerothRoute.Hooks.HoveredItem, its tooltip shown again by Hooks.RefreshItem.
 
 local ADDON, ns = ...
 local L = ns.L
@@ -103,7 +103,7 @@ end
 -- The Mark as junk / Mark to keep key (kind "junk" or "keep"), pressed over an
 -- item: the item takes that mark, or loses it when it has it already; said in
 -- chat. Pressed over no item, it says to point at one. Nothing while marks are
--- off or Polestar is hidden (as the click).
+-- off or AzerothRoute is hidden (as the click).
 function Marks.Press(kind)
 	if not BINDING[kind] or not QoL.On("itemMarks") or ns.Hidden() then return end
 	local link, id = ns.Hooks.HoveredItem()

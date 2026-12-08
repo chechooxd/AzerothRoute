@@ -36,10 +36,10 @@ ns.UI.GuideFrame.Part(function(GF)
 	-- out-levelled offer
 	-- (while its guide is active), then the training reminder, the riding one,
 	-- then a Class guide that just opened (QoL/ClassQuests.lua), then a flight
-	-- map to open once where Polestar doesn't know the flight paths yet (#1795),
+	-- map to open once where AzerothRoute doesn't know the flight paths yet (#1795),
 	-- then the bags nearly full while the step collects (QoL/Space.lua: delete
 	-- the cheapest junk, two clicks), then gear worth wearing from loot or a
-	-- merchant (QoL/Wear.lua: Wear it, Not this one), last a newer Polestar or an old
+	-- merchant (QoL/Wear.lua: Wear it, Not this one), last a newer AzerothRoute or an old
 	-- build (UI/UpdateCard.lua: Update; shown with no guide open too). Taking
 	-- or dismissing one lets the next through.
 	---------------------------------------------------------------------------
@@ -67,7 +67,7 @@ ns.UI.GuideFrame.Part(function(GF)
 	end
 
 	-- The flight map notice (#1795, #2189): on a continent where no flight map has opened yet for this character,
-	-- Polestar can't tell the flight paths it has from those it lacks (Nav.GetTaxiSeen), so the route flies from and to
+	-- AzerothRoute can't tell the flight paths it has from those it lacks (Nav.GetTaxiSeen), so the route flies from and to
 	-- the ones it may have at a cost (Nav.TaxiMaybe), and players read the flight masters they had as ones to learn.
 	-- Once the route flies from, through or to one of those on the player's continent (a flight the player skips was
 	-- the route's own first, so the notice is up by then), the banner asks them to open any flight master's map there
@@ -202,7 +202,7 @@ ns.UI.GuideFrame.Part(function(GF)
 		if bags then return "bags", bags end
 		local wear = Q and Q.Wear and Q.Wear.Offer and Q.Wear.Offer()
 		if wear then return "wear", wear end
-		-- A newer Polestar (UI/UpdateCard.lua): last, so it waits for every other.
+		-- A newer AzerothRoute (UI/UpdateCard.lua): last, so it waits for every other.
 		local UC = UI.UpdateCard
 		local up = UC and UC.Banner and UC.Banner()
 		if up then return "update", up end
@@ -276,13 +276,13 @@ ns.UI.GuideFrame.Part(function(GF)
 	end
 
 	-- How long a closed tab's Reopen stays (TAB_CLOSED below; later: the guide
-	-- list's Recently closed, the menus' Reopen closed tab, /polestar reopen,
+	-- list's Recently closed, the menus' Reopen closed tab, /azerothroute reopen,
 	-- its key binding).
 	GF.CLOSED_SECONDS = 10
 
 	-- The notices the session raises, the live window's (a copy shows none).
 	if GF.live then
-		-- PLAYER_SKIPPED_STEP(guideId, step): from the window or /polestar skip, the
+		-- PLAYER_SKIPPED_STEP(guideId, step): from the window or /azerothroute skip, the
 		-- banner offers the undo for SKIPPED_SECONDS.
 		ns.On("PLAYER_SKIPPED_STEP", function(guideId, step)
 			if not F or type(step) ~= "number" then return end
@@ -430,7 +430,7 @@ ns.UI.GuideFrame.Part(function(GF)
 			banner:SetHeight(h)
 			return h
 		elseif kind == "taxiMap" then
-			-- A continent where Polestar doesn't know the flight paths yet (taxiMapNotice): open a flight map there once.
+			-- A continent where AzerothRoute doesn't know the flight paths yet (taxiMapNotice): open a flight map there once.
 			banner.Icon:SetTexture(Theme.Media("icon-fly"))
 			banner.Text:SetText(L["Open any flight master's map once on this continent so AzerothRoute knows your flight paths."])
 			banner.Jump:Hide()

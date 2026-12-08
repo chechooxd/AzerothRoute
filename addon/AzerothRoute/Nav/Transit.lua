@@ -83,7 +83,7 @@ local routes, services, teleportData = {}, {}, {}
 local routeEnds, stopName = {}, {} -- [route] = service | { { name, area }, ... } (its ends); [route][stop index] = { name, area } | a landing's word
 local routeServices = {}           -- [route] = { [service id] = kind }: who a sighting retimes
 
--- Names to show, in the client's language (Polestar.Names: the AreaTable
+-- Names to show, in the client's language (AzerothRoute.Names: the AreaTable
 -- area a place, tram or lift is named by), else the data's English.
 local LIFT_OF = { north = L["%s, north lift"], south = L["%s, south lift"], east = L["%s, east lift"], west = L["%s, west lift"] }
 
@@ -187,7 +187,7 @@ function Transit.Now()
 end
 
 ---------------------------------------------------------------------------
--- Sightings: PolestarDB.transit[realm][route] = { epoch = server ms at
+-- Sightings: AzerothRouteDB.transit[realm][route] = { epoch = server ms at
 -- phase 0, seen = server s, source = "you"|"player" }
 ---------------------------------------------------------------------------
 
@@ -242,7 +242,7 @@ local function changedBy(route, into)
 	return into
 end
 
--- Tests and /polestar tools: forget every sighting on this realm.
+-- Tests and /azerothroute tools: forget every sighting on this realm.
 function Transit.ForgetSightings()
 	local db = ns.DB()
 	if type(db.transit) == "table" then db.transit[realmName or "?"] = nil end

@@ -371,7 +371,7 @@ local function markNode()
 	if not index and not listed then index = Flight.FindNode(dest) end
 	if not index then return end
 	Flight.destination, Flight.node = dest or (TaxiNodeName and TaxiNodeName(index)), index
-	-- While Polestar is hidden the step key still flies there; nothing is drawn.
+	-- While AzerothRoute is hidden the step key still flies there; nothing is drawn.
 	if ns.Hidden() then return end
 	local anchor = nodeFrame(index)
 	if anchor then
@@ -461,7 +461,7 @@ ns.RegisterEvent("TAXIMAP_CLOSED", function()
 	ns.Fire("FLIGHT_MARK_CHANGED", nil)
 end)
 -- A route planned while the map is open (a flight path just learned), and
--- Polestar hidden or back.
+-- AzerothRoute hidden or back.
 local function remark()
 	if TaxiFrame and TaxiFrame:IsShown() then Flight.Highlight() end
 end

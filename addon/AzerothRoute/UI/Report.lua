@@ -1,22 +1,20 @@
 -- Report a problem: the window behind the guide window's bug button (in the
--- navigator, beside Skip and the menu), its menu entry and /polestar report.
+-- navigator, beside Skip and the menu), its menu entry and /azerothroute report.
 -- The player says what went wrong; the report sets that above everything a
 -- fix needs, taken when the window opens: the guide and the step on screen
 -- with every goal's state, ids and position, the arrow, where the player
 -- stands, the versions, other packs and addons, the settings the player
--- changed from their defaults and the errors Polestar caught. On an old
--- Polestar (Core/Update.lua knows a newer release) a line
+-- changed from their defaults and the errors AzerothRoute caught. On an old
+-- AzerothRoute (Core/Update.lua knows a newer release) a line
 -- at the top asks to update first, and the version says "(outdated: latest
 -- 0.3.7)". "Mark the right spot" adds where the step should have sent the
 -- player, marked from a bar while the window steps aside. Then the way to
--- send it, the Polestar Discord's #bugs, whose bot files each post as a
--- GitHub issue: "Copy report" shows the report, selected, sized to stay
--- inside one Discord message, and "Get the invite" is for a player not in it
--- yet. Last, for a player with a GitHub account, "Open on GitHub" gives a
--- link that opens a new issue with the report, its title, the version and
--- the addons filled in (R.IssueURL). UI.ShowDiscord: the invite alone
--- (ns.DiscordURL), in the copy window with Discord's mark (that button, the
--- sidebars' Discord mark, /polestar discord).
+-- send it: "Copy report" shows the report, selected, sized to stay inside
+-- one chat message, to paste where the player talks with the developer.
+-- "Get the invite" and "Open on GitHub" (a link that opens a new issue with
+-- the report, its title, the version and the addons filled in: R.IssueURL)
+-- are built but never shown, and UI.ShowDiscord and the sidebars' Discord
+-- mark do nothing: there is no community channel.
 --
 -- The game gives addons no clipboard and opens no links (LaunchURL is
 -- Blizzard's alone): everything to take away sits in a read-only copy box,
@@ -265,7 +263,7 @@ local function arrowLine()
 	return cut(line)
 end
 
--- Where the player is, and the height of the floor Polestar takes them to stand on (Nav/Walk.lua Walk.Floor: the
+-- Where the player is, and the height of the floor AzerothRoute takes them to stand on (Nav/Walk.lua Walk.Floor: the
 -- client gives no height on Forever; the floor Walk follows while the arrow walks), "z 16": a walk searched from
 -- another floor than the player's goes round (#2215: beside an NPC on his upper floor, the route out of the building
 -- and back up).
@@ -377,7 +375,7 @@ local function packsLine()
 	return cut((L["Packs: %s"]):format(table.concat(list, ", ")))
 end
 
--- Polestar folders from different versions (Core/Data.lua): a mixed install
+-- AzerothRoute folders from different versions (Core/Data.lua): a mixed install
 -- explains reports a clean reinstall fixes. Nil when every folder matches.
 local function installLine()
 	local D = ns.Data
@@ -386,7 +384,7 @@ local function installLine()
 end
 
 -- Words in an addon's folder name that mark one whose arrows, quest lines or
--- map pins can look like Polestar's (Questie, TomTom, other guides).
+-- map pins can look like AzerothRoute's (Questie, TomTom, other guides).
 local SUSPECT = { "quest", "guide", "map", "tomtom", "arrow", "waypoint", "nav", "route" }
 
 local function suspect(name)
@@ -424,12 +422,12 @@ local function otherAddons(withVersions)
 	return list
 end
 
--- The errors Polestar caught (ns.Errors), then with !BugGrabber installed the
--- ones it grabbed this session in Polestar's files, and the protected calls
--- the game blocked from Polestar (ns.Blocked; taint is no Lua error): the
+-- The errors AzerothRoute caught (ns.Errors), then with !BugGrabber installed the
+-- ones it grabbed this session in AzerothRoute's files, and the protected calls
+-- the game blocked from AzerothRoute (ns.Blocked; taint is no Lua error): the
 -- newest few of them all, each with how often it came, an error by its path
--- from the AddOns folder, a blocked call by the Polestar addon blamed and
--- when it last came. Polestar's own say which came last (seq); !BugGrabber's,
+-- from the AddOns folder, a blocked call by the AzerothRoute addon blamed and
+-- when it last came. AzerothRoute's own say which came last (seq); !BugGrabber's,
 -- whose order against them is unknown, count as the newest.
 local function errorLines(d)
 	local list, seen = {}, {}
@@ -510,7 +508,7 @@ end
 -- A switch reads on or off (its default is the other one); anything else
 -- reads its default, "->" and its value: a number to two places, a
 -- choice's id, a place's numbers, a colour as #rrggbb. What most often
--- changes what Polestar does comes first (the guide and its automation,
+-- changes what AzerothRoute does comes first (the guide and its automation,
 -- navigation, quests and dungeons, targeting and the quest buttons, gear,
 -- quality of life, then the rest); pure looks (where frames sit, sizes,
 -- colours, fonts, the skin's picks) make the one looks line. Past
@@ -671,7 +669,7 @@ end
 -- Every setting of the profile in use off its default: { path, v, d }. A
 -- table default that is no colour (a record such as maps.serviceFilters)
 -- is walked into; a colour or a place is one value. A setting with no
--- default is left out (one this Polestar no longer reads, or a window's own
+-- default is left out (one this AzerothRoute no longer reads, or a window's own
 -- state) unless it is a look.
 local function changedSettings()
 	local out = {}
@@ -1116,7 +1114,7 @@ local function bodyField(description, details, spot, room)
 	return encode(report)
 end
 
--- A link that opens a new issue on Polestar's GitHub with the report in
+-- A link that opens a new issue on the GitHub repository with the report in
 -- it: GitHub fills the title and the issue form's fields (by their ids in
 -- .github/ISSUE_TEMPLATE) from the link's query. A "Wrong step" issue when
 -- the player marked the right spot on a step (`spot`, ns.WhereLines, for
@@ -1512,7 +1510,7 @@ local function build()
 	F.Context:SetWidth(BOX_W)
 	F.Context:SetJustifyH("LEFT")
 	F.Context:SetWordWrap(false)
-	-- An old Polestar: update first, the problem may be fixed already.
+	-- An old AzerothRoute: update first, the problem may be fixed already.
 	F.Outdated = W.Text(F, "note", "warning")
 	F.Outdated:SetWidth(BOX_W)
 	F.Outdated:SetJustifyH("LEFT")
@@ -1589,7 +1587,7 @@ local function build()
 	-- player who has not joined yet, in the copy window, never here beside
 	-- the report.
 	F.Invite = W.Button(F, L["Get the invite"], function() UI.ShowDiscord() end)
-	for _, w in ipairs({ F.Invite, F.Logo }) do w:Hide() w.Show = w.Hide w.SetShown = w.Hide end -- AzerothRoute: no Polestar channel
+	for _, w in ipairs({ F.Invite, F.Logo }) do w:Hide() w.Show = w.Hide w.SetShown = w.Hide end -- never shown: no community channel
 
 	-- GitHub, for a player who has an account: the same report in a filled-in
 	-- issue (R.IssueURL).
@@ -1600,7 +1598,7 @@ local function build()
 	F.GitHubNote:SetWordWrap(true)
 	F.GitHubNote:SetText(L["Have a GitHub account? Open the issue there with everything filled in."])
 	F.GitHub = W.Button(F, L["Open on GitHub"], openGitHub)
-	for _, w in ipairs({ F.GitHub, F.GitHubNote, F.GitHubRule }) do w:Hide() w.Show = w.Hide w.SetShown = w.Hide end -- AzerothRoute: no Polestar channel
+	for _, w in ipairs({ F.GitHub, F.GitHubNote, F.GitHubRule }) do w:Hide() w.Show = w.Hide w.SetShown = w.Hide end -- never shown: no community channel
 	-- Their tooltip says why they wait, so it shows while they are disabled.
 	for _, b in ipairs({ F.Copy, F.GitHub }) do
 		if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
@@ -1626,7 +1624,7 @@ end
 -- the player typed stays while it is the same step.
 function UI.ShowReport()
 	-- Opened again while the player walks to mark the right spot (the bug
-	-- button, the menu, /polestar report): back to the report they started,
+	-- button, the menu, /azerothroute report): back to the report they started,
 	-- not a new one about wherever the guide is now.
 	if M and M:IsShown() then
 		backToReport()
@@ -1653,16 +1651,16 @@ function UI.ShowReport()
 	F.Desc:SetFocus()
 end
 
--- The Polestar Discord's invite, in the copy window with Discord's mark.
+-- A Discord invite, in the copy window with Discord's mark: switched off.
 function UI.ShowDiscord()
-	do return end -- AzerothRoute: no Polestar Discord
+	do return end -- no Discord to invite to
 	UI.ShowCopy(L["AzerothRoute on Discord"], ns.DiscordURL, {
 		icon = "discord", iconColor = "discord",
 		hint = L["Report problems, ask for help and hear about new guides first. The invite is selected for you: copy it with Ctrl+C (Cmd+C on a Mac) and open it in your browser."],
 	})
 end
 
--- The Polestar Discord at the foot of a shell's sidebar (the hub, the
+-- A Discord link at the foot of a shell's sidebar (the hub, the
 -- options window): Discord's mark in its own colour at the end of the
 -- version line, the invite on a click. Built once per shell.
 function R.SidebarLink(f)

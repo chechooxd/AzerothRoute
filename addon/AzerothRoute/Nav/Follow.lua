@@ -31,7 +31,7 @@
 -- Another floor: a point more than FLOOR_STEP yards above or below. With
 -- `hill` (the caller passes it outdoors) it must also be steeper than
 -- FLOOR_GRADE yards up or down per yard across from the point it is measured
--- against (0.3.7, Fitz in Desolace: "it gets stuck on a point and fixates on
+-- against (0.3.7, in Desolace: "it gets stuck on a point and fixates on
 -- it"). The paths are corners joined by long straight pieces (baked legs,
 -- the router's straightened lines), and a hillside between two corners 100
 -- yd apart and 10 yd lower held the arrow on the first until the player came
@@ -50,7 +50,7 @@
 -- seconds later, from where they stood then. Walking on, they are past its
 -- first corners, and down a slope those are floors by the rule above, so
 -- the arrow held behind them, the player strayed again, and the next late
--- path did the same: it pointed back until they stopped (0.3.7, Fitz walking
+-- path did the same: it pointed back until they stopped (0.3.7, walking
 -- down a steep slope). The caller catches the follower up to the player's
 -- place on such a path: the corners walked past while it was searched do not
 -- hold it.
@@ -78,7 +78,7 @@
 -- so the player merges at an angle. Later turns, `stop` and floor changes
 -- still hold.
 --
--- Beside the path in open ground (Fitz, 0.3.4, running up a hillside in
+-- Beside the path in open ground (0.3.4, running up a hillside in
 -- Tirisfal parallel to the path and 30-40 yd from it: the arrow pointed 90°
 -- back to it while the target lay ahead; a path searched again from there
 -- ran 40 yd straight across to the road first, and RADIUS held the aim on
@@ -112,7 +112,7 @@
 -- toward the path crossed BODY back and forth, and the arrow flipped between
 -- the two aims at every crossing).
 --
--- On the path, the same look ahead (0.3.8, Fitz: "set the arrow's point
+-- On the path, the same look ahead (0.3.8: "set the arrow's point
 -- further away from the player", a few corners on, not far toward the goal):
 -- walking on the path in open ground, the aim is the furthest point up to
 -- LOOK_AHEAD yards along it that the player can walk to in a straight line,
@@ -131,7 +131,7 @@
 -- a further one is found: a look up to LOOK_AHEAD cannot see it again, so not
 -- seeing it is no reason to drop it for a nearer one.
 --
--- Smoothing (0.3.8, Fitz: "that first waypoint shouldn't make 90° bends"):
+-- Smoothing (0.3.8: "that first waypoint shouldn't make 90° bends"):
 -- a searched path runs through the walking grid's cells, so a way at a slant
 -- across them steps sideways every few cells, and one searched from the
 -- player turns onto the road at a right angle a few yards on. Once, when the

@@ -4,12 +4,12 @@
 -- used with permission): its cast prompt (a Hearthstone or teleport leg shows
 -- the item or spell to use in the arrow's place, UI/Arrow.lua) and its
 -- "complete this step" with a refused Hearthstone left out of the rest of the
--- journey (Journey/Journey.lua). Polestar's prompt is a clickable secure
+-- journey (Journey/Journey.lua). AzerothRoute's prompt is a clickable secure
 -- button rather than a picture of one.
 -- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
 --
---   The travel button (PolestarTravelButton, bindable as
---   `CLICK PolestarTravelButton:LeftButton`): while the route's current leg
+--   The travel button (AzerothRouteTravelButton, bindable as
+--   `CLICK AzerothRouteTravelButton:LeftButton`): while the route's current leg
 --   is a Hearthstone, teleport or item leg (leg.kind "hearth", leg.item,
 --   leg.spell) and you have the item or know the spell, a secure button just
 --   under the arrow casts it with a left click. It is created, filled, moved,
@@ -22,7 +22,7 @@
 --   same item wins.
 --
 --   Skip a leg: right-click the arrow (or the travel button), or
---   /polestar skipleg. A Hearthstone, teleport, flight, ride or portal leg
+--   /azerothroute skipleg. A Hearthstone, teleport, flight, ride or portal leg
 --   ("Skip this leg") is left out and the rest of this trip planned without
 --   it; a walk or lift step ("Mark this leg done") is marked done and the
 --   arrow moves on (Nav.travel.SkipLeg, Nav.travel.SkipReplans). The route
@@ -139,7 +139,7 @@ local function stepButtonHas(kind, id)
 end
 
 -- kind, id the button should hold now (nil: hidden). It goes with the guide
--- window and with the arrow it sits under: hiding Polestar takes it with the
+-- window and with the arrow it sits under: hiding AzerothRoute takes it with the
 -- arrow (kept with it: ns.ArrowHidden), turning the arrow off does too
 -- (nav.arrow, #2009: "can't hide the Hearthstone button"), and so does Pause
 -- while it drops the Engine's waypoint (ns.PauseHides): not for the way back

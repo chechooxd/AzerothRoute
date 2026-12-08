@@ -1,12 +1,12 @@
 -- The Skin API: other addons' colour schemes and skins (docs/skins), split from
 -- Theme/Theme.lua, whose locals it reads through ns.ThemeInternal. What
--- Polestar needs at login lives here: the version and the capabilities, the
+-- AzerothRoute needs at login lives here: the version and the capabilities, the
 -- built-in schemes and skins, the hooks' dispatch and the facts a picker
 -- shows. The checks a scheme or skin from another addon goes through (its
 -- fields, colours, legibility, variants, preset) load on demand with the
--- first one registered (Polestar_SkinAPI/SkinCheck.lua), and the settings
+-- first one registered (AzerothRoute_SkinAPI/SkinCheck.lua), and the settings
 -- window's side of the API (the picker's cards, a preset applied and undone)
--- loads with the settings (Polestar_Options/Theme/SkinPicker.lua): a player
+-- loads with the settings (AzerothRoute_Options/Theme/SkinPicker.lua): a player
 -- who uses no other addon's skin loads neither.
 
 local _, ns = ...
@@ -18,7 +18,7 @@ local resolve, switchSkin, type, variantOf = I.resolve, I.switchSkin, I.type, I.
 
 ---------------------------------------------------------------------------
 -- The Skin API (docs/skins/reference.md): other addons add colour schemes
--- and skins without touching Polestar.
+-- and skins without touching AzerothRoute.
 --   Theme.RegisterScheme(id, spec) -> ok, message
 --   Theme.RegisterSkin(id, spec)   -> ok, message
 -- ok false: refused, message says why. ok true: message is nil, or says
@@ -34,7 +34,7 @@ Theme.API_VERSION = 2
 local PAINT_KINDS = { window = true, guide = true, toast = true, panel = true, sidebar = true, inset = true, button = true,
 	dropdown = true, tile = true, editbox = true, checkbox = true, tab = true, close = true, scrollbar = true }
 -- The art modules paint themselves and hand their frames to a skin's hook
--- (Theme.SkinHook), after Polestar's own look is on:
+-- (Theme.SkinHook), after AzerothRoute's own look is on:
 --   the guide window (Skin API 2): its title (guideTitle), a goal row once
 --   painted (guideRow), its layout (guideLayout: room of the skin's own
 --   under the window's parts), the step on screen (guideRender), its
@@ -44,11 +44,11 @@ local PAINT_KINDS = { window = true, guide = true, toast = true, panel = true, s
 --   the arrow (arrow), the map and minimap pins (pin), the cards on the
 --   guide window (card: the heads-up card, the class quest card), the
 --   toasts (toast: the rare alert, the transport banner, While you're here)
---   and the buttons Polestar puts on the screen (actionButton).
+--   and the buttons AzerothRoute puts on the screen (actionButton).
 local HOOKS = { arrow = true, pin = true, guideTitle = true, guideRow = true, guideLayout = true, guideRender = true,
 	guideProgress = true, guideAnchor = true, guideTab = true, guidePlace = true, guideMenu = true, card = true, toast = true,
 	actionButton = true }
--- The checks read them too (Polestar_SkinAPI/SkinCheck.lua).
+-- The checks read them too (AzerothRoute_SkinAPI/SkinCheck.lua).
 I.PAINT_KINDS, I.HOOKS = PAINT_KINDS, HOOKS
 
 local CAPABILITIES = {}
@@ -61,7 +61,7 @@ for _, c in ipairs({ "schemes", "skins", "tokens", "legibility", "fonts", "fontS
 for kind in pairs(PAINT_KINDS) do CAPABILITIES["surfaces." .. kind] = true end
 for name in pairs(HOOKS) do CAPABILITIES["surfaces." .. name] = true end
 
--- Whether this Polestar's Skin API has capability `name` ("skins",
+-- Whether this AzerothRoute's Skin API has capability `name` ("skins",
 -- "surfaces.arrow", ...): a skin can use a newer feature only where it is.
 function Theme.HasCapability(name)
 	return CAPABILITIES[name] == true
@@ -86,7 +86,7 @@ function Theme.SkinSurfaces()
 	return { paint = paint, hooks = hooks }
 end
 
--- A registration's note or refusal, in the debug log (/polestar debug).
+-- A registration's note or refusal, in the debug log (/azerothroute debug).
 local function report(kind, id, spec, msg)
 	if ns.Debug then ns.Debug(format("%s %s (%s): %s", kind, tostring(id), type(spec) == "table" and tostring(spec.addon) or "?", msg)) end
 end
@@ -263,10 +263,10 @@ end
 ---------------------------------------------------------------------------
 -- Installed skin addons (capability "skins.installed"). A skin addon names
 -- the skins and schemes it registers in its TOC, as a guide pack names
--- itself with X-Polestar-Pack:
---   ## X-Polestar-Skin: hairline        (several: "hairline, hairline-dark")
+-- itself with X-AzerothRoute-Pack:
+--   ## X-AzerothRoute-Skin: hairline        (several: "hairline, hairline-dark")
 -- With that line it may load on demand (## LoadOnDemand: 1) and cost nothing
--- until one of its skins is wanted: Polestar loads it at login when the
+-- until one of its skins is wanted: AzerothRoute loads it at login when the
 -- saved skin or scheme is one of its own, when the player picks one, and
 -- when the settings list the skins (Theme.SkinChoices) so its cards show.
 ---------------------------------------------------------------------------
@@ -372,7 +372,7 @@ if ns.On then
 end
 
 -- The built-in schemes and skins (their tokens are Theme.lua's tables;
--- Polestar_Looks/GameSkins.lua adds the game looks' painters), taken as they are:
+-- AzerothRoute_Looks/GameSkins.lua adds the game looks' painters), taken as they are:
 -- tests/theme holds each to the legibility rule, so login checks nothing.
 local BUILTIN_SCHEME_LABEL = {
 	dusk = function() return ns.L["Azeroth"] end,

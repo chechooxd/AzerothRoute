@@ -45,7 +45,7 @@ local LAYER = 2 -- OVERLAY sublevel: under the upgrade arrow (3) and the search 
 local WIDGET = "azerothroute_step_item" -- bag addon corner widget id
 local LOCK = "Interface\\PetBattles\\PetBattle-LockIcon"
 local LOCK_SIZE = 14
--- Bag addon corner widget id of the lock. A new id (it was polestar_kept_item):
+-- Bag addon corner widget id of the lock. A new id (it replaced an older one):
 -- Baganator and BagSmith place a widget at its default corner only once per
 -- id, so players who had the old one get the lock bottom-left too (#2704).
 local KEEP_WIDGET = "azerothroute_keep_lock"
@@ -164,7 +164,7 @@ local function hide(t)
 	t:Hide()
 end
 
--- The glow and the locks: with the setting, not while Polestar is hidden.
+-- The glow and the locks: with the setting, not while AzerothRoute is hidden.
 local function glowing()
 	return QoL.On("bagGlow") and not ns.Hidden()
 end

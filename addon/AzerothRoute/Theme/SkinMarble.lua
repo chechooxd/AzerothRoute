@@ -1,6 +1,6 @@
 -- AzerothRoute: the Marble skin, white marble and gold over AzerothRoute's layout (the top bar, the tabs
 -- and the short header of Theme/Battlenet.lua stay). Grounds are a warm white marble with beige veins
--- and gold threads (Media/UI/marble, drawn by tools/fork/make_skin_art.lua), tinted by the palette so
+-- and gold threads (Media/UI/marble, drawn by tools/art/make_skin_art.lua), tinted by the palette so
 -- the player's ground colour and opacity still apply; windows have a gold rule with a fine gold line
 -- inside it, buttons, stepped selectors, sliders, checkboxes, scrollbars, section cards and nav rows carry
 -- carved alabaster surfaces with antique-gold trim, dark ink text, square corners, and the game font.
@@ -16,7 +16,7 @@ Theme.Battlenet.SQUARE[ID] = true
 
 local C = Theme.Chrome
 local MARBLE = "Interface\\AddOns\\" .. ADDON .. "\\Media\\UI\\marble"
--- The marble's mean brightness (tools/fork/make_skin_art.lua prints it): the colours are lifted by it,
+-- The marble's mean brightness (tools/art/make_skin_art.lua prints it): the colours are lifted by it,
 -- so the stone averages the palette's ground, the colour the legibility checks read against.
 local GRAIN = 0.917
 local TILE = 512

@@ -2,10 +2,10 @@
 -- what is known).
 --
 -- The card: the class quest heads-up's card (UI/ClassToast.lua) with
--- "POLESTAR UPDATE", "Polestar 0.3.7 is out", "You're on 0.3.6." (two or more
+-- "AZEROTHROUTE UPDATE", "AzerothRoute 0.3.7 is out", "You're on 0.3.6." (two or more
 -- releases behind: "You're on 0.3.5, 2 updates behind: fixes for the quests
 -- and arrow issues players report are in the newer versions."), how to
--- update (with Polestar Client installed: that it can do it), "What's new"
+-- update (with AzerothRoute Client installed: that it can do it), "What's new"
 -- (the release's notes page in the copy window: the game opens no links, and
 -- the notes in the game are this build's) and "Got it" (24 hours of quiet).
 -- The close button hides it until the next login.
@@ -18,18 +18,18 @@
 -- it off, except two or more releases behind: then it still shows, at most
 -- once a day.
 --
--- The line (GuideFrame's banner, below every other notice): "Polestar 0.3.7
+-- The line (GuideFrame's banner, below every other notice): "AzerothRoute 0.3.7
 -- is out: you're on 0.3.6." with "Update" (the card, at any time), while a
 -- newer release is known; one release behind its close button hides it for
 -- the session, two or more it has none and update.card does not hide it.
 -- With nothing known, a build first run three weeks ago or more: "This
--- Polestar is 3 weeks old: updates come often, check for a newer one." with
+-- AzerothRoute is 3 weeks old: updates come often, check for a newer one." with
 -- "How to update" (the card's how-to), closable for the session. Option
 -- update.card off hides both of those.
 --
 --   UI.UpdateCard.Show(force), .Model(notice), .Banner(), .BannerText(n),
 --   .DismissBanner(), .Wanted(), .WhatsNew(version)
---   /polestar update   the card now
+--   /azerothroute update   the card now
 
 local ADDON, ns = ...
 local UI, Theme = ns.UI, ns.Theme
@@ -55,7 +55,7 @@ local loginDone = false -- DELAY seconds after login have passed
 -- What it says
 ---------------------------------------------------------------------------
 
--- How to update: Polestar Client, when it is installed, does it.
+-- How to update: AzerothRoute Client, when it is installed, does it.
 local function howTo()
 	if U().HasClient() then return L["AzerothRoute Client can update it for you: open it, press Update, then restart the game or /reload."] end
 	return L["Update it with the CurseForge app or AzerothRoute Client (or the zip from GitHub), then restart the game or /reload."]
@@ -153,7 +153,7 @@ local function put(n)
 	return on
 end
 
--- Show the card. force (the line's Update, /polestar update): now, whatever
+-- Show the card. force (the line's Update, /azerothroute update): now, whatever
 -- the moment and the rules, also the how-to for an old build. -> true when
 -- shown (or waiting for the hidden guide window)
 function UC.Show(force)

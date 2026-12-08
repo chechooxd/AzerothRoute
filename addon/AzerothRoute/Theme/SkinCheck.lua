@@ -1,10 +1,10 @@
 -- The Skin API's checks (docs/skins/reference.md): what a colour scheme or a
 -- skin from another addon goes through as it registers (its fields, colours
 -- and fonts, its text's legibility, its variants, shadow, art tint and
--- preset). Polestar loads this part (Polestar_SkinAPI, load on demand) with
+-- preset). AzerothRoute loads this part (AzerothRoute_SkinAPI, load on demand) with
 -- the first scheme or skin another addon registers (Theme/SkinApi.lua), so a
--- player who uses none never loads it. Polestar's own internals come through
--- Polestar.ThemeInternal; the checks go back to it as I.register, and the
+-- player who uses none never loads it. AzerothRoute's own internals come through
+-- AzerothRoute.ThemeInternal; the checks go back to it as I.register, and the
 -- resolver (Theme.lua) reads a resolver's tokens and font with readTokens and
 -- readFont below.
 
@@ -126,7 +126,7 @@ end
 -- least that makes it so: darkened under light text, lifted under dark text
 -- (a light palette, Theme.IsLightPalette); nil when even the darkest (or
 -- lightest) grounds would not carry the text. `given`: a scheme's own tokens
--- (a subject colour it left to Polestar is not its to change: the message
+-- (a subject colour it left to AzerothRoute is not its to change: the message
 -- names the ground). -> grounds | nil, why, corrected
 local function legibleGrounds(pal, strict, given)
 	local worst, role, ground, ratio, need = weakest(seen(pal))
@@ -197,7 +197,7 @@ local SKIN_FIELDS = { api = true, name = true, addon = true, author = true, vers
 local VARIANT_FIELDS = { id = true, name = true, desc = true, base = true, scheme = true, tokens = true, media = true,
 	arrow = true, preset = true, artTint = true, shadow = true }
 
--- A preset may hold the look's settings, never what Polestar does: these
+-- A preset may hold the look's settings, never what AzerothRoute does: these
 -- sections are behaviour (automation, gear, talents...), and ui.skin is the
 -- choice the preset belongs to.
 local PRESET_DENIED_SECTIONS = { behavior = true, gear = true, talents = true, alts = true, party = true, lookup = true,

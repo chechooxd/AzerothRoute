@@ -1,19 +1,19 @@
 -- Adapted from Ding! by Yendi (@moust4ki), GPL-3.0: https://github.com/moust4ki/DingGuideWoWForever
 --
--- Polestar.Gamepad: playing Polestar with a gamepad (docs/ARCHITECTURE.md,
+-- AzerothRoute.Gamepad: playing AzerothRoute with a gamepad (docs/ARCHITECTURE.md,
 -- "Gamepad"). The button names and their chips, the game's key bindings and
--- Polestar's own chords (hold one gamepad button, press another), capturing
--- a button for a binding, and the navigation of every Polestar window: a
+-- AzerothRoute's own chords (hold one gamepad button, press another), capturing
+-- a button for a binding, and the navigation of every AzerothRoute window: a
 -- window that registers (G.Register) holds the D-pad, A, B, X, Y, LB, RB and
--- Start while it is the newest one open, read first by a frame of Polestar's
--- (PolestarPadInput) and, with the keyboard and mouse interface, through
+-- Start while it is the newest one open, read first by a frame of AzerothRoute's
+-- (AzerothRoutePadInput) and, with the keyboard and mouse interface, through
 -- temporary override bindings under it, set out of combat and cleared when
 -- it closes or a fight starts. With Forever's gamepad interface on
 -- (ns.GamepadUI) no override binding is set: its own bindings stay as they
 -- are, and the frame alone reads the window's buttons. A window that showed
 -- on its own (a route choice, the welcome) waits for the player to ask
 -- before it takes the gamepad. Nothing is taken from the game while no
--- Polestar window holds the gamepad. The guide window's focus mode
+-- AzerothRoute window holds the gamepad. The guide window's focus mode
 -- (UI/GamepadGuide.lua) holds it the same way.
 --
 -- Client calls (C_GamePad, the CVars, the binding API, IsKeyDown, the
@@ -32,14 +32,14 @@ local tinsert, tremove, concat = table.insert, table.remove, table.concat
 
 ns.RegisterDefaults("gamepad", {
 	glyphs = "auto", -- "auto" (the gamepad's own labels) | "xbox" | "playstation"
-	navigate = true, -- Polestar's windows hold the gamepad while open
+	navigate = true, -- AzerothRoute's windows hold the gamepad while open
 	hints = true, -- the hint bar and the B chip on a window's close button
-	withMouse = false, -- the gamepad drives Polestar with the keyboard and mouse interface too
+	withMouse = false, -- the gamepad drives AzerothRoute with the keyboard and mouse interface too
 })
 
--- Polestar's chords live outside the settings, account-wide, so "Reset all
+-- AzerothRoute's chords live outside the settings, account-wide, so "Reset all
 -- settings" keeps them like the game keeps its key bindings:
--- PolestarDB.gamepad = { chords = { [action] = "PADRSHOULDER+PADDUP" } }.
+-- AzerothRouteDB.gamepad = { chords = { [action] = "PADRSHOULDER+PADDUP" } }.
 local function store()
 	local db = ns.DB()
 	if type(db.gamepad) ~= "table" then db.gamepad = {} end
@@ -180,9 +180,9 @@ function G.IsPadKey(key)
 	return type(key) == "string" and baseKey(key):sub(1, 3) == "PAD"
 end
 
--- A chord of Polestar's: two gamepad buttons, the first held
+-- A chord of AzerothRoute's: two gamepad buttons, the first held
 -- ("PADLSHOULDER+PADDUP": LB + Up). The game binds a button with Shift, Ctrl
--- or Alt only, and its gamepad interface can go first: Polestar watches its
+-- or Alt only, and its gamepad interface can go first: AzerothRoute watches its
 -- chords itself (see "Chords in play").
 local function chordParts(key)
 	if type(key) ~= "string" then return nil end
@@ -344,7 +344,7 @@ end
 -- keyboard and mouse interface's) are left as they are.
 ---------------------------------------------------------------------------
 
--- Polestar's actions, in the order the Key bindings tab lists them. `run`:
+-- AzerothRoute's actions, in the order the Key bindings tab lists them. `run`:
 -- what the binding runs (Bindings.xml), for a chord; the secure CLICK
 -- bindings (the quest buttons) cannot run from a chord.
 G.ACTIONS = {
@@ -420,7 +420,7 @@ local function saveBindings()
 	pcall(SaveBindings, ok and set or 1)
 end
 
--- A key in the game's bindings, or a chord in Polestar's (action nil:
+-- A key in the game's bindings, or a chord in AzerothRoute's (action nil:
 -- unbound). A chord belongs to one action.
 local function setKey(key, action, context)
 	if not chordParts(key) then return setBinding(key, action, context) end
@@ -591,7 +591,7 @@ end
 --                               Controller...): it may win in play;
 --   { kind = "gamepad", name }  the game's gamepad interface, while it is on;
 --   { kind = "binding", name, action }  a saved binding (the game's or
---                               another of Polestar's), which binding replaces.
+--                               another of AzerothRoute's), which binding replaces.
 function G.WhoUses(action, key)
 	if chordParts(key) then return chordUsedBy(action, key) end
 	local saved = actionAt(key, false)
@@ -661,7 +661,7 @@ end
 
 local padInput, chordInput
 
--- Whether the button a frame of Polestar's just read goes on to the game
+-- Whether the button a frame of AzerothRoute's just read goes on to the game
 -- (the client reads the frame's propagation as its handler ends). Out of
 -- combat only: the client refuses the change in a fight.
 local function passOn(frame, pass)
@@ -676,7 +676,7 @@ end
 -- With the gamepad interface on, no override binding is set on its
 -- buttons: they sit over the game's own (its targeting, its menus' focus),
 -- which Forever's binding stack expects to find as it left them. The
--- window's frame (PolestarPadInput) reads its buttons first all the same.
+-- window's frame (AzerothRoutePadInput) reads its buttons first all the same.
 local useOverrides = not ns.GamepadUI()
 
 local function setOverride(owner, key, name)
@@ -730,7 +730,7 @@ function G.Dispatch(key, down)
 	end
 end
 
--- The open window's buttons are read first by a frame of Polestar's
+-- The open window's buttons are read first by a frame of AzerothRoute's
 -- (OnGamePadButtonDown), before any binding: neither the game's gamepad
 -- interface nor another addon's override bindings go first. Only the
 -- window's keys are kept; any other button goes on to the game. The
@@ -747,7 +747,7 @@ local function onWindowPress(button)
 	passOn(padInput, false)
 	G.Dispatch(button, true)
 	-- The press may have opened or closed a window, which set the frame up
-	-- afresh: this press still stays Polestar's (the client reads the
+	-- afresh: this press still stays AzerothRoute's (the client reads the
 	-- propagation as the handler ends).
 	padInput.eaten[button] = true
 	passOn(padInput, false)
@@ -795,8 +795,8 @@ function G.Redirect(key, name)
 end
 
 -- Routes the navigation keys to handler(key, isRepeat) until G.Release(owner).
--- ours: keys down whose press was Polestar's (the A that opened this
--- window): their release stays Polestar's too.
+-- ours: keys down whose press was AzerothRoute's (the A that opened this
+-- window): their release stays AzerothRoute's too.
 function G.Take(owner, handler, ours)
 	if fighting or combat() then return false end
 	if G.owner and G.owner ~= owner then clearOverrides(G.owner) end
@@ -825,7 +825,7 @@ function G.Release(owner)
 	updateDriver()
 end
 
--- A Polestar window holds the gamepad's buttons (for other gamepad addons
+-- An AzerothRoute window holds the gamepad's buttons (for other gamepad addons
 -- that wish to leave it alone meanwhile).
 function G.HasWindow() return G.owner ~= nil end
 
@@ -833,9 +833,9 @@ function G.HasWindow() return G.owner ~= nil end
 -- Chords in play: watched like Easy Controller's own RB + Down, both
 -- buttons read with IsKeyDown, never bound (binding the second button while
 -- the first is held broke the game's RB combinations). While a chord's first
--- button is held, out of combat, a frame of Polestar's reads the gamepad
+-- button is held, out of combat, a frame of AzerothRoute's reads the gamepad
 -- first and keeps the chord's second button from the game; any other button
--- goes on. A chord does nothing in a fight, while a Polestar window holds
+-- goes on. A chord does nothing in a fight, while an AzerothRoute window holds
 -- the gamepad, while a binding row waits, while the chat has the keyboard
 -- or a game window the gamepad's focus, nor with another shoulder or
 -- trigger held (LB + RB + Up is not RB + Up). The buttons are looked at
@@ -1020,7 +1020,7 @@ G.UpdateDriver = updateDriver
 -- navigation released until it ends, and lets nothing through to the game.
 -- A gamepad button is taken on its release when it was pressed alone, so a
 -- held button can start a combination: a second button while it is held
--- makes a chord of Polestar's (opts.chords), or, for the quest buttons'
+-- makes a chord of AzerothRoute's (opts.chords), or, for the quest buttons'
 -- secure clicks, a combination of the game's when the first button is one
 -- the game makes a modifier (LT, RT...), refused in words otherwise. B
 -- tapped alone cancels; held HOLD_B seconds it is taken. Escape cancels, so
@@ -1189,7 +1189,7 @@ end
 
 -- opts.done(key): the key taken ("SHIFT-PADDRIGHT", "PADLSHOULDER+PADDUP",
 -- "CTRL-N"), nil when cancelled; opts.chords: two buttons make a chord of
--- Polestar's; opts.refuse(key) -> text | nil: why that key cannot be taken
+-- AzerothRoute's; opts.refuse(key) -> text | nil: why that key cannot be taken
 -- (the capture goes on); opts.say(text): a word while it goes on.
 function G.Capture(opts)
 	if combat() then return false end
@@ -1224,7 +1224,7 @@ end
 -- Window navigation (the contract: docs/ARCHITECTURE.md, "Gamepad")
 --
 -- G.Register(frame, spec): while `frame` is shown and the newest registered
--- window open, out of combat, with a gamepad active and "Navigate Polestar's
+-- window open, out of combat, with a gamepad active and "Navigate AzerothRoute's
 -- windows" on, the gamepad moves a focus through spec.rows():
 --   D-pad      the nearest widget that way (in reading order without layout);
 --              left / right adjust a slider or step a dropdown's choices
@@ -1389,7 +1389,7 @@ end
 -- the window holding the gamepad (named, so previews can draw them).
 
 -- A 2px accent ring inside the focused widget over the hover wash: the
--- mouse's hover, held, and marked as Polestar marks focus.
+-- mouse's hover, held, and marked as AzerothRoute marks focus.
 local ring
 local function theRing()
 	if ring then return ring end
@@ -1808,7 +1808,7 @@ G.Refresh = refresh
 -- `frame` opens (or comes forward): it holds the gamepad. manual: the
 -- player asked for it (focus mode), even with window navigation off. A
 -- window whose spec.unasked() says it showed on its own waits instead, unless
--- a Polestar window held the gamepad as it came: a route choice or the
+-- an AzerothRoute window held the gamepad as it came: a route choice or the
 -- welcome over the game would take A, B and the D-pad from the player in
 -- the middle of play.
 function G.Open(frame, spec, manual)

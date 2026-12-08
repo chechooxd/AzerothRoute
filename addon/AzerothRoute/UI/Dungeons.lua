@@ -1,8 +1,8 @@
 -- The Dungeons section of the hub: a quest journal per dungeon and raid, laid
 -- out the way DungeonJournal lays its pages out (every quest with where it
 -- starts and ends, its objective, chain and rewards; the bosses with the
--- quests tied to them and their known drops; the entrance), in Polestar's world.
--- Data: Polestar.Dungeons (Dungeons/Dungeons.lua) over the Codex pack, loaded
+-- quests tied to them and their known drops; the entrance), in AzerothRoute's world.
+-- Data: AzerothRoute.Dungeons (Dungeons/Dungeons.lua) over the Codex pack, loaded
 -- on first show; one dungeon page decoded at a time.
 --
 -- Home: the dungeons as cards in level order (the zone painting centred on
@@ -300,12 +300,12 @@ local function bandLabel(key)
 	return key
 end
 
--- For your level: from the dungeon's floor to its top (Fitz, 2026-11-08: the
+-- For your level: from the dungeon's floor to its top (2026-11-08: the
 -- Ruins of Lordaeron, 15-22, is not for a level 13; an overlap with a wide
 -- window let it in from 13). The floor is the level its run in the route
 -- starts at (Dungeons.List: its range's bottom or where players who killed a
 -- boss there entered, whichever is higher), so the hub never offers a
--- dungeon the route would still hold back (Fitz, 2026-11-13).
+-- dungeon the route would still hold back (2026-11-13).
 local function forYou(d, plevel)
 	if d.kind == "raid" or not d.minLevel then return false end
 	return plevel >= (d.floor or d.minLevel) and plevel <= (d.maxLevel or d.minLevel)

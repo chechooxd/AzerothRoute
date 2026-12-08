@@ -1,4 +1,4 @@
--- Nav's own pins, drawn through Polestar.Pins:
+-- Nav's own pins, drawn through AzerothRoute.Pins:
 --   nav.target  the point being guided to (world map + minimap, clamped to the rim); an
 --               area target that is not a guide goal's also shows its area as a soft disc
 --   nav.route   where the travel route changes mode: flight masters, docks, the inn (world map)
@@ -236,7 +236,7 @@ end
 
 -- Spawn regions: the places a goal's mobs or objects spawn (compiled
 -- `spots`: centres with the radius that covers their spawns) grouped into
--- regions by Polestar.Regions (Nav/Regions.lua). Built once per goal (the
+-- regions by AzerothRoute.Regions (Nav/Regions.lua). Built once per goal (the
 -- compiled guide never changes):
 -- regions = { { c, wx, wy (its centre), hull = { wx1, wy1, ... }, members, n (spawns), alt (only
 -- places the arrow does not pick by itself) }, ... }, nil without spots or a map frame.

@@ -27,16 +27,10 @@
 -- appeared in one, the Target button is disabled, its tooltip pointing at
 -- the rare button and its key; the fight's end arms it again.
 --
--- The founder's alert (alert.kind "founder", Rares.FounderSighting) has the
--- same card: his crest alone (founder-emblem, 40 px, untinted, no ring, where
--- the others have their tinted glyph in the ring), "The AzerothRoute founder is nearby!", his name and the
--- zone, and in the row a nudge to wave; its Target button targets him and
--- waves (QoL.Buttons.FounderMacro, as the rare button does).
---
 --   Rares.Toast.Show(alert)   alert as Rares.AlertOf builds it
 --   Rares.Toast.Hide()
 --   Rares.Toast.Facts(alert)  "Level 11 Rare  ·  Elwynn Forest"
---   Rares.Toast.Distance(alert) "85 yd" | "In sight" | "Known spawn 120 yd" | the founder's nudge | nil
+--   Rares.Toast.Distance(alert) "85 yd" | "In sight" | "Known spawn 120 yd" | nil
 --   Rares.Toast.TargetMacro(alert) the Target button's macro, nil: no button
 --   Rares.Toast.frame         the frame, once shown
 --   Rares.Toast.secure        AzerothRouteRareCardTarget, once shown
@@ -56,7 +50,7 @@ Rares.Toast = T
 local WIDTH, MAX_W, BAND_H, ROW_H = 368, 520, 56, 48
 local PAD = 16
 local RING = 32
-local GLYPH, FOUNDER_CREST = 16, 40
+local GLYPH = 16
 local TEXT_X = PAD + RING + 12
 local DOT = "  \194\183  "
 local DEFAULT = { "TOP", 0, -132 }
@@ -89,15 +83,13 @@ local function lockdown()
 	return InCombatLockdown and InCombatLockdown() and true or false
 end
 
--- The Target button's macro for alert a: the founder's wave
--- (Buttons.FounderMacro), else a rare's (not a treasure, nor the options'
--- placeholder sample, nor an unnamed alert whose "Unknown rare" is only a
+-- The Target button's macro for alert a: a rare's (not a treasure, nor the
+-- options' placeholder sample, nor an unnamed alert whose "Unknown rare" is only a
 -- title), by its name; nil without QoL's buttons or for a name that cannot
 -- be a macro line.
 function T.TargetMacro(a)
 	local B = ns.QoL and ns.QoL.Buttons
 	if type(a) ~= "table" or a.kind == "treasure" or a.unnamed or (a.source == "sample" and not a.id) then return nil end
-	if a.kind == "founder" then return B and B.FounderMacro and B.FounderMacro(a.name) or nil end
 	if not (B and B.RareCardMacro) then return nil end
 	return B.RareCardMacro(a.name)
 end
@@ -185,9 +177,6 @@ end
 
 -- What it is: "Level 11 Rare  ·  Elwynn Forest".
 function T.Facts(a)
-	if a.kind == "founder" then
-		return a.zone and (a.name .. DOT .. a.zone) or a.name
-	end
 	local parts = {}
 	local lv = Rares.LevelText(a.level, a.levelMax)
 	local kind = Rares.KindText(a.kind, a.elite)
@@ -203,10 +192,6 @@ local function capital(s)
 end
 
 function T.Distance(a)
-	if a.kind == "founder" then
-		if a.enemy then return L["Other faction: wave from a safe distance"] end
-		return a.button and L["Say hi with the rare button"] or L["Go say hi"]
-	end
 	if a.yards then return Rares.YardsText(a.yards) end
 	if a.inSight then return capital(L["in sight"]) end
 	if a.spawnYards then return capital(format(L["known spawn %s"], Rares.YardsText(a.spawnYards))) end
@@ -322,22 +307,12 @@ end
 -- Paint card c for alert a and size it to what it says.
 function fill(c, a)
 	c.psAlert = a
-	local founder = a.kind == "founder"
-	-- The founder: his crest alone, untinted, a little over the ring's size
-	-- (the ring stays the hidden anchor, so the text doesn't move).
-	if founder then
-		c.Glyph:SetTexture(Theme.Media("founder-emblem"))
-		c.Glyph:SetSize(FOUNDER_CREST, FOUNDER_CREST)
-		W.Uncolor(c.Glyph)
-		c.Glyph:SetVertexColor(1, 1, 1, 1)
-	else
-		c.Glyph:SetTexture(Theme.Media(a.kind == "treasure" and "icon-treasure" or "qol-target"))
-		c.Glyph:SetSize(GLYPH, GLYPH)
-		W.Color(c.Glyph, Rares.ColorName(a.kind))
-	end
-	c.Ring:SetShown(not founder)
+	c.Glyph:SetTexture(Theme.Media(a.kind == "treasure" and "icon-treasure" or "qol-target"))
+	c.Glyph:SetSize(GLYPH, GLYPH)
+	W.Color(c.Glyph, Rares.ColorName(a.kind))
+	c.Ring:Show()
 	W.Color(c.Ring, Rares.ColorName(a.kind))
-	c.Name:SetText(founder and L["The AzerothRoute founder is nearby!"] or a.name or "")
+	c.Name:SetText(a.name or "")
 	c.Facts:SetText(T.Facts(a))
 	local dist = T.Distance(a)
 	c.Distance:SetText(dist or "")
@@ -348,7 +323,7 @@ function fill(c, a)
 	W.SetButtonText(c.Open, a.kind == "treasure" and L["Show treasure"] or L["Show rare"])
 	c.Open:SetShown(a.id ~= nil)
 	c.Target:SetShown(T.TargetMacro(a) ~= nil)
-	W.SetButtonText(c.Target, founder and L["Wave"] or L["Target"])
+	W.SetButtonText(c.Target, L["Target"])
 	-- The shown buttons right to left, the primary rightmost, 8px apart.
 	local buttons, last = 0, nil
 	for _, b in ipairs({ c.Waypoint, c.Open, c.Target }) do

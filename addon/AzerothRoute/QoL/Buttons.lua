@@ -9,7 +9,7 @@
 --   Quest item: the active tab's current `use` goal item; else the quest log
 --     item of a quest in the current step; else a usable quest item in the
 --     bags that one of the step's open quests handed over when taken
---     (Polestar.QuestDB; none without it), never one left from another quest.
+--     (AzerothRoute.QuestDB; none without it), never one left from another quest.
 --     Never during a flight.
 --   Hearthstone: while the current step has an open `hearth` goal, never
 --     during a flight.
@@ -19,7 +19,7 @@
 --     items: the ones the guide sends you to for that goal (`fromNpcs`; where
 --     the goal's spots hold other mobs, `fromNpcsAt`, those at the spot the
 --     arrow takes alone, #1616), then the item's own droppers
---     (Polestar.QuestDB when loaded), passing over corpses; on a step with no
+--     (AzerothRoute.QuestDB when loaded), passing over corpses; on a step with no
 --     such mob, its NPC goals' NPCs (talk, accept, turn in, train...). The
 --     arrow's goal comes first. After the step's own mobs (or with none), the
 --     mobs of the While you're here rows, nearest row first (#1441). After the
@@ -36,11 +36,9 @@
 --     it; an elite's or an NPC's face once one of them has been seen (the
 --     target, the mouseover or a nameplate: SetPortraitTexture, kept for the
 --     session), with the action as a badge.
---   Rare: /targetexact for the rares in range (Polestar.Rares.Nearby): the
+--   Rare: /targetexact for the rares in range (AzerothRoute.Rares.Nearby): the
 --     button comes up when the addon spots one and goes when it dies or is
---     out of sight; every click moves the next name to the front. When the
---     name in front is the founder's (Rares.IsFounder), its macro targets him
---     and waves instead (Buttons.FounderMacro).
+--     out of sight; every click moves the next name to the front.
 --   Bag: while the bags are nearly full (QoL/Space.lua), the cheapest junk
 --     in them with the free slot count; a press arms it, a second press
 --     within a few seconds deletes it. It has no secure action: the delete
@@ -50,7 +48,7 @@
 --     for the step; a click on a row targets that one, with the target
 --     button's mark and ping for its kind. The button then keeps the list's
 --     order instead of moving the next name to the front, and a small
---     Polestar mark stands in its slot. There is no setting of its own: it
+--     AzerothRoute mark stands in its slot. There is no setting of its own: it
 --     shows with qol.targetButton. The rows sit beside the target button in a
 --     column, under it in a row (buttons.layout), and the rare button moves
 --     along the set to clear them (Buttons.Offsets, Buttons.ListRect); they
@@ -91,7 +89,7 @@
 -- The quest item, Hearthstone, target and rare buttons hang off one holder:
 -- the hearth above the item, target and rare below (or in a row:
 -- buttons.layout). A left-drag on any of them (or on the target list and its
--- Polestar mark) moves the set (with ui.lockHud on, only a Shift-drag).
+-- AzerothRoute mark) moves the set (with ui.lockHud on, only a Shift-drag).
 -- In combat the mark drags an outline and the set moves when combat ends.
 -- The position is per character, so the Hearthstone button,
 -- shown only for hearth goals, appears in its slot of the moved set (the
@@ -127,7 +125,7 @@ local PORTRAIT_CAP = 16
 -- The target list (TL: one table, as this file is at Lua's limit of 200
 -- locals): up to TL.MAX rows, qol.targetRows of them (default MAX_NAMES);
 -- a row's size, the gap between rows and the portrait's size; the small
--- Polestar mark that stands in for the target button beside the list; a
+-- AzerothRoute mark that stands in for the target button beside the list; a
 -- row's green wash while one is close (alpha over the panel) and the brighter
 -- flash it starts with, so a row turning green is seen from the corner of
 -- the eye. TL.rows: the rows (one per name, made as a list first needs them:
@@ -383,7 +381,7 @@ function Buttons.ListRect(n, side)
 	return h - w, h, y0, y1
 end
 
--- The Polestar mark and the rows on target button t (the live one, hidden,
+-- The AzerothRoute mark and the rows on target button t (the live one, hidden,
 -- or a preview's face): the mark in t's corner on the rows' side, the first
 -- row where Buttons.ListRect puts it, each next one under the last. scale:
 -- theirs (the live set's), else left as it is; side: TL.side()'s.
@@ -695,7 +693,7 @@ function Buttons.KeyText(key)
 end
 
 -- The first key that runs `action` in play: with the gamepad interface on, a
--- button bound in its own binding context first (Polestar.Gamepad.BindingKeys).
+-- button bound in its own binding context first (AzerothRoute.Gamepad.BindingKeys).
 function Buttons.BindingKey(action)
 	local G = ns.Gamepad
 	if G and G.BindingKeys then
@@ -941,7 +939,7 @@ local function skinParts(b)
 	return p
 end
 
--- The skin in use's own touch over Polestar's face, under the mouse or not.
+-- The skin in use's own touch over AzerothRoute's face, under the mouse or not.
 local function skinHook(b)
 	local T = Theme()
 	if T and T.SkinHooks and T.SkinHooks("actionButton") then
@@ -1204,7 +1202,7 @@ local openQuests, openCount = {}, 0
 
 -- First usable quest-class item in the bags that one of the step's open
 -- quests handed over (Bethor's Potion, Thule Ravenclaw's reward, is none of
--- them); nil without Polestar.QuestDB, which knows what each quest hands over.
+-- them); nil without AzerothRoute.QuestDB, which knows what each quest hands over.
 local function bagQuestItem()
 	local QDB = ns.QuestDB
 	if openCount == 0 or not (QDB and QDB.IsLoaded and QDB.IsLoaded() and QDB.HandsOver) then return nil end
@@ -1427,7 +1425,7 @@ local function arrowFirst(from)
 end
 
 -- The mobs of one open kill, collect or use goal (view gv, raw rg) into the
--- goal newGoal started last. qdb: Polestar.QuestDB when it is loaded.
+-- goal newGoal started last. qdb: AzerothRoute.QuestDB when it is loaded.
 local function addGoalNames(gv, rg, qdb)
 	local N = ns.Names
 	local src = rg.fromNpcs or gv.fromNpcs
@@ -1449,7 +1447,7 @@ local function addGoalNames(gv, rg, qdb)
 		for i = 1, type(src) == "table" and #src or 0 do addSource(src[i], rg) end
 		return
 	end
-	-- The item a row shows, in the client's language where Polestar.Names has it.
+	-- The item a row shows, in the client's language where AzerothRoute.Names has it.
 	TL.item = (N and N.Item and N.Item(gv.item or rg.item)) or gv.itemName or rg.itemName
 	-- The mobs the arrow leads to come first: the farm spot the engine
 	-- chose (`collect … nearest`), then the guide's own sources for this
@@ -1679,7 +1677,7 @@ function Buttons.TargetNames(view, raw, npcs, here, cap, info)
 		end
 	end
 	-- No mob to name: the NPCs of the step's own talk, accept, turn-in...
-	-- goals, in the client's language by their ids where Polestar.Names has
+	-- goals, in the client's language by their ids where AzerothRoute.Names has
 	-- them.
 	local npcNamed = false
 	if npcs and not named then
@@ -2129,7 +2127,7 @@ local applyTarget
 -- The target list's rows and mark, in a block of their own: this file is at
 -- Lua's limit of 200 locals. What the rest of the file uses of them is on TL.
 do
-	-- The list folded to one row (the Polestar mark's left-click), per character.
+	-- The list folded to one row (the AzerothRoute mark's left-click), per character.
 	local function folded() return QoL.State().targetFolded and true or false end
 
 	-- Defined with the rows below; the faces repaint a folded row's text.
@@ -2876,7 +2874,7 @@ do
 			crosshair = mark, wash = near, flash = flash, bar = bar, badge = badge }
 	end
 
-	-- The Polestar mark's face: ground, the logo, the hover wash, and the key
+	-- The AzerothRoute mark's face: ground, the logo, the hover wash, and the key
 	-- name Quick Keybind Mode writes. Regions only, as buildRow's.
 	local function buildMark(a)
 		a.psKind = "targetMark"
@@ -3029,7 +3027,7 @@ do
 	end
 
 	-- The target list on plain frames for the settings' previews (the Buttons
-	-- page, Install's Targeting page): the Polestar mark and n rows, drawn by
+	-- page, Install's Targeting page): the AzerothRoute mark and n rows, drawn by
 	-- the live list's own code (buildRow, buildMark, paintLook); never a
 	-- secure template, no scripts, nothing the clicks or the bindings see.
 	-- faces: each row with the live row's creature model too, so a row whose
@@ -3084,14 +3082,14 @@ do
 	end
 
 	applyTarget = function(b)
-		-- The Polestar mark is not secure: hidden with Polestar (or the guide) at
+		-- The AzerothRoute mark is not secure: hidden with AzerothRoute (or the guide) at
 		-- once, in a fight too; the rows follow once it ends.
 		if TL.anchor and not ns.GuideShown() then TL.anchor:Hide() end
 		QoL.Secure("target", function()
 			local list = target.list
 			-- The list keeps its order: only the single button cycles.
 			local cycle = simple() and target.cycle or 1
-			-- A mob and an NPC goal's NPC are both pinged for the group (Fitz, 2026-11-13);
+			-- A mob and an NPC goal's NPC are both pinged for the group (2026-11-13);
 			-- a fallback of the other kind takes its own kind's mark (#2152).
 			local text = Buttons.MarkedMacro(list, cycle, targetKind, Buttons.QuestPingLine())
 			b:SetAttribute("type", text and "macro" or nil)
@@ -3100,7 +3098,7 @@ do
 			b.applied = list[cycle]
 			b.aList, b.aVerbs, b.aIds, b.aMarks, b.aCycle = list, target.verbs, target.ids, target.marks, cycle
 			paintTarget(b)
-			-- Beside the list the small Polestar mark takes the button's place;
+			-- Beside the list the small AzerothRoute mark takes the button's place;
 			-- hidden, the button still answers its key binding, like the step key.
 			if text and simple() then b:Show() else b:Hide() end
 			if TL.anchor then
@@ -3207,36 +3205,12 @@ end
 
 local rare = { list = {}, sig = nil, cycle = 1 }
 
-local function isFounder(name)
-	local R = ns.Rares
-	return R and R.IsFounder and R.IsFounder(name) or false
-end
-
--- The founder's macro: out of combat from nothing, his full name (as
--- Forever's own unit menu targets a surnamed player), then his first name
--- alone while nothing is targeted (Forever's menu falls back to it when the
--- client's regional unique names are off), then a wave: at him, or a plain
--- wave when neither matched. One click, never automatic.
-function Buttons.FounderMacro(name)
-	if not Buttons.MacroSafeName(name) then return nil end
-	local lines = { "/cleartarget [nocombat]", "/targetexact " .. name }
-	local first = name:match("^(%S+)%s")
-	if first then lines[#lines + 1] = "/targetexact [noexists] " .. first end
-	lines[#lines + 1] = "/wave"
-	return concat(lines, "\n")
-end
-
--- The macro for the name in front: the founder's, else the rares' from it
--- (the founder left out of their chain).
+-- The macro for the rares in range, the name in front first.
 local function rareMacro(list, cycle)
-	local front = list[cycle]
-	if isFounder(front) then return Buttons.FounderMacro(front) end
 	local rares, preferred = {}, 1
 	for i = 1, #list do
-		if not isFounder(list[i]) then
-			rares[#rares + 1] = list[i]
-			if i == cycle then preferred = #rares end
-		end
+		rares[#rares + 1] = list[i]
+		if i == cycle then preferred = #rares end
 	end
 	return Buttons.TargetMacro(rares, preferred, nil, Buttons.PingLine())
 end
@@ -3254,7 +3228,7 @@ local function applyRare(b)
 end
 
 local function rareTooltip(b, tip)
-	tip:SetText(isFounder(b.applied) and L["Target and wave"] or L["Target rare"])
+	tip:SetText(L["Target rare"])
 	for i = 1, #rare.list do tip:AddLine(rare.list[i], 1, 1, 1) end
 	tip:AddLine(ns.Get("ui.lockHud") and L["Click again for the next name. Shift-drag to move."]
 		or L["Click again for the next name. Drag to move."], 0.6, 0.6, 0.6)
@@ -3769,7 +3743,7 @@ local function create()
 	QB.Add(itemButton, { force = true, enabled = function() return QoL.On("itemButton") end, icon = useIcon })
 	QB.Add(hearthButton, { force = true, enabled = function() return QoL.On("hearthButton") end,
 		icon = function() return Client.ItemIcon(Client.HEARTHSTONE) or media("icon-hearth") end })
-	-- Beside the list the button is hidden and the Polestar mark in its slot
+	-- Beside the list the button is hidden and the AzerothRoute mark in its slot
 	-- binds the button's key (the first name in the list that is close).
 	QB.Add(targetButton, { force = true, enabled = function() return QoL.On("targetButton") and simple() end })
 	QB.Add(TL.anchor, { force = true, enabled = function() return QoL.On("targetButton") and not simple() end,

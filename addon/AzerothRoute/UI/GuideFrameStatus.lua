@@ -15,7 +15,7 @@ ns.UI.GuideFrame.Part(function(GF)
 	-- the live window's is Core/Levels.lua's Levels.Pace), in one line; stats: the
 	-- QoL tracker's, whose XP an hour turns XP short into grinding time.
 	-- "Behind" only past GF.PACE_SLACK levels short of the route's
-	-- target (Fitz, 0.3.6: a few bars short read as a warning and players thought
+	-- target (0.3.6: a few bars short read as a warning and players thought
 	-- they were behind); within it, on pace. On pace: "On pace for level 14 by
 	-- step 32"; at the guide's end, the level the route gets you to ("level 22.4
 	-- by step 97"). Behind, with a `level` goal ahead that grinds it: "Behind by

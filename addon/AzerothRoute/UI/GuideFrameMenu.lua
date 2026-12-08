@@ -131,7 +131,7 @@ ns.UI.GuideFrame.Part(function(GF)
 
 	-- The quest log's menu on a quest (right-click its title): pin it as along
 	-- the way, or unpin it (#644). Not with the gamepad interface (ns.GamepadUI),
-	-- as Nav/Nearby.lua's map menus, nor while Polestar is hidden.
+	-- as Nav/Nearby.lua's map menus, nor while AzerothRoute is hidden.
 	if GF.live then
 		ns.OnLogin(function()
 			if ns.GamepadUI() or not (Menu and Menu.ModifyMenu) then return end

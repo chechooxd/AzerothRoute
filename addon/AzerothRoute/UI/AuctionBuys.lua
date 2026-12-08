@@ -20,15 +20,15 @@
 --   visit (CharState().auctionVisit holds the town's map until the character
 --   is seen out of every auctioneer's reach). Never in combat (it waits for
 --   the fight to end), in an instance, while the step's escort runs, while
---   Polestar or the guide window is hidden. The Codex is loaded for it only in
+--   AzerothRoute or the guide window is hidden. The Codex is loaded for it only in
 --   a rest area (a town or an inn) with something to buy.
--- * The list window (PolestarAuctionBuys): each item with its icon (the game's
+-- * The list window (AzerothRouteAuctionBuys): each item with its icon (the game's
 --   tooltip, Shift-click links it), the count still needed, the quests it is
 --   for, why it is listed and what the bags and the bank hold, and "Show me
 --   the auction house". Under them, the running profession guide's materials
 --   to buy (Materials.BuyRows: their way is Buy, still to get after the bags,
 --   bank and mail), each with its range and price. Opened from the cards, the
---   guide window's menu and /polestar ah; at the Auction House it opens
+--   guide window's menu and /azerothroute ah; at the Auction House it opens
 --   beside the game's window while either group has something to buy and goes
 --   with it, and each row's Search opens the item in the game's own buy view
 --   with the count filled in (Materials.Search; the player presses Buy).

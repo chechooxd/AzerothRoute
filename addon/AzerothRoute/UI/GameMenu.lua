@@ -1,8 +1,8 @@
--- A "Polestar" button in the game menu (Esc), setting ui.gameMenuButton (on
+-- An "AzerothRoute" button in the game menu (Esc), setting ui.gameMenuButton (on
 -- by default, under Settings > Theme > Frames > Menus): it closes the menu and
 -- opens the guide menu (SHOW_PICKER). It works in combat too.
 --
--- Where: in the addon section near the top (Fitz, 2026-11-09: not under
+-- Where: in the addon section near the top (2026-11-09: not under
 -- "Return to Game"). Forever's menu (Blizzard_GameMenu) builds its buttons
 -- in InitButtons from a pool, then a vertical layout stacks every shown
 -- child by layoutIndex, a button's topPadding opening a section (Options,
@@ -55,7 +55,7 @@ local GAP = 4 -- under EllesmereUI's last button, as its two buttons are apart
 local button, spacer, ref -- ref: the menu's button ours follows this opening
 local look -- our flat inset for a skinned menu: { frame, bg, edges, hl }
 
--- A way in that stays while Polestar is hidden: it brings Polestar back,
+-- A way in that stays while AzerothRoute is hidden: it brings AzerothRoute back,
 -- then opens the guide menu (or `event`'s window: SHOW_OPTIONS for the
 -- settings).
 function GameMenu.Open(event)

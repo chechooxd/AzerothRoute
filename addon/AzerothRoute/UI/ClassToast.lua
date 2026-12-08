@@ -1,4 +1,4 @@
--- The class quest heads-up (PolestarClassToast): a card that lives on the
+-- The class quest heads-up (AzerothRouteClassToast): a card that lives on the
 -- guide window. When the character reaches the level of one of its class's
 -- quest chains it slides up from behind the window's top edge and sits on
 -- it, as wide as the window, in the window's own panel, fonts and buttons;
@@ -37,7 +37,7 @@
 --   UI.ClassToast.Show(quest), .Hide(), .Open(), .ShowMe(), .Place()
 --   UI.ClassToast.frame, .current
 --   UI.ClassToast.NewCard(parent), .FillCard(card, model, width)  a sandbox card (the options' preview)
---   /polestar classtoast [quest]           show it again (the best due one, or `quest`)
+--   /azerothroute classtoast [quest]           show it again (the best due one, or `quest`)
 
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim
@@ -186,7 +186,7 @@ local function giverHeight(q, giver)
 end
 
 -- The giver's name in the client's words: the start of quest q (Codex) that
--- stands nearest its point, named by Polestar.Names; else ClassRewards' own
+-- stands nearest its point, named by AzerothRoute.Names; else ClassRewards' own
 -- (the data's English) name.
 local function giverName(q, giver)
 	local N, X = ns.Names, ns.Codex
@@ -480,7 +480,7 @@ local function build()
 
 	local w = window()
 	if w then
-		-- The window closed: the card goes with it. Polestar hiding (its
+		-- The window closed: the card goes with it. AzerothRoute hiding (its
 		-- layer, with the window still open) hides both and keeps the card.
 		w:HookScript("OnHide", function(self) if f and not self:IsShown() then f:Hide() end end)
 		w:HookScript("OnShow", function() if CT.current then CT.Place(true) end end)
@@ -679,7 +679,7 @@ function layout(f, width)
 		end
 		if beside and not under then
 			-- A look that draws its own close box (the game's looks, Hearth):
-			-- level with it, its middle on the box's. Polestar's own look keeps
+			-- level with it, its middle on the box's. AzerothRoute's own look keeps
 			-- 0.3.7's place.
 			local own = Theme.Kit() or Theme.SkinKey() == "hearth"
 			local y = own and -(inset + floor((f.Close:GetHeight() - 18) / 2 + 0.5)) or -PAD + 2

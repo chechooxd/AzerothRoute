@@ -166,7 +166,7 @@ local view = { n = 0, total = 0, yards = 0, secs = {}, wait = {}, ride = {}, tim
 JP.view = view
 
 -- The rows from the current leg on. Consecutive walks with the same line
--- are one row (Fitz, 0.3.7: "Go to Durotar" twice, the walk to a zone
+-- are one row (0.3.7: "Go to Durotar" twice, the walk to a zone
 -- crossing and the walk across it): row k covers legs first[k]..last[k],
 -- its number its place among the route's rows (num[k]), its time and
 -- yards their sum. Kept until the route, the current leg or its length

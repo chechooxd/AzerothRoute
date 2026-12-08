@@ -21,7 +21,7 @@ local edge, ticker
 local warned -- the last mark said: WARN_AT or LAST_AT
 
 -- A soft red frame round the screen, pulsing; made on first use, on
--- Polestar's layer (it hides with Polestar).
+-- AzerothRoute's layer (it hides with AzerothRoute).
 local function edgeFrame()
 	if edge then return edge end
 	edge = CreateFrame("Frame", nil, ns.UIParent)
@@ -51,7 +51,7 @@ local function edgeFrame()
 	return edge
 end
 
--- Nothing while Polestar is hidden: no sound, flash or edge.
+-- Nothing while AzerothRoute is hidden: no sound, flash or edge.
 local function alarm()
 	if ns.Hidden() then return end
 	if SOUNDKIT and SOUNDKIT.RAID_WARNING then ns.PlaySound(SOUNDKIT.RAID_WARNING, "Master") end

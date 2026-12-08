@@ -1,9 +1,9 @@
--- A small window holding text to copy (a position from /polestar where, a
+-- A small window holding text to copy (a position from /azerothroute where, a
 -- link): the band with a title, a read-only copy box with the text selected
 -- and focused, and how to copy it. The ✕ and Escape close it.
 -- UI.ShowCopy(title, text, opts), or SHOW_COPY(title, text) from Core.
 -- opts: { icon = media name shown before the title, iconColor = palette
--- name (default text), hint = the line above the box }; the Polestar
+-- name (default text), hint = the line above the box }; the AzerothRoute
 -- Discord's invite comes with its mark (UI/Report.lua).
 --
 -- Built on first use; colours are Theme tokens only.

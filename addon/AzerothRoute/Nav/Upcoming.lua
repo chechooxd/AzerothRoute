@@ -3,7 +3,7 @@
 -- a place, fading with how far ahead the step is. As many steps as
 -- nav.upcomingCount, else as the guide window's Up next shows (ui.upcoming),
 -- else UPCOMING_DEFAULT. Steps whose places lie together share one pin, its
--- number the first, its tooltip all of them. Through Polestar.Pins, layer
+-- number the first, its tooltip all of them. Through AzerothRoute.Pins, layer
 -- "nav.upcoming".
 --
 -- Their look is the player's (Options > Map pins, Nav/PinsOptions.lua;

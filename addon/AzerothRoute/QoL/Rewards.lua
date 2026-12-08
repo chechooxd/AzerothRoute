@@ -2,9 +2,9 @@
 -- Quest rewards: the marks on the reward choices, and, when qol.rewardAutoPick
 -- is on (default off; Shift suppresses), taking the best one.
 --
--- Best = the largest upgrade by Polestar.Gear (IsUpgrade's delta) when any
+-- Best = the largest upgrade by AzerothRoute.Gear (IsUpgrade's delta) when any
 -- choice is an upgrade; otherwise the highest vendor value (sell price times
--- the stack). Gear verdicts are used only while Polestar.Gear is enabled.
+-- the stack). Gear verdicts are used only while AzerothRoute.Gear is enabled.
 -- Item data can be uncached when the panel opens; the ranking for auto-pick
 -- is retried a few times before it settles, and the marks redraw as item data
 -- arrives.
@@ -28,7 +28,7 @@
 --     heading (the map's quest details) have none; their choices' tooltips
 --     say it.
 -- Hovering a choice shows Gear's comparison line ("+12% upgrade · Head")
--- through Polestar.Hooks (the client's SetQuestItem / SetQuestLogItem run the
+-- through AzerothRoute.Hooks (the client's SetQuestItem / SetQuestLogItem run the
 -- item tooltip post-calls).
 --
 -- Client: GetNumQuestChoices, GetQuestItemInfo("choice", i), GetQuestItemLink,
@@ -284,7 +284,7 @@ local function scoredTip(self)
 end
 
 -- Made under the rewards frame it first shows on (listed in hide-all.rs's
--- SURFACES: Rewards.Mark hides it while Polestar is hidden).
+-- SURFACES: Rewards.Mark hides it while AzerothRoute is hidden).
 local function scoredButton(frame)
 	if scored then return scored end
 	local W, T = ns.Widgets, ns.Theme
@@ -371,7 +371,7 @@ end
 local generation = 0
 Rewards.best, Rewards.reason = nil, nil
 
--- Draw the marks on the shown reward panel (none while Polestar is hidden).
+-- Draw the marks on the shown reward panel (none while AzerothRoute is hidden).
 -- -> whether the best choice is marked, or nil when there is no best to mark.
 function Rewards.Mark()
 	Rewards.HideMarks()

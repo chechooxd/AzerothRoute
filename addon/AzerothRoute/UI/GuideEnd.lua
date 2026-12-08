@@ -1,4 +1,4 @@
--- The end of a leveling guide (PolestarGuideEnd): with behavior.guideEnd
+-- The end of a leveling guide (AzerothRouteGuideEnd): with behavior.guideEnd
 -- "ask" (the default) the Engine does not load the next guide by itself; it
 -- fires GUIDE_END once per guide per character when the guide's last step is
 -- done (Core/Engine.lua, Own.noteEnd) and this window, centred on the screen,
@@ -6,7 +6,7 @@
 --
 -- It wears the route choice window's chrome (UI/RouteChoice.lua): the gold
 -- rim on top (W.Rim), a night header (the band, and in the house style a
--- gradient and the haze) with the Polestar emblem centred in its soft accent
+-- gradient and the haze) with the AzerothRoute emblem centred in its soft accent
 -- glow and the star's bright centre (emblem-hot, as on the hub), then the
 -- heading in the hero font, the guide's name and levels in the accent:
 -- "You've completed Durotar (1–12)", or "You've reached the end of Durotar

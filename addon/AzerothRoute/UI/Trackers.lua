@@ -1,6 +1,6 @@
--- Trackers: how Polestar's small always-there panels look and when they
+-- Trackers: how AzerothRoute's small always-there panels look and when they
 -- show. The options page and its previews are in the settings window's
--- addon (Polestar_Options, UI/Looks/Trackers.lua: Options > Look > Trackers).
+-- addon (AzerothRoute_Options, UI/Looks/Trackers.lua: Options > Look > Trackers).
 --
 -- The trackers: the flight timer (Maps/FlightTimer.lua), the instance
 -- tracker (Maps/Instances.lua), the party panel (UI/PartyPanel.lua) and the

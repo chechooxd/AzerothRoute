@@ -1,6 +1,6 @@
--- Unlock mode's door in core: /polestar unlock and /polestar lock, the
+-- Unlock mode's door in core: /azerothroute unlock and /azerothroute lock, the
 -- mode's saved settings and ns.Movers. The mode itself (a box over every
--- movable frame, the grid, snapping, the bar; Polestar_Options/UI/Movers.lua)
+-- movable frame, the grid, snapping, the bar; AzerothRoute_Options/UI/Movers.lua)
 -- is the settings' addon's, loaded the first time it is asked for, never at
 -- login (UI.LoadOptions; not in a fight).
 --

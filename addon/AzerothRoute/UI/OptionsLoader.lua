@@ -1,20 +1,20 @@
 -- The settings window's door in core. The window itself (UI/Options.lua),
 -- its Look pages, their previews and the Profiles page are their own addon,
--- Polestar_Options (load on demand, like the walking routes): nothing of it
+-- AzerothRoute_Options (load on demand, like the walking routes): nothing of it
 -- is in memory until the player first opens the settings. This file is what
 -- stays resident:
 --
 --   UI.ShowOptions(section, ask)   opens the window (with a question
---                             `ask` in its search box: /polestar ask), loading
---                             Polestar_Options the first time
---                             (Polestar_Options/UI/Options.lua then puts the
+--                             `ask` in its search box: /azerothroute ask), loading
+--                             AzerothRoute_Options the first time
+--                             (AzerothRoute_Options/UI/Options.lua then puts the
 --                             real UI.ShowOptions in its place)
 --   UI.ShowSetting(key)       opens it on that setting's row, scrolled to and
 --                             lit (What's New's notes)
 --   UI.LoadOptions() -> true when the window's addon is loaded (loads it now
 --                       if it can; profiles need its pages' controls)
 --   the ui.optionsSize default (a saved setting before the window exists)
---   the Blizzard Settings category ("Polestar" under AddOns) and its button
+--   the Blizzard Settings category ("AzerothRoute" under AddOns) and its button
 --
 -- Addons load nowhere near a fight (ns.Data.Pack refuses in combat): asked
 -- then, it says so in chat once and opens the window when the fight ends.
@@ -74,7 +74,7 @@ function UI.ShowSetting(key)
 end
 
 ---------------------------------------------------------------------------
--- Blizzard Settings: a "Polestar" entry under AddOns that opens our window.
+-- Blizzard Settings: an "AzerothRoute" entry under AddOns that opens our window.
 ---------------------------------------------------------------------------
 
 local function registerSettingsCategory()
@@ -100,7 +100,7 @@ local function registerSettingsCategory()
 	sub:SetPoint("TOPLEFT", canvas, "TOPLEFT", 16, -80)
 	local open = W.Button(canvas, L["Open AzerothRoute settings"], function()
 		-- Closing the game's Settings panel is protected in combat: from addon
-		-- code it would fail and blame Polestar. Leave it open then, and with
+		-- code it would fail and blame AzerothRoute. Leave it open then, and with
 		-- the gamepad interface, whose focus a panel closed from addon code
 		-- leaves blocked (ns.GamepadUI): B closes it.
 		local panel = SettingsPanel

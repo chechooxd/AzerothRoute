@@ -32,7 +32,7 @@ local SIZE = 16
 local BORDER = "Interface\\Buttons\\UI-ActionButton-Border"
 local BORDER_SCALE = 1.9
 
--- Bag visuals only (none while Polestar is hidden); guards still ask Q.IsItemNeeded.
+-- Bag visuals only (none while AzerothRoute is hidden); guards still ask Q.IsItemNeeded.
 local function isOn()
 	return Q.IsRunning() and ns.Get("qol.questBagMarks") and not ns.Hidden() and true or false
 end
