@@ -3970,6 +3970,8 @@ local AUCTION_TOOLTIP_LOCALES = {
 		["Updated %d min ago"] = "Actualizado hace %d min",
 		["Updated %d h ago"] = "Actualizado hace %d h",
 		["Updated %d d ago"] = "Actualizado hace %d d",
+		["Auction prices on tooltips"] = "Precios de subasta en los tooltips",
+		["Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips."] = "Muestra en los tooltips de objetos la oferta más baja, el precio sugerido, los precios bajo, típico y alto de 15 días con el estado del precio, y la antigüedad del dato.",
 	},
 	deDE = {
 		["Auction: %s"] = "Auktion: %s",
@@ -3984,6 +3986,8 @@ local AUCTION_TOOLTIP_LOCALES = {
 		["Updated %d min ago"] = "Vor %d Min. aktualisiert",
 		["Updated %d h ago"] = "Vor %d Std. aktualisiert",
 		["Updated %d d ago"] = "Vor %d T. aktualisiert",
+		["Auction prices on tooltips"] = "Auktionspreise in Tooltips",
+		["Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips."] = "Zeigt in Gegenstands-Tooltips das niedrigste Angebot, den vorgeschlagenen Preis, die niedrigen, üblichen und hohen Preise der letzten 15 Tage mit der Preislage und das Alter der Daten.",
 	},
 	frFR = {
 		["Auction: %s"] = "Enchères : %s",
@@ -3998,6 +4002,8 @@ local AUCTION_TOOLTIP_LOCALES = {
 		["Updated %d min ago"] = "Mis à jour il y a %d min",
 		["Updated %d h ago"] = "Mis à jour il y a %d h",
 		["Updated %d d ago"] = "Mis à jour il y a %d j",
+		["Auction prices on tooltips"] = "Prix des enchères dans les infobulles",
+		["Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips."] = "Affiche dans les infobulles des objets l'offre la plus basse, le prix suggéré, les prix bas, typique et haut sur 15 jours avec l'état du prix, et l'âge des données.",
 	},
 	ptBR = {
 		["Auction: %s"] = "Leilão: %s",
@@ -4012,6 +4018,8 @@ local AUCTION_TOOLTIP_LOCALES = {
 		["Updated %d min ago"] = "Atualizado há %d min",
 		["Updated %d h ago"] = "Atualizado há %d h",
 		["Updated %d d ago"] = "Atualizado há %d d",
+		["Auction prices on tooltips"] = "Preços do leilão nas dicas",
+		["Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips."] = "Mostra nas dicas dos itens o menor anúncio, o preço sugerido, os preços baixo, típico e alto de 15 dias com o estado do preço e a idade dos dados.",
 	},
 	ruRU = {
 		["Auction: %s"] = "Аукцион: %s",
@@ -4026,6 +4034,8 @@ local AUCTION_TOOLTIP_LOCALES = {
 		["Updated %d min ago"] = "Обновлено %d мин назад",
 		["Updated %d h ago"] = "Обновлено %d ч назад",
 		["Updated %d d ago"] = "Обновлено %d дн. назад",
+		["Auction prices on tooltips"] = "Цены аукциона в подсказках",
+		["Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips."] = "Показывает в подсказках предметов самое низкое предложение, рекомендуемую цену, низкую, обычную и высокую цены за 15 дней с состоянием цены и возраст данных.",
 	},
 	koKR = {
 		["Auction: %s"] = "경매장: %s",
@@ -4040,6 +4050,8 @@ local AUCTION_TOOLTIP_LOCALES = {
 		["Updated %d min ago"] = "%d분 전 갱신됨",
 		["Updated %d h ago"] = "%d시간 전 갱신됨",
 		["Updated %d d ago"] = "%d일 전 갱신됨",
+		["Auction prices on tooltips"] = "툴팁에 경매장 가격 표시",
+		["Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips."] = "아이템 툴팁에 최저 등록가, 추천 가격, 15일간의 최저·일반·최고 가격과 가격 상태, 데이터의 경과 시간을 표시합니다.",
 	},
 	zhCN = {
 		["Auction: %s"] = "拍卖行：%s",
@@ -4054,6 +4066,8 @@ local AUCTION_TOOLTIP_LOCALES = {
 		["Updated %d min ago"] = "%d分钟前更新",
 		["Updated %d h ago"] = "%d小时前更新",
 		["Updated %d d ago"] = "%d天前更新",
+		["Auction prices on tooltips"] = "鼠标提示中的拍卖价格",
+		["Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips."] = "在物品鼠标提示中显示最低挂单价、建议价格、15天内的低/常见/高价格及价格状态，以及数据的新旧程度。",
 	},
 	zhTW = {
 		["Auction: %s"] = "拍賣場：%s",
@@ -4068,6 +4082,8 @@ local AUCTION_TOOLTIP_LOCALES = {
 		["Updated %d min ago"] = "%d分鐘前更新",
 		["Updated %d h ago"] = "%d小時前更新",
 		["Updated %d d ago"] = "%d天前更新",
+		["Auction prices on tooltips"] = "滑鼠提示中的拍賣價格",
+		["Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips."] = "在物品滑鼠提示中顯示最低掛單價、建議價、15天內的低/常見/高價格及價格狀態，以及資料的新舊程度。",
 	},
 }
 AUCTION_TOOLTIP_LOCALES.esES = AUCTION_TOOLTIP_LOCALES.es

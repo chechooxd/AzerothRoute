@@ -159,10 +159,26 @@ M.NoteSearch(14, { { price = 700, quantity = 1 } })
 assert(#hover(14, { "Item 14", "|cffffffffSoulbound|r" }) == 0, "a soulbound item gets no prices: " .. texts(added))
 assert(#hover(14, { "Item 14", "Binds when equipped" }) == 5, "the same item unbound gets them: " .. texts(added))
 
--- 6. The option turns them off.
-ns.Set("qol.auctionTooltip", false)
+-- 6. The option turns them off: a toggle in the settings window, beside the auction-house buys (S5, S10).
+loadPack("AzerothRoute_Options", {})
+local O = assert(ns.UI.Options, "ns.UI.Options missing")
+local toggle, buys, toggleAt, buysAt
+for i, c in ipairs(O.AllControls()) do
+	if c.key == "qol.auctionTooltip" and not toggle then toggle, toggleAt = c, i end
+	if c.key == "qol.auctionBuys" and not buys then buys, buysAt = c, i end
+end
+assert(toggle, "the settings offer a toggle for qol.auctionTooltip")
+assert(toggle.kind == "toggle" and toggle.label == ns.L["Auction prices on tooltips"],
+	"the toggle's kind and label: " .. tostring(toggle.kind) .. " " .. tostring(toggle.label))
+assert(type(toggle.help) == "string" and toggle.help == ns.L["Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips."],
+	"the toggle's help: " .. tostring(toggle.help))
+assert(type(toggle.search) == "string" and toggle.search:find("tooltip", 1, true) and toggle.search:find("auction", 1, true),
+	"the toggle's search keywords: " .. tostring(toggle.search))
+assert(buys and toggle.page == buys.page and toggle.tab == buys.tab and toggle.section == buys.section
+	and toggleAt == buysAt + 1, "the toggle stands right after the auction-house buys")
+ns.Set(toggle.key, false)
 assert(#hover(11) == 0, "off: no lines")
-ns.Set("qol.auctionTooltip", true)
+ns.Set(toggle.key, true)
 assert(#hover(11) == 3, "on again: the lines")
 
 -- 7. Translations, in every locale.
@@ -173,7 +189,8 @@ for _, locale in ipairs({ "esMX", "esES", "deDE", "frFR", "ptBR", "ruRU", "koKR"
 	assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", t)
 	for _, text in ipairs({ "Auction: %s", "Suggested: %s", "Low / Typical / High: %s / %s / %s",
 		"Price status: cheap", "Price status: normal", "Price status: rising", "Price status: expensive", "Updated just now", "Updated today", "Updated %d min ago",
-		"Updated %d h ago", "Updated %d d ago" }) do
+		"Updated %d h ago", "Updated %d d ago", "Auction prices on tooltips",
+		"Shows the lowest listing, the suggested price, the 15-day low, typical and high prices with the price's status, and how old the data is on item tooltips." }) do
 		assert(t.L[text] ~= text, locale .. " translation missing: " .. text)
 	end
 end
