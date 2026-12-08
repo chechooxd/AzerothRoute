@@ -1522,9 +1522,30 @@ local function paintTab(index, enable)
 	end
 end
 
-local function styleAllTabs(enable)
+-- Every chat window's number: the docked ones (1..NUM_CHAT_WINDOWS) and the temporary whisper windows the
+-- game opens past them (ChatFrame11 on, listed in CHAT_FRAMES).
+local function chatIndices()
 	local count = rawget(_G, "NUM_CHAT_WINDOWS") or 10
-	for i = 1, count do paintTab(i, enable) end
+	local list, seen = {}, {}
+	for i = 1, count do
+		list[#list + 1] = i
+		seen[i] = true
+	end
+	local names = rawget(_G, "CHAT_FRAMES")
+	if type(names) == "table" then
+		for _, name in ipairs(names) do
+			local i = type(name) == "string" and tonumber(name:match("^ChatFrame(%d+)$"))
+			if i and not seen[i] then
+				list[#list + 1] = i
+				seen[i] = true
+			end
+		end
+	end
+	return list
+end
+
+local function styleAllTabs(enable)
+	for _, i in ipairs(chatIndices()) do paintTab(i, enable) end
 end
 
 local function anchorEditBox(eb, enable)
@@ -1677,6 +1698,13 @@ local function installTabHooks()
 			end)
 		end
 	end
+	-- A whisper window opened now (ChatFrame11 on) gets the same edit box and tab as the others.
+	if rawget(_G, "FCF_OpenTemporaryWindow") then
+		hooksecurefunc("FCF_OpenTemporaryWindow", function()
+			if not get("enabled") then return end
+			for _, i in ipairs(chatIndices()) do styleChatWindow(i, true) end
+		end)
+	end
 	if rawget(_G, "FCF_UpdateButtonSide") then
 		hooksecurefunc("FCF_UpdateButtonSide", function()
 			if get("enabled") then
@@ -1746,8 +1774,7 @@ local function refreshChatUI()
 		paintCopyDialogColors(copyFrame)
 	end
 
-	local count = rawget(_G, "NUM_CHAT_WINDOWS") or 10
-	for i = 1, count do styleChatWindow(i, enable) end
+	for _, i in ipairs(chatIndices()) do styleChatWindow(i, enable) end
 
 	if not enable then
 		dockUtilityButtons(false)

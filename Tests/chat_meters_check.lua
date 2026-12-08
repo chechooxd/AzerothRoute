@@ -210,6 +210,20 @@ CombatLogQuickButtonFrame_Custom.GetChildren = function() return clBtn1, clBtn2 
 SELECTED_CHAT_FRAME = ChatFrame1
 NUM_CHAT_WINDOWS = 1
 FCFTab_UpdateAlpha = function(tab) if tab and tab.SetAlpha then tab:SetAlpha(0.2) end end
+-- A whisper opens a temporary window past NUM_CHAT_WINDOWS (ChatFrame11), listed in CHAT_FRAMES.
+CHAT_FRAMES = { "ChatFrame1" }
+FCF_OpenTemporaryWindow = function()
+	ChatFrame11 = CreateFrame("Frame", "ChatFrame11", UIParent)
+	ChatFrame11.GetFont = function() return "Fonts\\FRIZQT__.TTF", 13, "" end
+	ChatFrame11.SetFont = function(self, p, sz) self._fontSz = sz end
+	ChatFrame11Tab = CreateFrame("Button", "ChatFrame11Tab", UIParent)
+	ChatFrame11Tab.Left, ChatFrame11Tab.Middle, ChatFrame11Tab.Right = makeTabTex(), makeTabTex(), makeTabTex()
+	ChatFrame11Tab.Text = ChatFrame11Tab:CreateFontString(nil, "OVERLAY")
+	ChatFrame11EditBox = CreateFrame("EditBox", "ChatFrame11EditBox", UIParent)
+	ChatFrame11EditBox.Left = makeTabTex()
+	CHAT_FRAMES[#CHAT_FRAMES + 1] = "ChatFrame11"
+	return ChatFrame11
+end
 hooksecurefunc = function(tblOrName, fnName, hook)
 	if type(tblOrName) == "string" then
 		local orig = rawget(_G, tblOrName)
@@ -592,6 +606,14 @@ ChatFrame1EditBox._scripts.OnEditFocusGained(ChatFrame1EditBox)
 assert(ebSkin:IsShown(), "focused EditBox shows its skinned frame")
 ChatFrame1EditBox._scripts.OnEditFocusLost(ChatFrame1EditBox)
 assert(not ebSkin:IsShown(), "EditBox skin hides again on focus loss")
+
+-- A whisper window opened later (ChatFrame11, past NUM_CHAT_WINDOWS) gets the same edit box and tab as the
+-- others: Blizzard's art hidden, the skin's in its place.
+FCF_OpenTemporaryWindow()
+assert(CH._editSkins[ChatFrame11EditBox], "a temporary whisper window's edit box is skinned like the others")
+assert(ChatFrame11EditBox.Left.alpha == 0, "a temporary whisper window's edit box hides Blizzard's art")
+assert(ChatFrame11Tab.Left.alpha == 0, "a temporary whisper window's tab hides Blizzard's art")
+assert(ChatFrame11._fontSz == ns.Get("chat.fontSize"), "a temporary whisper window takes the chat's font size")
 
 local formatted = CH.FormatLine("CHAT_MSG_GUILD", "LFM SM", "Arthas", "WARRIOR", nil, "15:46")
 assert(formatted:find("<15:46>", 1, true) and formatted:find("[G]", 1, true) and formatted:find("[Arthas]", 1, true))
