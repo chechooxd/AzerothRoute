@@ -122,46 +122,30 @@ mock.now = mock.now + S.TIMEOUT + 1
 mock:RunTimers(3)
 assert(S.Scanning() == nil, "an unanswered search is given up after TIMEOUT seconds")
 
--- 4. The tab: What to sell, a tab after the Auction House's Buy, Sell and Auctions, shows its page inside the
--- house's window; each row says its prices and verdict, and a click on an auction row puts the item in the game's
--- sell view. Another of the house's tabs takes the window back.
+-- 4. The side panel: docked outside the Auction House on its right (no tab of its own: the house's Tabs are left
+-- alone). It follows the house's views: Buy mode on its Buy view, Sell mode on a sell view, gone on Auctions. In Sell
+-- mode each row says its prices and verdict, and a click on an auction row puts the item in the game's sell view.
 M.NoteSearch(12, { { price = 900, quantity = 1 } })
-local modes = {}
-AHF.SetDisplayMode = function(_, mode) modes[#modes + 1] = mode end
-local auctionsTab = CreateFrame("Button", nil, AHF)
-AHF.Tabs = { CreateFrame("Button", nil, AHF), CreateFrame("Button", nil, AHF), auctionsTab }
--- The game's tab template puts each tab it makes in its parent's Tabs, and a frame cannot anchor to itself.
-local realCreate = _G.CreateFrame
-_G.CreateFrame = function(kind, name, parent, template, ...)
-	local made = realCreate(kind, name, parent, template, ...)
-	if template == "AuctionHouseFrameDisplayModeTabTemplate" and parent and type(parent.Tabs) == "table" then
-		table.insert(parent.Tabs, made)
-		local setPoint = made.SetPoint
-		made.SetPoint = function(self, point, rel, ...)
-			if rel == self then error("Cannot anchor to itself") end
-			self.psAnchor = rel
-			return setPoint(self, point, rel, ...)
-		end
-	end
-	return made
-end
+local D = { Buy = {}, ItemBuy = {}, CommoditiesBuy = {}, ItemSell = {}, CommoditiesSell = {}, Auctions = {} }
+_G.AuctionHouseFrameDisplayMode = D
+AHF.SetDisplayMode = function(self, mode) self.displayMode = mode end
+local tabList = { CreateFrame("Button", nil, AHF), CreateFrame("Button", nil, AHF), CreateFrame("Button", nil, AHF) }
+local auctionsTab = tabList[3]
+AHF.Tabs = tabList
 mock:Fire("AUCTION_HOUSE_SHOW")
 mock:RunTimers(1)
-_G.CreateFrame = realCreate
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
-mock:RunTimers(1)
 local SAU = assert(ns.UI.SellAdvice, "UI/SellAdvice.lua must set UI.SellAdvice")
-local tab = assert(SAU.Tab(), "the Auction House has a What to sell tab")
-assert(tab.psAnchor == auctionsTab, "the tab comes after the house's own last tab, not after itself")
-assert(#AHF.Tabs == 3 and AHF.Tabs[3] == auctionsTab, "the house's own tab list is left as it was")
-assert(tab:IsShown() and tab:GetParent() == AHF, "the tab is the house's own")
-tab:Click()
-local win = assert(SAU.Frame(), "no sell advice page")
-assert(win:GetParent() == AHF, "the page is inside the house's window")
-assert(win:IsShown() and win.psCount == 4, "the page lists the four sellable items: " .. tostring(win.psCount))
-AHF:SetDisplayMode(1)
-assert(not win:IsShown(), "another tab of the house hides the page")
-tab:Click()
+assert(SAU.Tab == nil, "the What to sell tab is gone: the side panel replaces it")
+assert(AHF.Tabs == tabList and #AHF.Tabs == 3 and AHF.Tabs[3] == auctionsTab, "the house's own tab list is left as it was")
+local win = assert(SAU.Frame(), "no side panel")
+assert(win:IsShown() and SAU.Mode() == "buy", "the house opens on Buy: the panel in Buy mode")
+AHF:SetDisplayMode(D.CommoditiesSell)
+assert(win:IsShown() and SAU.Mode() == "sell", "a sell view: Sell mode")
+assert(win.psCount == 4, "the panel lists the four sellable items: " .. tostring(win.psCount))
+AHF:SetDisplayMode(D.Auctions)
+assert(not win:IsShown(), "the house's Auctions view hides the panel")
+AHF:SetDisplayMode(D.ItemSell)
 assert(win:IsShown())
 local rowsUI = SAU.Rows()
 assert(rowsUI[1].Verdict.Text:GetText() == L["Auction"], "the best row says Auction")
@@ -184,10 +168,11 @@ rowsUI[1]:GetScript("OnEnter")(rowsUI[1])
 ns.Widgets.ItemTip = realTip
 assert(tipped == 10, "hovering a row shows its item")
 mock:Fire("AUCTION_HOUSE_CLOSED")
-assert(not win:IsShown(), "the page goes with the Auction House")
+assert(not win:IsShown(), "the panel goes with the Auction House")
+AHF.displayMode = nil
 mock:Fire("AUCTION_HOUSE_SHOW")
 mock:RunTimers(1)
-assert(not win:IsShown(), "the house opens on its own tab, not the page")
+assert(win:IsShown() and SAU.Mode() == "buy", "the house opens on its Buy view: the panel in Buy mode")
 
 -- 5. Translations.
 local realGetLocale = _G.GetLocale
@@ -199,6 +184,48 @@ for _, text in ipairs({ "What to sell", "Price my bags", "Auction", "Merchant", 
 	"At auction: %s  \194\183  At a merchant: %s", "Pricing %d of %d\226\128\166" }) do
 	assert(esNs.L[text] ~= text, "esMX translation missing: " .. text)
 end
+
+-- 6. An item whose data the client has not loaded yet: no merchant price known, so no verdict but "No price yet";
+-- its data is asked for, and when it comes the advice changes.
+slots[#slots + 1] = { 19, 1, 1 }
+vendor[19] = 30
+M.NoteSearch(19, { { price = 5000, quantity = 1 } })
+local loaded, requested = false, {}
+local realInfo = C_Item.GetItemInfo
+C_Item.GetItemInfo = function(id)
+	if id == 19 and not loaded then return nil end
+	return realInfo(id)
+end
+C_Item.RequestLoadItemDataByID = function(id) requested[#requested + 1] = id end
+local function find(id)
+	for _, e in ipairs((S.Items())) do if e.item == id then return e end end
+end
+assert(find(19).verdict == "unpriced", "an item without its merchant price is not judged: " .. tostring(find(19).verdict))
+assert(requested[1] == 19, "the item's data is asked for")
+local changed = 0
+ns.On("SELL_ADVICE_CHANGED", function() changed = changed + 1 end)
+loaded = true
+mock:Fire("GET_ITEM_INFO_RECEIVED", 19, true)
+assert(changed == 1, "the item's data coming in changes the advice")
+mock:Fire("GET_ITEM_INFO_RECEIVED", 99, true)
+assert(changed == 1, "another item's data does not")
+local e19 = find(19)
+assert(e19.verdict == "auction" and e19.vendorEach == 30, "then the item is judged: " .. tostring(e19.verdict))
+
+-- 7. The suggested price: the lowest listing undercut by a step that grows with the price (over 100g: 1g; over 10g:
+-- 10s; over 1g: 1s; over 10s: 10c; over 1s: 5c; else 1c), never under a copper.
+local U = S.Undercut
+for _, case in ipairs({
+	{ 1000001, 1000001 - 10000 }, { 1000000, 1000000 - 1000 }, { 100001, 100001 - 1000 }, { 100000, 100000 - 100 },
+	{ 10001, 10001 - 100 }, { 10000, 10000 - 10 }, { 1001, 1001 - 10 }, { 1000, 1000 - 5 }, { 101, 101 - 5 },
+	{ 100, 99 }, { 2, 1 }, { 1, 1 },
+}) do
+	assert(U(case[1]) == case[2], "undercut of " .. case[1] .. ": " .. tostring(U(case[1])) .. ", not " .. case[2])
+end
+assert(U(nil) == nil and U(0) == nil, "no price, no undercut")
+local each, lowest, source = S.Suggest(10)
+assert(lowest == 100 and each == 99 and source == "search", "Suggest: the lowest listing undercut: " .. tostring(each))
+assert(S.Suggest(14) == nil, "Suggest: nothing without a listing")
 
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("sell advice: checked")

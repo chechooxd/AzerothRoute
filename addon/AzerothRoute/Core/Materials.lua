@@ -19,8 +19,11 @@
 --   Materials.Stored(item) -> bank, mail, coming: this character's, out of the bags
 --   Materials.Nearest("mailbox" | "bank") -> place | nil: where the arrow fetches a material from
 --   Materials.Index(guide) -> { [item] = { gather = { { goal, step } }, auction = { ... } } }
---   Materials.Price(item, count) -> copper | nil, info { each, age, source = "search" | "auctionator", short }
+--   Materials.Price(item, count) -> copper | nil, info { each, age, source = "search" | "scan" | "auctionator", short }
+--   Materials.House() -> the auction house's key (realm and faction) prices are kept under
 --   Materials.NoteSearch(item, rows): rows { { price = unit copper, quantity } } a search the player made showed
+--   Materials.Won(item): AzerothRoute: an auction of item won (its chat message, ERR_AUCTION_WON_S): one counted as
+--     bought, unless the house's purchase event told the same purchase; AUCTION_BOUGHT(item, n) fires for each count
 --   Materials.Tracked() -> { [item] = true }: the materials counted
 --   Materials.OwnCounts() -> { [item] = n } | nil: this character's (bags, bank, mail), for the Characters page
 --
@@ -41,8 +44,10 @@
 -- an item it does not hold reads what the client reports.
 --
 -- Prices: what the searches made through Polestar's shopping list showed (Materials.NoteSearch), the cheapest
--- listings, so a count is priced for that many, kept per auction house (realm and faction) for PRICE_DAYS; else
--- Auctionator's when it is installed (its public API). Shown with their age; they decide nothing.
+-- listings, so a count is priced for that many, kept per auction house (realm and faction) for PRICE_DAYS; the
+-- latest full scan's lowest unit buyout (Core/AuctionScan.lua); Auctionator's when it is installed (its public API).
+-- The freshest wins (Auctionator's age is in whole days: it wins only on a fresher day; a tie goes to the search,
+-- then the scan). Shown with their age; they decide nothing.
 
 local _, ns = ...
 local Compat = ns.Compat
@@ -356,12 +361,32 @@ ns.RegisterEvent("MAIL_INBOX_UPDATE", function()
 end)
 
 -- Bought at the Auction House (any item): on its way by mail until the next look at the inbox.
-local function bought(item, quantity)
+-- AzerothRoute: a won auction's chat message (Materials.Won) tells a purchase too, often with the house's purchase
+-- event for the same one: the second of the two within WON_WINDOW seconds corrects the first instead of adding to it
+-- (the message says no count: one; the event's count wins). AUCTION_BOUGHT(item, n) says what was added.
+local WON_WINDOW = 10
+local lastBuy = {} -- item -> { t, n, won }: the purchase last counted, told by its message (won) or its event
+local function bought(item, quantity, won)
 	item = Compat.Readable(item)
 	if type(item) ~= "number" then return end
+	local n = max(1, Compat.Readable(quantity) or 1)
+	local now, last = Compat.Now(), lastBuy[item]
+	won = won and true or false
+	if last and now - last.t <= WON_WINDOW and last.won ~= won then
+		lastBuy[item] = nil
+		if won then return end
+		n = n - last.n
+		if n <= 0 then return end
+	else
+		lastBuy[item] = { t = now, n = n, won = won }
+	end
 	local coming = state().coming
-	coming[item] = (coming[item] or 0) + max(1, Compat.Readable(quantity) or 1)
+	coming[item] = (coming[item] or 0) + n
+	ns.Fire("AUCTION_BOUGHT", item, n)
 	counted()
+end
+function Materials.Won(item)
+	bought(item, 1, true)
 end
 ns.RegisterEvent("COMMODITY_PURCHASED", function(_, item, quantity) bought(item, quantity) end)
 ns.RegisterEvent("ITEM_PURCHASED", function(_, item) bought(item, 1) end)
@@ -428,6 +453,7 @@ local function house()
 	local info = Compat.GetPlayerInfo()
 	return (info.realm or "?") .. "-" .. (info.faction or "?")
 end
+Materials.House = house
 
 function Materials.NoteSearch(item, rows)
 	if type(item) ~= "number" or type(rows) ~= "table" then return end
@@ -464,6 +490,7 @@ function Materials.Price(item, count)
 	local h = prices()[house()]
 	local rec = h and h[item]
 	local now = Compat.Now()
+	local best, info
 	if type(rec) == "table" and type(rec.rows) == "table" and rec.rows[1] and now - (rec.t or 0) <= PRICE_DAYS * 86400 then
 		local total, left = 0, count
 		for _, r in ipairs(rec.rows) do
@@ -471,11 +498,19 @@ function Materials.Price(item, count)
 			total, left = total + take * r.p, left - take
 			if left <= 0 then break end
 		end
-		return total, { each = rec.rows[1].p, age = now - rec.t, source = "search", short = left > 0 and left or nil }
+		best, info = total, { each = rec.rows[1].p, age = now - rec.t, source = "search", short = left > 0 and left or nil }
+	end
+	local S = ns.AuctionScan
+	local scan, scanAge
+	if S and S.Latest then scan, scanAge = S.Latest(item) end
+	if type(scan) == "table" and type(scan.min) == "number" and (not info or scanAge < info.age) then
+		best, info = scan.min * count, { each = scan.min, age = scanAge, source = "scan" }
 	end
 	local each, days = auctionator(item)
-	if each then return each * count, { each = each, age = days and days * 86400 or nil, source = "auctionator" } end
-	return nil
+	if each and (not info or (days and days < math.floor(info.age / 86400))) then
+		return each * count, { each = each, age = days and days * 86400 or nil, source = "auctionator" }
+	end
+	return best, info
 end
 
 -- Prices older than PRICE_DAYS are forgotten at login.

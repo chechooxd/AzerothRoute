@@ -51,6 +51,15 @@
 --       The judgement is kept until what the quests want changes (the step, the log, the guide);
 --       the bags only count again.
 --   AuctionBuys.Judge(itemID, count, goal, buys) -> why, kills, skill | false | nil (not known yet)
+--   AzerothRoute: the items the player added by hand, saved per character in the order added:
+--   AuctionBuys.Own() -> { { item, name, need, own = true }, ... }
+--   AuctionBuys.Add(text) -> true, item | false, why ("empty" | "unknown"): text is an item link, an item id or a name
+--       the client knows, a count before it ("20 Silk Cloth", "20x item"; one without); an item already there adds
+--       to its count
+--   AuctionBuys.Remove(item) -> true | false
+--   What was bought (Materials' AUCTION_BOUGHT) comes off them, and at 0 the item goes. A won auction's message
+--   (CHAT_MSG_SYSTEM, ERR_AUCTION_WON_S) naming an item of these, of the quest items or of the profession guide's
+--   materials to buy counts it as bought (Materials.Won): what is left to buy of it drops.
 
 local ADDON, ns = ...
 local Q = ns.QuestDB
@@ -471,4 +480,122 @@ ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 end)
 ns.On("SETTING_CHANGED", function(path)
 	if path == "" or path == "qol" or path == "qol.auctionBuys" then changed() end
+end)
+
+---------------------------------------------------------------------------
+-- AzerothRoute: items added by hand, and auctions won
+---------------------------------------------------------------------------
+
+AB.OWN_MAX = 999 -- the most of one item the hand-added list holds
+
+local function own()
+	local s = ns.CharState()
+	if type(s.auctionOwn) ~= "table" then s.auctionOwn = {} end
+	return s.auctionOwn
+end
+
+function AB.Own()
+	local out = {}
+	for _, e in ipairs(own()) do
+		local need = type(e) == "table" and tonumber(e.count) or 0
+		if type(e.item) == "number" and need > 0 then
+			out[#out + 1] = { item = e.item, name = C().GetItemName(e.item) or e.name or ("item:" .. e.item), need = need, own = true }
+		end
+	end
+	return out
+end
+
+-- The item the client knows by this name (it is in its cache), or nil.
+local function byName(name)
+	local I = C_Item
+	local get = I and I.GetItemInfoInstant
+	if get then
+		local ok, id = pcall(get, name)
+		if ok and type(id) == "number" then return id end
+	end
+	get = (I and I.GetItemInfo) or GetItemInfo
+	if get then
+		local ok, _, link = pcall(get, name)
+		local id = ok and type(link) == "string" and tonumber(link:match("|Hitem:(%d+)"))
+		if id then return id end
+	end
+	return nil
+end
+
+-- text -> item, count | nil, why ("empty" | "unknown").
+function AB.ParseItem(text)
+	if type(text) ~= "string" then return nil, "empty" end
+	text = text:match("^%s*(.-)%s*$")
+	if text == "" then return nil, "empty" end
+	local count = 1
+	local n, rest = text:match("^(%d+)%s*[xX]?%s+(%S.*)$")
+	if n then count, text = tonumber(n), rest end
+	local id = tonumber(text:match("|Hitem:(%d+)") or text:match("^item:(%d+)") or text:match("^(%d+)$"))
+	if not id then id = byName(text:match("^%[(.+)%]$") or text) end
+	if not (id and C().ItemKind(id)) then return nil, "unknown" end
+	return id, math.max(1, math.min(AB.OWN_MAX, count))
+end
+
+function AB.Add(text)
+	local item, count = AB.ParseItem(text)
+	if not item then return false, count end
+	local list = own()
+	for _, e in ipairs(list) do
+		if e.item == item then
+			e.count = math.min(AB.OWN_MAX, (tonumber(e.count) or 0) + count)
+			recount()
+			return true, item
+		end
+	end
+	local name = C().GetItemName(item)
+	if not name then C().RequestItem(item) end
+	list[#list + 1] = { item = item, count = count, name = name }
+	recount()
+	return true, item
+end
+
+function AB.Remove(item)
+	local list = own()
+	for i, e in ipairs(list) do
+		if e.item == item then
+			table.remove(list, i)
+			recount()
+			return true
+		end
+	end
+	return false
+end
+
+-- Bought (Materials: the house's purchase events and the won auctions' messages): it comes off the list.
+ns.On("AUCTION_BOUGHT", function(item, n)
+	local list = own()
+	for i, e in ipairs(list) do
+		if e.item == item then
+			e.count = (tonumber(e.count) or 0) - (n or 1)
+			if e.count <= 0 then table.remove(list, i) end
+			recount()
+			return
+		end
+	end
+end)
+
+-- A won auction's message ("You won an auction for %s", the item's name): the item of the hand-added list, the
+-- quest items or the profession guide's materials to buy it names is counted as bought (Materials.Won).
+ns.RegisterEvent("CHAT_MSG_SYSTEM", function(_, msg)
+	msg = C().Readable(msg)
+	local f, M = ERR_AUCTION_WON_S, ns.Materials
+	if type(msg) ~= "string" or type(f) ~= "string" or not (M and M.Won) then return end
+	local function won(item, name)
+		name = C().GetItemName(item) or name
+		if type(name) ~= "string" then return false end
+		local ok, text = pcall(string.format, f, name)
+		if not (ok and text == msg) then return false end
+		M.Won(item)
+		return true
+	end
+	for _, e in ipairs(AB.Own()) do if won(e.item, e.name) then return end end
+	if AB.On() then
+		for _, e in ipairs((AB.List("all"))) do if won(e.item, e.name) then return end end
+	end
+	for _, e in ipairs(M.BuyRows and M.BuyRows() or {}) do if won(e.item, e.name) then return end end
 end)

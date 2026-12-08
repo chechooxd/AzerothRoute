@@ -123,11 +123,17 @@ function ns.CoinSymbols()
 	return coin(GOLD_AMOUNT_SYMBOL, L["g"]), coin(SILVER_AMOUNT_SYMBOL, L["s"]), coin(COPPER_AMOUNT_SYMBOL, L["c"])
 end
 
--- An amount of copper as the guide window writes it: "1g 50s", "7s", "25c",
+-- An amount of copper as the game writes it: its GetMoneyString, the amounts
+-- with the gold, silver and copper icons, the gold in thousands (AzerothRoute).
+-- Else as the guide window writes it: "1g 50s", "7s", "25c",
 -- "214,748g 36s 47c" (parts that are zero left out; "0c" for none), in the
 -- coins' symbols (ns.CoinSymbols), the gold in thousands.
 function ns.MoneyText(copper)
 	copper = math.floor(copper or 0)
+	if type(GetMoneyString) == "function" then
+		local ok, text = pcall(GetMoneyString, copper, true)
+		if ok and type(text) == "string" and text ~= "" then return text end
+	end
 	local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
 	local G, S, C = ns.CoinSymbols()
 	local parts = {}

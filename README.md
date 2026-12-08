@@ -147,9 +147,25 @@ shown the creature, or the existing action icon otherwise.
   rares, events and optional ones are listed after the bosses under "Others"), `abandon_all.lua` (the
   quest log cleanup's Abandon all) and `dungeon_upgrades.lua` (the Dungeons hub's Upgrades for you: the
   dungeons of your level ranked by the gear upgrades their bosses drop for you, each item with its slot,
-  boss, drop chance and gain) and `sell_advice.lua` (What to sell, a tab of the Auction House: the bags' items
-  worth more at auction than at a merchant, priced from the listings seen or Auctionator's, the unpriced
-  ones searched one at a time with Price my bags; a click puts an item in the game's sell view).
+  boss, drop chance and gain) and `sell_advice.lua` (the Auction House side panel, docked outside the house on
+  its right as Zygor's Auction Tools' is, following the game's own views: on a Sell view, What to sell, the
+  bags' items worth more at auction than at a merchant, priced from the listings seen, the full scan or
+  Auctionator's, the unpriced ones searched one at a time with Price my bags, each with the price's status
+  against the 15-day history; a click puts an item in the game's sell window with its count and price
+  filled in (the lowest listing undercut, or the price you last posted it at, remembered per auction house),
+  you press Post and the next item follows; right-click hides an item, per character, "Hidden (N)" shows
+  them again; on a Buy view, the auction house buys list, a click searching the house; the footer runs the
+  Full scan, with its progress and Stop scan, and says when the last one ran; its close button leaves a
+  Side panel button on the house's edge) and
+  `auction_buys.lua` (the auction house buys list, `/ar ah`: a won auction lowers what is left to buy of its
+  item, counted once with the house's purchase event, and at 0 it leaves the list; an Add box takes items of
+  your own, a Shift-clicked item, an item id or name with an optional count before it, "20 Silk Cloth", saved
+  per character, listed after the guide's items as "Added by hand" with a button to remove them) and
+  `auction_tooltip.lua` (auction prices on item tooltips: the lowest listing, the suggested price, the
+  15-day low / typical / high with the price's status, cheap, normal, rising or expensive, and how old the
+  data is, yellow after 10 minutes and red after 2 hours; nothing for bound items or items never priced), `auction_options.lua` (its switch in the settings) and
+  `coin_money.lua` (every price on screen, `ns.MoneyText`, written the game's way with its gold, silver and
+  copper icons, `GetMoneyString`; the coin letters only where the client has none).
 - `luajit Tests/fork_patches_check.lua` checks every patch's text is in `addon/`; given the Polestar
   addons folder it also regenerates `addon/` into a temporary folder and fails on any file that differs,
   which catches an edit made straight in `addon/` with no patch behind it.
