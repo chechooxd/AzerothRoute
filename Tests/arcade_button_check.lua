@@ -189,18 +189,13 @@ assert(not launcher.Lock:IsShown(), "lock badge must hide after combat")
 endFlight()
 assert(not launcher:IsShown(), "launcher must hide when flight ends")
 
--- 8. Mirror & hygiene checks.
+-- 8. Hygiene checks.
 local function readAll(path)
 	local f = assert(io.open(path, "rb"))
 	local data = f:read("*a")
 	f:close()
 	return data
 end
-
-assert(readAll("addon/AzerothRoute/Maps/Arcade.lua") == readAll("tools/fork/files/Maps/Arcade.lua"),
-	"Maps/Arcade.lua and tools/fork/files/Maps/Arcade.lua differ")
-assert(readAll("addon/AzerothRoute/Core/Identity.lua") == readAll("tools/fork/files/Core/Identity.lua"),
-	"Core/Identity.lua and tools/fork/files/Core/Identity.lua differ")
 
 local arcadeSrc = readAll("addon/AzerothRoute/Maps/Arcade.lua")
 assert(not arcadeSrc:find("Freedoom", 1, true) and not arcadeSrc:find("Doom", 1, true),

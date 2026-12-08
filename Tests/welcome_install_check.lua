@@ -231,9 +231,6 @@ local function readAll(path)
 	f:close()
 	return s
 end
-assert(readAll("addon/AzerothRoute/Core/Identity.lua") == readAll("tools/fork/files/Core/Identity.lua"),
-	"addon/AzerothRoute/Core/Identity.lua and tools/fork/files/Core/Identity.lua must match byte-for-byte")
-assert(loadfile("tools/fork/patches.lua"), "tools/fork/patches.lua failed to compile")
 
 -- 9. No Polestar website or Discord URL in UI/WhatsNew or Core/Init.
 assert(ns.DiscordURL == "", "ns.DiscordURL should be empty, got " .. tostring(ns.DiscordURL))

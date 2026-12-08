@@ -94,7 +94,7 @@ up(win, "SPACE")
 if game.wave < 1 then fail("no wave comes to sky patrol") end
 
 -- Its sprites ship with the addon.
-local f = io.open("tools/fork/assets/AzerothRoute/Media/Arcade/gryphon.tga", "rb")
+local f = io.open("tools/art/assets/AzerothRoute/Media/Arcade/gryphon.tga", "rb")
 local head = f and f:read(18)
 if f then f:close() end
 if not head or head:byte(3) ~= 2 or head:byte(13) ~= 32 or head:byte(17) ~= 32 or head:byte(18) ~= 40 then

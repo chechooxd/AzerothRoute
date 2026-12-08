@@ -1,11 +1,11 @@
 -- AzerothRoute: draws AzerothRoute's own brand textures (uncompressed 32-bit TGA, top-left origin,
--- the format of the Polestar textures they replace) into tools/fork/assets/AzerothRoute/Media/UI/.
---   luajit tools/fork/make_art.lua
+-- the format of the Polestar textures they replace) into tools/art/assets/AzerothRoute/Media/UI/.
+--   luajit tools/art/make_art.lua
 -- The mark: a compass ring, a dashed route from a start dot to a map pin. Tinted textures (emblem,
 -- watermark, wordmark, band-stars) are white shapes whose alpha the theme colours; logo is in colour.
 -- Original AzerothRoute artwork (GPL-3.0-only).
 
-local OUT = "tools/fork/assets/AzerothRoute/Media/UI/"
+local OUT = "tools/art/assets/AzerothRoute/Media/UI/"
 
 -- WoW Forever's blue and gold.
 local GOLD = { 0.949, 0.757, 0.306 } -- #F2C14E

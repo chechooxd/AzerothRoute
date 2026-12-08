@@ -1,14 +1,14 @@
 -- AzerothRoute: draws AzerothRoute's own guide step and map icons (uncompressed 32-bit TGA, top-left
 -- origin, the format and names of the Polestar textures they replace) into
--- tools/fork/assets/AzerothRoute/Media/UI/ (icon-<step>, 32 x 32, white: the theme tints them) and
--- tools/fork/assets/AzerothRoute/Media/Map/ (icon-<mark>, 64 x 64: a pearl glyph with a night rim and a
+-- tools/art/assets/AzerothRoute/Media/UI/ (icon-<step>, 32 x 32, white: the theme tints them) and
+-- tools/art/assets/AzerothRoute/Media/Map/ (icon-<mark>, 64 x 64: a pearl glyph with a night rim and a
 -- soft shadow, tinted by the pin colour, and the medallion under them).
---   luajit tools/fork/make_icons.lua
+--   luajit tools/art/make_icons.lua
 -- Every glyph is drawn here from signed distance functions in a 32 x 32 design box; flight is a winged
 -- boot. Original AzerothRoute artwork (GPL-3.0-only).
 
-local ROOT = (debug.getinfo(1, "S").source:match("^@(.*)[/\\]tools[/\\]fork[/\\]make_icons%.lua$")) or "."
-local OUT = ROOT .. "/tools/fork/assets/AzerothRoute/Media/"
+local ROOT = (debug.getinfo(1, "S").source:match("^@(.*)[/\\]tools[/\\]art[/\\]make_icons%.lua$")) or "."
+local OUT = ROOT .. "/tools/art/assets/AzerothRoute/Media/"
 
 local sqrt, max, min, abs, floor = math.sqrt, math.max, math.min, math.abs, math.floor
 local cos, sin, rad, pi = math.cos, math.sin, math.rad, math.pi

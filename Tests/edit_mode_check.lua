@@ -1,7 +1,7 @@
 -- Exercise the native Edit Mode bridge (S5/S6): overlays on movable frames,
 -- a drag committed through the mover's own spec, per-layout persistence and
--- re-application, combat safety, the zero-taint contract, the hardened
--- Blizzard-frame hiding, and tools/fork parity.
+-- re-application, combat safety, the zero-taint contract and the hardened
+-- Blizzard-frame hiding.
 -- Run with luajit Tests/edit_mode_check.lua [generated addon directory].
 local root = arg[1] or "addon"
 local mock = require("Tests.mock_wow")
@@ -252,22 +252,5 @@ for _, bad in ipairs({ "SaveLayouts(", "SetActiveLayout(", "ClearSelectedSystem(
 	assert(not src:find(bad, 1, true), "EditMode.lua must never call " .. bad)
 end
 
--- 11. Fork parity: byte-identical mirrors and the patch that ships them.
-local mirrors = {
-	{ "addon/AzerothRoute/UI/EditMode.lua", "tools/fork/files/UI/EditMode.lua" },
-	{ "addon/AzerothRoute/UI/UnitFrames.lua", "tools/fork/files/UI/UnitFrames.lua" },
-	{ "addon/AzerothRoute/UI/PlayerAuras.lua", "tools/fork/files/UI/PlayerAuras.lua" },
-	{ "addon/AzerothRoute/UI/BossFrames.lua", "tools/fork/files/UI/BossFrames.lua" },
-	{ "addon/AzerothRoute/UI/RaidFrames.lua", "tools/fork/files/UI/RaidFrames.lua" },
-	{ "addon/AzerothRoute/UI/CombatCore.lua", "tools/fork/files/UI/CombatCore.lua" },
-}
-for _, pair in ipairs(mirrors) do
-	assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
-end
-assert(loadfile("tools/fork/patches.lua"), "tools/fork/patches.lua failed to compile")
-local patchesSrc = readAll("tools/fork/patches.lua")
-assert(patchesSrc:find("UI/EditMode.lua", 1, true), "patches.lua must ship EditMode.lua")
-assert(patchesSrc:find('<Script file="EditMode.lua"/>', 1, true), "patches.lua must load EditMode.lua in UI.xml")
-
 assert(#mock.errors == 0, "unexpected errors: " .. table.concat(mock.errors, " | "))
-print("edit_mode_check: native Edit Mode bridge, mover-spec drags, per-layout positions, combat safety, zero taint, previews, hardened hiding, and fork parity passed")
+print("edit_mode_check: native Edit Mode bridge, mover-spec drags, per-layout positions, combat safety, zero taint, previews, and hardened hiding passed")

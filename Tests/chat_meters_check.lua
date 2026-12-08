@@ -746,16 +746,6 @@ do
 	assert(AzerothRouteChatCopyFrame.Box:GetText() == "First readable line\nSecond readable line", "copy still uses SELECTED_CHAT_FRAME without the dock API")
 	AzerothRouteChatCopyFrame:Hide()
 end
-do
-	local function readAll(path)
-		local f = assert(io.open(path, "rb"))
-		local s = f:read("*a")
-		f:close()
-		return s
-	end
-	assert(readAll("addon/AzerothRoute/UI/Chat.lua") == readAll("tools/fork/files/UI/Chat.lua"),
-		"addon/AzerothRoute/UI/Chat.lua and tools/fork/files/UI/Chat.lua must match byte-for-byte")
-end
 
 ns.Set("chat.enabled", false)
 assert(not CH._backdrop():IsShown() and not utilDock:IsShown() and not resizeGrip:IsShown() and not sTrack:IsShown() and not sThumb:IsShown() and ChatFrame1Tab.Left.alpha == 1, "disabling Chat restores Blizzard tabs and hides utility dock, scrollbar indicator, and resize grip")

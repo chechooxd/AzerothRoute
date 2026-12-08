@@ -350,20 +350,6 @@ do
 	end
 	GetLocale = origGetLocale
 
-	-- 4. Mirror parity
-	local function readAll(path)
-		local f = assert(io.open(path, "rb"))
-		local s = f:read("*a")
-		f:close()
-		return s
-	end
-	for _, pair in ipairs({
-		{ "addon/AzerothRoute/UI/CooldownManagerSkin.lua", "tools/fork/files/UI/CooldownManagerSkin.lua" },
-		{ "addon/AzerothRoute/UI/ClassResources.lua", "tools/fork/files/UI/ClassResources.lua" },
-		{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
-	}) do
-		assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
-	end
 end
 
 print("combat_alerts_check (T3.1 + T3.2): full Phase 3 suite passed")

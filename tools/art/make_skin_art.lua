@@ -1,11 +1,11 @@
 -- AzerothRoute: draws the skins' art. The Marble skin's (Theme/SkinMarble.lua): a 512x512 warm white marble that
 -- tiles, soft beige veins with fine grey cores and thin gold threads, as an uncompressed 32-bit TGA.
---   luajit tools/fork/make_skin_art.lua [OUTDIR]   (default tools/fork/assets/AzerothRoute/Media/UI)
+--   luajit tools/art/make_skin_art.lua [OUTDIR]   (default tools/art/assets/AzerothRoute/Media/UI)
 -- Prints the texture's mean brightness, the GRAIN Theme/SkinMarble.lua lifts its colours by.
 -- Original AzerothRoute art (GPL-3.0-only).
 
 local bit = require("bit")
-local OUT = arg[1] or "tools/fork/assets/AzerothRoute/Media/UI"
+local OUT = arg[1] or "tools/art/assets/AzerothRoute/Media/UI"
 local N = 512
 local floor, abs, sin, pi, min, max = math.floor, math.abs, math.sin, math.pi, math.min, math.max
 

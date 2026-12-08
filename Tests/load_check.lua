@@ -234,15 +234,15 @@ do
         if not (sw and v.map[sw.id] == swLive) then fail("Shieldsworn not matched to the game's node") end
     end
     -- The generator refuses a plan that breaks the rules.
-    local gen = dofile("tools/fork/icyveins.lua")
-    local trees, snapshot = read("tools/fork/icyveins/trees.txt"), read(ROOT .. "/AzerothRoute/Talents/Builds.lua")
+    local gen = dofile("tools/icyveins/icyveins.lua")
+    local trees, snapshot = read("tools/icyveins/trees.txt"), read(ROOT .. "/AzerothRoute/Talents/Builds.lua")
     local function generate(source)
         local text, n = gen.build(source, trees, snapshot)
         if text then return n end
         return nil, n
     end
     -- Fixtures are read in binary mode; Git may check them out with CRLF on Windows.
-    local source = assert(read("tools/fork/icyveins/leveling.txt")):gsub("\r\n", "\n")
+    local source = assert(read("tools/icyveins/leveling.txt")):gsub("\r\n", "\n")
     local holy = assert(source:match("SPEC holy%-paladin.-\nS [%d%.]+\n"), "missing Holy Paladin test plan")
     local ok = generate(holy)
     if ok ~= 1 then fail("generator: one valid plan gave " .. tostring(ok)) end
@@ -268,7 +268,7 @@ do
     local houseSrc = read(ROOT .. "/AzerothRoute/Theme/House.lua") or ""
     if not houseSrc:find("quest = { 0.302, 0.706, 1, 1 }", 1, true) then fail("quests and the route are not Forever blue #4DB4FF") end
     for _, name in ipairs({ "emblem", "emblem-color", "logo", "wordmark", "wordmark-small", "watermark", "band-stars", "emblem-hot" }) do
-        local mine = read("tools/fork/assets/AzerothRoute/Media/UI/" .. name .. ".tga")
+        local mine = read("tools/art/assets/AzerothRoute/Media/UI/" .. name .. ".tga")
         local shipped = read(ROOT .. "/AzerothRoute/Media/UI/" .. name .. ".tga")
         if not mine or mine ~= shipped then fail("texture " .. name .. " is not AzerothRoute's") end
     end
@@ -1103,7 +1103,7 @@ do
     local B = Theme and Theme.Battlenet
     if not B then fail("no Battle.net look") else
         for _, name in ipairs({ "round-8", "round-8-ring" }) do
-            if not read("tools/fork/assets/AzerothRoute/Media/UI/" .. name .. ".tga") then fail("missing art " .. name) end
+            if not read("tools/art/assets/AzerothRoute/Media/UI/" .. name .. ".tga") then fail("missing art " .. name) end
         end
         local function isRound(tex) return tex and type(tex:GetTexture()) == "string" and tex:GetTexture():find("round%-8") end
         for _, kind in ipairs({ "panel", "button", "dropdown", "tile", "editbox" }) do
@@ -1506,21 +1506,21 @@ do
     print("unused folders: checked")
 end
 
--- 28. Every guide step and map icon is AzerothRoute's own drawing (tools/fork/make_icons.lua), flight a
+-- 28. Every guide step and map icon is AzerothRoute's own drawing (tools/art/make_icons.lua), flight a
 -- winged boot: the shipped file is the drawn one, byte for byte.
 do
     local own, list = 0, io.popen('find ' .. ROOT .. '/AzerothRoute/Media/UI ' .. ROOT .. '/AzerothRoute/Media/Map -name "icon-*.tga"')
     for p in list:lines() do
         local rel = p:sub(#ROOT + 2)
-        local drawn = read("tools/fork/assets/" .. rel)
+        local drawn = read("tools/art/assets/" .. rel)
         if not drawn then fail("not drawn by AzerothRoute: " .. rel)
         elseif drawn ~= read(p) then fail("not the drawn icon: " .. rel)
         else own = own + 1 end
     end
     list:close()
     if own < 70 then fail("too few icons drawn: " .. own) end
-    if not read("tools/fork/assets/AzerothRoute/Media/Map/medallion-polestar.tga") then fail("the medallion is not drawn") end
-    local pin = read("tools/fork/assets/AzerothRoute/Media/Nav/pin.tga")
+    if not read("tools/art/assets/AzerothRoute/Media/Map/medallion-polestar.tga") then fail("the medallion is not drawn") end
+    local pin = read("tools/art/assets/AzerothRoute/Media/Nav/pin.tga")
     if not pin or pin ~= read(ROOT .. "/AzerothRoute/Media/Nav/pin.tga") then fail("the map point marker is not the drawn one") end
     print("own icons: " .. own)
 end

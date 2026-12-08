@@ -487,18 +487,5 @@ for _, cls in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMA
 	assert(n and n >= 3, "class template failed for " .. cls)
 end
 
--- Mirror parity check
-local function readAll(path)
-	local f = assert(io.open(path, "rb"))
-	local s = f:read("*a")
-	f:close()
-	return s
-end
-for _, rel in ipairs({ "UI/AuraSpellIndex.lua", "UI/AuraEngine.lua" }) do
-	assert(readAll("addon/AzerothRoute/" .. rel) == readAll("tools/fork/files/" .. rel),
-		rel .. " must match tools/fork/files/" .. rel .. " byte-for-byte")
-end
-assert(loadfile("tools/fork/patches.lua"), "tools/fork/patches.lua failed to compile")
-
 assert(#mock.errors == 0, "unexpected errors: " .. table.concat(mock.errors, " | "))
 print("aura_studio_engine_check (Fase A): SpellIndex multi-rank, AuraEngine Icons/Bars/Groups/Templates/Preview passed")

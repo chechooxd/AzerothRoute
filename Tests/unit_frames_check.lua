@@ -1402,22 +1402,4 @@ GetLocale = origGetLocale
 
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 
--- 11. Mirror consistency check with tools/fork/files.
-local function readAll(path)
-	local f = assert(io.open(path, "rb"))
-	local s = f:read("*a")
-	f:close()
-	return s
-end
-for _, pair in ipairs({
-	{ "addon/AzerothRoute/UI/CombatCore.lua", "tools/fork/files/UI/CombatCore.lua" },
-	{ "addon/AzerothRoute/UI/UnitFrames.lua", "tools/fork/files/UI/UnitFrames.lua" },
-	{ "addon/AzerothRoute/UI/UnitFramesDebug.lua", "tools/fork/files/UI/UnitFramesDebug.lua" },
-	{ "addon/AzerothRoute/UI/UnitFrameSkin.lua", "tools/fork/files/UI/UnitFrameSkin.lua" },
-	{ "addon/AzerothRoute_Options/UI/Looks/UnitFrames.lua", "tools/fork/files/UI/UnitFrameOptions.lua" },
-	{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
-}) do
-	assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
-end
-
 print("unit frames: custom secure frames, 3 styles, 4 skins, target/focus auras & castbars, indicators, combat/secret safety, movers, colours, and 10 locales checked")

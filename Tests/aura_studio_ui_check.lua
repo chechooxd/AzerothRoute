@@ -1,6 +1,6 @@
 -- Exercise Aura Studio Phase B (S2/S4): visual editor (/ar auras),
 -- spellbook search & multi-rank preview, Icon/Bar preview & editing, groups,
--- duplicate/delete, 10 locales, and tools/fork parity.
+-- duplicate/delete and 10 locales.
 -- Run with luajit Tests/aura_studio_ui_check.lua [generated addon directory].
 local root = arg[1] or "addon"
 local mock = require("Tests.mock_wow")
@@ -366,23 +366,5 @@ for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "
 end
 _G.GetLocale = origGetLocale
 
--- 8. Fork parity
-local function readAll(path)
-	local f = assert(io.open(path, "rb"))
-	local s = f:read("*a")
-	f:close()
-	return s
-end
-local mirrors = {
-	{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
-	{ "addon/AzerothRoute/Theme/Battlenet.lua", "tools/fork/files/Theme/Battlenet.lua" },
-	{ "addon/AzerothRoute/UI/AuraEngine.lua", "tools/fork/files/UI/AuraEngine.lua" },
-	{ "addon/AzerothRoute_Options/UI/Looks/AuraStudio.lua", "tools/fork/files/UI/AuraStudioOptions.lua" },
-}
-for _, pair in ipairs(mirrors) do
-	assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
-end
-assert(loadfile("tools/fork/patches.lua"), "tools/fork/patches.lua failed to compile")
-
 assert(#mock.errors == 0, "unexpected errors: " .. table.concat(mock.errors, " | "))
-print("aura_studio_ui_check (Fase B): /ar auras Studio editor, spellbook picker, Icon/Bar preview, groups, 10 locales, and fork parity passed")
+print("aura_studio_ui_check (Fase B): /ar auras Studio editor, spellbook picker, Icon/Bar preview, groups and 10 locales passed")

@@ -28,7 +28,7 @@ something to test.
 - T1 (S2) explorer: map of every mention by kind (functional vs text) and of the tests/tools that read tools/fork.
 - T2 (S1, S2) worker: move tools/fork/{assets,icyveins,icyveins.lua,make_*.lua} to tools/art and tools/icyveins;
   delete tools/fork_polestar.lua, tools/fork/, Tests/fork_patches_check.lua; fix the tests and tools/gamedata that
-  read them; README build section. Commit: -
+  read them; README build section. Commit: PENDING
 - T3a (S3, S4) worker: stored ids renamed with migration and aliases (skin, presets, pack, bag widgets, media). Commit: -
 - T3b-T3d (S3) workers, sequential: comments and texts by folder (explorer split U2-U4). Commit: -
 - T4 (S3) tests, tools, README, CHANGELOG, docs, odd/tasks scrub; legal notices only in the S3 places. Commit: -
@@ -51,3 +51,10 @@ something to test.
 - L4 (user): legal notices kept where the licence requires them (S3 rewritten). Parent's technical choices: stored
   ids are renamed with a migration of saved values and aliases for old ids, so settings, guide progress and bag
   layouts keep working; tools/fork sources move to tools/art and tools/icyveins before the rest is deleted.
+- L5 (worker, T2): tools/fork/{assets,make_*.lua} moved to tools/art and {icyveins.lua, icyveins/*.txt} to
+  tools/icyveins (luajit tools/icyveins/icyveins.lua regenerates addon/AzerothRoute/Talents/IcyVeins.lua).
+  tools/fork_polestar.lua, the rest of tools/fork and Tests/fork_patches_check.lua removed; 12 tests' comparison
+  blocks with tools/fork removed (no other assertion touched); load_check and game_skypatrol read tools/art and
+  tools/icyveins; tools/gamedata writes only into addon/ (dotnet build: 0 errors); README build section rewritten.
+  Suite 32/32. Mentions of tools/fork left in CHANGELOG.md, THIRD_PARTY.md, addon/ comments, IcyVeins.lua's header
+  and the 19 NOTICE.txt files: T3/T4. Art regenerated in tools/art must be copied into addon/ by hand.

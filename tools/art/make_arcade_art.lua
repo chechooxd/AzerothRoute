@@ -1,14 +1,14 @@
 -- AzerothRoute: draws the sprites of Sky Patrol, the flight shooter (uncompressed 32-bit TGA, top-left
--- origin) into tools/fork/assets/AzerothRoute/Media/Arcade/:
+-- origin) into tools/art/assets/AzerothRoute/Media/Arcade/:
 --   sky (128 x 128, the dusk sky behind the game), cloud (64 x 32), gryphon (the rider, 32 x 32),
 --   bat and bat2, harpy and harpy2 (two wing beats each, 32 x 32), bolt (8 x 16), stone (16 x 16),
 --   spark (16 x 16, a hit) and life (16 x 16).
---   luajit tools/fork/make_arcade_art.lua
+--   luajit tools/art/make_arcade_art.lua
 -- The creatures are light grey shapes the game tints with SetVertexColor; every shape is drawn from
 -- signed distance functions with 4 x 4 supersampling. Original AzerothRoute artwork (GPL-3.0-only).
 
-local ROOT = (debug.getinfo(1, "S").source:match("^@(.*)[/\\]tools[/\\]fork[/\\]make_arcade_art%.lua$")) or "."
-local OUT = ROOT .. "/tools/fork/assets/AzerothRoute/Media/Arcade/"
+local ROOT = (debug.getinfo(1, "S").source:match("^@(.*)[/\\]tools[/\\]art[/\\]make_arcade_art%.lua$")) or "."
+local OUT = ROOT .. "/tools/art/assets/AzerothRoute/Media/Arcade/"
 
 local sqrt, max, min, abs, floor = math.sqrt, math.max, math.min, math.abs, math.floor
 
