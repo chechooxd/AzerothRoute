@@ -122,8 +122,8 @@ local REQUIRED = { AzerothRoute_Guides = true, AzerothRoute_Codex = true, Azerot
     {
         file = "AzerothRoute_Options/UI/Options.lua",
         find = '\t{ key = "look", label = L["Look"] },\n\t{ key = "setup", label = L["Setup"] },\n\t{ key = "about", label = L["About"] },\n',
-        replace = '\t{ key = "look", label = L["Look"] },\n\t{ key = "interface", label = L["Game interface"] },\n\t{ key = "auras", label = L["Aura Studio"], solo = true },\n\t{ key = "setup", label = L["Setup"] },\n\t{ key = "about", label = L["About"], solo = true },\n',
-        why = "adds Game interface group and solo top-bar sections for Aura Studio and About",
+        replace = '\t{ key = "look", label = L["Look"] },\n\t{ key = "setup", label = L["Setup"] },\n\t{ key = "interface", label = L["Game interface (advanced)"] },\n\t{ key = "about", label = L["About"], solo = true },\n',
+        why = "adds the Game interface (advanced) group, Aura Studio in it, after Setup (settings cleanup, S2), and a solo top-bar section for About",
     },
     {
         file = "AzerothRoute_Options/UI/Options.lua",

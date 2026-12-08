@@ -19,9 +19,9 @@ Branch: feat/settings-cleanup. Delivery: ask-on-risk (local commits, merge into 
 
 ## Tasks
 
-- T1 (S3) inline: halo default off + help.
-- T2 (S1) inline: one home per setting (fork patch on AzerothRoute_Options/UI/Options.lua `add`).
-- T3 (S2) inline: one advanced group.
+- T1 (S3) inline: halo default off + help. Done: 600c2ed.
+- T2 (S1) inline: one home per setting (tools/fork/settings_homes.lua on AzerothRoute_Options/UI/Options.lua `add`). Done: 9c4080d.
+- T3 (S2) inline: one advanced group. Done: see the merge.
 
 ## Log
 
@@ -30,3 +30,9 @@ Branch: feat/settings-cleanup. Delivery: ask-on-risk (local commits, merge into 
   glow off by default): "Sí, aplícalo". On removing SoftTargetInteract=3 from the glow: "si".
 - L2: audit: ~770 controls on 20 pages, ~700 stored values; no setting found that no code reads; 113 keys shown
   2-4 times (87 by the Essentials tabs, 37 keys across pages).
+- L3: the options window's built-in pages (Guide, Map, Questing, ...) do not go through RegisterOptions, so the
+  real count is 53 keys across pages, not 37 (the Guide page also repeated Arrow, Guide window, Route lines and
+  Map pins settings). Tests/settings_homes_check.lua pins it.
+- L4: the game-interface pages were already grouped ("Game interface"), Aura Studio aside as a solo tab; the
+  audit missed it. Aura Studio joins the group: its editor now has the group's sidebar beside it (it was full
+  width as a solo tab).

@@ -3144,9 +3144,8 @@ local pageByKey
 local GROUPS = {
 	{ key = "guiding", label = L["Guiding"] },
 	{ key = "look", label = L["Look"] },
-	{ key = "interface", label = L["Game interface"] },
-	{ key = "auras", label = L["Aura Studio"], solo = true },
 	{ key = "setup", label = L["Setup"] },
+	{ key = "interface", label = L["Game interface (advanced)"] },
 	{ key = "about", label = L["About"], solo = true },
 }
 local GROUP_KEY = {}

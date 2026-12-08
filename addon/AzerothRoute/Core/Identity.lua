@@ -3341,6 +3341,7 @@ UF_CAST_LOCALES.esMX = UF_CAST_LOCALES.es
 local UI_UX_LOCALES = {
 	es = {
 		["Game interface"] = "Interfaz de juego",
+		["Game interface (advanced)"] = "Interfaz de juego (avanzado)",
 		["Compatible addons"] = "Addons compatibles",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"Marcos personalizados de jugador, objetivo, foco, mascota, grupo, jefes y banda.",
@@ -3356,6 +3357,7 @@ local UI_UX_LOCALES = {
 	},
 	deDE = {
 		["Game interface"] = "Spieloberfläche",
+		["Game interface (advanced)"] = "Spieloberfläche (erweitert)",
 		["Compatible addons"] = "Kompatible Addons",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"Eigene Einheitenfenster für Spieler, Ziel, Fokus, Begleiter, Gruppe, Bosse und Schlachtzug.",
@@ -3371,6 +3373,7 @@ local UI_UX_LOCALES = {
 	},
 	frFR = {
 		["Game interface"] = "Interface de jeu",
+		["Game interface (advanced)"] = "Interface de jeu (avancé)",
 		["Compatible addons"] = "Addons compatibles",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"Cadres personnalisés pour joueur, cible, focalisation, familier, groupe, boss et raid.",
@@ -3386,6 +3389,7 @@ local UI_UX_LOCALES = {
 	},
 	ptBR = {
 		["Game interface"] = "Interface do jogo",
+		["Game interface (advanced)"] = "Interface do jogo (avançado)",
 		["Compatible addons"] = "Addons compatíveis",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"Quadros personalizados para jogador, alvo, foco, ajudante, grupo, chefes e raide.",
@@ -3401,6 +3405,7 @@ local UI_UX_LOCALES = {
 	},
 	ruRU = {
 		["Game interface"] = "Игровой интерфейс",
+		["Game interface (advanced)"] = "Игровой интерфейс (расширенный)",
 		["Compatible addons"] = "Совместимые аддоны",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"Настраиваемые рамки игрока, цели, фокуса, питомца, группы, боссов и рейда.",
@@ -3416,6 +3421,7 @@ local UI_UX_LOCALES = {
 	},
 	koKR = {
 		["Game interface"] = "게임 인터페이스",
+		["Game interface (advanced)"] = "게임 인터페이스 (고급)",
 		["Compatible addons"] = "호환 애드온",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"플레이어, 대상, 주시 대상, 소환수, 파티, 우두머리 및 공격대 사용자 지정 프레임.",
@@ -3431,6 +3437,7 @@ local UI_UX_LOCALES = {
 	},
 	zhCN = {
 		["Game interface"] = "游戏界面",
+		["Game interface (advanced)"] = "游戏界面（高级）",
 		["Compatible addons"] = "兼容插件",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"自定义玩家、目标、焦点、宠物、小队、首领与团队框体。",
@@ -3446,6 +3453,7 @@ local UI_UX_LOCALES = {
 	},
 	zhTW = {
 		["Game interface"] = "遊戲介面",
+		["Game interface (advanced)"] = "遊戲介面（進階）",
 		["Compatible addons"] = "相容插件",
 		["Custom player, target, focus, pet, party, boss and raid frames."] =
 			"自訂玩家、目標、專注目標、寵物、小隊、首領與團隊框架。",

@@ -102,6 +102,26 @@ for _, r in ipairs(O.References()) do reach(r) end
 assert(reached["maps.flightTimer"] and reached["nav.journeySteps"] and reached["nav.alerts"],
 	"the Essentials rows must still reach the settings' homes")
 
+-- 5. The game-interface pages sit in one group, Game interface (advanced), after Setup (S2).
+for _, key in ipairs({ "aurastudio" }) do
+	assert(O.GroupOf(key) == "interface", key .. " is not in the Game interface group")
+end
+local groups = {}
+local realNav = ns.Widgets.ShellNav
+ns.Widgets.ShellNav = function(win, items, ...)
+	groups = {}
+	for _, it in ipairs(items) do if it.group then groups[#groups + 1] = it end end
+	return realNav(win, items, ...)
+end
+ns.UI.ShowOptions()
+ns.Widgets.ShellNav = realNav
+local at = {}
+for i, g in ipairs(groups) do at[g.key] = i end
+assert(at["group:interface"] and at["group:setup"] and at["group:interface"] > at["group:setup"],
+	"the Game interface group must come after Setup")
+assert(not at["group:auras"], "Aura Studio must not have a top-bar group of its own")
+assert(groups[at["group:interface"]].label == L["Game interface (advanced)"], "the group is not named Game interface (advanced)")
+
 print("settings homes: checked")
 print("OK")
 os.exit(0)
