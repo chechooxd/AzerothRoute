@@ -2165,5 +2165,42 @@ do
     end
 end
 
+-- 41. A boss the game's encounter list spells otherwise is one boss: Blackfathom's Gelihast ("Geilhast" in the
+-- list) in its encounter's place with its NPC, level and drops. Rares, events and optional ones are listed
+-- after the bosses, under "Others".
+do
+    local DS, Dg = ns.UI and ns.UI.DungeonsSection, ns.Dungeons
+    local key = "blackfathom-deeps"
+    local bosses = Dg and Dg.Load() and Dg.Bosses(key) or {}
+    local geli, misspelt = {}, false
+    for i, b in ipairs(bosses) do
+        if b.npc == 6243 then geli[#geli + 1] = i end
+        if b.name == "Geilhast" then misspelt = true end
+    end
+    local g = bosses[geli[1] or 0]
+    if misspelt or #geli ~= 1 then fail("Gelihast is listed twice: " .. #geli .. " with its NPC")
+    elseif not (g.role == nil and g.encounter and g.level == 26 and #(g.loot or {}) == 5) then
+        fail("Gelihast is not the encounter with its level and drops")
+    end
+    if DS and DS.Show then
+        DS.Show(key); ns.UI.Picker.Render(); DS.SetTab("bosses"); DS.Render()
+        local S, others = DS.Shown(), 0
+        for _, b in ipairs(bosses) do if b.role then others = others + 1 end end
+        if others == 0 then fail("Blackfathom has no rare, event or optional boss to list apart") end
+        if S.others ~= others then fail("the others are not listed apart: " .. tostring(S.others)) end
+        local seenOther = false
+        for _, i in ipairs(S.list or {}) do
+            if bosses[i].role then seenOther = true
+            elseif seenOther then fail("a boss is listed after the others") break end
+        end
+        if not (S.list and #S.list == #bosses) then fail("the list does not hold every boss") end
+        if not (DS.OthersHead and DS.OthersHead() and DS.OthersHead():IsShown()) then fail("no Others heading") end
+        DS.SetTab("quests")
+        if DS.OthersHead and DS.OthersHead() and DS.OthersHead():IsShown() then fail("the Others heading stays on another tab") end
+        DS.Home()
+    end
+    print("boss others: checked")
+end
+
 print(failures == 0 and "OK" or (failures .. " failure(s)"))
 os.exit(failures == 0 and 0 or 1)

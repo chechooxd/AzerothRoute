@@ -2098,6 +2098,7 @@ local function renderBosses(key, f, plevel)
 	shown.layout = "journal"
 	if #bosses == 0 then
 		if lootBlock then lootBlock:Hide() end
+		if bossRows.Head then bossRows.Head:Hide() end
 		hidePool(bossRows)
 		hidePool(ties)
 		shown.bosses, shown.ties, shown.loot = 0, 0, 0
@@ -2118,15 +2119,35 @@ local function renderBosses(key, f, plevel)
 		end
 		return out
 	end
-	local sel = bosses[lootBoss or 0] and lootBoss or 1
-	local y = 0
+	-- The bosses first, then the rares, events and optional ones under "Others" (the game's journal lists
+	-- only the bosses).
+	local list, others = {}, {}
 	for i, boss in ipairs(bosses) do
-		local r = bossRow(i)
+		if boss.role then others[#others + 1] = i else list[#list + 1] = i end
+	end
+	local nb = #list
+	for _, i in ipairs(others) do list[#list + 1] = i end
+	local sel = bosses[lootBoss or 0] and lootBoss or list[1]
+	local head = bossRows.Head
+	if #others > 0 and not head then
+		head = label(pg.Body, L["Others"])
+		bossRows.Head = head
+	end
+	if head then head:SetShown(#others > 0) end
+	local y = 0
+	for n, i in ipairs(list) do
+		local boss = bosses[i]
+		if n == nb + 1 then
+			head:ClearAllPoints()
+			head:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", PAD, -(y + 14))
+			y = y + 34
+		end
+		local r = bossRow(n)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", 0, -y)
 		r:SetWidth(LIST_W)
 		r.psBoss = i
-		r.Num:SetText(tostring(boss.order or i))
+		r.Num:SetText(boss.role and "" or tostring(boss.order or i))
 		r.Name:SetText(boss.name or L["Boss"])
 		r.Level:SetText(bossFacts(boss))
 		r.Quest:SetShown(#tiesOf(boss) > 0)
@@ -2135,7 +2156,7 @@ local function renderBosses(key, f, plevel)
 		r:Show()
 		y = y + ROW_H
 	end
-	hidePool(bossRows, #bosses + 1)
+	hidePool(bossRows, #list + 1)
 
 	local boss = bosses[sel]
 	local area = lootArea()
@@ -2223,7 +2244,7 @@ local function renderBosses(key, f, plevel)
 	area:SetHeight(h)
 	area:Show()
 	shown.bosses, shown.ties, shown.selected, shown.loot, shown.lootBoss = #bosses, nt, sel, n, sel
-	shown.model = model
+	shown.model, shown.others, shown.list = model, #others, list
 	return max(y, h) + 16
 end
 
@@ -2536,6 +2557,7 @@ local function renderPage(key, plevel)
 		hidePool(bossRows)
 		hidePool(ties)
 		if lootBlock then lootBlock:Hide() end
+		if bossRows.Head then bossRows.Head:Hide() end
 	end
 	if tab ~= "attune" then hidePool(atts); hidePool(attSteps) end
 	if tab ~= "map" then
@@ -2650,6 +2672,8 @@ DS.SetBossLoot = DS.SelectBoss
 
 -- The selected boss's model (PlayerModel), once the Bosses tab has been drawn.
 function DS.BossModel() return lootBlock and lootBlock.Stage.Model end
+-- The "Others" heading over the rares, events and optional bosses, once a page has had any.
+function DS.OthersHead() return bossRows.Head end
 
 function DS.Nav()
 	syncFilter()
