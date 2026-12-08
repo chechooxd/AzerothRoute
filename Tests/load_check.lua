@@ -2116,5 +2116,32 @@ do
     end
 end
 
+-- 40. The selected boss is shown as itself, a model to turn, above its quests and drops; one the client has
+-- not met yet is drawn once the server has told the client about it, not left empty.
+do
+    local DS, Dg, C = ns.UI and ns.UI.DungeonsSection, ns.Dungeons, ns.Compat
+    local key = "blackfathom-deeps"
+    local bosses = Dg and Dg.Load() and Dg.Bosses(key) or {}
+    local first = bosses[1]
+    if not (DS and DS.Show and first and first.npc) then fail("no Blackfathom boss with an NPC") else
+        local cached, known = C.CreatureCached, false
+        C.CreatureCached = function() return known end
+        DS.Show(key); ns.UI.Picker.Render(); DS.SetTab("bosses"); DS.Render()
+        local m = DS.BossModel and DS.BossModel()
+        if not m then fail("the boss detail has no model") else
+            local drawn
+            m.SetCreature = function(_, id) drawn = id end
+            if DS.Shown().model ~= "waiting" or m:IsShown() then fail("a boss the client has not met is drawn empty") end
+            known = true
+            M:RunTimers(2)
+            if not (drawn == first.npc and m:IsShown()) then fail("the boss is not drawn once the client knows it") end
+            if not (m._scripts.OnMouseDown and m._scripts.OnUpdate) then fail("the boss's model does not turn") end
+        end
+        C.CreatureCached = cached
+        DS.Home()
+        print("boss model: checked")
+    end
+end
+
 print(failures == 0 and "OK" or (failures .. " failure(s)"))
 os.exit(failures == 0 and 0 or 1)

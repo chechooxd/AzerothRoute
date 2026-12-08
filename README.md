@@ -140,7 +140,8 @@ shown the creature, or the existing action icon otherwise.
 - Longer patch lists live beside it and are appended to it: `colour_workspace.lua`, `target_card.lua`,
   `skin_chrome.lua` (the hooks that let a registered skin paint its own chrome), `hub_groups.lua`
   (grouped hub sections) and `boss_journal.lua` (a dungeon's Bosses tab laid out like the game's
-  Dungeon Journal: the bosses listed on the left, the selected one's quests and drops on the right).
+  Dungeon Journal: the bosses listed on the left, the selected one on the right as a model to turn, with
+  its quests and drops; a boss the client has not met is drawn once the server has told it about the boss).
 - `luajit Tests/fork_patches_check.lua` checks every patch's text is in `addon/`; given the Polestar
   addons folder it also regenerates `addon/` into a temporary folder and fails on any file that differs,
   which catches an edit made straight in `addon/` with no patch behind it.

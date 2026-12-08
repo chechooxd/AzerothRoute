@@ -75,6 +75,9 @@ local TILE_W, TILE_H, TILE_GAP = 200, 32, 8
 local CHAIN_H = 26
 local TIE_H = 24
 local LIST_W, ROW_H, LOOT_H = 260, 48, 40 -- the Bosses tab's list, a boss's row in it, a drop's row
+-- The selected boss's model: its height, how long (s) it waits for the client to know the boss, the radians
+-- a pixel of drag turns it, and what it waits for (one table: the file is near Lua's 200 locals).
+local MODEL = { h = 240, wait = 30, turn = 0.012, waits = {}, gaveUp = {}, timer = false }
 local MAP_H = 360
 local DOT = "  \194\183  "
 
@@ -1994,7 +1997,70 @@ local function lootArea()
 	lootBlock.Rule:SetPoint("TOPRIGHT", lootBlock, "TOPRIGHT", -PAD, -64)
 	lootBlock.Label = label(lootBlock, L["Drops"])
 	lootBlock.NoLoot = label(lootBlock, L["No boss drops known"])
+	-- The boss's model on a dark ground; drag to turn it (as Lookup's preview, UI/Preview.lua).
+	local st = CreateFrame("Frame", nil, lootBlock)
+	st:SetHeight(MODEL.h)
+	st.Ground = W.Fill(st, "scrim", "BACKGROUND", 0)
+	st.Model = CreateFrame("PlayerModel", nil, st)
+	st.Model:SetPoint("TOPLEFT", st, "TOPLEFT", 1, -1)
+	st.Model:SetPoint("BOTTOMRIGHT", st, "BOTTOMRIGHT", -1, 1)
+	st.Model:EnableMouse(true)
+	st.Model:SetScript("OnMouseDown", function(self) self.psDragX = GetCursorPosition and GetCursorPosition() or nil end)
+	st.Model:SetScript("OnMouseUp", function(self) self.psDragX = nil end)
+	st.Model:SetScript("OnUpdate", function(self)
+		if not self.psDragX or not GetCursorPosition then return end
+		local x = GetCursorPosition()
+		self.psFacing = (self.psFacing or 0) + (x - self.psDragX) * MODEL.turn
+		self.psDragX = x
+		if self.SetFacing then self:SetFacing(self.psFacing) end
+	end)
+	st.Wait = W.Text(st, "small", "textMuted")
+	st.Wait:SetPoint("CENTER", st, "CENTER", 0, 0)
+	st.Wait:SetText(RETRIEVING_DATA or "")
+	lootBlock.Stage = st
 	return lootBlock
+end
+
+-- The selected boss's model. PlayerModel's SetCreature draws a creature only from the client's cache (an
+-- uncached one stays empty and is not tried again), so a boss the client has not met is asked for
+-- (Compat.CreatureCached) and drawn once the server has answered, which comes with no event: it is looked
+-- for again each second, for MODEL.wait seconds; past that the detail shows no model for it.
+-- -> "drawn" | "waiting" | "none"
+function MODEL.paint(npc)
+	local st = lootBlock.Stage
+	local m = st.Model
+	st.psNpc = npc
+	if MODEL.gaveUp[npc] then return "none" end
+	if m.psNpc == npc and m:IsShown() then return "drawn" end
+	m.psNpc = nil
+	if ns.Compat.CreatureCached(npc) == false then
+		local now = GetTime and GetTime() or 0
+		local first = MODEL.waits[npc] or now
+		MODEL.waits[npc] = first
+		if now - first > MODEL.wait then
+			MODEL.gaveUp[npc] = true
+			return "none"
+		end
+		m:Hide()
+		st.Wait:Show()
+		if not MODEL.timer and C_Timer and C_Timer.After then
+			MODEL.timer = true
+			C_Timer.After(1, function()
+				MODEL.timer = false
+				if not (lootBlock and lootBlock:IsVisible() and st:IsVisible() and st.psNpc == npc) then return end
+				if MODEL.paint(npc) == "none" then DS.Render() end
+			end)
+		end
+		return "waiting"
+	end
+	MODEL.waits[npc] = nil
+	st.Wait:Hide()
+	m:Show()
+	m:SetCreature(npc)
+	m.psFacing = 0
+	if m.SetFacing then m:SetFacing(0) end
+	m.psNpc = npc
+	return "drawn"
 end
 
 -- The Bosses tab as the game's Dungeon Journal: the bosses listed on the left, the selected one (the first
@@ -2057,6 +2123,22 @@ local function renderBosses(key, f, plevel)
 	area.Title:SetText(boss.name or L["Boss"])
 	area.Meta:SetText(bossFacts(boss))
 	local h = 80
+	-- The boss as itself (a chest boss has no creature to show).
+	local model
+	local st = area.Stage
+	st:ClearAllPoints()
+	st:SetPoint("TOPLEFT", area, "TOPLEFT", PAD, -h)
+	st:SetPoint("RIGHT", area, "RIGHT", -PAD, 0)
+	model = boss.npc and MODEL.paint(boss.npc) or "none"
+	if model == "none" then
+		st.psNpc = nil
+		st:Hide()
+		model = nil
+	else
+		st:Show()
+		h = h + MODEL.h + 16
+		if model == "drawn" then model = boss.npc end
+	end
 	local nt = 0
 	for _, e in ipairs(tiesOf(boss)) do
 		local t, q = e[1], e[2]
@@ -2116,6 +2198,7 @@ local function renderBosses(key, f, plevel)
 	area:SetHeight(h)
 	area:Show()
 	shown.bosses, shown.ties, shown.selected, shown.loot, shown.lootBoss = #bosses, nt, sel, n, sel
+	shown.model = model
 	return max(y, h) + 16
 end
 
@@ -2539,6 +2622,9 @@ function DS.SelectBoss(i)
 	refresh()
 end
 DS.SetBossLoot = DS.SelectBoss
+
+-- The selected boss's model (PlayerModel), once the Bosses tab has been drawn.
+function DS.BossModel() return lootBlock and lootBlock.Stage.Model end
 
 function DS.Nav()
 	syncFilter()
