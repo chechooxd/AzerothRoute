@@ -122,17 +122,27 @@ mock.now = mock.now + S.TIMEOUT + 1
 mock:RunTimers(3)
 assert(S.Scanning() == nil, "an unanswered search is given up after TIMEOUT seconds")
 
--- 4. The window: the Auction House's What to sell button opens it beside the game's window; each row says its
--- prices and verdict, and a click on an auction row puts the item in the game's sell view.
+-- 4. The tab: What to sell, a tab after the Auction House's Buy, Sell and Auctions, shows its page inside the
+-- house's window; each row says its prices and verdict, and a click on an auction row puts the item in the game's
+-- sell view. Another of the house's tabs takes the window back.
 M.NoteSearch(12, { { price = 900, quantity = 1 } })
+local modes = {}
+AHF.SetDisplayMode = function(_, mode) modes[#modes + 1] = mode end
+local auctionsTab = CreateFrame("Button", nil, AHF)
+AHF.Tabs = { CreateFrame("Button", nil, AHF), CreateFrame("Button", nil, AHF), auctionsTab }
 mock:Fire("AUCTION_HOUSE_SHOW")
 mock:RunTimers(1)
 local SAU = assert(ns.UI.SellAdvice, "UI/SellAdvice.lua must set UI.SellAdvice")
-local button = assert(SAU.Button(), "the Auction House has a What to sell button")
-assert(button:IsShown(), "the button shows at the Auction House")
-button:Click()
-local win = assert(SAU.Frame(), "no sell advice window")
-assert(win:IsShown() and win.psCount == 4, "the window lists the four sellable items: " .. tostring(win.psCount))
+local tab = assert(SAU.Tab(), "the Auction House has a What to sell tab")
+assert(tab:IsShown() and tab:GetParent() == AHF, "the tab is the house's own")
+tab:Click()
+local win = assert(SAU.Frame(), "no sell advice page")
+assert(win:GetParent() == AHF, "the page is inside the house's window")
+assert(win:IsShown() and win.psCount == 4, "the page lists the four sellable items: " .. tostring(win.psCount))
+AHF:SetDisplayMode(1)
+assert(not win:IsShown(), "another tab of the house hides the page")
+tab:Click()
+assert(win:IsShown())
 local rowsUI = SAU.Rows()
 assert(rowsUI[1].Verdict.Text:GetText() == L["Auction"], "the best row says Auction")
 assert(rowsUI[1].Prices:GetText():find(ns.MoneyText(100), 1, true), "a row shows the auction price each")
@@ -154,7 +164,10 @@ rowsUI[1]:GetScript("OnEnter")(rowsUI[1])
 ns.Widgets.ItemTip = realTip
 assert(tipped == 10, "hovering a row shows its item")
 mock:Fire("AUCTION_HOUSE_CLOSED")
-assert(not win:IsShown(), "the window goes with the Auction House")
+assert(not win:IsShown(), "the page goes with the Auction House")
+mock:Fire("AUCTION_HOUSE_SHOW")
+mock:RunTimers(1)
+assert(not win:IsShown(), "the house opens on its own tab, not the page")
 
 -- 5. Translations.
 local realGetLocale = _G.GetLocale

@@ -1,12 +1,13 @@
 -- AzerothRoute: sell advice on screen (which items and why: QoL/SellAdvice.lua). At the Auction House a "What to
--- sell" button over the game's window opens a window docked beside it (beside the auction house buys window when
--- that one is docked there), which goes with it. The window: what the bags fetch at auction and at a merchant,
--- "Price my bags" (the house searched for the items without a price, its progress while it runs), and a row per
--- item: its icon, name and count, the cheapest listing and the merchant's price each, and the verdict. Hover shows
--- the item; a click on an auction row puts it in the game's sell view (SellAdvice.Post), Shift-click links it.
+-- sell" tab after the game's own (Buy, Sell, Auctions) shows a page inside the house's window, over its content:
+-- what the bags fetch at auction and at a merchant, "Price my bags" (the house searched for the items without a
+-- price, its progress while it runs), and a row per item: its icon, name and count, the cheapest listing and the
+-- merchant's price each, and the verdict. Hover shows the item; a click on an auction row puts it in the game's
+-- sell view (SellAdvice.Post, which takes the house back to its Sell tab), Shift-click links it. Another of the
+-- house's tabs (AuctionHouseFrame:SetDisplayMode) takes the window back; the house opens on its own tab.
 --
---   UI.SellAdvice.Show() / .Hide() / .Toggle() / .Layout()
---   UI.SellAdvice.Frame() -> the window | nil ; UI.SellAdvice.Button() -> the Auction House button | nil
+--   UI.SellAdvice.Show() / .Hide() / .Layout()
+--   UI.SellAdvice.Frame() -> the page | nil ; UI.SellAdvice.Tab() -> the tab | nil
 --   UI.SellAdvice.Rows() -> the row pool, for tests
 local ADDON, ns = ...
 local L = ns.L
@@ -16,8 +17,11 @@ local format = string.format
 local SA = {}
 UI.SellAdvice = SA
 
-local WIDTH, HEIGHT, HEAD_H, PAD, ROW_H, ICON = 420, 520, 56, 20, 44, 32
-local F, AHButton
+local HEAD_H, PAD, ROW_H, ICON = 64, 20, 44, 32
+-- The page over the house's content: under its title bar, inside its border.
+local INSET_L, INSET_T, INSET_R, INSET_B = 7, 27, 5, 6
+local TAB_TEMPLATES = { "AuctionHouseFrameDisplayModeTabTemplate", "AuctionHouseFrameTabTemplate" }
+local F, tab
 local rows = {}
 
 local function S() return ns.SellAdvice end
@@ -43,6 +47,10 @@ local function click(self)
 	local function down(fn) return type(fn) == "function" and fn() and true or false end
 	if down(IsShiftKeyDown) or down(IsControlKeyDown) or down(IsAltKeyDown) then return W.ItemClick(e.item) end
 	if e.verdict == "auction" then S().Post(e) end
+end
+
+local function width()
+	return math.max(300, (F:GetWidth() or 0) > 0 and F:GetWidth() or 790)
 end
 
 local function row(i)
@@ -72,7 +80,7 @@ local function row(i)
 	return r
 end
 
--- "AH 1g 20s · merchant 13c", each.
+-- "Auction 1g 20s · Merchant 13c", each.
 local function pricesText(e)
 	local parts = {}
 	if e.each then parts[#parts + 1] = format(L["Auction %s"], ns.MoneyText(e.each)) end
@@ -80,58 +88,39 @@ local function pricesText(e)
 	return table.concat(parts, "  \194\183  ")
 end
 
-local function build()
-	F = CreateFrame("Frame", "AzerothRouteSellAdvice", ns.UIParent)
-	F:SetFrameStrata("DIALOG")
-	F:SetToplevel(true)
-	F:SetClampedToScreen(true)
+local function build(AHF)
+	F = CreateFrame("Frame", "AzerothRouteSellAdvice", AHF)
+	F:SetPoint("TOPLEFT", AHF, "TOPLEFT", INSET_L, -INSET_T)
+	F:SetPoint("BOTTOMRIGHT", AHF, "BOTTOMRIGHT", -INSET_R, INSET_B)
+	F:SetFrameLevel((AHF:GetFrameLevel() or 1) + 50)
 	F:EnableMouse(true)
-	F:SetMovable(true)
-	F:SetSize(WIDTH, HEIGHT)
-	F:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
 	F:Hide()
+	F.psBgAlpha = 1 -- over the house's own content: no see-through
 	Theme.Skin(F, "window")
 
-	local head = CreateFrame("Frame", nil, F)
-	head:SetPoint("TOPLEFT", F, "TOPLEFT", 1, -1)
-	head:SetPoint("TOPRIGHT", F, "TOPRIGHT", -1, -1)
-	head:SetHeight(HEAD_H)
-	ns.DragWindow(head, F)
-	F.Band = Theme.Band(head, "BACKGROUND", -5)
-	F.Band:SetAllPoints(head)
-	F.Band:SetTexCoord(Theme.BandCoords(WIDTH - 2, HEAD_H))
-	F.Close = W.IconButton(head, "close", 28, L["Close"], function() F:Hide() end, 14)
-	F.Close:SetPoint("TOPRIGHT", head, "TOPRIGHT", -12, -14)
-	F.Title = W.Text(head, "title", "text")
-	F.Title:SetPoint("LEFT", head, "LEFT", PAD, 0)
-	F.Title:SetPoint("RIGHT", F.Close, "LEFT", -8, 0)
+	F.Title = W.Text(F, "title", "text")
+	F.Title:SetPoint("TOPLEFT", F, "TOPLEFT", PAD, -14)
 	F.Title:SetJustifyH("LEFT")
 	F.Title:SetText(L["What to sell"])
-
 	F.Totals = W.Text(F, "note", "textDim")
-	F.Totals:SetPoint("TOPLEFT", F, "TOPLEFT", PAD, -(HEAD_H + 12))
-	F.Totals:SetWidth(WIDTH - PAD * 2)
+	F.Totals:SetPoint("TOPLEFT", F.Title, "BOTTOMLEFT", 0, -6)
 	F.Totals:SetJustifyH("LEFT")
-	F.Totals:SetWordWrap(true)
 
 	F.Scan = W.Button(F, L["Price my bags"], function() S().Scan() end, { primary = true, height = 28 })
-	F.Scan:SetPoint("TOPLEFT", F, "TOPLEFT", PAD, -(HEAD_H + 56))
-	F.Scan:SetWidth(WIDTH - PAD * 2)
+	F.Scan:SetPoint("TOPRIGHT", F, "TOPRIGHT", -PAD, -16)
+	F.Scan:SetWidth(220)
 
 	F.Scroll = W.Scroll(F)
-	F.Scroll:SetPoint("TOPLEFT", F, "TOPLEFT", PAD - 4, -(HEAD_H + 96))
-	F.Scroll:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -8, 12)
+	F.Scroll:SetPoint("TOPLEFT", F, "TOPLEFT", PAD - 4, -HEAD_H)
+	F.Scroll:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -8, 8)
 	F.Body = F.Scroll.Child
-	F.Body:SetWidth(WIDTH - PAD * 2 + 4)
 
 	F.Empty = W.Text(F.Body, "note", "textDim")
 	F.Empty:SetPoint("TOPLEFT", F.Body, "TOPLEFT", 4, -8)
-	F.Empty:SetWidth(WIDTH - PAD * 2)
 	F.Empty:SetJustifyH("LEFT")
 	F.Empty:SetText(L["Nothing in your bags sells at the auction house."])
 
 	F:SetScript("OnShow", function() SA.Layout() end)
-	ns.CloseOnEscape("AzerothRouteSellAdvice")
 end
 
 function SA.Layout()
@@ -146,17 +135,18 @@ function SA.Layout()
 		W.SetButtonText(F.Scan, L["Price my bags"])
 		F.Scan:Enable()
 	end
-	local y, w = 4, WIDTH - PAD * 2
+	local w = width() - PAD * 2
+	F.Body:SetWidth(w + 4)
+	local y = 4
 	for i, e in ipairs(list) do
 		local r = row(i)
 		r.psEntry = e
-		local icon = itemIcon(e.item)
-		r.Icon:SetTexture(icon or Theme.Media("icon-collect"))
+		r.Icon:SetTexture(itemIcon(e.item) or Theme.Media("icon-collect"))
 		r.Count:SetText(e.count > 1 and tostring(e.count) or "")
 		r.Name:SetText(e.name or e.link or (L["Item"] .. " " .. e.item))
 		local q = e.quality and type(ITEM_QUALITY_COLORS) == "table" and ITEM_QUALITY_COLORS[e.quality]
 		if type(q) == "table" and type(q.r) == "number" then r.Name:SetTextColor(q.r, q.g, q.b) else W.Color(r.Name, "item") end
-		r.Name:SetWidth(w - ICON - 130)
+		r.Name:SetWidth(w - ICON - 140)
 		r.Prices:SetText(pricesText(e))
 		local v = VERDICT[e.verdict]
 		W.SetChip(r.Verdict, L[v[1]], v[2])
@@ -172,60 +162,76 @@ function SA.Layout()
 	F.psCount = #list
 end
 
--- Beside the Auction House, or beside the auction house buys window when that one is docked there.
-local function dock()
+local function selectTab(on)
 	local AHF = AuctionHouseFrame
-	if not AHF then return end
-	local buys = _G.AzerothRouteAuctionBuys
-	F:ClearAllPoints()
-	if buys and buys.psDocked and buys:IsShown() then
-		F:SetPoint("TOPLEFT", buys, "TOPRIGHT", 8, 0)
-	else
-		F:SetPoint("TOPLEFT", AHF, "TOPRIGHT", 8, 0)
+	if type(PanelTemplates_SelectTab) == "function" and type(PanelTemplates_DeselectTab) == "function" then
+		if on then
+			for _, t in ipairs(AHF and AHF.Tabs or {}) do pcall(PanelTemplates_DeselectTab, t) end
+			pcall(PanelTemplates_SelectTab, tab)
+		else
+			pcall(PanelTemplates_DeselectTab, tab)
+		end
 	end
-	F.psDocked = true
 end
 
 function SA.Show()
-	if not F then build() end
-	if ns.Materials and ns.Materials.AuctionOpen and ns.Materials.AuctionOpen() then dock() end
+	local AHF = AuctionHouseFrame
+	if not (AHF and AHF.IsShown and AHF:IsShown()) then return end
+	if not F then build(AHF) end
 	F:Show()
+	selectTab(true)
 	SA.Layout()
 end
 
 function SA.Hide()
 	if F then F:Hide() end
-end
-
-function SA.Toggle()
-	if F and F:IsShown() then SA.Hide() else SA.Show() end
+	if tab then selectTab(false) end
 end
 
 function SA.Frame() return F end
-function SA.Button() return AHButton end
+function SA.Tab() return tab end
 function SA.Rows() return rows end
+
+-- The tab: the house's own template where the client has one, after its last tab.
+local function makeTab(AHF)
+	local t
+	for _, template in ipairs(TAB_TEMPLATES) do
+		local ok, made = pcall(CreateFrame, "Button", "AzerothRouteSellAdviceTab", AHF, template)
+		if ok and made then t = made break end
+	end
+	if not t then t = W.Button(AHF, L["What to sell"], nil, { height = 32 }) end
+	if t.SetText then t:SetText(L["What to sell"]) end
+	if type(PanelTemplates_TabResize) == "function" then pcall(PanelTemplates_TabResize, t, 0) end
+	local tabs = AHF.Tabs
+	local last = (type(tabs) == "table" and tabs[#tabs]) or _G.AuctionHouseFrameAuctionsTab
+	t:ClearAllPoints()
+	if last then
+		t:SetPoint("TOPLEFT", last, "TOPRIGHT", 3, 0)
+	else
+		t:SetPoint("TOPLEFT", AHF, "BOTTOMLEFT", 300, 2)
+	end
+	t:SetScript("OnClick", function()
+		if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
+		SA.Show()
+	end)
+	-- The house's own tabs go through SetDisplayMode: the page gives the window back.
+	if type(AHF.SetDisplayMode) == "function" then hooksecurefunc(AHF, "SetDisplayMode", function() SA.Hide() end) end
+	return t
+end
 
 ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()
 	ns.After(0, function()
 		local AHF = AuctionHouseFrame
-		if not (AHF and AHF.IsShown and AHF:IsShown()) or ns.Hidden() then return end
-		if not AHButton then
-			AHButton = W.Button(AHF, L["What to sell"], SA.Toggle, { height = 24 })
-			AHButton:SetWidth(140)
-			AHButton:SetPoint("BOTTOMRIGHT", AHF, "TOPRIGHT", -4, 4)
-		end
-		AHButton:Show()
+		if not (AHF and AHF.IsShown and AHF:IsShown()) then return end
+		if not tab then tab = makeTab(AHF) end
+		tab:Show()
+		SA.Hide()
 	end)
 end)
 
-ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function()
-	if F and F.psDocked then
-		F.psDocked = nil
-		F:Hide()
-	end
-end)
+ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() SA.Hide() end)
 
--- The bags, the prices and the scan change what the window says, once the burst is over.
+-- The bags, the prices and the scan change what the page says, once the burst is over.
 local due = false
 local function relayout()
 	if due or not (F and F:IsShown()) then return end
