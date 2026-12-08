@@ -1,0 +1,38 @@
+# AzerothRoute standalone
+
+Objective: AzerothRoute is its own addon: no build from another addon, no mention of it anywhere but the one legal
+notice the GPL-3.0 requires. Branch: feat/standalone (from master). Delivery: local commits per unit, merge into
+master on the user's word, merged branches deleted. Runner: luajit Tests/*_check.lua
+(C:/Users/sergi/AppData/Local/Programs/LuaJIT/bin/luajit.exe). The parent installs to the game when there is
+something to test.
+
+## Specs
+
+- S1. "no quiero que tome nada de polestar, AzerothRoute ya es un addon totalmete aparte no quiero ni que se mencione
+  polestar, ese tools/fork_plestar eliminalo, no lo quiero ni ver."
+- S2. The user's choice: "Independizar y borrar todo salvo el aviso legal (recomendado)": "Fuera fork_polestar,
+  tools/fork y su prueba; addon/ es el código fuente. Se quita Polestar de código, juego, README y documentos. Solo
+  queda el aviso de copyright en LICENSE, THIRD_PARTY.md y NOTICE.txt."
+- S3. Kept, legally required (GPL-3.0 §4-5: keep the copyright notice, say the work was modified): the copyright
+  line in LICENSE, one entry in THIRD_PARTY.md, a NOTICE.txt in the addon folder (and the GPL licence text that
+  travels with the addon). Nothing else names it: not code, comments, identifiers, frame names, strings, tests,
+  tools, README, docs or odd/tasks. Git history is not rewritten.
+- S4. Nothing the player has breaks: saved settings and data keep loading; features that exist only to read or
+  talk to that other addon are removed, each listed in the Log.
+
+## Tasks
+
+- T1 (S2) explorer: map of every mention by kind (functional vs text) and of the tests/tools that read tools/fork.
+- T2 (S1, S2) parent: delete tools/fork_polestar.lua, tools/fork/, Tests/fork_patches_check.lua; fix what read them;
+  README build section. Commit: -
+- T3 (S3, S4) addon code scrub, by folder (workers, sequential). Commit: -
+- T4 (S3) tests, tools, README, CHANGELOG, docs, odd/tasks scrub; legal notice in its three places. Commit: -
+- T5 parent: suite, a final grep that finds the name only in the three legal places, install, merge on the user's word.
+- Paused: odd/tasks/zygor-rest.md (branch feat/zygor-rest) resumes after this, editing addon/ directly.
+
+## Log
+
+- L1 (user): "no quiero que tome nada de polestar, AzerothRoute ya es un addon totalmete aparte no quiero ni que se
+  mencione polestar, ese tools/fork_plestar eliminalo, no lo quiero ni ver."
+- L2 (parent): measured: 303 files / 1908 lines in addon/, 16 in tools, 8 tests, 25 docs; that addon is GPL-3.0-only
+  and addon/ is built from its code, so its copyright notice must stay (explained to the user, who chose S2).
