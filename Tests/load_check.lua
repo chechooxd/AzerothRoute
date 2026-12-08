@@ -2088,5 +2088,33 @@ do
     end
 end
 
+-- 39. A dungeon's Bosses tab reads like the game's Dungeon Journal: the bosses in a list on the left, the
+-- selected one (the first, until another is picked) on the right with its quests and its drops shown.
+do
+    local DS, Dg = ns.UI and ns.UI.DungeonsSection, ns.Dungeons
+    local key = "blackfathom-deeps"
+    local bosses = Dg and Dg.Load() and Dg.Bosses(key) or {}
+    if not (DS and DS.Show and #bosses > 2) then fail("no Dungeons section or no Blackfathom bosses") else
+        DS.Show(key); ns.UI.Picker.Render(); DS.SetTab("bosses"); DS.Render()
+        local S = DS.Shown()
+        if S.layout ~= "journal" then fail("the Bosses tab is not a list and a detail") end
+        if S.selected ~= 1 then fail("no boss is selected when the tab opens") end
+        if S.loot ~= #(bosses[1].loot or {}) then fail("the first boss's drops are not shown without a click") end
+        if not (DS.SelectBoss and DS.bossRows[1].Selected and DS.bossRows[1].Selected:IsShown()) then fail("the selected boss is not marked in the list") end
+        local pick
+        for i = 2, #bosses do if bosses[i].loot and #bosses[i].loot > 0 then pick = i break end end
+        if DS.SelectBoss and pick then
+            DS.SelectBoss(pick); DS.Render()
+            S = DS.Shown()
+            if not (S.selected == pick and S.loot == #bosses[pick].loot) then fail("picking a boss does not show its drops") end
+            if DS.bossRows[1].Selected:IsShown() then fail("the boss picked before stays marked") end
+        end
+        DS.Open(key)
+        if DS.Shown().selected and DS.Shown().selected ~= 1 then fail("another dungeon's page keeps the boss picked before") end
+        DS.Home()
+        print("boss journal: checked")
+    end
+end
+
 print(failures == 0 and "OK" or (failures .. " failure(s)"))
 os.exit(failures == 0 and 0 or 1)
