@@ -2136,6 +2136,28 @@ do
             M:RunTimers(2)
             if not (drawn == first.npc and m:IsShown()) then fail("the boss is not drawn once the client knows it") end
             if not (m._scripts.OnMouseDown and m._scripts.OnUpdate) then fail("the boss's model does not turn") end
+            -- The wheel brings it closer and further, within bounds; another boss starts from the whole view.
+            local dist, full
+            m.SetCamDistanceScale = function(_, d) dist = d end
+            m.SetPortraitZoom = function(_, z) full = z end
+            local wheel = m._scripts.OnMouseWheel
+            if not wheel then fail("the boss's model does not zoom") else
+                wheel(m, -1)
+                local start = dist
+                wheel(m, 1); wheel(m, 1)
+                if not (start and dist and dist < start) then fail("the wheel does not bring the boss closer") end
+                for _ = 1, 40 do wheel(m, 1) end
+                local near = dist
+                for _ = 1, 80 do wheel(m, -1) end
+                if not (near > 0 and dist > start and dist < 10) then fail("the zoom has no bounds") end
+                local pick
+                for i = 2, #bosses do if bosses[i].npc then pick = i break end end
+                if pick then
+                    dist, full = nil, nil
+                    DS.SelectBoss(pick); DS.Render()
+                    if not (full == 0 and dist and dist < start + 1e-9 and dist > 0) then fail("another boss does not start from the whole view") end
+                end
+            end
         end
         C.CreatureCached = cached
         DS.Home()
