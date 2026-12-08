@@ -3955,6 +3955,124 @@ local AUCTION_BUYS_LOCALES = {
 AUCTION_BUYS_LOCALES.esES = AUCTION_BUYS_LOCALES.es
 AUCTION_BUYS_LOCALES.esMX = AUCTION_BUYS_LOCALES.es
 
+-- Auction prices on item tooltips (QoL/AuctionTooltip.lua).
+local AUCTION_TOOLTIP_LOCALES = {
+	es = {
+		["Auction: %s"] = "Subasta: %s",
+		["Suggested: %s"] = "Sugerido: %s",
+		["Low / Typical / High: %s / %s / %s"] = "Bajo / Típico / Alto: %s / %s / %s",
+		["Price status: cheap"] = "Estado del precio: barato",
+		["Price status: normal"] = "Estado del precio: normal",
+		["Price status: rising"] = "Estado del precio: subiendo",
+		["Price status: expensive"] = "Estado del precio: caro",
+		["Updated just now"] = "Actualizado hace un momento",
+		["Updated today"] = "Actualizado hoy",
+		["Updated %d min ago"] = "Actualizado hace %d min",
+		["Updated %d h ago"] = "Actualizado hace %d h",
+		["Updated %d d ago"] = "Actualizado hace %d d",
+	},
+	deDE = {
+		["Auction: %s"] = "Auktion: %s",
+		["Suggested: %s"] = "Vorschlag: %s",
+		["Low / Typical / High: %s / %s / %s"] = "Niedrig / Üblich / Hoch: %s / %s / %s",
+		["Price status: cheap"] = "Preislage: günstig",
+		["Price status: normal"] = "Preislage: normal",
+		["Price status: rising"] = "Preislage: steigend",
+		["Price status: expensive"] = "Preislage: teuer",
+		["Updated just now"] = "Gerade aktualisiert",
+		["Updated today"] = "Heute aktualisiert",
+		["Updated %d min ago"] = "Vor %d Min. aktualisiert",
+		["Updated %d h ago"] = "Vor %d Std. aktualisiert",
+		["Updated %d d ago"] = "Vor %d T. aktualisiert",
+	},
+	frFR = {
+		["Auction: %s"] = "Enchères : %s",
+		["Suggested: %s"] = "Suggéré : %s",
+		["Low / Typical / High: %s / %s / %s"] = "Bas / Habituel / Haut : %s / %s / %s",
+		["Price status: cheap"] = "Tendance du prix : bon marché",
+		["Price status: normal"] = "Tendance du prix : normal",
+		["Price status: rising"] = "Tendance du prix : en hausse",
+		["Price status: expensive"] = "Tendance du prix : cher",
+		["Updated just now"] = "Mis à jour à l'instant",
+		["Updated today"] = "Mis à jour aujourd'hui",
+		["Updated %d min ago"] = "Mis à jour il y a %d min",
+		["Updated %d h ago"] = "Mis à jour il y a %d h",
+		["Updated %d d ago"] = "Mis à jour il y a %d j",
+	},
+	ptBR = {
+		["Auction: %s"] = "Leilão: %s",
+		["Suggested: %s"] = "Sugerido: %s",
+		["Low / Typical / High: %s / %s / %s"] = "Baixo / Típico / Alto: %s / %s / %s",
+		["Price status: cheap"] = "Situação do preço: barato",
+		["Price status: normal"] = "Situação do preço: normal",
+		["Price status: rising"] = "Situação do preço: subindo",
+		["Price status: expensive"] = "Situação do preço: caro",
+		["Updated just now"] = "Atualizado agora mesmo",
+		["Updated today"] = "Atualizado hoje",
+		["Updated %d min ago"] = "Atualizado há %d min",
+		["Updated %d h ago"] = "Atualizado há %d h",
+		["Updated %d d ago"] = "Atualizado há %d d",
+	},
+	ruRU = {
+		["Auction: %s"] = "Аукцион: %s",
+		["Suggested: %s"] = "Рекомендуемая: %s",
+		["Low / Typical / High: %s / %s / %s"] = "Низкая / Обычная / Высокая: %s / %s / %s",
+		["Price status: cheap"] = "Цена сейчас: дёшево",
+		["Price status: normal"] = "Цена сейчас: обычно",
+		["Price status: rising"] = "Цена сейчас: растёт",
+		["Price status: expensive"] = "Цена сейчас: дорого",
+		["Updated just now"] = "Обновлено только что",
+		["Updated today"] = "Обновлено сегодня",
+		["Updated %d min ago"] = "Обновлено %d мин назад",
+		["Updated %d h ago"] = "Обновлено %d ч назад",
+		["Updated %d d ago"] = "Обновлено %d дн. назад",
+	},
+	koKR = {
+		["Auction: %s"] = "경매장: %s",
+		["Suggested: %s"] = "추천가: %s",
+		["Low / Typical / High: %s / %s / %s"] = "최저 / 보통 / 최고: %s / %s / %s",
+		["Price status: cheap"] = "가격 상태: 저렴",
+		["Price status: normal"] = "가격 상태: 보통",
+		["Price status: rising"] = "가격 상태: 상승 중",
+		["Price status: expensive"] = "가격 상태: 비쌈",
+		["Updated just now"] = "방금 갱신됨",
+		["Updated today"] = "오늘 갱신됨",
+		["Updated %d min ago"] = "%d분 전 갱신됨",
+		["Updated %d h ago"] = "%d시간 전 갱신됨",
+		["Updated %d d ago"] = "%d일 전 갱신됨",
+	},
+	zhCN = {
+		["Auction: %s"] = "拍卖行：%s",
+		["Suggested: %s"] = "建议价：%s",
+		["Low / Typical / High: %s / %s / %s"] = "低 / 常见 / 高：%s / %s / %s",
+		["Price status: cheap"] = "价格状态：便宜",
+		["Price status: normal"] = "价格状态：正常",
+		["Price status: rising"] = "价格状态：上涨中",
+		["Price status: expensive"] = "价格状态：偏贵",
+		["Updated just now"] = "刚刚更新",
+		["Updated today"] = "今天更新",
+		["Updated %d min ago"] = "%d分钟前更新",
+		["Updated %d h ago"] = "%d小时前更新",
+		["Updated %d d ago"] = "%d天前更新",
+	},
+	zhTW = {
+		["Auction: %s"] = "拍賣場：%s",
+		["Suggested: %s"] = "建議價：%s",
+		["Low / Typical / High: %s / %s / %s"] = "低 / 常見 / 高：%s / %s / %s",
+		["Price status: cheap"] = "價格狀態：便宜",
+		["Price status: normal"] = "價格狀態：正常",
+		["Price status: rising"] = "價格狀態：上漲中",
+		["Price status: expensive"] = "價格狀態：偏貴",
+		["Updated just now"] = "剛剛更新",
+		["Updated today"] = "今天更新",
+		["Updated %d min ago"] = "%d分鐘前更新",
+		["Updated %d h ago"] = "%d小時前更新",
+		["Updated %d d ago"] = "%d天前更新",
+	},
+}
+AUCTION_TOOLTIP_LOCALES.esES = AUCTION_TOOLTIP_LOCALES.es
+AUCTION_TOOLTIP_LOCALES.esMX = AUCTION_TOOLTIP_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -3994,4 +4112,7 @@ if loc and SELL_ADVICE_LOCALES[loc] then
 end
 if loc and AUCTION_BUYS_LOCALES[loc] then
 	for k, v in pairs(AUCTION_BUYS_LOCALES[loc]) do L[k] = v end
+end
+if loc and AUCTION_TOOLTIP_LOCALES[loc] then
+	for k, v in pairs(AUCTION_TOOLTIP_LOCALES[loc]) do L[k] = v end
 end

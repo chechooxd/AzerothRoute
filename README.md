@@ -153,7 +153,10 @@ shown the creature, or the existing action icon otherwise.
   `auction_buys.lua` (the auction house buys list, `/ar ah`: a won auction lowers what is left to buy of its
   item, counted once with the house's purchase event, and at 0 it leaves the list; an Add box takes items of
   your own, a Shift-clicked item, an item id or name with an optional count before it, "20 Silk Cloth", saved
-  per character, listed after the guide's items as "Added by hand" with a button to remove them).
+  per character, listed after the guide's items as "Added by hand" with a button to remove them) and
+  `auction_tooltip.lua` (auction prices on item tooltips: the lowest listing, the suggested price, the
+  15-day low / typical / high with the price's status, cheap, normal, rising or expensive, and how old the
+  data is, yellow after 10 minutes and red after 2 hours; nothing for bound items or items never priced).
 - `luajit Tests/fork_patches_check.lua` checks every patch's text is in `addon/`; given the Polestar
   addons folder it also regenerates `addon/` into a temporary folder and fails on any file that differs,
   which catches an edit made straight in `addon/` with no patch behind it.

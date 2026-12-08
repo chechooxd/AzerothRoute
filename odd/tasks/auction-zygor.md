@@ -96,3 +96,23 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   purchase?) and whether COMMODITY_PURCHASED/ITEM_PURCHASED also fire (the dedup); Shift-click into the box with
   and without a chat box open (no double insert); the box and rows' layout docked at the Auction House; at 0 no
   next item is auto-selected (Zygor does; left for T2's panel).
+- L-T3 (T3, worker, wt/auction-tooltip, S5, S6, S10): QoL/AuctionTooltip.lua (ns.AuctionTooltip: Lines(item),
+  Bound(tooltip, item)) adds to item tooltips through Hooks.ItemLines("auction-tooltip") (Core/Hooks.lua: the
+  TooltipDataProcessor post-call, else GameTooltip/ItemRefTooltip OnTooltipSetItem), under qol.auctionTooltip (on by
+  default; ns.RegisterDefaults in the module, no options-window toggle: the options files were outside T3's
+  surfaces). Lines, from SellAdvice.Suggest (Materials.Price) and AuctionScan.Trend/Status: "Auction: <lowest>",
+  "Suggested: <undercut>", with a trend "Low / Typical / High: a / b / c" and "Price status: cheap|normal|rising|
+  expensive" (green / white / orange / red), then "Updated just now | N min | N h | N d ago" (Auctionator's whole
+  days: "Updated today"), white up to 600 s, yellow over 600 s, red over 7200 s. None without a price, for bind on
+  pickup or quest items (GetItemInfo bind type 1 / 4), or when the tooltip's lines say soulbound / account-bound
+  (ITEM_SOULBOUND and siblings, colour codes stripped). The stack's total (x count) is left out. 13 strings in 8
+  locales (AUCTION_TOOLTIP_LOCALES in Core/Identity.lua and its copy); patches tools/fork/auction_tooltip.lua
+  (QoL.xml after SellAdvice.lua; the file's copy in tools/fork/files/QoL/), listed in patches.lua; README.
+  RED: Tests/auction_tooltip_check.lua failed "QoL/AuctionTooltip.lua must set ns.AuctionTooltip" before the code.
+  GREEN: it passes (exact lines, trend/status only with a trend, ages 600/601/7200/7201 s, unknown, bind-on-pickup
+  and soulbound items without lines, the option, the OnTooltipSetItem fallback with TooltipDataProcessor absent,
+  translations); all 30 Tests/*_check.lua pass; full fork check against F:/addons/Polestar-0.4.1.1: "340 patches
+  in addon/, 772 regenerated files identical". Open in-game checks: the lines on bag, merchant, chat-link
+  (ItemRefTooltip) and Auction House row tooltips on Forever; ITEM_SOULBOUND matching a bound BoE's line; no
+  duplicate lines on a tooltip refresh; the colours readable; an options toggle for qol.auctionTooltip (parent's
+  call, T5). Commit: left to the parent.
