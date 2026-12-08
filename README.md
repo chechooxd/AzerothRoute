@@ -113,6 +113,10 @@ shown the creature, or the existing action icon otherwise.
   the tool fits which slot group and damage table each kind of item uses on the items both sides
   agree on, and leaves a kind whose fit is unclear (trinkets, caster weapons) as it was, along with
   ratings, spell power and resistances.
+
+  Flights (`Nav/TravelData.lua`) already match the client's taxi tables. Class spells
+  (`QoL/ClassSpells.lua`) come from the server's trainer lists; `QoL/Spells.lua` leaves out, in the
+  game, a spell the client does not have (Forever dropped Blessing of Light and Salvation).
 - The Talents panel puts the class's talent trees first: the plan's steps sit in a sidebar that
   collapses to a rail (remembered per account), and a fixed header holds where you stand, the
   progress and every action.
