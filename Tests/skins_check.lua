@@ -565,6 +565,16 @@ do
 	local on = chrome(hub.navButtons[2], "navRow")
 	check(on.sel and on.sel:IsShown() and on.sel._atlas == "Options_List_Active", "Classic atlases: the open nav row is Options_List_Active")
 	check(on.hover and on.hover._atlas == "Options_List_Hover", "Classic atlases: nav rows hover with Options_List_Hover")
+	-- The square hover shape (Theme/Battlenet.lua) repaints after the row's chrome on a theme change (painters
+	-- run in no set order): it reshapes the house's hover only, never the skin's atlas (a white block in game).
+	-- (The mock keeps no regions: the row hands back its skin hover as the client does, in the HIGHLIGHT layer.)
+	local row = hub.navButtons[2]
+	row.GetRegions = function() return on.hover end
+	on.hover.GetDrawLayer = function() return "HIGHLIGHT" end
+	ns.Widgets.RepaintButton(row)
+	row.GetRegions = nil
+	check(on.hover._atlas == "Options_List_Hover" and on.hover:GetTexture() == nil,
+		"Classic atlases: a repaint keeps the nav row's Options_List_Hover (no white block on hover)")
 	check(chrome(section, "sectionCard").hdr._atlas == "Options_CategoryHeader_2", "Classic atlases: section header is Options_CategoryHeader_2")
 	check(prog.Track._atlas == "common-stat-bar-BG" and prog.Fill._atlas == "common-stat-bar-white", "Classic atlases: progress is the common-stat-bar")
 	check(own(win).edge._kind == "nineslice" and own(win).edge._ns9.TopLeftCorner._atlas == "donor-window-TopLeftCorner",
