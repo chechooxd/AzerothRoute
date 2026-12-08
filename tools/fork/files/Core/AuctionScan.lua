@@ -6,7 +6,7 @@
 --   AuctionScan.Abort() -> true when a scan was running; nothing of it is kept
 --   AuctionScan.State() -> "idle" | "querying" | "scanning" | "failed", why (failed: "cooldown" when the house did
 --     not answer the query in QUERY_TIMEOUT seconds, the full scan still on its server cooldown; "timeout" when the
---     rows stopped coming for STALL_TIMEOUT seconds)
+--     rows stopped coming for STALL_TIMEOUT seconds; the rows read until then are kept)
 --   AuctionScan.Progress() -> done, total while scanning | nil
 --   AuctionScan.Latest(item) -> { min, lo, md, hi, n, t }, age | nil: the item's record of the newest day it was seen
 --   AuctionScan.LastScan() -> time of this house's last full scan | nil
@@ -20,7 +20,7 @@
 --
 -- The scan: after the query, the replicate list's count growing (or REPLICATE_ITEM_LIST_UPDATE) starts the reading;
 -- each frame reads up to BATCH rows (GetReplicateItemInfo, rows 0 to count - 1); a row whose data the client is still
--- loading (hasAllInfo false) is passed and read again on a later frame. The player's own auctions and those without
+-- loading (hasAllInfo false) is passed and read again on a later frame, the client asked to load its item (RequestLoadItemDataByID). The player's own auctions and those without
 -- a buyout are left out. The scan ends when every row was read and the count held for a frame. A unit's price is the
 -- buyout over the auction's count.
 --
@@ -193,10 +193,19 @@ local function isPlayer(owner, ownerFull)
 	return type(realm) == "string" and ownerFull == name .. "-" .. realm:gsub("%s", "")
 end
 
--- Reads row i (0-based): true when its data was there (kept or left out), false while the client loads it.
-local function readRow(i, units)
+-- Reads row i (0-based): true when its data was there (kept or left out), false while the client loads it. A row
+-- the client has not loaded yet still names its item: the client is asked to load it, once per scan (the item
+-- never seen this session would otherwise never come and the scan stall).
+local function readRow(i, units, asked)
 	local _, _, quantity, _, _, _, _, _, _, buyout, _, _, _, owner, ownerFull, _, item, hasAllInfo = C_AuctionHouse.GetReplicateItemInfo(i)
-	if not hasAllInfo then return false end
+	if not hasAllInfo then
+		if type(item) == "number" and item > 0 and not asked[item] then
+			asked[item] = true
+			local C = C_Item
+			if C and type(C.RequestLoadItemDataByID) == "function" then pcall(C.RequestLoadItemDataByID, item) end
+		end
+		return false
+	end
 	if type(item) ~= "number" or type(buyout) ~= "number" or buyout <= 0 or isPlayer(owner, ownerFull) then return true end
 	quantity = (type(quantity) == "number" and quantity > 0) and quantity or 1
 	local each = quantity > 1 and floor(buyout / quantity) or buyout
@@ -229,14 +238,16 @@ local function condense(prices, t)
 	return { min = list[1][1], lo = percentile(list, n, 0.1), md = percentile(list, n, 0.5), hi = percentile(list, n, 0.9), n = n, t = t }
 end
 
-local function store(units)
+-- A whole scan replaces its day; a partial one (keep) only updates the items it read.
+local function store(units, keep)
 	local rec = history(true)
 	local t = Compat.Now()
-	local day = {}
+	local key = floor(t / DAY)
+	local day = keep and type(rec.days[key]) == "table" and rec.days[key] or {}
 	for item, prices in pairs(units) do
 		if next(prices) then day[item] = condense(prices, t) end
 	end
-	rec.days[floor(t / DAY)] = day
+	rec.days[key] = day
 	rec.last = t
 	prune(rec)
 	local E = ns.Engine
@@ -274,7 +285,7 @@ tick = function()
 	while i < n and looked < AuctionScan.BATCH do
 		if not r.read[i] then
 			looked = looked + 1
-			if readRow(i, r.units) then
+			if readRow(i, r.units, r.asked) then
 				r.read[i], r.done, progressed = true, r.done + 1, true
 			end
 		end
@@ -289,7 +300,11 @@ tick = function()
 		store(r.units)
 		return setState("idle")
 	end
-	if now - r.lastProgress >= AuctionScan.STALL_TIMEOUT then return setState("failed", "timeout") end
+	if now - r.lastProgress >= AuctionScan.STALL_TIMEOUT then
+		-- Rows that never came: what was read is kept, the scan still reported as failed.
+		if r.done > 0 then store(r.units, true) end
+		return setState("failed", "timeout")
+	end
 	schedule(r)
 end
 
@@ -301,7 +316,7 @@ function AuctionScan.Start()
 	end
 	if not houseOpen() then return false, "closed" end
 	AH.ReplicateItems()
-	local r = { queriedAt = GetTime(), baseline = count(), total = 0, next = 0, done = 0, read = {}, units = {} }
+	local r = { queriedAt = GetTime(), baseline = count(), total = 0, next = 0, done = 0, read = {}, units = {}, asked = {} }
 	r.lastProgress = r.queriedAt
 	setState("querying")
 	run = r

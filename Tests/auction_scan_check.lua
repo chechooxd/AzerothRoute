@@ -66,7 +66,8 @@ _G.C_AuctionHouse = {
 	GetReplicateItemInfo = function(i)
 		local r = rows[i + 1]
 		if not r then return nil end
-		if r.all == false then return nil, nil, -1, -1, nil, 0, nil, 0, 0, 0, 0, nil, nil, nil, nil, 0, 0, false end
+		-- A row the client has not loaded: its item id is there (Auctionator loads the item from it), the rest not yet.
+		if r.all == false then return nil, nil, -1, -1, nil, 0, nil, 0, 0, 0, 0, nil, nil, nil, nil, 0, r[1], false end
 		return "Item " .. r[1], 134400, r[2], 1, true, 1, 0, 0, 0, r[3], 0, false, nil, r[4] or "Someone", r[4] and (r[4] .. "-Forever") or "Someone-Forever", 0, r[1], true
 	end,
 	GetReplicateItemLink = function(i)
@@ -76,6 +77,10 @@ _G.C_AuctionHouse = {
 }
 local changes = 0
 ns.On("AUCTION_SCAN_CHANGED", function() changes = changes + 1 end)
+-- The client loads an item's data when asked (C_Item.RequestLoadItemDataByID).
+local requested = {}
+_G.C_Item = _G.C_Item or {}
+C_Item.RequestLoadItemDataByID = function(id) requested[#requested + 1] = id end
 
 local function tick(n)
 	for _ = 1, n or 1 do
@@ -124,6 +129,7 @@ done = A.Progress()
 assert(done == 5, "the next batch passes the loading row and reads on: " .. tostring(done))
 tick(5)
 assert(A.State() == "scanning", "the loading row is waited for")
+assert(#requested == 1 and requested[1] == 102, "the loading row's item is asked for, once: " .. table.concat(requested, ","))
 assert(A.Progress() == 6 and A.Latest(100) == nil, "nothing stored before the last row")
 rows[5].all = true
 tick()
@@ -190,7 +196,9 @@ mock.now = mock.now + 0.6
 mock:RunTimers(1)
 state, reason = A.State()
 assert(state == "failed" and reason == "timeout", "30 s without progress: " .. tostring(state) .. " " .. tostring(reason))
-assert(A.Latest(104) == nil, "a timed-out scan stores nothing")
+local r104 = A.Latest(104)
+assert(r104 and r104.min == 50 and r104.n == 1, "a timed-out scan keeps the rows it read")
+assert(A.Latest(100) and A.Latest(100).min == 100, "a partial scan adds to its day: the items read earlier that day stay")
 
 -- Closing the house stops a scan.
 assert(A.Start())

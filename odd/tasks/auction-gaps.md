@@ -75,3 +75,11 @@ PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Tests/fork_
   purchase event both told (one move only); the status words' fit on the rows' second line. Commit: left to parent.
 - L3 (T3, parent): T1 (9beb692) and T2 (28ff575) merged (be3e6b3); Identity.lua loaders and README list joined by hand. 33/33
   Tests/*_check.lua pass; full fork check "349 patches in addon/, 772 regenerated files identical". Merge to master on the user's word.
+- L4 (user, in game): "senti que el escaneo no es tan profundo, por que obtetos que tengo en mi banco no tienen presio
+  sugerido para subastar ni nada, y quizas los nuevos que me salgan tampoco los tendran". Cause found in
+  Core/AuctionScan.lua: a row the client had not loaded (hasAllInfo false) was waited for but its item never asked
+  for, so items not seen this session never came, the scan stalled and the 30 s timeout stored nothing. Fix: the
+  row's item id is asked for once per scan (C_Item.RequestLoadItemDataByID, as Auctionator loads it); a timed-out
+  scan keeps what it read, adding to its day instead of replacing it. RED (auction_scan_check: "the loading row's
+  item is asked for, once") then GREEN; 33/33; fork check identical. In game: a full scan reaches the end ("idle",
+  not "timeout") and bank items get prices when anyone lists them; items nobody lists stay without one.
