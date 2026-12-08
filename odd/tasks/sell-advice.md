@@ -48,3 +48,7 @@ Branch: feat/sell-advice. Delivery: ask-on-risk (local commits, merge into maste
   (its own tab template where the client has one), its page inside the house's window over its content,
   opaque; another house tab (SetDisplayMode) takes the window back; the house opens on its own tab. T2
   reopened and done on branch feat/sell-advice-tab; the separate window and its button are gone.
+- L5 (2026-12-08, user, in game): "SellAdvice.lua:209: Action[SetPoint] failed because[Cannot anchor to itself]:
+  attempted from: AzerothRouteSellAdviceTab:SetPoint." Cause: the game's tab template adds the tab it makes to
+  AuctionHouseFrame.Tabs, so the "last tab" was the new one. Fix: the tab is taken out of the house's list again
+  and anchored after the house's own last tab; the test reproduces the template (RED, then GREEN).
