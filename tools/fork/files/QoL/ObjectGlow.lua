@@ -145,14 +145,6 @@ local function restoreOutlines(saved)
 	end
 end
 
--- The client keeps the sparkles it shows until its graphics restart (seen in game: /console gxRestart clears
--- them, /reload does not). -> whether it could restart them.
-local function restartGraphics()
-	if type(ConsoleExec) == "function" then ConsoleExec("gxRestart") return true end
-	if type(RestartGx) == "function" then RestartGx() return true end
-	return false
-end
-
 local function applySparklesWork(explicitOff)
 	local db = store()
 	if not db then return end
@@ -169,14 +161,9 @@ local function applySparklesWork(explicitOff)
 		end
 	elseif explicitOff or db.lootSparklesCVars ~= nil then
 		local now = getCVar("outlineModeShowLootEffectWhenDisabled")
-		local shown = now ~= nil and now ~= "0"
-		if shown then setCVar("outlineModeShowLootEffectWhenDisabled", "0") end
+		if now ~= nil and now ~= "0" then setCVar("outlineModeShowLootEffectWhenDisabled", "0") end
 		restoreOutlines(db.lootSparklesCVars)
 		db.lootSparklesCVars = nil
-		-- Switched off by the player: the sparkles shown go now, or the chat says how to clear them.
-		if explicitOff and shown and not restartGraphics() and ns.Print then
-			ns.Print(L["Restart the game to remove the loot sparkles. /reload is not enough."])
-		end
 	end
 end
 
@@ -420,6 +407,8 @@ if ns.On then
 	ns.On("SETTING_CHANGED", function(path)
 		if path == "qol.objectGlow" or path == "qol.objectGlowRange" or path == "qol" or path == "" then apply() end
 		if path == "qol.lootSparkles" or path == "qol" or path == "" then applySparkles(not sparkleWanted()) end
+		-- The sparkles shown stay until the game restarts: say so when the player switches them off.
+		if path == "qol.lootSparkles" and not sparkleWanted() and ns.Print then ns.Print(L["Close and reopen the game to remove the loot sparkles. /reload is not enough."]) end
 		if type(path) == "string" and (path:find("^qol%.objectGlow") or path == "qol" or path == "") then Glow.Refresh() end
 	end)
 end
