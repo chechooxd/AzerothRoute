@@ -27,7 +27,9 @@ end
 local Glow = {}
 ns.ObjectGlow = Glow
 
-ns.RegisterDefaults("qol", { objectGlow = true, objectGlowQuest = true, objectGlowGather = true, objectGlowRange = 15, lootSparkles = true })
+-- The glow starts off: the interact targeting it turns on (SoftTargetInteract = 3) lets a helpful spell cast with
+-- no target land on someone near you, and leaves empty nameplates on corpses (seen with Forever Loot Sparkles).
+ns.RegisterDefaults("qol", { objectGlow = false, objectGlowQuest = true, objectGlowGather = true, objectGlowRange = 15, lootSparkles = true })
 
 local HERBALISM, MINING = 182, 186
 Glow.COLORS = { quest = "quest", herb = "success", ore = { 0.85, 0.55, 0.25 } }

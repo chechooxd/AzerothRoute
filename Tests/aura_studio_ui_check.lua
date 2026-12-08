@@ -159,19 +159,16 @@ local O = assert(ns.UI and ns.UI.Options, "UI.Options required")
 local AE = assert(ns.AuraEngine, "ns.AuraEngine required")
 local AS = assert(ns.UI and ns.UI.AuraStudio, "ns.UI.AuraStudio required")
 
--- 1. Slash command /ar auras opens Studio page in its own solo top-bar group (no left submenu)
-assert(O.GroupOf("aurastudio") == "auras", "aurastudio must belong to standalone 'auras' top-bar group")
+-- 1. Slash command /ar auras opens the Studio page, one of the Game interface (advanced) group's pages: the
+-- group's sidebar lists it with the other game-interface pages (settings cleanup, S2).
+assert(O.GroupOf("aurastudio") == "interface", "aurastudio must belong to the Game interface (advanced) group")
 ns.RunCommand("auras")
 assert(O.page and O.page.key == "aurastudio", "/ar auras must open aurastudio page")
 local v = assert(AS.view, "AS.view must be built when page opens")
-assert(O.frame.Sidebar and not O.frame.Sidebar:IsShown(), "Sidebar must be hidden on solo Aura Studio page")
-assert(O.frame.psSidebar == 0, "psSidebar must collapse to 0 on solo Aura Studio page")
-local soloBodyW = O.frame.BodyWidth
+assert(O.frame.Sidebar and O.frame.Sidebar:IsShown() and O.frame.psSidebar > 0, "the group's sidebar must show on Aura Studio")
 ns.UI.ShowOptions("combatauras")
-assert(O.frame.Sidebar:IsShown() == true and O.frame.psSidebar > 0, "Sidebar must restore on normal grouped page")
-assert(soloBodyW > O.frame.BodyWidth, "Aura Studio solo view must expand BodyWidth wider than grouped pages")
+assert(O.frame.Sidebar:IsShown() == true and O.frame.psSidebar > 0, "Sidebar must show on the group's other pages")
 ns.RunCommand("auras")
-assert(O.frame.Sidebar and not O.frame.Sidebar:IsShown(), "Sidebar must hide again when returning to Aura Studio")
 v = assert(AS.view, "AS.view must still be active")
 
 -- 1b. Responsive GroupBar: Search sits in GroupBar at 1300, docks cleanly into Header when tight, and restores at 1300

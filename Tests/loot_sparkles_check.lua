@@ -194,6 +194,14 @@ for _, ctrl in ipairs(foundSection.controls) do
 end
 assert(sparkleControl and sparkleControl.kind == "toggle", "qol.lootSparkles toggle missing in World objects")
 assert(foundSection.controls[1].key == "qol.lootSparkles", "qol.lootSparkles should be the first control in World objects")
+-- The object glow starts off and its help says why: the interact targeting it turns on has side effects.
+local glowControl
+for _, ctrl in ipairs(foundSection.controls) do
+	if ctrl.key == "qol.objectGlow" then glowControl = ctrl break end
+end
+assert(ns.GetDefault("qol.objectGlow") == false, "qol.objectGlow should default to false")
+assert(glowControl and glowControl.help:find("Off by default", 1, true) and glowControl.help:find("spell", 1, true),
+	"the object glow's help must say it starts off and why")
 
 -- 9. Spanish localization in Core/Identity.lua.
 local realGetLocale = _G.GetLocale
@@ -203,6 +211,7 @@ assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", esNs
 _G.GetLocale = realGetLocale
 assert(esNs.L[sparkleControl.label] ~= sparkleControl.label, "esMX translation missing for sparkle label")
 assert(esNs.L[sparkleControl.help] ~= sparkleControl.help, "esMX translation missing for sparkle help")
+assert(esNs.L[glowControl.help] ~= glowControl.help, "esMX translation missing for the object glow help")
 
 print("loot sparkles: checked")
 print("OK")
