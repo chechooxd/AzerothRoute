@@ -77,6 +77,17 @@ function QoL.SetClassSpells(t)
 	end
 end
 
+-- A spell the client has. Forever dropped trainer spells the data still lists
+-- (Blessing of Light and Salvation, and their Greater forms); without the
+-- client's answer (C_Spell.DoesSpellExist, else a name from C_Spell.GetSpellName:
+-- names come from the client's own tables, there without a cache) every spell counts.
+local function exists(id)
+	local S = C_Spell
+	if S and S.DoesSpellExist then return S.DoesSpellExist(id) and true or false end
+	if S and S.GetSpellName then return S.GetSpellName(id) ~= nil end
+	return true
+end
+
 -- entry: { id, cost, rank, prev, races, level }
 function Spells.Data(class)
 	local d = unpacked[class]
@@ -90,7 +101,7 @@ function Spells.Data(class)
 		local out = {}
 		for e in list:gmatch("[^,]+") do
 			local id, cost, rank, prev, races = e:match("^(%d+):(%d+):(%d+):?(%d*):?(%d*)$")
-			if id then
+			if id and exists(tonumber(id)) then
 				local entry = { id = tonumber(id), cost = tonumber(cost), rank = tonumber(rank), prev = tonumber(prev) or 0, races = tonumber(races) or 0, level = level }
 				out[#out + 1] = entry
 				d.byId[entry.id] = entry

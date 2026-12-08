@@ -2065,5 +2065,28 @@ do
     print("game items: checked")
 end
 
+-- 38. Class spells the game does not have (Forever dropped Blessing of Light and Salvation) are not offered:
+-- QoL/Spells.lua's data leaves out a spell the client says does not exist.
+do
+    local QoL = ns.QoL
+    local Spells = QoL and QoL.Spells
+    if not (Spells and Spells.Data and QoL.SetClassSpells) then fail("no QoL.Spells.Data") else
+        local saved = C_Spell
+        C_Spell = setmetatable({ DoesSpellExist = function(id) return id ~= 19977 end }, { __index = saved })
+        QoL.SetClassSpells({ PALADIN = "40=19895:20000:2:19876,19977:20000:1" })
+        local d = Spells.Data("PALADIN")
+        if d.byId[19977] then fail("Blessing of Light (19977), not in the game, is still offered at the trainer") end
+        if not (d.byId[19895] and #d.byLevel[40] == 1) then fail("a spell the game has was left out") end
+        C_Spell = { GetSpellName = function(id) if id ~= 19977 then return "Spell " .. id end end }
+        QoL.SetClassSpells({ PALADIN = "40=19895:20000:2:19876,19977:20000:1" })
+        d = Spells.Data("PALADIN")
+        if d.byId[19977] or not d.byId[19895] then fail("without DoesSpellExist, a spell with no name in the client is still offered") end
+        C_Spell = saved
+        local chunk = loadfile(ROOT .. "/AzerothRoute/QoL/ClassSpells.lua")
+        if chunk then chunk("AzerothRoute", ns) end
+        print("class spells the game lacks: checked")
+    end
+end
+
 print(failures == 0 and "OK" or (failures .. " failure(s)"))
 os.exit(failures == 0 and 0 or 1)

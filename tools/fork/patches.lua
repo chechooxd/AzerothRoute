@@ -2262,6 +2262,36 @@ local function decodeNpc(group, id, s)
         replace = "Items.lua\r\nForever.lua\r\nGame.lua\r\n",
         why = "loads Game.lua after the Forever overlay",
     },
+    -- Class spells the game no longer has (odd/tasks/gamedata-tool.md, S7).
+    {
+        file = "AzerothRoute/QoL/Spells.lua",
+        find = [==[
+-- entry: { id, cost, rank, prev, races, level }
+function Spells.Data(class)
+]==],
+        replace = [==[
+-- A spell the client has. Forever dropped trainer spells the data still lists
+-- (Blessing of Light and Salvation, and their Greater forms); without the
+-- client's answer (C_Spell.DoesSpellExist, else a name from C_Spell.GetSpellName:
+-- names come from the client's own tables, there without a cache) every spell counts.
+local function exists(id)
+	local S = C_Spell
+	if S and S.DoesSpellExist then return S.DoesSpellExist(id) and true or false end
+	if S and S.GetSpellName then return S.GetSpellName(id) ~= nil end
+	return true
+end
+
+-- entry: { id, cost, rank, prev, races, level }
+function Spells.Data(class)
+]==],
+        why = "the trainer spells leave out those the client does not have (Forever dropped Blessing of Light and Salvation)",
+    },
+    {
+        file = "AzerothRoute/QoL/Spells.lua",
+        find = "\t\t\tif id then\n",
+        replace = "\t\t\tif id and exists(tonumber(id)) then\n",
+        why = "skips a spell the client does not have",
+    },
 }
 
 for _, file in ipairs({ "colour_workspace.lua", "target_card.lua", "skin_chrome.lua", "hub_groups.lua" }) do
