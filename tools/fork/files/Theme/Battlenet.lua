@@ -685,7 +685,10 @@ local function paintHoverShape(b)
 	if not b.GetRegions then return end
 	local sq = B.SQUARE[Theme.SkinId()]
 	for _, r in ipairs({ b:GetRegions() }) do
-		if r.GetDrawLayer and r:GetDrawLayer() == "HIGHLIGHT" then
+		-- A skin's own hover art (an atlas: Classic's Options_List_Hover) is the skin's to place; set to
+		-- the plain white it would be a solid white block over the row.
+		local art = r.GetAtlas and r:GetAtlas()
+		if not art and r.GetDrawLayer and r:GetDrawLayer() == "HIGHLIGHT" then
 			if sq then
 				unslice(r)
 				r:ClearAllPoints()
