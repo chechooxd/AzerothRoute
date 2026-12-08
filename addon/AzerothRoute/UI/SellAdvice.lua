@@ -202,8 +202,14 @@ local function makeTab(AHF)
 	if not t then t = W.Button(AHF, L["What to sell"], nil, { height = 32 }) end
 	if t.SetText then t:SetText(L["What to sell"]) end
 	if type(PanelTemplates_TabResize) == "function" then pcall(PanelTemplates_TabResize, t, 0) end
-	local tabs = AHF.Tabs
-	local last = (type(tabs) == "table" and tabs[#tabs]) or _G.AuctionHouseFrameAuctionsTab
+	-- The game's template puts the tab it makes in AHF.Tabs: taken out again, so the house's own tab code runs on
+	-- its own tabs only, and the tab goes after the last of those (never after itself).
+	local tabs = type(AHF.Tabs) == "table" and AHF.Tabs or {}
+	for i = #tabs, 1, -1 do
+		if tabs[i] == t then table.remove(tabs, i) end
+	end
+	local last = tabs[#tabs] or _G.AuctionHouseFrameAuctionsTab
+	if last == t then last = nil end
 	t:ClearAllPoints()
 	if last then
 		t:SetPoint("TOPLEFT", last, "TOPRIGHT", 3, 0)

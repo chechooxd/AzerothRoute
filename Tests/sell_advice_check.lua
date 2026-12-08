@@ -130,10 +130,30 @@ local modes = {}
 AHF.SetDisplayMode = function(_, mode) modes[#modes + 1] = mode end
 local auctionsTab = CreateFrame("Button", nil, AHF)
 AHF.Tabs = { CreateFrame("Button", nil, AHF), CreateFrame("Button", nil, AHF), auctionsTab }
+-- The game's tab template puts each tab it makes in its parent's Tabs, and a frame cannot anchor to itself.
+local realCreate = _G.CreateFrame
+_G.CreateFrame = function(kind, name, parent, template, ...)
+	local made = realCreate(kind, name, parent, template, ...)
+	if template == "AuctionHouseFrameDisplayModeTabTemplate" and parent and type(parent.Tabs) == "table" then
+		table.insert(parent.Tabs, made)
+		local setPoint = made.SetPoint
+		made.SetPoint = function(self, point, rel, ...)
+			if rel == self then error("Cannot anchor to itself") end
+			self.psAnchor = rel
+			return setPoint(self, point, rel, ...)
+		end
+	end
+	return made
+end
 mock:Fire("AUCTION_HOUSE_SHOW")
+mock:RunTimers(1)
+_G.CreateFrame = realCreate
+assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 mock:RunTimers(1)
 local SAU = assert(ns.UI.SellAdvice, "UI/SellAdvice.lua must set UI.SellAdvice")
 local tab = assert(SAU.Tab(), "the Auction House has a What to sell tab")
+assert(tab.psAnchor == auctionsTab, "the tab comes after the house's own last tab, not after itself")
+assert(#AHF.Tabs == 3 and AHF.Tabs[3] == auctionsTab, "the house's own tab list is left as it was")
 assert(tab:IsShown() and tab:GetParent() == AHF, "the tab is the house's own")
 tab:Click()
 local win = assert(SAU.Frame(), "no sell advice page")
