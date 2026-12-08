@@ -3587,6 +3587,60 @@ local HUB_LOCALES = {
 HUB_LOCALES.esES = HUB_LOCALES.es
 HUB_LOCALES.esMX = HUB_LOCALES.es
 
+-- The quest room's Abandon all (tools/fork/abandon_all.lua).
+local QUEST_ROOM_LOCALES = {
+	es = {
+		["Abandon all (%d)"] = "Abandonar todas (%d)",
+		["Abandon these %d quests? This can't be undone."] = "¿Abandonar estas %d misiones? No se puede deshacer.",
+		["and %d more"] = "y %d más",
+		["Abandoned %d quests."] = "Abandonaste %d misiones.",
+	},
+	deDE = {
+		["Abandon all (%d)"] = "Alle abbrechen (%d)",
+		["Abandon these %d quests? This can't be undone."] = "Diese %d Quests abbrechen? Das lässt sich nicht rückgängig machen.",
+		["and %d more"] = "und %d weitere",
+		["Abandoned %d quests."] = "%d Quests abgebrochen.",
+	},
+	frFR = {
+		["Abandon all (%d)"] = "Tout abandonner (%d)",
+		["Abandon these %d quests? This can't be undone."] = "Abandonner ces %d quêtes ? C'est irréversible.",
+		["and %d more"] = "et %d de plus",
+		["Abandoned %d quests."] = "%d quêtes abandonnées.",
+	},
+	ptBR = {
+		["Abandon all (%d)"] = "Abandonar todas (%d)",
+		["Abandon these %d quests? This can't be undone."] = "Abandonar estas %d missões? Não dá para desfazer.",
+		["and %d more"] = "e mais %d",
+		["Abandoned %d quests."] = "%d missões abandonadas.",
+	},
+	ruRU = {
+		["Abandon all (%d)"] = "Отказаться от всех (%d)",
+		["Abandon these %d quests? This can't be undone."] = "Отказаться от этих заданий (%d)? Это нельзя отменить.",
+		["and %d more"] = "и ещё %d",
+		["Abandoned %d quests."] = "Заданий отменено: %d.",
+	},
+	koKR = {
+		["Abandon all (%d)"] = "모두 포기 (%d)",
+		["Abandon these %d quests? This can't be undone."] = "퀘스트 %d개를 포기할까요? 되돌릴 수 없습니다.",
+		["and %d more"] = "외 %d개",
+		["Abandoned %d quests."] = "퀘스트 %d개를 포기했습니다.",
+	},
+	zhCN = {
+		["Abandon all (%d)"] = "全部放弃（%d）",
+		["Abandon these %d quests? This can't be undone."] = "放弃这%d个任务？此操作无法撤销。",
+		["and %d more"] = "以及另外%d个",
+		["Abandoned %d quests."] = "已放弃%d个任务。",
+	},
+	zhTW = {
+		["Abandon all (%d)"] = "全部放棄（%d）",
+		["Abandon these %d quests? This can't be undone."] = "放棄這%d個任務？此操作無法復原。",
+		["and %d more"] = "以及另外%d個",
+		["Abandoned %d quests."] = "已放棄%d個任務。",
+	},
+}
+QUEST_ROOM_LOCALES.esES = QUEST_ROOM_LOCALES.es
+QUEST_ROOM_LOCALES.esMX = QUEST_ROOM_LOCALES.es
+
 local loc = GetLocale and GetLocale()
 if loc == "esMX" or loc == "esES" then
 	for k, v in pairs(ES) do L[k] = v end
@@ -3614,4 +3668,7 @@ if loc and TALENTS_UX_LOCALES[loc] then
 end
 if loc and HUB_LOCALES[loc] then
 	for k, v in pairs(HUB_LOCALES[loc]) do L[k] = v end
+end
+if loc and QUEST_ROOM_LOCALES[loc] then
+	for k, v in pairs(QUEST_ROOM_LOCALES[loc]) do L[k] = v end
 end

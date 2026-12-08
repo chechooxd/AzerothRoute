@@ -55,6 +55,36 @@ local WHY = {
 	grey = L["Grey: no XP any more"],
 }
 
+-- AzerothRoute: Abandon all. The game's own dialog names every quest the list shows (the first MAX_NAMED,
+-- then how many more); Accept abandons those still in the log (Compat.AbandonQuests).
+local ABANDON_ALL = "AZEROTHROUTE_ABANDON_ALL"
+local MAX_NAMED = 15
+local function askAbandonAll()
+	local all = F and F.psAll or {}
+	if #all == 0 or not (StaticPopupDialogs and StaticPopup_Show) then return end
+	StaticPopupDialogs[ABANDON_ALL] = StaticPopupDialogs[ABANDON_ALL] or {
+		text = "%s",
+		button1 = YES or "Yes",
+		button2 = NO or "No",
+		OnAccept = function(_, ids)
+			local n = ns.Compat.AbandonQuests(ids)
+			if n > 0 then ns.Print(L["Abandoned %d quests."]:format(n)) end
+		end,
+		timeout = 0,
+		whileDead = true,
+		hideOnEscape = true,
+		showAlert = true,
+		preferredIndex = 3,
+	}
+	local names, ids = {}, {}
+	for i, u in ipairs(all) do
+		ids[#ids + 1] = u.quest
+		if i <= MAX_NAMED then names[#names + 1] = u.title or ("#" .. u.quest) end
+	end
+	if #all > MAX_NAMED then names[#names + 1] = L["and %d more"]:format(#all - MAX_NAMED) end
+	StaticPopup_Show(ABANDON_ALL, L["Abandon these %d quests? This can't be undone."]:format(#all) .. "\n\n" .. table.concat(names, "\n"), nil, ids)
+end
+
 local function build()
 	F = CreateFrame("Frame", "AzerothRouteQuestRoom", ns.UIParent)
 	F:SetFrameStrata("DIALOG")
@@ -118,6 +148,9 @@ local function build()
 	-- Between the two lists: the finished quests while Make room is shown, and back.
 	F.Switch = W.Button(F, "", function() UI.ShowQuestRoom(F.psMode ~= "carried" and "carried" or nil) end, { ghost = true, height = 28 })
 	F.Switch:Hide()
+	-- AzerothRoute: Abandon all (askAbandonAll), on the window's last row at the right.
+	F.AbandonAll = W.Button(F, L["Abandon all (%d)"]:format(0), askAbandonAll, { ghost = true, danger = true, height = 28 })
+	F.AbandonAll:Hide()
 
 	F.rows = {}
 	F:SetScript("OnShow", function(self) Anim.To(self, "alpha", 0, 1, Anim.FAST, "out") end)
@@ -266,7 +299,16 @@ function UI.LayoutQuestRoom()
 	-- Make room: the finished quests no route hands in, when there are any.
 	local finished = not (carried or ending) and ns.RoutePlan.Carried() or nil
 	local switch = carried or (finished ~= nil and #finished > 0)
-	local foot = ((carried and guided) or switch) and (BUTTON_H + ROW_GAP) or 0
+	-- AzerothRoute: Abandon all, in the lists whose every row has Abandon (Make room, Not part of your
+	-- route), from two quests on; not with the gamepad interface (Compat.AbandonQuests).
+	local all = {}
+	if mode == nil or mode == "offroute" then
+		for _, u in ipairs(list or {}) do all[#all + 1] = { quest = u.quest, title = u.title } end
+	end
+	F.psAll = all
+	local allShown = #all >= 2 and not (ns.GamepadUI and ns.GamepadUI())
+	local allH = allShown and (BUTTON_H + ROW_GAP) or 0
+	local foot = allH + (((carried and guided) or switch) and (BUTTON_H + ROW_GAP) or 0)
 	-- The list: every row, at most MAX_ROWS of them in view, and no taller
 	-- than the screen leaves room for (MARGIN above and below the window).
 	local screen = UIParent:GetHeight() or 0
@@ -288,6 +330,10 @@ function UI.LayoutQuestRoom()
 		F.Switch:SetPoint("TOPLEFT", F, "TOPLEFT", PAD - 8, -under)
 	end
 	F.Switch:SetShown(switch)
+	F.AbandonAll:ClearAllPoints()
+	F.AbandonAll:SetPoint("TOPRIGHT", F, "TOPRIGHT", -PAD, -(under + foot - allH))
+	if allShown then W.SetButtonText(F.AbandonAll, L["Abandon all (%d)"]:format(#all)) end
+	F.AbandonAll:SetShown(allShown)
 	F:SetHeight(under + foot + PAD - 6)
 end
 
