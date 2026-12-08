@@ -1879,8 +1879,9 @@ do
         cv.graphicsOutlineMode, cv.outlineModeShowLootEffectWhenDisabled = "2", "0"
         db.lootSparklesCVars = nil
         Glow.ApplySparkles()
-        if not (cv.graphicsOutlineMode == "0" and cv.outlineModeShowLootEffectWhenDisabled == "1") then
-            fail("loot sparkles CVars were not set")
+        -- The outline stays the player's: with it off the game sparkles quest givers too.
+        if not (cv.graphicsOutlineMode == "2" and cv.outlineModeShowLootEffectWhenDisabled == "1") then
+            fail("loot sparkles CVars were not set, or the outline was changed")
         end
         ns.Set("qol.lootSparkles", false)
         if not (cv.graphicsOutlineMode == "2" and cv.outlineModeShowLootEffectWhenDisabled == "0") then
