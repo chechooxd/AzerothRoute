@@ -45,7 +45,7 @@
 -- the materials of the profession guides and of the guides in the tabs (Materials.Tracked), never the whole bank;
 -- an item it does not hold reads what the client reports.
 --
--- Prices: what the searches made through Polestar's shopping list showed (Materials.NoteSearch), the cheapest
+-- Prices: what the searches made through AzerothRoute's shopping list showed (Materials.NoteSearch), the cheapest
 -- listings, so a count is priced for that many, kept per auction house (realm and faction) for PRICE_DAYS; the
 -- latest full scan's lowest unit buyout (Core/AuctionScan.lua); Auctionator's when it is installed (its public API).
 -- The freshest wins (Auctionator's age is in whole days: it wins only on a fresher day; a tie goes to the search,
@@ -573,7 +573,7 @@ end
 -- Searching. Materials.Search opens the game's own buy view of an item at the open Auction House (as a click on it
 -- in the game's browse list does) and fills in the count to buy once its listings are there; buying stays the
 -- game's Buy Now, the player's own click. What a search shows is kept as the item's prices (Materials.NoteSearch):
--- the searches Polestar opened and those the player makes for a tracked material.
+-- the searches AzerothRoute opened and those the player makes for a tracked material.
 local searching = {} -- item -> the count to fill in when its listings come
 local keyWait -- an item whose auction key the client is still loading
 -- AzerothRoute: items whose listings are kept from any search while the Auction House is open (QoL/SellAdvice.lua's
@@ -614,7 +614,7 @@ end
 ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() searched = nil end)
 
 -- A stackable's listings (COMMODITY_SEARCH_RESULTS_UPDATED): priced per unit, cheapest first; then the count to buy
--- of a search Polestar opened, through the window's own quantity event (its buy panel and its list both take it).
+-- of a search AzerothRoute opened, through the window's own quantity event (its buy panel and its list both take it).
 ns.RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, item)
 	item = Compat.Readable(item)
 	local AH = C_AuctionHouse

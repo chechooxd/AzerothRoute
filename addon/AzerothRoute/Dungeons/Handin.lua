@@ -1,4 +1,4 @@
--- Polestar.Dungeons, handing in a dungeon's quests after the run: the page's
+-- AzerothRoute.Dungeons, handing in a dungeon's quests after the run: the page's
 -- quests in the log, each routed to where it is turned in once its
 -- objectives are done, and the follow-ups those turn-ins open, taken from the
 -- same NPC or one close by. The guide is a Lookup planner kind ("handin",

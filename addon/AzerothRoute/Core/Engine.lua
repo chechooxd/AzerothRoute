@@ -260,7 +260,7 @@ local function missingPre(goal)
 end
 
 -- Whether experimental offer `id` of guide `from` (Guides.ExperimentalOffer:
--- one of Polestar's experimental guides, offered by a route choice of ours)
+-- one of AzerothRoute's experimental guides, offered by a route choice of ours)
 -- is taken: the player chose it (CharState().routes) and its guide is in.
 -- Only then does the route go there by itself (routeNext, the catch-up, the
 -- hand-in plan, the chain's needs); until then the route is the same as
@@ -908,7 +908,7 @@ function Own.deathskips()
 	return not (rules and rules.IsHardcoreActive and rules.IsHardcoreActive())
 end
 
--- `when upgrade`: Polestar's gear advice (Gear.IsUpgrade: wearable now and at
+-- `when upgrade`: AzerothRoute's gear advice (Gear.IsUpgrade: wearable now and at
 -- least the "minimum upgrade" better than what is worn) rates the item an
 -- upgrade. When it cannot judge (gear advice off, the item's stats or the
 -- spec's weights unknown) the item counts as one, so the step is shown and
@@ -1265,7 +1265,7 @@ function Own.failsForNow(step, taken)
 end
 
 -- A `next` option's `when` (from.nextWhen[id], format 4): whether it holds
--- now. Checked each time Polestar lists the options (routeOptions,
+-- now. Checked each time AzerothRoute lists the options (routeOptions,
 -- ChooseRoute, Engine.RouteOffered: Guides.OfferedBy, the guide menu), on
 -- the character as they are then: at the hand-off, that decides the route.
 function Own.optionHolds(from, id)
@@ -2493,7 +2493,7 @@ function Own.otherStart(g)
 	return c.v
 end
 
--- Such a guide the character has not reached: Polestar does not guide them
+-- Such a guide the character has not reached: AzerothRoute does not guide them
 -- there (Fitz, 2026-10-30). While none of it is played (Own.untouched) and
 -- the player is outside its zone, the guide window shows a notice instead of
 -- its live step (Engine.AwayStart) and the arrow points nowhere; arriving
@@ -2785,7 +2785,7 @@ end
 
 -- The NPC a goal is done with (the chosen candidate's, if any; the banker
 -- for a material taken from the bank, none from the mail: Own.materialPlace),
--- named in the client's language where Polestar.Names has it.
+-- named in the client's language where AzerothRoute.Names has it.
 local function npcOf(goal)
 	local held = (goal.t == "auction" or goal.gather) and Own.materialPlace(goal)
 	if held then return held.npc, held.npc and (ns.Names.Npc(held.npc) or held.name) or nil end
@@ -3195,7 +3195,7 @@ local goalDone
 -- lists Murloc Streamrunners first, so `oi` alone read the other
 -- objective's count and ticked the other line. With more than one line: the
 -- line labelled with the goal's target (its NPC, item or object, in the
--- client's language where Polestar.Names has it) wins, else the line holding
+-- client's language where AzerothRoute.Names has it) wins, else the line holding
 -- that name with the least else in its label ("Murloc" never takes "Murloc
 -- Streamrunner slain"), the compiled `oi` among equals; with no name, or no
 -- line holding it (a label not filled in yet, another language), `oi` as
@@ -3349,7 +3349,7 @@ end
 
 -- The client's name for objective `text` (the quest data's English) of quest
 -- q: the Codex's objective of q with that text, named by what it counts, its
--- NPC, item or object (Polestar.Names). Nil for an event ("Sit near the
+-- NPC, item or object (AzerothRoute.Names). Nil for an event ("Sit near the
 -- campfire": no name to give), a name the client lacks, or without the Codex.
 Own.OBJECTIVE_NAMES = { kill = "Npc", item = "Item", object = "Object" }
 function Own.objectiveName(q, text)
@@ -4727,7 +4727,7 @@ end
 
 -- Placement: where the quest log puts the player in the guide. Runs while the
 -- tab is being placed (`placing`: its guide was just loaded at login, reload,
--- in a new tab, after /polestar reset).
+-- in a new tab, after /ar reset).
 --
 -- The start is the first open step with work the player has started (a goal
 -- of a quest in the log: objectives in progress, ready to turn in) or can do
@@ -5400,7 +5400,7 @@ end
 -- verb, subject, subjectKind, detail. An accept above the character's level
 -- says from which level (an attunement's quests stay in its guide until then).
 -- Quests, NPCs, objects and items are named in the client's language where
--- Polestar.Names has them, else as the guide names them. `s`: the goal's step
+-- AzerothRoute.Names has them, else as the guide names them. `s`: the goal's step
 -- (Own.onThroughZone), when known.
 local function describe(goal, s)
 	local t = goal.t
@@ -6968,7 +6968,7 @@ function Own.matchSteps(old, new)
 	return map
 end
 
--- Polestar.API.ReplaceSteps' match (Engine.ReplaceSteps) of guide `from`'s
+-- AzerothRoute.API.ReplaceSteps' match (Engine.ReplaceSteps) of guide `from`'s
 -- steps with the new list `g`'s, by their keys (verbs and ids), never by
 -- number. The steps before the live step `live` (done, skipped, or not for
 -- the character) whose goals the new list has nowhere stay where they were,
@@ -7788,7 +7788,7 @@ end
 -- Runs f(...) for the update's mapping of guide `id`; an error drops what the
 -- update noted for it (the plain restore: kept steps only, with what earlier
 -- updates passed while it is set aside), says one line in the debug log
--- (/polestar report) and shows none. -> true when f ran clean.
+-- (/ar report) and shows none. -> true when f ran clean.
 function Own.safely(what, id, f, ...)
 	local ok, err = pcall(f, ...)
 	if ok then return true end
@@ -8601,7 +8601,7 @@ local pendingChoices = {} -- ROUTE_CHOICE from-guide ids, fired at the end of th
 -- stand (1-minute bands), then the author's order. An option with `when`
 -- (`nextWhen`) is offered only while it holds (Own.optionHolds): with one
 -- option left the Engine continues to it, with none the guide ends there.
--- An experimental offer (Guides.ExperimentalOffer: one of Polestar's
+-- An experimental offer (Guides.ExperimentalOffer: one of AzerothRoute's
 -- experimental guides) is offered beside the others, from the experimental
 -- index while its pack is off (Guides.Experimental), but never recommended
 -- and never taken by itself: only once the player chose it (Own.offerTaken).
@@ -9799,7 +9799,7 @@ end
 -- Closing the active tab activates its right neighbour (else the left one);
 -- closing the last tab leaves no guide. The player's close keeps the tab
 -- among the closed ones (Engine.ReopenClosedTab) and fires
--- TAB_CLOSED(guideId), for the window's undo. `quiet`: Polestar closes a tab
+-- TAB_CLOSED(guideId), for the window's undo. `quiet`: AzerothRoute closes a tab
 -- it is done with (a finished dungeon pick-up or class guide, a generated
 -- guide reopening rebuilt), which is neither kept nor announced.
 function Engine.CloseTab(index, quiet)
@@ -10552,7 +10552,7 @@ function Engine.StartNext(fromId)
 	return true
 end
 
--- The guide Polestar goes on with after `fromId` now (as at its hand-off),
+-- The guide AzerothRoute goes on with after `fromId` now (as at its hand-off),
 -- or nil: none is offered, or the player has to choose first.
 function Engine.NextGuide(fromId)
 	local from = fromId and Guides.Get(fromId)
@@ -10629,7 +10629,7 @@ function Engine.RouteChoiceFor(id)
 	return from and from.id or nil
 end
 
--- `/polestar path`: the waiting choice of the active tab, else the choice that
+-- `/ar path`: the waiting choice of the active tab, else the choice that
 -- offered the active guide. Fires ROUTE_CHOICE; returns the from-guide id or nil.
 function Engine.OfferRouteChoice()
 	local fromId = Engine.PendingRouteChoice() or (guide and Engine.RouteChoiceFor(guide.id))
@@ -10664,7 +10664,7 @@ end
 -- for the character, nothing open but gotos and a `fly` (a flight step: the
 -- walk to a flight master and the flight) or gotos alone (a walk): it is a
 -- way to the work after it, not work of its own. With the travel planner on
--- and leading on Polestar's own arrow (nav.travel and nav.arrow on, neither
+-- and leading on AzerothRoute's own arrow (nav.travel and nav.arrow on, neither
 -- TomTom's arrow nor a hand-off to another addon; Own.plannerFlies):
 --   * a flight step's arrow leads to the flight's end, a node the character
 --     knows, so the route flies there from whichever flight master reaches
@@ -10693,7 +10693,7 @@ end
 -- (Own.unknownLanding, Own.landingReached); so too with no arrow at all
 -- (nav.arrow off, Own.travelsToLanding: #2260, "Fly to Astranaar" at
 -- Auberdine's flight master with no flight path there and no way on said).
--- A landing it may have though Polestar doesn't know it (Nav.TaxiMaybe: no
+-- A landing it may have though AzerothRoute doesn't know it (Nav.TaxiMaybe: no
 -- flight map opened on that continent yet, #1795) stays a flight: the
 -- planner flies there at a cost. With the planner off the guide's steps hold
 -- as written, and with TomTom's arrow or a hand-off a landing not known does
@@ -10703,7 +10703,7 @@ end
 Own.FLY_MARGIN, Own.FLY_SHARE = 60, 0.1 -- seconds, and share of the trip via the flight's end
 Own.flyVerdicts = setmetatable({}, { __mode = "k" }) -- guide -> { [step] = { passed, known } }
 
--- The travel route leads, on Polestar's own arrow: the route's legs ("Walk to
+-- The travel route leads, on AzerothRoute's own arrow: the route's legs ("Walk to
 -- the flight master", "Fly to ...") show only there. TomTom's arrow and the
 -- hand-off to Shortest Path Forever get the target alone.
 function Own.plannerFlies()
@@ -10712,7 +10712,7 @@ end
 
 -- A flight step to a landing the character has no flight path to leads there
 -- as travel (Own.unknownLanding): the planner on, and neither TomTom's arrow
--- nor a hand-off leading; Polestar's own arrow on (Own.plannerFlies) or off.
+-- nor a hand-off leading; AzerothRoute's own arrow on (Own.plannerFlies) or off.
 function Own.travelsToLanding()
 	local nav = ns.Nav
 	if not (nav and nav.GetKnownTaxiNodes and nav.GetTaxiNode and ns.Get("nav.travel")) then return false end
@@ -10767,7 +10767,7 @@ function Own.unknownLanding(goal)
 	return node and node.map and node.x and node.y and node or nil
 end
 
--- The landing node of a `fly` goal the character may have though Polestar
+-- The landing node of a `fly` goal the character may have though AzerothRoute
 -- doesn't know it (Nav.TaxiMaybe, #1795), while the planner leads; else nil.
 -- Led to and arrived at like a known landing (Own.flyAimed, Own.landingNode).
 function Own.maybeLanding(goal)
@@ -11141,7 +11141,7 @@ function Own.flyAimed(s)
 		end
 	end
 	if not goal then return nil end
-	-- With Polestar's arrow off only a landing not known is led to (as travel); the others hold as written.
+	-- With AzerothRoute's arrow off only a landing not known is led to (as travel); the others hold as written.
 	local node
 	if Own.plannerFlies() then
 		node = Own.knownLanding(goal) or Own.maybeLanding(goal) or Own.unknownLanding(goal)
@@ -13772,7 +13772,7 @@ function Engine.DismissWhileHere(i)
 	return true
 end
 
--- The candidates now, in route order, for tests and /polestar debug:
+-- The candidates now, in route order, for tests and /ar debug:
 -- { { step, index, kind, left, measured, soon, credit, first }, ... };
 -- `measured`: the poll measures it (all of them, or the nearest HERE_MAX); a
 -- hand-in's `soon` (Own.hereSoon) and `credit` (its visit's seconds saved, or
@@ -13928,7 +13928,7 @@ end)
 -- the character has not learned (Nav.UnknownTaxiOn: its faction's or
 -- neutral, on the player's continent, never a class's own flight such as the
 -- Druids' at Nighthaven, #2079; once a flight map has opened there: before
--- that a flight master not known may be one learnt before Polestar ran,
+-- that a flight master not known may be one learnt before AzerothRoute ran,
 -- #1795) is a line of its own: "Learn the flight
 -- path at Thelsamar"; a click leads the arrow to it. One at a time, after
 -- the quest lines (it never takes a place they fill), with their rules: not
@@ -16008,7 +16008,7 @@ end
 -- refusal the data does not explain is never a skip (Fitz, #741: a giver the
 -- server lacks would take the quest and its later steps out of the guide):
 -- the accept stays open, the arrow stays on the giver, and its line says
--- "Not offered by <giver>? Report it with /polestar" (Own.notListed, this
+-- "Not offered by <giver>? Report it with /ar" (Own.notListed, this
 -- session, until the giver's window lists the quest or it is taken). From a
 -- gossip window with a chat option (Compat.GossipHasChat) the line says to
 -- try that option first: the quest can sit behind one, as Chief Engineer
@@ -16462,7 +16462,7 @@ function Own.replan(id)
 	evaluate()
 end
 
--- Guide `id` takes `steps` in place and for the session (Polestar.API.
+-- Guide `id` takes `steps` in place and for the session (AzerothRoute.API.
 -- ReplaceSteps, Core/API.lua; the registry's part is Guides.ReplaceSteps).
 -- The player's done steps stay: those before the live step that the new
 -- list does not carry on keep their place in front of it (Own.stepsKept);

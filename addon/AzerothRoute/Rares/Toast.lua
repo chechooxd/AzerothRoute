@@ -1,4 +1,4 @@
--- The rare alert (PolestarRareToast): a small card in Polestar's world with
+-- The rare alert (AzerothRouteRareToast): a small card in AzerothRoute's world with
 -- the welcome's chrome, read in three steps. On top, under the gold rim
 -- (W.Rim), a compact night band (the band, and in the house style a
 -- scrim-to-ground gradient and the haze) carrying what it is: the rare's
@@ -17,7 +17,7 @@
 -- Alerts & toasts, UI/Looks/Toasts.lua).
 --
 -- Target: the card's own buttons cannot target (a protected action), so a
--- secure button (PolestarRareCardTarget, parented to UIParent) lies over the
+-- secure button (AzerothRouteRareCardTarget, parented to UIParent) lies over the
 -- card's Target button and runs QoL.Buttons.RareCardMacro: /targetexact the
 -- rare, /ping it for the group, and its mark while "Mark what they target"
 -- is on. Its macro is set, and it is anchored to the card, only out of
@@ -29,7 +29,7 @@
 --
 -- The founder's alert (alert.kind "founder", Rares.FounderSighting) has the
 -- same card: his crest alone (founder-emblem, 40 px, untinted, no ring, where
--- the others have their tinted glyph in the ring), "The Polestar founder is nearby!", his name and the
+-- the others have their tinted glyph in the ring), "The AzerothRoute founder is nearby!", his name and the
 -- zone, and in the row a nudge to wave; its Target button targets him and
 -- waves (QoL.Buttons.FounderMacro, as the rare button does).
 --
@@ -39,7 +39,7 @@
 --   Rares.Toast.Distance(alert) "85 yd" | "In sight" | "Known spawn 120 yd" | the founder's nudge | nil
 --   Rares.Toast.TargetMacro(alert) the Target button's macro, nil: no button
 --   Rares.Toast.frame         the frame, once shown
---   Rares.Toast.secure        PolestarRareCardTarget, once shown
+--   Rares.Toast.secure        AzerothRouteRareCardTarget, once shown
 --   Rares.Toast.NewCard(parent), .FillCard(card, alert)  a sandbox card (the options' preview)
 
 local ADDON, ns = ...
@@ -489,13 +489,13 @@ ns.On("RARE_NAMED", function(key, name)
 	W.SetProgress(f.Timer, max(0, left) / (f.psTotal or 1), f:GetWidth() - 2)
 end)
 
--- Not while Polestar is hidden (Rares.lua sends none then either): a
+-- Not while AzerothRoute is hidden (Rares.lua sends none then either): a
 -- sighting is news, not something to show after.
 ns.On("RARE_SPOTTED", function(a)
 	if not ns.Hidden() then T.Show(a) end
 end)
 
--- Hiding Polestar ends the alert (and lets go of the secure button, out of
+-- Hiding AzerothRoute ends the alert (and lets go of the secure button, out of
 -- combat; in a fight it was let go of as it began).
 ns.On("AZEROTHROUTE_HIDDEN", function(hidden)
 	if hidden and f and f:IsShown() then T.Hide() end

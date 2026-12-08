@@ -1,4 +1,4 @@
--- Polestar.Search: one search over guides and every Codex entity, shared by
+-- AzerothRoute.Search: one search over guides and every Codex entity, shared by
 -- the guide menu's search box and the Lookup window. Contract:
 -- docs/ARCHITECTURE.md, "Core services: Data, Hooks, Search".
 --
@@ -7,7 +7,7 @@
 --              offset = n (per kind, for paging), subtitles = false (leave them to Search.Subtitle) }
 --     result = { kind, id, title, subtitle|nil, quality|nil, score, status|nil, curated|nil }
 --       status: Codex item status ("retired" = no longer obtainable, "nosource");
---       curated: a guide of the suggestion source or Polestar's own `collects`
+--       curated: a guide of the suggestion source or AzerothRoute's own `collects`
 --       the item, as Lookup's curated guide looks
 --     Order: items a curated guide collects first, then everything else,
 --     then retired or sourceless items; then exact > prefix > word prefix >
@@ -32,7 +32,7 @@
 -- listed.
 --
 -- On a client in another language a quest, NPC, item, treasure or zone is
--- also found by its name in that language (Polestar.Names, the client's map
+-- also found by its name in that language (AzerothRoute.Names, the client's map
 -- names) and listed under it: each kind's index gets, once, a line per id
 -- whose name differs from the English, and a match counts an id once.
 
@@ -183,7 +183,7 @@ local function codexBlob(kind)
 	return C.Index(kind)
 end
 
--- Codex kinds named in the client's language, by Polestar.Names' kind; zones
+-- Codex kinds named in the client's language, by AzerothRoute.Names' kind; zones
 -- by the client's map names.
 local NAMES_KIND = { item = "item", mount = "item", pet = "item", recipe = "item", tabard = "item",
 	npc = "npc", rare = "npc", quest = "quest", treasure = "object", zone = "zone" }
@@ -472,7 +472,7 @@ function Search.Query(text, opts)
 	return results, counts, more
 end
 
--- A result's name in the client's language (Polestar.Names, the client's map
+-- A result's name in the client's language (AzerothRoute.Names, the client's map
 -- name), or nil on an English client or when nothing has one.
 function Search.LocalName(kind, id)
 	return localised() and localName(kind, id) or nil

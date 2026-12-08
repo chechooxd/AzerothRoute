@@ -276,10 +276,10 @@ do
     print("identity: checked")
 end
 
--- 8. No trace of Polestar in what the game shows: every Lua string naming it (comments skipped)
--- must be the one legal notice, "Based on Polestar by The Polestar authors" (and its Spanish).
+-- 8. No trace of Polestar in what the game shows: no Lua string names it (comments, where the
+-- legal copyright headers live, are skipped; the legal notice is in LICENSE and NOTICE.txt).
 do
-    local ALLOWED = { ['"Based on Polestar by The Polestar authors"'] = true, ['"Basado en Polestar, de los autores de Polestar"'] = true }
+    local ALLOWED = {}
     local stray = {}
     local hh = io.popen('find ' .. ROOT .. ' -name "*.lua"')
     for path in hh:lines() do

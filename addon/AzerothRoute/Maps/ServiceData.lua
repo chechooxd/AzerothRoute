@@ -1,4 +1,4 @@
--- Town services from Polestar's bundled, load-on-demand Codex.
+-- Town services from AzerothRoute's bundled, load-on-demand Codex.
 local ADDON, ns = ...
 local Maps = ns.Maps
 -- Inns and flight masters are the travel layers' (Maps/Services.lua).

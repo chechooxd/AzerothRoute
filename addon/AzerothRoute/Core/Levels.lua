@@ -443,7 +443,7 @@ end
 -- doing it: the pace line points at the step that does). The active guide
 -- asks the Engine what applies (`when`, quests the route leaves out);
 -- another, the steps' and goals' `only`. -> quest, level, title (the
--- client's, Polestar.Names, else the guide's) | nil
+-- client's, AzerothRoute.Names, else the guide's) | nil
 local function stepQuest(g, s, p, work)
 	local step = g.steps[s]
 	if not (step and type(step.goals) == "table") then return nil end

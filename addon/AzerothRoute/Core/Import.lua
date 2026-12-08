@@ -1,13 +1,13 @@
 -- Import strings: a small guide shared as one line of text, pasted on the
--- Import page (UI/Import.lua, `/polestar import`) instead of installed as a
+-- Import page (UI/Import.lua, `/ar import`) instead of installed as a
 -- community addon. Contract: docs/PACK_FORMAT.md, "Import strings"; the
--- writer is tools/lib/pack/importstring.js (`polestar export`).
+-- writer is tools/lib/pack/importstring.js.
 --
 --   !PS1!<Adler-32 of the payload, 8 hex digits>!<base64 of zlib of the payload>
 --
 -- The payload is JSON: { format, license, guide, frames? }, the guide as the
 -- compiler writes it into a community addon's Guides.lua. A string is data,
--- never code: the client's own decoders (C_EncodingUtil, as Polestar_Nav's
+-- never code: the client's own decoders (C_EncodingUtil, as AzerothRoute_Nav's
 -- walking maps use them) unpack it, the JSON is read here by hand, and the
 -- guide is built field by field from a fixed set of keys (SCHEMA below, the
 -- compiler's own key lists: a test holds them equal) before the registry's
@@ -16,7 +16,7 @@
 -- Imported guides belong to the pack `imported` (Core/Guides.lua: reserved,
 -- registered here as this file loads; its guides keep their authors' ids,
 -- `yendi/cozy-sleeping-bag`) and are kept account-wide, as decoded, in
--- PolestarDB.imports[guideId] = { format, license, guide, frames }. They
+-- AzerothRouteDB.imports[guideId] = { format, license, guide, frames }. They
 -- register at login (Import.Load, from Guides.lua's login handler) through
 -- the same checks as a pasted string, so a store edited by hand cannot carry
 -- anything a string could not.
@@ -348,7 +348,7 @@ end
 -- The store
 ---------------------------------------------------------------------------
 
--- PolestarDB.imports, made on demand when `make`; else nil without one.
+-- AzerothRouteDB.imports, made on demand when `make`; else nil without one.
 local function store(make)
 	local db = ns.DB()
 	local t = db.imports
@@ -607,7 +607,7 @@ end
 -- A parsed payload (or a stored entry) -> entry | nil, reason.
 local function fromTree(tree)
 	if type(tree) ~= "table" then return nil, L["This import string holds no guide."] end
-	-- A newer format is expected to hold keys this Polestar does not know.
+	-- A newer format is expected to hold keys this AzerothRoute does not know.
 	if finite(tree.format) and not Guides.FORMATS[tree.format] then return nil, L["This import string needs a newer AzerothRoute."] end
 	local ok, entry = pcall(build, tree, PAYLOAD, "")
 	if not ok then
@@ -696,7 +696,7 @@ local problems = {} -- guide id -> why its stored guide did not register (login)
 
 -- The Era frames of entry for the maps its guide's goals and their smart
 -- targets stand on, and only where no one has registered a frame: a string
--- never moves another pack's (or Polestar's) map. -> { [map] = frame } | nil
+-- never moves another pack's (or AzerothRoute's) map. -> { [map] = frame } | nil
 local function newFrames(entry)
 	if type(entry.frames) ~= "table" then return nil end
 	local used = {}

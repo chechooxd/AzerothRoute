@@ -1,6 +1,6 @@
 -- AzerothRoute: the words of AzerothRoute's own identity ("the route") in the client's language.
--- The theme (Theme/House.lua, patched: WoW Forever night blue grounds, gold accent, Forever blue route) and the art
--- (Media/UI: emblem, logo, wordmark, watermark, band) come from tools/fork. Original AzerothRoute
+-- The theme (Theme/House.lua: WoW Forever night blue grounds, gold accent, Forever blue route) and the art
+-- (Media/UI: emblem, logo, wordmark, watermark, band; tools/art regenerates it). Original AzerothRoute
 -- code (GPL-3.0-only).
 
 local ADDON, ns = ...
@@ -12,7 +12,6 @@ local ES = {
 	["Azeroth"] = "Azeroth",
 	["AzerothRoute plans your route step by step: who to talk to, what to kill or collect, and where to go next."] =
 		"AzerothRoute traza tu ruta paso a paso: con quién hablar, qué matar o conseguir y a dónde ir después.",
-	["Based on Polestar by The Polestar authors"] = "Basado en Polestar, de los autores de Polestar",
 	["Talent trees"] = "Árboles de talentos",
 	["The plan puts %d of %d ranks here"] = "El plan pone %d de %d rangos aquí",
 	["First point: pick %d"] = "Primer punto: punto %d del plan",
@@ -3587,7 +3586,7 @@ local HUB_LOCALES = {
 HUB_LOCALES.esES = HUB_LOCALES.es
 HUB_LOCALES.esMX = HUB_LOCALES.es
 
--- The quest room's Abandon all (tools/fork/abandon_all.lua).
+-- The quest room's Abandon all.
 local QUEST_ROOM_LOCALES = {
 	es = {
 		["Abandon all (%d)"] = "Abandonar todas (%d)",

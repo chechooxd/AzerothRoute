@@ -1,6 +1,6 @@
 -- AzerothRoute: Sky Patrol, a flight game. A gryphon rider over the dusk sky holds off waves of bats and
 -- harpies: they swoop in on curving paths, hang in loose rows, dive at the rider and drop stones. Each
--- cleared wave brings a faster, larger one. Sprites: Media/Arcade (tools/fork/make_arcade_art.lua).
+-- cleared wave brings a faster, larger one. Sprites: Media/Arcade (tools/art/make_arcade_art.lua).
 -- Original AzerothRoute code (GPL-3.0-only).
 
 local ADDON, ns = ...

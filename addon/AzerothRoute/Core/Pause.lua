@@ -1,6 +1,6 @@
 -- Pause's watcher, chat lines and commands (docs/ARCHITECTURE.md, "Pause";
 -- the state and what it takes away: Core/Init.lua). Pause stops what
--- Polestar shows and steers with, not the Engine, which keeps following the
+-- AzerothRoute shows and steers with, not the Engine, which keeps following the
 -- quest log.
 --
 -- Paused outside, it is "armed" and waits for the way in; in a dungeon,
@@ -119,7 +119,7 @@ local function timeArmed()
 end
 
 -- Armed now, or loaded armed with the character (Core/Init.lua's load fires
--- no POLESTAR_PAUSED; ns.OnInit runs right after it).
+-- no AZEROTHROUTE_PAUSED; ns.OnInit runs right after it).
 ns.On("AZEROTHROUTE_PAUSED", function(state)
 	if state == "armed" then timeArmed() end
 end)
@@ -131,7 +131,7 @@ ns.OnInit(timeArmed)
 
 -- How to resume by hand: the key binding (when bound, named as the client
 -- names it), else the minimap button's menu (when the button is on), else
--- /polestar resume (never with the gamepad interface, which has no slash
+-- /ar resume (never with the gamepad interface, which has no slash
 -- commands). Asking for the guide window resumes too.
 function ns.PauseHowToEnd()
 	local key = GetBindingKey and GetBindingKey("AZEROTHROUTE_PAUSE")
@@ -155,7 +155,7 @@ ns.On("AZEROTHROUTE_PAUSED", function(state, why)
 		if alerts and alerts.ShowNotice then alerts.ShowNotice(L["AzerothRoute is paused"], howTo, 10) end
 		return
 	end
-	-- "Back" only when the guide is: hidden Polestar, the window off, or an
+	-- "Back" only when the guide is: hidden AzerothRoute, the window off, or an
 	-- instance it waits out keep it away (ns.GuideShown), and the line says less.
 	local back = ns.GuideShown()
 	if why == "expired" then
@@ -176,7 +176,7 @@ ns.On("AZEROTHROUTE_PAUSED", function(state, why)
 end)
 
 ---------------------------------------------------------------------------
--- The commands: /polestar pause toggles, `on` and `off` set; /polestar
+-- The commands: /ar pause toggles, `on` and `off` set; /ar
 -- resume resumes. Quiet (Init.lua's RegisterCommand): they leave hiding as
 -- it is.
 ---------------------------------------------------------------------------

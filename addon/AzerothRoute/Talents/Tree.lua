@@ -143,7 +143,7 @@ local function liveLayout(build, c, mine)
 	if type(ids) ~= "table" or not ids[1] then return nil, "no nodes on tree " .. tostring(data.tree) end
 
 	local plan, first = planOf(build)
-	-- Plan node -> live node, by the spell or name Polestar's validation matches.
+	-- Plan node -> live node, by the spell or name AzerothRoute's validation matches.
 	local back = {}
 	local valid = c and c.valid
 	if not valid and T.Read and T.Validate then

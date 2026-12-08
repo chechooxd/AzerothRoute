@@ -953,7 +953,6 @@ local function buildAbout(view)
 	view.WhatsNew = whatsNew
 	local credH, credText = block(L["Credits"], L["Inter typeface by The Inter Project Authors, SIL Open Font License 1.1."] .. "\n"
 		.. L["Quest and map data includes pfQuest by shagu (MIT License)."] .. "\n"
-		.. L["Based on Polestar by The Polestar authors"] .. " (GPL-3.0-only)." .. "\n"
 		.. L["With EllesmereUI installed, AzerothRoute can follow its accent, font and panel colour through its public skinning API."] .. "\n"
 		.. L["Gear scores from Forever Leveling BiS by Timearc when it is installed, through its public API."])
 	local maintH = W.SectionHeader(view)

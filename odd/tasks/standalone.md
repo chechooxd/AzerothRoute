@@ -17,7 +17,8 @@ something to test.
   nombre queda solo en avisos legales: LICENSE, THIRD_PARTY.md, NOTICE.txt, las cabeceras de copyright de ~10
   archivos de Nav, la licencia de Nav y la cadena de permiso de los datos. Nada en el juego, en los comentarios ni en
   los documentos."): the copyright line in LICENSE, one entry in THIRD_PARTY.md, NOTICE.txt in the addon folders,
-  the copyright headers of the Nav source files that carry one (Nav/Routing/*.lua, Nav/Nav*.lua), AzerothRoute_Nav/LICENSE,
+  the copyright and modification headers of the source files that carry one (Nav/Routing/*.lua, Nav/Nav*.lua,
+  Maps/RouteLines.lua, Maps/RouteStrokes.lua), AzerothRoute_Nav/LICENSE,
   and the permission chain in the data licences (LICENSE-DATA.txt, CREDITS.md). Their wording is legal only (no build
   or feature talk). Nothing else names it. Git history is not rewritten.
 - S4. Nothing the player has breaks: saved settings and data keep loading; features that exist only to read or
@@ -68,3 +69,9 @@ something to test.
   Tests/standalone_ids_check.lua (RED 32 failures, then GREEN); 9 tests updated to the new ids; suite 33/33. Left:
   Ids.lua's alias table (needed by the migration; removable once old saves are gone), the in-game credit line
   (removed in T3b per S2), end-of-line comments.
+- L7 (worker, T3b U2): Core, Gear, Lookup, Maps, Rares, Talents, Alts, Dungeons, Games (74 files, ~450 comment lines)
+  and AzerothRoute/README.txt no longer name it; fork-build comments point to tools/art and tools/icyveins; the
+  in-game credit is gone (Identity.lua's translation by the worker, the Options credits line by the parent) and
+  load_check allows no in-game string naming it. Left: Core/Ids.lua's alias table and the third-party notices in
+  Maps/RouteLines.lua:16 and Maps/RouteStrokes.lua:13 (kept intact, S3). Suite 33/33. NOTICE.txt needs a
+  legal-only rewrite (T4).

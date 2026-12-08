@@ -104,7 +104,7 @@ function O.Draw()
 	end
 	pending = false
 	local c = T.Current()
-	-- Nothing while Polestar is hidden (POLESTAR_HIDDEN draws again).
+	-- Nothing while AzerothRoute is hidden (AZEROTHROUTE_HIDDEN draws again).
 	if ns.Hidden() or not (c and c.staged and T.Get("overlay") and f:IsShown() and ownActive(f, c)) then return hideAll() end
 	if not f.EnumerateAllTalentButtons then return hideAll() end
 	local seen = {}

@@ -1,4 +1,4 @@
--- Polestar.Gear: upgrade advice for the character being levelled.
+-- AzerothRoute.Gear: upgrade advice for the character being levelled.
 --
 --   Gear.ScoreItem(link) -> score | nil
 --       Weighted value of an item for this character's spec (Weights.lua).
@@ -41,7 +41,7 @@
 --       label "Bear", its melee Survival "survival" with "Survival (melee)"
 --   Gear.DetectSpec(class, classID, all) -> key, source, report: the spec with
 --       the most talent points, by every way the client can say (report: what
---       each said; `/polestar gear spec` prints it)
+--       each said; `/ar gear spec` prints it)
 --   Gear.UsesFLB(min) -> bool: Forever Leveling BiS's answers apply (its API
 --       at version `min` or later, Stat weights on Automatic, gear.useFlbis on):
 --       1 its bag arrows (Bags.lua), 2 its gains, scores, weights and spec
@@ -70,7 +70,7 @@
 --
 -- Item stats: the client's C_Item.GetItemStats (Forever's own numbers,
 -- including random "of the Bear" suffixes) when it answers; equip bonuses it
--- does not list and everything for uncached items come from Polestar.ItemDB.
+-- does not list and everything for uncached items come from AzerothRoute.ItemDB.
 -- Every client call is in Gear.Client so tests can replace it.
 --
 -- Race and class are independent: Forever's new pairs (Undead Paladin,
@@ -503,12 +503,12 @@ local CLIENT_STATS = {
 Gear.CLIENT_STATS = CLIENT_STATS
 
 -- Forever's combat ratings: C_Item.GetItemStats gives an item's rating
--- points ("+14 critical strike rating" is 14), and Polestar's weights are per
+-- points ("+14 critical strike rating" is 14), and AzerothRoute's weights are per
 -- 1%, so a rating is divided by the points per 1% of the client's own table
 -- (gametables/combatratings.txt, build 1.60.1.70862: the same at every level).
 -- Forever unifies hit and crit: a plain crit or hit rating counts for spells
 -- too (the item data reads its ratings the same way).
--- key -> { Polestar keys, rating per 1% }
+-- key -> { AzerothRoute keys, rating per 1% }
 local RATINGS = {
 	ITEM_MOD_CRIT_RATING_SHORT = { { "crit", "spellCrit" }, 14 },
 	ITEM_MOD_CRIT_MELEE_RATING_SHORT = { { "crit" }, 14 },
@@ -527,7 +527,7 @@ local RATINGS = {
 }
 Gear.RATINGS = RATINGS
 
--- Polestar key -> rating points per 1% (crit 14, ...), for Pawn scales,
+-- AzerothRoute key -> rating points per 1% (crit 14, ...), for Pawn scales,
 -- whose rating stats are per rating point (Pawn.lua).
 local RATING_RATE = {}
 for _, r in pairs(RATINGS) do
@@ -650,7 +650,7 @@ Gear.GetItemInfo = itemInfo
 local player = { class = nil, classID = nil, level = 1, race = nil, raceID = nil, faction = nil }
 local specKey, specSource, specReport, weights, weightsInfo, customLabel, customName, adjusted
 local scoredBy -- "flbis" while Forever Leveling BiS's scores decide (resolveSpec)
-local flbLabel -- the label of a spec of Forever Leveling BiS's that Polestar folds into its own (its Bear)
+local flbLabel -- the label of a spec of Forever Leveling BiS's that AzerothRoute folds into its own (its Bear)
 local scoredText = {} -- Gear.ScoredFor's text by `short`, for the spec resolved now
 local weightTalents -- what the stat-turning talents added to the weights in use (withTalentStats)
 local racial
@@ -730,7 +730,7 @@ local TALENT_LEVEL = 10
 -- the primary tree on clients with spec selection. The spec with the most
 -- points picks; with none read, the class's levelling default (before the
 -- first point, or while the client has not given the talents yet).
--- all: ask every reader (/polestar gear spec), not only up to the first with points.
+-- all: ask every reader (/ar gear spec), not only up to the first with points.
 -- -> key, source ("talents" | "default"), report:
 --   { configs, group, groupConfig, activeConfig, loaded, ranks = { [config] = columns },
 --     headers = { [config] = columns }, tabs = columns, primary = index,
@@ -824,7 +824,7 @@ local function withForeverRatings(w, authored)
 	return c
 end
 
--- Polestar's formula weights (Weights.lua's header, docs/gear-weights.md), on
+-- AzerothRoute's formula weights (Weights.lua's header, docs/gear-weights.md), on
 -- the band in use at the player's level: health and mana from Stamina's and
 -- Intellect's weights, haste and expertise from the band's crit and hit at the
 -- spec's own ratios in the authored table, armor penetration from its crit and
@@ -879,10 +879,10 @@ function Gear.WeightsFor(class, key, level)
 	return withMeleeDps(withFormulaStats(w, class, authored, level), class, key), w and { source = "azerothroute", upTo = 60 } or nil
 end
 
--- Talents that turn one stat into another, which Polestar's weights' sources
+-- Talents that turn one stat into another, which AzerothRoute's weights' sources
 -- could not see (Classic formulas and sims know no Forever talent): by class,
 -- the talent's spell and ranks, and for the ranks bought the share of `from`
--- that counts as `into`. Polestar's built-in weights in use get `from` raised
+-- that counts as `into`. AzerothRoute's built-in weights in use get `from` raised
 -- by `into`'s weight times that share (a custom scale and Forever Leveling
 -- BiS's weights are used as they are).
 --   Mental Dexterity (Enhancement, 3 ranks): 33, 66 and 100% of Intellect as
@@ -894,7 +894,7 @@ local TALENT_STATS = {
 Gear.TALENT_STATS = TALENT_STATS
 
 -- The weights with the class's stat-turning talents counted, and what each
--- added ({ { spell, ranks, max, from, into, add } }, for /polestar gear spec).
+-- added ({ { spell, ranks, max, from, into, add } }, for /ar gear spec).
 -- The talents are read on the config the talent frame shows. -> weights, added
 local function withTalentStats(w, class)
 	local list = TALENT_STATS[class]
@@ -1207,7 +1207,7 @@ function Gear.ScoreItem(link)
 	if not usability(info) then return nil end
 	local asOff = info.inv == 22 or info.inv == 14 or info.inv == 23
 	-- Forever Leveling BiS's own score while its scores decide; none while it
-	-- is pending (the item loading), rather than Polestar's for a moment.
+	-- is pending (the item loading), rather than AzerothRoute's for a moment.
 	if scoredBy then
 		-- nil while it is pending, or for what it does not count as gear
 		local s, _, answered = FLB.Score(type(link) == "string" and link or info.id, asOff)
@@ -1358,7 +1358,7 @@ local FLB_MATCH = 0.01
 -- of it. With an empty slot, a worn piece it gives no score (or 0), or no
 -- place its scores agree with, there is no share: pct nil ("+6.1 upgrade").
 --   * Pending (the item, or the worn gear, loading): no amount and no score
---     yet, rather than Polestar's own for a moment; not cached, so asked
+--     yet, rather than AzerothRoute's own for a moment; not cached, so asked
 --     again once its answers change (its OnChanged) or the item's data
 --     arrives (GET_ITEM_INFO_RECEIVED), both of which redo gear advice.
 --   * No gain (it cannot be worn now, is not gear to it, or is lighter armor
@@ -1366,7 +1366,7 @@ local FLB_MATCH = 0.01
 --     line and no mark; an item for a later level gets its score against the
 --     gear it would replace (the place it gains most at), for "upgrade at
 --     level N".
---   * No answer from GetGain (an error, a value of another kind): Polestar's
+--   * No answer from GetGain (an error, a value of another kind): AzerothRoute's
 --     own numbers for this item.
 local function flbCompare(r, info, link)
 	if type(link) ~= "string" then link = info.id end
@@ -1586,7 +1586,7 @@ ns.OnLogin(function()
 end)
 
 ---------------------------------------------------------------------------
--- /polestar gear [item link]
+-- /ar gear [item link]
 ---------------------------------------------------------------------------
 
 -- A gain in a few characters: whole percents ("+12%", "-8%", "+<1%"), and
@@ -1614,7 +1614,7 @@ end
 -- Where the spec in use came from (Gear.GetSpec's source).
 local SPEC_SOURCE = { setting = L["setting"], talents = L["talents"], default = L["default"], custom = L["custom"], flbis = "Forever Leveling BiS" }
 
--- /polestar gear spec: what each way of reading the talents found, and what
+-- /ar gear spec: what each way of reading the talents found, and what
 -- Automatic picks from it and why, for a player to paste into a report.
 local READER = { ranks = L["ranks bought"], headers = L["column points"], tabs = L["talent tabs"], primary = L["primary tree"] }
 local STAT_NAME = { int = L["Intellect"], ap = L["Attack power"] }
@@ -1676,7 +1676,7 @@ function Gear.PrintSpecReport()
 	end
 end
 
--- /polestar gear scales: the custom scales for this class, the chosen one marked.
+-- /ar gear scales: the custom scales for this class, the chosen one marked.
 function Gear.PrintScales()
 	local class = Gear.GetPlayer().class
 	local list = class and Gear.Scales.List(class) or {}

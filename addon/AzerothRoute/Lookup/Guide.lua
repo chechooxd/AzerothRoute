@@ -1,4 +1,4 @@
--- Polestar.Lookup guides: open the curated guide that collects an item, or
+-- AzerothRoute.Lookup guides: open the curated guide that collects an item, or
 -- build one on the spot from a ranked source, in the same guide table shape
 -- the Engine runs for compiled guides (docs/ARCHITECTURE.md, "Guide data").
 --
@@ -1391,8 +1391,8 @@ end
 -- Registering and opening
 ---------------------------------------------------------------------------
 
--- Polestar's own internal pack, held from the moment Polestar's files load:
--- packs load after Polestar (their Dependencies), so a later claim on
+-- AzerothRoute's own internal pack, held from the moment AzerothRoute's files load:
+-- packs load after AzerothRoute (their Dependencies), so a later claim on
 -- `lookup` is refused like any other and listed on the Community guides page.
 ns.RegisterPack({ id = "lookup", title = L["Lookup"], internal = true })
 

@@ -1,6 +1,6 @@
 -- The Rares section of the hub (the guide menu's shell): every rare NPC and
 -- treasure the Codex knows, by zone, and the ones this realm has seen. Data:
--- Polestar.Rares over the Codex pack (loaded on first show); its signature
+-- AzerothRoute.Rares over the Codex pack (loaded on first show); its signature
 -- drop from Codex.Loot, places from Lookup (Lookup.Sources for the rare's
 -- spawns, Lookup.Guide on Alt-click).
 --

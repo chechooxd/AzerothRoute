@@ -1,4 +1,4 @@
--- Rares on the world map and the minimap, through Polestar.Pins (Nav): one
+-- Rares on the world map and the minimap, through AzerothRoute.Pins (Nav): one
 -- layer per kind ("rares.rare", "rares.treasure"), each on the world map
 -- and/or the minimap by its own setting (rares.worldRares, worldTreasures,
 -- minimapRares, minimapTreasures).

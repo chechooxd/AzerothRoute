@@ -9,8 +9,8 @@
 --
 -- The world map's view (Core/MapCanvas.lua) tells us about map, size and
 -- zoom changes, reading the map and writing nothing into it; labels are
--- Polestar's own frames on the canvas, counter-scaled so they keep their
--- size when zooming. The info bar, Polestar's frame on the map, ticks ten
+-- AzerothRoute's own frames on the canvas, counter-scaled so they keep their
+-- size when zooming. The info bar, AzerothRoute's frame on the map, ticks ten
 -- times a second while the map is open and repaints only when a shown
 -- number changed. Its text keeps clear of the buttons in the view's bottom
 -- corners (the game's quest log toggle, other addons' buttons).
@@ -312,7 +312,7 @@ local function update(rec, force)
 end
 
 -- The bar sits on the map frame, outside the view's frame: it goes while
--- Polestar is hidden by asking.
+-- AzerothRoute is hidden by asking.
 local function barWanted()
 	return (ns.Get("maps.coords") or ns.Get("maps.zoneLevels")) and not ns.Hidden()
 end

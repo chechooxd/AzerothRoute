@@ -19,7 +19,7 @@ local records = {} -- every pack record, refused ones included, in registration 
 local early = {} -- pack id -> { guide id, ... } registered before their pack
 
 ns.MapFrames = ns.MapFrames or { era = {} }
-local ourFrames = {} -- uiMapID -> true: a frame from Polestar itself or our guide pack
+local ourFrames = {} -- uiMapID -> true: a frame from AzerothRoute itself or our guide pack
 
 ---------------------------------------------------------------------------
 -- Conditions (`only` on steps and goals, races/classes on guides)
@@ -345,7 +345,7 @@ local function checkImage(image)
 end
 
 ---------------------------------------------------------------------------
--- Packed spawn spots (format 8, Polestar's own pack; docs/PACK_FORMAT.md,
+-- Packed spawn spots (format 8, AzerothRoute's own pack; docs/PACK_FORMAT.md,
 -- "Format 8"). A compiled goal may carry its spots as one string,
 -- `spotsPacked`: per spot "x,y,z,r,n,alt,lvl" (an absent value empty, trailing
 -- empty values dropped, alt written 1), spots joined by ";". A table per
@@ -480,7 +480,7 @@ function Own.packedGoals(steps)
 end
 
 -- A `train class` goal keeps to its step's zone (`zone`, the Engine's pickFor)
--- only in Polestar's own packs (an id reserved for Polestar; the imported
+-- only in AzerothRoute's own packs (an id reserved for AzerothRoute; the imported
 -- guides are players'), whose guides train each race in its own town. A
 -- community pack's or an imported guide's step can't know the player's race
 -- (the Protection Paladin pack's training steps in Dun Morogh and Ironforge
@@ -753,18 +753,18 @@ end
 Guides.Validate = validate
 
 ---------------------------------------------------------------------------
--- Packs (rules: docs/PACK_FORMAT.md, "Rules Polestar enforces"; API:
+-- Packs (rules: docs/PACK_FORMAT.md, "Rules AzerothRoute enforces"; API:
 -- docs/ARCHITECTURE.md, "The guide registry"). A pack registers once, then
 -- its guides; every guide id lives under its pack's prefix. Refusals are
 -- recorded on the pack's record (problems) and printed by ns.Debug.
 ---------------------------------------------------------------------------
 
--- Every format Polestar has shipped (docs/PACK_FORMAT.md, "Versioning").
+-- Every format AzerothRoute has shipped (docs/PACK_FORMAT.md, "Versioning").
 Guides.FORMATS = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true, [10] = true, [11] = true }
--- Pack ids only Polestar's own packs may give (forge-guide's RESERVED_IDS and
+-- Pack ids only AzerothRoute's own packs may give (forge-guide's RESERVED_IDS and
 -- format.js's have the same): a pack registering one is refused, unless it
 -- comes from the addon the id belongs to (RESERVED_ADDON: ours,
--- Polestar_Guides, and our experimental guides, Polestar_Experimental).
+-- AzerothRoute_Guides, and our experimental guides, AzerothRoute_Experimental).
 -- Lookup's and the imported guides' packs register as their files load,
 -- before any pack can.
 Guides.RESERVED = { guides = true, forever = true, lookup = true, draft = true, azerothroute = true, imported = true, ["azerothroute-experimental"] = true }
@@ -778,16 +778,16 @@ local function reservedAgainst(id, addon)
 	return Guides.RESERVED[id] ~= nil and not (addon ~= nil and RESERVED_ADDON[id] == addon)
 end
 
--- Polestar's own extra packs that are part of its guides, not community
+-- AzerothRoute's own extra packs that are part of its guides, not community
 -- addons: pack id -> the setting that shows them (on by default). Their
 -- guides are listed with ours (UI/Picker.lua: Leveling, in their band),
 -- never on the Community guides page (Guides.Packs leaves their own record
--- out). Polestar_Experimental is one: its guides are shown unless the
+-- out). AzerothRoute_Experimental is one: its guides are shown unless the
 -- player switched them off (Options, Guide: Show experimental guides).
 Guides.OWN_EXTRA = { ["azerothroute-experimental"] = "behavior.experimentalGuides" }
 ns.RegisterDefaults("behavior", { experimentalGuides = true })
 
--- Is record r the own record of one of Polestar's extra packs (its own
+-- Is record r the own record of one of AzerothRoute's extra packs (its own
 -- addon's, not an impostor's under the reserved id)?
 function Own.ownExtra(r)
 	return Guides.OWN_EXTRA[r.id] ~= nil and r.addon == RESERVED_ADDON[r.id]
@@ -830,8 +830,8 @@ local function accepted(r)
 	return r.status == "on" or r.status == "off"
 end
 
--- Why a pack that needs a newer Polestar does not run; needs: its escaped
--- X-Polestar-Needs, or nil.
+-- Why a pack that needs a newer AzerothRoute does not run; needs: its escaped
+-- X-AzerothRoute-Needs, or nil.
 local function tooNewReason(needs)
 	return needs and (L["Needs AzerothRoute %s or newer."]):format(needs) or L["Needs a newer AzerothRoute."]
 end
@@ -909,7 +909,7 @@ local function dropGuide(r, id)
 end
 
 -- meta = { addon, id, format, title, author, version, license, website?,
--- source?, notes? }; Polestar's own Lookup registers { id = "lookup", title,
+-- source?, notes? }; AzerothRoute's own Lookup registers { id = "lookup", title,
 -- internal = true } as its files load (Lookup/Guide.lua), before any pack
 -- can: a later claim on it is refused and listed like any other. -> ok, err
 function ns.RegisterPack(meta)
@@ -1016,7 +1016,7 @@ function Guides.Steps(def)
 	local steps = rawget(def, "steps")
 	if steps or type(rawget(def, "stepsSrc")) ~= "string" then return steps end
 	-- Pure data (local tables and `return { ... }`): run in an empty environment,
-	-- so text that slipped past escaping can't reach the game's or Polestar's globals.
+	-- so text that slipped past escaping can't reach the game's or AzerothRoute's globals.
 	local fn = loadstring(def.stepsSrc, "=" .. tostring(def.id))
 	local ok, list = false, nil
 	if fn then setfenv(fn, {}); ok, list = pcall(fn) end
@@ -1151,8 +1151,8 @@ function ns.RegisterGuide(def)
 end
 
 -- { era = { [uiMapID] = { c, left, right, top, bottom } } }; merges. packId
--- nil is Polestar itself (its data addons, class trainers). Frames of
--- Polestar and our pack (`guides`) win for a map both cover, whatever the
+-- nil is AzerothRoute itself (its data addons, class trainers). Frames of
+-- AzerothRoute and our pack (`guides`) win for a map both cover, whatever the
 -- load order; another pack only adds maps they lack.
 function ns.RegisterMapFrames(frames, packId)
 	if type(frames) ~= "table" then return end
@@ -1190,7 +1190,7 @@ function ns.RegisterMapFrames(frames, packId)
 end
 
 ---------------------------------------------------------------------------
--- Switching packs off and on (account-wide: PolestarDB.packs[id].off, and
+-- Switching packs off and on (account-wide: AzerothRouteDB.packs[id].off, and
 -- .on for a pack that loads on demand)
 ---------------------------------------------------------------------------
 
@@ -1202,15 +1202,15 @@ local function packState(id)
 end
 
 -- Packs whose addon the client loads only on demand (## LoadOnDemand: 1;
--- Polestar's own Polestar_Experimental is one): pack id -> its addon. Such a
+-- AzerothRoute's own AzerothRoute_Experimental is one): pack id -> its addon. Such a
 -- community pack is off until the player switches it on on the Community
--- guides page; one of Polestar's extra packs is on until its setting is
+-- guides page; one of AzerothRoute's extra packs is on until its setting is
 -- switched off (Guides.OWN_EXTRA). Its addon loads then, and at every login
 -- while it stays on (Own.loadDemand), so one left off costs its row and
 -- nothing more.
 Own.demand = {}
 
--- Is pack `id` shown? Internal packs always are; one of Polestar's extra
+-- Is pack `id` shown? Internal packs always are; one of AzerothRoute's extra
 -- packs while its setting is on; a community one that loads on demand only
 -- once switched on.
 function Guides.PackShown(id)
@@ -1249,7 +1249,7 @@ function Guides.SetPackShown(id, shown)
 	if type(id) ~= "string" or (packs[id] and packs[id].internal) then return end
 	shown = shown and true or false
 	if packShown(id) == shown then return end
-	-- One of Polestar's extra packs: its setting (SETTING_CHANGED applies it,
+	-- One of AzerothRoute's extra packs: its setting (SETTING_CHANGED applies it,
 	-- Own.extraChanged), as the Options toggle sets it.
 	local setting = Guides.OWN_EXTRA[id]
 	if setting then
@@ -1299,7 +1299,7 @@ function Guides.Pack(id)
 end
 
 -- Every pack record but internal ones, the imported guides and the own
--- records of Polestar's extra packs (listed with our guides; an impostor's
+-- records of AzerothRoute's extra packs (listed with our guides; an impostor's
 -- refused record under their id is listed): registered and installed,
 -- refused ones too, ours first, then by title.
 function Guides.Packs()
@@ -1326,7 +1326,7 @@ function Guides.ProblemCount()
 end
 
 ---------------------------------------------------------------------------
--- Packs on disk: every addon whose TOC carries X-Polestar-Pack, loaded or
+-- Packs on disk: every addon whose TOC carries X-AzerothRoute-Pack, loaded or
 -- not, merged with the registered records (run at login; idempotent).
 ---------------------------------------------------------------------------
 
@@ -1386,7 +1386,7 @@ function Own.loadDemandAll()
 	return came
 end
 
--- One of Polestar's extra packs whose setting changed (the Options toggle,
+-- One of AzerothRoute's extra packs whose setting changed (the Options toggle,
 -- Guides.SetPackShown, a reset or another profile): its record follows, its
 -- addon loads when it comes on (never in a fight: after it), and the guide
 -- menu hears of it. Before login the login does all of that.
@@ -1408,7 +1408,7 @@ ns.On("SETTING_CHANGED", function(path)
 end)
 
 -- Before 0.4.0 the experimental pack was a community-style switch, off until
--- switched on (PolestarDB.packs[id].on). It is on by default now: a pack
+-- switched on (AzerothRouteDB.packs[id].on). It is on by default now: a pack
 -- switched on stays on; an `off` kept from a pack switched off stays off as
 -- the setting; the old entry goes.
 ns.OnInit(function()
@@ -1450,8 +1450,8 @@ local function noGuides(r)
 end
 
 -- A pack that never registered, from its TOC and the client's state. The
--- compiler writes its Title as "Polestar Community: <title>" for the AddOns
--- list (community addons built before that say "Polestar Pack: <title>");
+-- compiler writes its Title as "AzerothRoute Community: <title>" for the AddOns
+-- list (community addons built before that say "AzerothRoute Pack: <title>");
 -- here it reads as the pack's own title, as a registered pack's does.
 -- Priority: too-new > disabled > loads on demand (`demand`: off until the
 -- player switches it on, then on until its addon is in) > not-loaded > broken.
@@ -1534,7 +1534,7 @@ local loggedIn = false
 
 local function relocalise(packId)
 	local changed = false
-	-- The experimental index ships in our pack (Polestar.RegisterExperimental).
+	-- The experimental index ships in our pack (AzerothRoute.RegisterExperimental).
 	if packId == nil or packId == "guides" then Own.refreshExperimental() end
 	for id, def in pairs(guides) do
 		if (packId == nil or def.pack == packId) and GuideTexts.Refresh(def) then
@@ -1555,7 +1555,7 @@ local function relocalise(packId)
 end
 
 -- A pack's parts (load on demand, forge-guide's build_pack_files; docs/
--- PACK_FORMAT.md, "Race parts" and "Format 8"): Polestar's own pack keeps
+-- PACK_FORMAT.md, "Race parts" and "Format 8"): AzerothRoute's own pack keeps
 -- each faction's guides in <pack addon>_Alliance and _Horde, and any pack its
 -- leveling guides for one race in <pack addon>_<race file>. Once the pack's
 -- own files are done, the player's faction's part loads, then the player's
@@ -1704,13 +1704,13 @@ function Guides.Replace(id, g2)
 end
 
 -- Registered guide `id` with `steps` in place of its own, for the session
--- (Engine.ReplaceSteps, from Polestar.API.ReplaceSteps): the steps are
+-- (Engine.ReplaceSteps, from AzerothRoute.API.ReplaceSteps): the steps are
 -- checked as RegisterGuide checks them and get their pictures, their texts in
 -- the client's language and their escaping as at registration; the guide's
 -- other fields are its own as registered, in a new table, so every per-guide
 -- cache starts over. Baked legs walk the old steps: the new guide has none
 -- (an empty `legs`, so none is looked up by its id either). The step tables
--- are taken, not copied. Polestar's own guides are refused.
+-- are taken, not copied. AzerothRoute's own guides are refused.
 -- -> the new guide | nil, reason
 function Guides.ReplaceSteps(id, steps)
 	local def = Guides.Get(id)
@@ -1763,13 +1763,13 @@ end
 Guides.Start = guideStart
 
 -- Packs never suggested and never part of the route, whatever Suggest
--- guides from says: Polestar's experimental guides (Polestar_Experimental,
+-- guides from says: AzerothRoute's experimental guides (AzerothRoute_Experimental,
 -- alpha) are listed with ours in the guide menu, with an "Experimental"
 -- chip, and followed only when the player opens one there or picks its zone
 -- where a route choice offers it.
 Guides.NEVER_SUGGESTED = { ["azerothroute-experimental"] = true }
 
--- Is guide (or header) g one of Polestar's experimental guides?
+-- Is guide (or header) g one of AzerothRoute's experimental guides?
 function Guides.IsExperimental(g)
 	return type(g) == "table" and g.pack ~= nil and Guides.NEVER_SUGGESTED[g.pack] == true
 end
@@ -1808,11 +1808,11 @@ function Guides.OfferedBy(id)
 end
 
 ---------------------------------------------------------------------------
--- Experimental route options (docs/PACK_FORMAT.md, "Polestar's own extra
--- packs"). A route choice of ours may offer one of Polestar's experimental
+-- Experimental route options (docs/PACK_FORMAT.md, "AzerothRoute's own extra
+-- packs"). A route choice of ours may offer one of AzerothRoute's experimental
 -- guides (an extra `next` line). Their pack loads on demand (at login while
--- it is shown, Guides.OWN_EXTRA; switched off, it stays out), so Polestar_Guides carries an index of the
--- guides our route choices offer (Polestar.RegisterExperimental, written by
+-- it is shown, Guides.OWN_EXTRA; switched off, it stays out), so AzerothRoute_Guides carries an index of the
+-- guides our route choices offer (AzerothRoute.RegisterExperimental, written by
 -- `forge guide compile`): each as a guide header without steps (title, who
 -- it is for, levels, zone, pitch, pros, cons and their name tokens), with
 -- its route until it rejoins ours: its top level (`topLevel`), the quests
@@ -1838,7 +1838,7 @@ function Own.expPoint(p)
 end
 
 -- list: { entry, ... }, each for a guide of a pack never suggested (ours:
--- Polestar_Guides' Guides.lua, after its guides). Fields of the wrong type
+-- AzerothRoute_Guides' Guides.lua, after its guides). Fields of the wrong type
 -- are left out; an entry without id, pack or title is dropped.
 function ns.RegisterExperimental(list)
 	if type(list) ~= "table" then return end
@@ -2048,7 +2048,7 @@ function Guides.DropImported(id)
 	return true
 end
 
--- Guide ids a cutover retired (Polestar.RetireGuides(packId, ids), from a
+-- Guide ids a cutover retired (AzerothRoute.RetireGuides(packId, ids), from a
 -- pack's retired.json): a saved tab of one opens its successor, that pack's
 -- leveling guide for the player now (Guides.Successor), so a character keeps
 -- a guide across the cutover; its progress is read again from the quest log.
@@ -2067,7 +2067,7 @@ function Guides.IsRetired(id)
 end
 
 -- Baked legs (pack format 7; docs/PACK_FORMAT.md, "Format 7"): a race part's
--- Legs.lua calls Polestar.RegisterLegs(packId, grid, { [guideId] = { [step]
+-- Legs.lua calls AzerothRoute.RegisterLegs(packId, grid, { [guideId] = { [step]
 -- = "<leg>", ... }, ... }) for the leveling guides a player of its race may
 -- follow. Kept per guide id while the pack is registered, owns the id and has
 -- registered that guide, of the player's faction (a race of both factions,
@@ -2185,7 +2185,7 @@ ns.OnLogin(function()
 	for name in pairs(partsWaiting) do loadParts(name) end
 	Own.loadForSaved()
 	Guides.ScanInstalled()
-	-- The packs that load on demand and are switched on (Polestar's extra
+	-- The packs that load on demand and are switched on (AzerothRoute's extra
 	-- packs unless switched off): their addons load now, before the Engine
 	-- reopens the saved tabs.
 	Own.loadDemandAll()
