@@ -663,6 +663,30 @@ CH.OpenCopy(ChatFrame1)
 assert(not hasSelection(copyText), "reopening Copy Chat clears the previous selection")
 assert(AzerothRouteChatCopyFrame.Box:GetHeight() >= 60 * 18, "copy Box height grows inside ScrollFrame for 60 lines")
 assert(lastScroll > 0, "copy ScrollFrame scrolls to most recent lines at bottom")
+-- The box is laid out with the window on screen, on every open, the same text height or not (#1753: a scroll
+-- child sized while its window was hidden is neither drawn nor clicked in game).
+do
+	local dlg = AzerothRouteChatCopyFrame
+	local rects = {}
+	local origRect = dlg.Scroll.UpdateScrollChildRect
+	dlg.Scroll.UpdateScrollChildRect = function() rects[#rects + 1] = dlg:IsShown() and true or false end
+	dlg:Hide()
+	CH.OpenCopy(ChatFrame1)
+	dlg:Hide()
+	CH.OpenCopy(ChatFrame1)
+	dlg.Scroll.UpdateScrollChildRect = origRect
+	local shown = 0
+	for _, s in ipairs(rects) do if s then shown = shown + 1 end end
+	assert(shown >= 2, "each Copy Chat open lays out its box with the window shown")
+end
+-- The text copies plain: no colour, link, texture or atlas codes.
+ChatFrame1.GetNumMessages = function() return 1 end
+ChatFrame1.GetMessageInfo = function()
+	return "|cff00ff00Green|r |Hitem:123|h[Sword]|h |TInterface\\Icons\\X:0|t|A:atlas:0:0|aok || bar"
+end
+CH.OpenCopy(ChatFrame1)
+assert(AzerothRouteChatCopyFrame.Box:GetText() == "Green [Sword] ok | bar",
+	"Copy Chat holds plain text: " .. AzerothRouteChatCopyFrame.Box:GetText())
 ChatFrame1.GetNumMessages, ChatFrame1.GetMessageInfo = origGetNum, origGetMsg
 AzerothRouteChatCopyFrame:Hide()
 do

@@ -615,16 +615,31 @@ local function ensureCopyDialog()
 	if Theme and Theme.Font then Theme.Font(box, "body") end
 	box:SetScript("OnEscapePressed", function() f:Hide() end)
 
+	-- The text measured in the box's font at its inner width: long lines wrap.
+	local measure = f:CreateFontString(nil, "BACKGROUND")
+	if Theme and Theme.Font then Theme.Font(measure, "body") end
+	measure:SetWidth(520 - 28 - 18 - 16)
+	if measure.SetWordWrap then measure:SetWordWrap(true) end
+	if measure.SetJustifyH then measure:SetJustifyH("LEFT") end
+	measure:Hide()
+
 	local function syncCopyScroll(lineCount)
 		local viewH = 340 - 72 - 12
-		local estH = lineCount and (lineCount * 18 + 20) or (box.GetHeight and box:GetHeight() or 0)
+		local estH
+		if lineCount then
+			measure:SetText(box:GetText() or "")
+			estH = math.max(lineCount * 18, measure:GetStringHeight() or 0) + 20
+		else
+			estH = box.GetHeight and box:GetHeight() or 0
+		end
 		local contentH = math.max(viewH, estH)
 		if W and W.SetScrollContent then
 			W.SetScrollContent(sf, contentH, viewH)
 		else
 			box:SetHeight(contentH)
-			if sf.UpdateScrollChildRect then sf:UpdateScrollChildRect() end
 		end
+		-- Always, with the window shown (#1753): a scroll child sized while hidden is neither drawn nor clicked.
+		if lineCount and sf.UpdateScrollChildRect then sf:UpdateScrollChildRect() end
 		return contentH, viewH
 	end
 	box:SetScript("OnTextChanged", function() syncCopyScroll() end)
@@ -642,6 +657,15 @@ local function ensureCopyDialog()
 	return f
 end
 
+-- A chat line as plain text to copy: colour, link, texture, atlas and Battle.net name codes would paste as
+-- codes. A typed "|" is "||" in a line.
+local function plainLine(text)
+	return (text:gsub("||", "\1")
+		:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
+		:gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|K.-|k", "???")
+		:gsub("\1", "|"))
+end
+
 function CH.OpenCopy(chatFrame)
 	local target = chatFrame or rawget(_G, "SELECTED_CHAT_FRAME") or rawget(_G, "ChatFrame1")
 	local dlg = ensureCopyDialog()
@@ -652,7 +676,7 @@ function CH.OpenCopy(chatFrame)
 		for i = start, count do
 			local text = readable(target:GetMessageInfo(i))
 			if type(text) == "string" and text ~= "" then
-				lines[#lines + 1] = text
+				lines[#lines + 1] = plainLine(text)
 			end
 		end
 	end
@@ -665,15 +689,23 @@ function CH.OpenCopy(chatFrame)
 		Theme.Border(dlg, ar, ag, ab, 0.85, nil, 1)
 	end
 	paintCopyDialogColors(dlg)
-	copyBox:SetText(table.concat(lines, "\n"))
-	local contentH, viewH = dlg._syncCopyScroll(#lines)
-	local bottom = math.max(0, contentH - viewH)
-	if ns.Widgets and ns.Widgets.ScrollTo then
-		ns.Widgets.ScrollTo(dlg.Scroll, bottom)
-	elseif dlg.Scroll and dlg.Scroll.SetVerticalScroll then
-		dlg.Scroll:SetVerticalScroll(bottom)
-	end
+	-- Shown first: the box is laid out on screen (#1753), now and again next frame, once the client has sized it.
 	dlg:Show()
+	copyBox:SetText(table.concat(lines, "\n"))
+	local function toBottom()
+		local contentH, viewH = dlg._syncCopyScroll(#lines)
+		local bottom = math.max(0, contentH - viewH)
+		if ns.Widgets and ns.Widgets.ScrollTo then
+			ns.Widgets.ScrollTo(dlg.Scroll, bottom)
+		elseif dlg.Scroll and dlg.Scroll.SetVerticalScroll then
+			dlg.Scroll:SetVerticalScroll(bottom)
+		end
+	end
+	toBottom()
+	local timer = rawget(_G, "C_Timer")
+	if type(timer) == "table" and type(timer.After) == "function" then
+		timer.After(0, function() if dlg:IsShown() then toBottom() end end)
+	end
 	if copyBox.SetFocus then copyBox:SetFocus() end
 	if copyBox.HighlightText then copyBox:HighlightText(0, 0) end
 end
