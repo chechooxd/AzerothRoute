@@ -82,8 +82,10 @@ home("nav.nearbyMenu", "Guide", "Arrow & routes", "Getting around")
 home("maps.coords", "Map", "Rares, travel & zones", "Zones and coordinates")
 home("rares.alerts", "Discovery", "Rares", "When a rare shows up")
 home("dungeons.headsUp", "Discovery", "Lookup", "Dungeons and characters")
-home("maps.instances", "Quality of Life", "Trackers & map", "Instances")
-home("maps.flightTimer", "Quality of Life", "Travel", "Flights")
+home("maps.instances", "Quality of Life", "Experience & instances", "Instances")
+home("maps.flightTimer", "Quality of Life", "Travel", "Flights and hearth")
+home("qol.xpTargetMark", "Quality of Life", "Experience & instances", "Experience")
+home("qol.autoBind", "Quality of Life", "Travel", "Flights and hearth")
 
 -- 3. A tab whose every row lived elsewhere is gone: Quality of Life's Quests.
 for _, p in ipairs(O.Pages()) do
@@ -92,15 +94,36 @@ for _, p in ipairs(O.Pages()) do
 	end
 end
 
--- 4. The Essentials rows of a look page still reach a setting whose row moved to another page.
-local reached = {}
-local function reach(r)
-	if rawget(r, "key") and O.HomeOf(r) then reached[r.key] = true end
-	for _, e in ipairs(rawget(r, "extras") or {}) do reach(e) end
+-- 4. No page has an Essentials tab (S4): its rows repeated the page's own. A look page's presets stand first on
+-- its first tab; nothing stands for another row any more.
+for _, p in ipairs(O.Pages()) do
+	for _, t in ipairs(p.tabs) do assert(t ~= L["Essentials"], p.name .. " still has an Essentials tab") end
 end
-for _, r in ipairs(O.References()) do reach(r) end
-assert(reached["maps.flightTimer"] and reached["nav.journeySteps"] and reached["nav.alerts"],
-	"the Essentials rows must still reach the settings' homes")
+assert(#O.References() == 0, "no reference row is left: " .. #O.References())
+local firstOf = {}
+for _, c in ipairs(O.AllControls()) do
+	if not rawget(c, "psOwner") and not firstOf[c.page.name] then firstOf[c.page.name] = c end
+end
+for _, page in ipairs({ "Guide window", "Map pins", "Buttons", "Alerts & toasts", "Trackers" }) do
+	local c = firstOf[L[page]]
+	assert(c and c.kind == "cards" and c.section == L["Presets"], page .. ": the presets are not first")
+	local tabs
+	for _, p in ipairs(O.Pages()) do if p.name == L[page] then tabs = p.tabs end end
+	assert(tabs and c.tab == tabs[1], page .. ": the presets are not on the first tab")
+end
+
+-- 4b. Quality of Life (S5): Experience & instances in place of Trackers & map; the hearth's one row joins Flights.
+for _, p in ipairs(O.Pages()) do
+	if p.name == L["Quality of Life"] then
+		local names = table.concat(p.tabs, "|")
+		assert(not names:find(L["Trackers & map"], 1, true) and names:find(L["Experience & instances"], 1, true),
+			"Quality of Life tabs: " .. names)
+	end
+end
+for _, c in ipairs(O.AllControls()) do
+	assert(c.section ~= L["Hearth and travel"] and c.section ~= L["Minimap and coordinates"],
+		"an emptied Quality of Life section is still there: " .. tostring(c.section))
+end
 
 -- 5. The game-interface pages sit in one group, Game interface (advanced), after Setup (S2).
 for _, key in ipairs({ "aurastudio" }) do
@@ -121,6 +144,17 @@ assert(at["group:interface"] and at["group:setup"] and at["group:interface"] > a
 	"the Game interface group must come after Setup")
 assert(not at["group:auras"], "Aura Studio must not have a top-bar group of its own")
 assert(groups[at["group:interface"]].label == L["Game interface (advanced)"], "the group is not named Game interface (advanced)")
+
+-- 6. The new names read in Spanish (Core/Identity.lua).
+local realGetLocale = _G.GetLocale
+_G.GetLocale = function() return "esMX" end
+local esNs = { L = setmetatable({}, { __index = function(_, k) return k end }) }
+assert(loadfile(root .. "/AzerothRoute/Core/Identity.lua"))("AzerothRoute", esNs)
+_G.GetLocale = realGetLocale
+for _, text in ipairs({ "Game interface (advanced)", "Experience & instances", "Flights and hearth",
+	"Small conveniences: travel, invitations, merchants, bags, experience and instances." }) do
+	assert(esNs.L[text] ~= text, "esMX translation missing: " .. text)
+end
 
 print("settings homes: checked")
 print("OK")
