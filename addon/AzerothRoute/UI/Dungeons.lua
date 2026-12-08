@@ -358,7 +358,7 @@ end
 
 -- Whether dungeon d is under a sidebar key.
 local function inKey(d, key, plevel, f)
-	if key == "level" then return forYouAs(d, plevel, f) end
+	if key == "level" or key == "upgrades" then return forYouAs(d, plevel, f) end
 	if key == "raid" then return d.kind == "raid" end
 	if key == "all" then return d.kind ~= "raid" end
 	return d.kind ~= "raid" and bandOf(d.minLevel) == key
@@ -1218,7 +1218,9 @@ local function navItems(plevel, f, q)
 		end
 	end
 	items[1] = { key = "level", label = L["For your level"], icon = "qol-target", count = level }
-	items[2] = { key = "all", label = L["All dungeons"], icon = "icon-dungeon", count = all }
+	-- AzerothRoute: Upgrades for you (UI/DungeonUpgrades.lua), under For your level.
+	items[2] = { key = "upgrades", label = L["Upgrades for you"], icon = "icon-treasure" }
+	items[3] = { key = "all", label = L["All dungeons"], icon = "icon-dungeon", count = all }
 	for _, b in ipairs(BANDS) do
 		items[#items + 1] = { key = b.key, label = bandLabel(b.key), icon = "icon-level", count = counts[b.key] or 0 }
 	end
@@ -1323,6 +1325,32 @@ local function renderHome(plevel)
 	local f = factionKey()
 	local key = (filter ~= "" and searchBand) or defaultBand(plevel)
 	local rows = entries(key, plevel, f)
+	-- AzerothRoute: Upgrades for you lists For your level's dungeons by the gear upgrades they drop for
+	-- you (Dungeons/Upgrades.lua, UI/DungeonUpgrades.lua), in place of the cards.
+	local UP = UI.DungeonUpgrades
+	if UP then UP.Hide() end
+	if key == "upgrades" and filter == "" and UP and ns.DungeonUpgrades then
+		local ranked, reason = ns.DungeonUpgrades.Rank(rows, plevel)
+		local n = #ranked
+		W.ShellTitle(hub, L["Upgrades for you"], format(n == 1 and L["Level %d  \194\183  1 dungeon drops upgrades for you"]
+			or L["Level %d  \194\183  %d dungeons drop upgrades for you"], plevel, n))
+		home.Watermark:SetShown(n == 0)
+		home.psCount = 0
+		hidePool(cards, 1)
+		hidePool(heads, 1)
+		local y = UP.Render(home.Body, mainWidth(), ranked, plevel)
+		home.EmptyTitle:SetShown(n == 0)
+		home.EmptyNote:SetShown(n == 0)
+		if n == 0 then
+			local title, note = UP.Empty(reason)
+			home.EmptyTitle:SetText(title)
+			home.EmptyNote:SetText(note)
+			y = 120
+		end
+		W.SetScrollContent(home.Scroll, y + 8)
+		shown.view, shown.band, shown.cards, shown.heads, shown.painted, shown.upgrades = "home", key, 0, 0, 0, n
+		return
+	end
 	-- The header: where you are and what the grid holds.
 	local title, sub
 	if filter ~= "" then
