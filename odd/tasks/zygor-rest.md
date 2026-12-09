@@ -3,9 +3,8 @@
 Objective: the non-auction gaps against Zygor (map: Log L2), the four groups the user chose. Zygor's behavior is
 reimplemented, never its code (proprietary; git-ignored study copy in .scratch/zygor-full and .scratch/zygor-auction).
 Branch: feat/zygor-rest. Delivery: local commits per unit, merge into master on the user's word, merged branches
-deleted. Runner: luajit Tests/*_check.lua (C:/Users/sergi/AppData/Local/Programs/LuaJIT/bin/luajit.exe); full fork
-check: PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Tests/fork_patches_check.lua
-"F:/addons/Polestar-0.4.1.1". The parent installs to the game (bash tools/install.sh) whenever there is something to test.
+deleted. Runner: luajit Tests/*_check.lua (C:/Users/sergi/AppData/Local/Programs/LuaJIT/bin/luajit.exe). addon/ is
+the source, edited directly (odd/tasks/standalone.md). The parent installs to the game (bash tools/install.sh) whenever there is something to test.
 
 ## Specs
 
@@ -22,10 +21,9 @@ check: PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Test
 - S4. "Guía de oro: rentabilidad de fabricar y oro/hora (M)": "Guía de oro: rentabilidad de fabricar, con los precios
   de subasta que ya tenemos" and "Oro por hora en las rutas de recolección".
 - S5. Conventions: English strings with the 8 locales (es, deDE, frFR, ptBR, ruRU, koKR, zhCN, zhTW) kept in the
-  unit's own new file (a LOCALES table applied to ns.L at load), not in Core/Identity.lua; Polestar files changed only
-  through find/replace patches in the unit's own tools/fork/<unit>.lua; AzerothRoute-owned files with identical
-  copies in tools/fork/files/; full fork check identical; the parent adds each tools/fork/<unit>.lua to
-  tools/fork/patches.lua's list and writes README and Log entries from the workers' reports.
+  unit's own new file (a LOCALES table applied to ns.L at load), not in Core/Identity.lua; code edited directly in
+  addon/; new files loaded through the right .xml/.toc; the parent writes README and Log entries from the workers'
+  reports. No mention of the old base addon anywhere (odd/tasks/standalone.md S3).
 
 ## Tasks
 
@@ -34,7 +32,7 @@ check: PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Test
 - T3 (S2, S5) worker, worktree zr-party. Commit: -
 - T4 (S3a, S3b, S5) worker, worktree zr-craft. Commit: -
 - T5 (S4, S5) worker, worktree zr-gold. Commit: -
-- T6 parent: merges, patches list, README, suite, fork check, install, in-game list. Commit: -
+- T6 parent: merges, README, suite, install, in-game list. Commit: -
 
 ## Log
 
@@ -49,3 +47,5 @@ check: PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Test
   Core/Materials.lua; gathering loops in Core/Routes.lua, UI/Routes.lua). Zygor refs: .scratch/zygor-full/Sync.lua,
   Skills.lua, CreatureViewer.lua, MacroGuide.lua, Profession code in Code-Forever, Poi.lua, GoldUI/ (+
   .scratch/zygor-auction/GoldUI/Gold.lua).
+- L3 (parent): resumed after odd/tasks/standalone.md: no patches or fork copies; workers run one at a time, each
+  in its own worktree (five at once ran the machine out of memory).
