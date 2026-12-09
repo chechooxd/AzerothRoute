@@ -8,6 +8,9 @@
 --     not answer the query in QUERY_TIMEOUT seconds, the full scan still on its server cooldown; "timeout" when the
 --     rows stopped coming for STALL_TIMEOUT seconds; the rows read until then are kept)
 --   AuctionScan.Progress() -> done, total while scanning | nil
+--   AuctionScan.Summary() -> the last scan's numbers | nil: { listings (rows in the list), read (rows priced), skipped
+--     (the player's own or without a buyout), waited (rows still loading at the end), items (distinct items stored),
+--     state ("done" | "failed"), why (failed: "cooldown" | "timeout"), at (time) }, kept in the house's scan record
 --   AuctionScan.Latest(item) -> { min, lo, md, hi, n, t }, age | nil: the item's record of the newest day it was seen
 --   AuctionScan.LastScan() -> time of this house's last full scan | nil
 --   AuctionScan.Trend(item) -> { lo, md, hi, days } | nil: the median of each day's lo, md and hi over the days kept
@@ -18,11 +21,19 @@
 --
 -- AUCTION_SCAN_CHANGED fires on every state change and when a scan's prices are stored.
 --
--- The scan: after the query, the replicate list's count growing (or REPLICATE_ITEM_LIST_UPDATE) starts the reading;
--- each frame reads up to BATCH rows (GetReplicateItemInfo, rows 0 to count - 1); a row whose data the client is still
--- loading (hasAllInfo false) is passed and read again on a later frame, the client asked to load its item (RequestLoadItemDataByID). The player's own auctions and those without
--- a buyout are left out. The scan ends when every row was read and the count held for a frame. A unit's price is the
--- buyout over the auction's count.
+-- The scan: after the query, REPLICATE_ITEM_LIST_UPDATE (not on the query's own frame) or the replicate list's count
+-- changing to a non-empty list starts the reading (the count right after the query may still be the previous list's,
+-- so a list of the same size only shows by the update). Each frame looks at up to BATCH unread rows
+-- (GetReplicateItemInfo, rows 0 to count - 1), going on from where the last frame stopped and wrapping to the first
+-- unread row, so rows still loading never hide the rows after them. A row that names its item and carries a buyout
+-- and a count is read at once, loaded or not (those come from the server; only the name, quality and link need the
+-- item's data). A row without its item id, or not loaded and without a buyout or count, is passed and looked at again,
+-- its item asked for once per scan (C_Item.RequestLoadItemDataByID). A loaded row without a buyout and the player's own
+-- auctions are left out. A unit's price is the buyout over the auction's count.
+-- The scan ends when every row was read or left out, the count held for a frame, and the list update came (or the
+-- count held SETTLE seconds). It fails only after STALL_TIMEOUT seconds of silence: rows read, the count changing, a
+-- list update and a load event (ITEM_DATA_LOAD_RESULT, GET_ITEM_INFO_RECEIVED) for an item asked for are progress.
+-- Every end prints one chat line (Core/AuctionScanText.lua has its words); /ar scan prints the last summary.
 --
 -- Stored (AzerothRouteDB.auctionScan[house] = { last = time, days = { [day] = { [item] = record } } }): one record per
 -- item per day (the server's day, a newer scan of the same day replacing it), never the listings:
@@ -38,7 +49,8 @@ local AuctionScan = {}
 ns.AuctionScan = AuctionScan
 
 AuctionScan.QUERY_TIMEOUT = 5 -- seconds after the query without the replicate count growing: on cooldown
-AuctionScan.STALL_TIMEOUT = 30 -- seconds without a row read or the count growing: failed
+AuctionScan.STALL_TIMEOUT = 30 -- seconds without any progress (rows read, list changes, item loads): failed
+AuctionScan.SETTLE = 2 -- seconds the count holds, without a list update, before every row read ends the scan
 AuctionScan.BATCH = 1000 -- rows looked at per frame
 AuctionScan.DAYS = 15 -- days of history kept, today included
 
@@ -156,7 +168,7 @@ end)
 ---------------------------------------------------------------------------
 
 local state, why = "idle", nil
-local run -- the running scan: { queriedAt, baseline, lastProgress, total, next, done, read, units }
+local run -- the running scan: { queriedAt, baseline, lastProgress, lastChange, listed, total, next, cursor, done, read, priced, skipped, units, asked }
 
 local function announce()
 	ns.Fire("AUCTION_SCAN_CHANGED", state)
@@ -173,6 +185,12 @@ function AuctionScan.State() return state, why end
 function AuctionScan.Progress()
 	if state ~= "scanning" or not run then return nil end
 	return run.done, run.total
+end
+
+function AuctionScan.Summary()
+	local rec = history(false)
+	local s = rec and rec.summary
+	return type(s) == "table" and s or nil
 end
 
 local function houseOpen()
@@ -193,21 +211,25 @@ local function isPlayer(owner, ownerFull)
 	return type(realm) == "string" and ownerFull == name .. "-" .. realm:gsub("%s", "")
 end
 
--- Reads row i (0-based): true when its data was there (kept or left out), false while the client loads it. A row
--- the client has not loaded yet still names its item: the client is asked to load it, once per scan (the item
--- never seen this session would otherwise never come and the scan stall).
+-- Reads row i (0-based): "read" (priced), "skipped" (left out) or nil while it waits for the client. The price data
+-- (item id, count, buyout) is the server's: a row carrying them is read whether its item is loaded or not. A row
+-- without its item id, or not loaded and without a buyout or count, waits; its item is asked for once per scan (an
+-- item never seen this session would otherwise never come).
 local function readRow(i, units, asked)
 	local _, _, quantity, _, _, _, _, _, _, buyout, _, _, _, owner, ownerFull, _, item, hasAllInfo = C_AuctionHouse.GetReplicateItemInfo(i)
-	if not hasAllInfo then
-		if type(item) == "number" and item > 0 and not asked[item] then
+	if type(item) ~= "number" or item <= 0 then return nil end
+	local priced = type(buyout) == "number" and buyout > 0
+	local counted = type(quantity) == "number" and quantity > 0
+	if not hasAllInfo and not (priced and counted) then
+		if not asked[item] then
 			asked[item] = true
 			local C = C_Item
 			if C and type(C.RequestLoadItemDataByID) == "function" then pcall(C.RequestLoadItemDataByID, item) end
 		end
-		return false
+		return nil
 	end
-	if type(item) ~= "number" or type(buyout) ~= "number" or buyout <= 0 or isPlayer(owner, ownerFull) then return true end
-	quantity = (type(quantity) == "number" and quantity > 0) and quantity or 1
+	if not priced or isPlayer(owner, ownerFull) then return "skipped" end
+	quantity = counted and quantity or 1
 	local each = quantity > 1 and floor(buyout / quantity) or buyout
 	local prices = units[item]
 	if not prices then
@@ -215,7 +237,7 @@ local function readRow(i, units, asked)
 		units[item] = prices
 	end
 	prices[each] = (prices[each] or 0) + quantity
-	return true
+	return "read"
 end
 
 -- The smallest price whose units, cheapest first, reach share of all.
@@ -238,20 +260,60 @@ local function condense(prices, t)
 	return { min = list[1][1], lo = percentile(list, n, 0.1), md = percentile(list, n, 0.5), hi = percentile(list, n, 0.9), n = n, t = t }
 end
 
--- A whole scan replaces its day; a partial one (keep) only updates the items it read.
+-- A whole scan replaces its day; a partial one (keep) only updates the items it read. Returns the items stored.
 local function store(units, keep)
 	local rec = history(true)
 	local t = Compat.Now()
 	local key = floor(t / DAY)
 	local day = keep and type(rec.days[key]) == "table" and rec.days[key] or {}
+	local items = 0
 	for item, prices in pairs(units) do
-		if next(prices) then day[item] = condense(prices, t) end
+		if next(prices) then
+			day[item] = condense(prices, t)
+			items = items + 1
+		end
 	end
 	rec.days[key] = day
 	rec.last = t
 	prune(rec)
 	local E = ns.Engine
 	if E and E.RequestUpdate then E.RequestUpdate() end
+	return items
+end
+
+-- 48210 -> "48,210" (the client's own grouping when it has one).
+local function num(n)
+	if type(BreakUpLargeNumbers) == "function" then return BreakUpLargeNumbers(n) end
+	local s = tostring(floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return (out:gsub("^,", ""))
+end
+
+local function L(key) return ns.L and ns.L[key] or key end
+
+-- The summary's result in one line.
+local function resultLine(s)
+	if s.state == "done" then
+		return L("Auction scan: %s listings, %s items priced."):format(num(s.listings), num(s.items))
+	end
+	if s.why == "cooldown" then
+		return L("The house did not answer: a full scan can only run every so often. Try again later.")
+	end
+	return L("Auction scan stopped: %s listings still loading; %s items priced so far."):format(num(s.waited), num(s.items))
+end
+AuctionScan.ResultLine = resultLine
+
+-- The scan's end: the summary kept in the house's record and said in chat.
+local function finish(r, n, items, s, reason)
+	local sum = {
+		listings = n, read = r.priced, skipped = r.skipped, waited = math.max(0, n - r.priced - r.skipped), items = items,
+		state = s == "idle" and "done" or "failed", why = reason, at = Compat.Now(),
+	}
+	history(true).summary = sum
+	local line = resultLine(sum)
+	if items > 0 then line = line .. " " .. L("Saved at your next logout or /reload.") end
+	if ns.Print then ns.Print(line) end
+	setState(s, reason)
 end
 
 local tick
@@ -269,41 +331,54 @@ tick = function()
 	local now = GetTime()
 	local n = count()
 	if state == "querying" then
-		if n <= r.baseline then
-			if now - r.queriedAt >= AuctionScan.QUERY_TIMEOUT then return setState("failed", "cooldown") end
+		-- The client may empty the list after the query: a list growing again from there is an answer.
+		if n == 0 then r.baseline = 0 end
+		if not r.listed and (n == r.baseline or n == 0) then
+			if now - r.queriedAt >= AuctionScan.QUERY_TIMEOUT then return finish(r, 0, 0, "failed", "cooldown") end
 			return schedule(r)
 		end
 		r.lastProgress = now -- r.total stays 0: the count has not held a frame yet
 		setState("scanning")
 		run = r
 	end
+	if n < r.total then
+		-- A new list replaced the one being read: read it from the start.
+		r.next, r.cursor, r.done, r.priced, r.skipped, r.read, r.units = 0, 0, 0, 0, 0, {}, {}
+	end
 	local grew = n ~= r.total
-	if n > r.total then r.lastProgress = now end
+	if grew then r.lastProgress, r.lastChange = now, now end
 	r.total = n
-	local looked, progressed = 0, false
-	local i = r.next
+	local looked, progressed, wrapped = 0, false, false
+	local i = r.cursor
+	if i >= n then i = r.next end
 	while i < n and looked < AuctionScan.BATCH do
 		if not r.read[i] then
 			looked = looked + 1
-			if readRow(i, r.units, r.asked) then
+			local got = readRow(i, r.units, r.asked)
+			if got then
 				r.read[i], r.done, progressed = true, r.done + 1, true
+				if got == "read" then r.priced = r.priced + 1 else r.skipped = r.skipped + 1 end
 			end
 		end
 		i = i + 1
+		if i >= n and not wrapped then
+			wrapped = true
+			i = r.next
+		end
 	end
+	r.cursor = i
 	while r.read[r.next] do
 		r.read[r.next] = nil
 		r.next = r.next + 1
 	end
 	if progressed then r.lastProgress = now end
-	if r.done >= n and n > 0 and not grew then
-		store(r.units)
-		return setState("idle")
+	if r.done >= n and n > 0 and not grew and (r.listed or now - r.lastChange >= AuctionScan.SETTLE) then
+		return finish(r, n, store(r.units), "idle")
 	end
 	if now - r.lastProgress >= AuctionScan.STALL_TIMEOUT then
 		-- Rows that never came: what was read is kept, the scan still reported as failed.
-		if r.done > 0 then store(r.units, true) end
-		return setState("failed", "timeout")
+		local items = r.done > 0 and store(r.units, true) or 0
+		return finish(r, n, items, "failed", "timeout")
 	end
 	schedule(r)
 end
@@ -316,8 +391,11 @@ function AuctionScan.Start()
 	end
 	if not houseOpen() then return false, "closed" end
 	AH.ReplicateItems()
-	local r = { queriedAt = GetTime(), baseline = count(), total = 0, next = 0, done = 0, read = {}, units = {}, asked = {} }
-	r.lastProgress = r.queriedAt
+	local r = {
+		queriedAt = GetTime(), baseline = count(), total = 0, next = 0, cursor = 0, done = 0, priced = 0, skipped = 0,
+		read = {}, units = {}, asked = {},
+	}
+	r.lastProgress, r.lastChange = r.queriedAt, r.queriedAt
 	setState("querying")
 	run = r
 	schedule(r)
@@ -330,13 +408,38 @@ function AuctionScan.Abort()
 	return true
 end
 
--- The replicate list's update: the answer came (not the query's own frame, when the client empties the list).
+-- The replicate list's update: the answer came (not on the query's own frame, when the client empties the list), or
+-- the client delivered more of it; either is progress.
 ns.RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", function()
 	local r = run
-	if state ~= "querying" or not r or GetTime() == r.queriedAt then return end
-	r.baseline = -1
+	if not r or GetTime() == r.queriedAt then return end
+	r.listed = true
+	r.lastProgress = GetTime()
 end)
+
+-- An item the scan asked for arrived: progress, its rows read on the next frames.
+local function itemLoaded(_, item)
+	local r = run
+	if r and r.asked[item] then r.lastProgress = GetTime() end
+end
+ns.RegisterEvent("ITEM_DATA_LOAD_RESULT", itemLoaded)
+ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", itemLoaded)
 
 ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function()
 	if state == "querying" or state == "scanning" then setState("idle") end
+end)
+
+-- /ar scan: the last full scan's numbers (or the running scan's progress).
+local function scanCommand()
+	if state == "querying" then return ns.Print(L("Asking the house for every listing\226\128\166")) end
+	if state == "scanning" and run then return ns.Print(L("Scanning %d of %d\226\128\166"):format(run.done, run.total)) end
+	local s = AuctionScan.Summary()
+	if not s then return ns.Print(L("No full scan yet")) end
+	ns.Print(resultLine(s))
+	local when = type(date) == "function" and date("%Y-%m-%d %H:%M", s.at or 0) or tostring(s.at)
+	ns.Print(L("Last full scan %s: %s listings, %s read, %s skipped (yours or no buyout), %s still loading; %s items."):format(
+		when, num(s.listings or 0), num(s.read or 0), num(s.skipped or 0), num(s.waited or 0), num(s.items or 0)))
+end
+ns.OnInit(function()
+	if ns.RegisterCommand then ns.RegisterCommand("scan", scanCommand, L("Show the last full auction scan's numbers"), true) end
 end)

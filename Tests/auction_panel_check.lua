@@ -211,7 +211,7 @@ replicate = {}
 F.FullScan:Click()
 assert(ns.AuctionScan.State() == "querying", "Full scan starts the house's scan")
 assert(F.FullScan.Label:GetText() == L["Stop scan"], "while it runs the button stops it")
-replicate = { row(10, 50), row(10, 60), row(10, 70, false) }
+replicate = { row(10, 50), row(10, 60), row(10, 0, false) } -- the last still loading, no buyout yet: waited for
 mock:RunTimers(1)
 P.Layout()
 assert(ns.AuctionScan.State() == "scanning", "the rows came")
@@ -226,9 +226,22 @@ P.Layout()
 assert(ns.AuctionScan.State() == "failed", "an unanswered query fails")
 assert(F.Status:GetText() == L["The house did not answer: a full scan can only run every so often. Try again later."], "the cooldown in plain words: " .. tostring(F.Status:GetText()))
 assert(F.Updated:GetText() == L["No full scan yet"], "no scan yet: " .. tostring(F.Updated:GetText()))
+-- 30 s of silence with a row still loading: the scan stops, the panel says how much was left.
+replicate = {}
+F.FullScan:Click()
+replicate = { row(10, 50), row(10, 0, false) }
+mock:RunTimers(2)
+mock.now = mock.now + ns.AuctionScan.STALL_TIMEOUT + 1
+mock:RunTimers(1)
+P.Layout()
+assert(ns.AuctionScan.State() == "failed", "a stalled scan fails")
+assert(F.Status:GetText() == string.format(L["Auction scan stopped: %s listings still loading; %s items priced so far."], "1", "1"),
+	"the stop in plain words: " .. tostring(F.Status:GetText()))
 replicate = {}
 F.FullScan:Click()
 replicate = { row(10, 50), row(10, 60), row(10, 70) }
+mock.now = mock.now + 0.1
+mock:Fire("REPLICATE_ITEM_LIST_UPDATE")
 mock:RunTimers(4)
 P.Layout()
 assert(ns.AuctionScan.State() == "idle" and ns.AuctionScan.LastScan(), "the scan completes")

@@ -107,3 +107,12 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
 - S7. (L10) The step NPC model: shown only while hovering the step in the guide window by default, with a close
   button; an option keeps it always shown; qol.stepModel still turns it off.
 - S8. (L10) The full scan reads the whole house and keeps it; the prices it gives the sell flow come from it.
+- L13 (T8, S8, S5): Core/AuctionScan.lua (+ Core/AuctionScanText.lua). Causes confirmed: readRow waited for every
+  row with hasAllInfo false though it carried item id, buyout and count; each frame looked only at the first 1000
+  unread rows (loading rows at the head hid the rest); only rows read and count growth counted as progress; the end
+  could come on a one-frame pause. Fix: rows with item id, buyout and count are read at once; only rows without an id,
+  or unloaded without a buyout, wait (asked once); the cursor wraps; list updates, item loads, count changes and rows
+  read are progress, and a scan fails only after 30 s of silence, keeping what it read; it starts on
+  REPLICATE_ITEM_LIST_UPDATE and ends with every row read or skipped and the list settled. AuctionScan.Summary()
+  saved per house; a chat line at the end with the counts and "Saved at your next logout or /reload."; /ar scan
+  prints the last summary. Tests RED then GREEN; suite 38/38. Open: closing the house mid-scan still stores nothing.
