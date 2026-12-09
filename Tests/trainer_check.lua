@@ -338,6 +338,29 @@ local fresh = { L = setmetatable({}, { __index = function(_, k) return k end }) 
 assert(loadfile(root .. "/AzerothRoute/QoL/TrainerText.lua"))("AzerothRoute", fresh)
 assert(rawget(fresh.L, "Learn all") == nil, "English needs no table")
 
+-- The settings window offers both switches, right after the craft button, translated.
+loadPack("AzerothRoute_Options", {})
+local O = assert(ns.UI.Options, "ns.UI.Options missing")
+local at = {}
+for i, c in ipairs(O.AllControls()) do
+	if c.key and not at[c.key] then at[c.key] = { i = i, c = c } end
+end
+for _, key in ipairs({ "qol.trainerPanel", "qol.trainerNear" }) do
+	local e = assert(at[key], "the settings offer a toggle for " .. key)
+	assert(e.c.kind == "toggle" and type(e.c.help) == "string" and e.c.help ~= "" and type(e.c.search) == "string"
+		and e.c.search:find("trainer", 1, true), key .. ": kind, help and search keywords")
+end
+assert(at["qol.craftButton"] and at["qol.trainerPanel"].i == at["qol.craftButton"].i + 1
+	and at["qol.trainerNear"].i == at["qol.trainerPanel"].i + 1, "the trainer switches follow the craft button")
+local es = { L = setmetatable({}, { __index = function(_, k) return k end }) }
+_G.GetLocale = function() return "esMX" end
+assert(loadfile(root .. "/AzerothRoute/QoL/TrainerText.lua"))("AzerothRoute", es)
+_G.GetLocale = function() return "enUS" end
+for _, key in ipairs({ "qol.trainerPanel", "qol.trainerNear" }) do
+	local c = at[key].c
+	assert(rawget(es.L, c.label) and rawget(es.L, c.help), key .. ": label and help translated (esMX)")
+end
+
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("trainer: checked")
 print("OK")

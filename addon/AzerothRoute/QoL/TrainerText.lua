@@ -7,6 +7,10 @@ if not L then return end
 
 local LOCALES = {
 	es = {
+		["Trainer panel"] = "Panel del instructor",
+		["At your class trainer, a panel lists the spells you can learn now with their cost, a Learn button for each and Learn all. It only trains when you click."] = "En tu instructor de clase, un panel muestra los hechizos que puedes aprender ahora con su coste, un botón Aprender para cada uno y Aprender todo. Solo entrena cuando haces clic.",
+		["Trainer nearby reminder"] = "Aviso de instructor cerca",
+		["When new spells are waiting and a trainer of your class is close, a card says so once per level and town, never in combat."] = "Cuando tienes hechizos nuevos y hay un instructor de tu clase cerca, una tarjeta lo dice una vez por nivel y ciudad, nunca en combate.",
 		["New spells"] = "Hechizos nuevos",
 		["Learn"] = "Aprender",
 		["Learn all"] = "Aprender todo",
@@ -23,6 +27,10 @@ local LOCALES = {
 		["Trainer reminders are off."] = "Los avisos del instructor están desactivados.",
 	},
 	deDE = {
+		["Trainer panel"] = "Lehrer-Fenster",
+		["At your class trainer, a panel lists the spells you can learn now with their cost, a Learn button for each and Learn all. It only trains when you click."] = "Bei deinem Klassenlehrer zeigt ein Fenster die Zauber, die du jetzt lernen kannst, mit ihren Kosten, je einem Lernen-Knopf und Alle lernen. Es lernt nur, wenn du klickst.",
+		["Trainer nearby reminder"] = "Hinweis: Lehrer in der Nähe",
+		["When new spells are waiting and a trainer of your class is close, a card says so once per level and town, never in combat."] = "Wenn neue Zauber warten und ein Lehrer deiner Klasse in der Nähe ist, sagt eine Karte es einmal pro Stufe und Stadt, nie im Kampf.",
 		["New spells"] = "Neue Zauber",
 		["Learn"] = "Lernen",
 		["Learn all"] = "Alle lernen",
@@ -39,6 +47,10 @@ local LOCALES = {
 		["Trainer reminders are off."] = "Lehrer-Hinweise sind aus.",
 	},
 	frFR = {
+		["Trainer panel"] = "Panneau du maître",
+		["At your class trainer, a panel lists the spells you can learn now with their cost, a Learn button for each and Learn all. It only trains when you click."] = "Chez votre maître de classe, un panneau liste les sorts que vous pouvez apprendre maintenant avec leur coût, un bouton Apprendre pour chacun et Tout apprendre. Il n'entraîne que sur un clic.",
+		["Trainer nearby reminder"] = "Rappel : maître à proximité",
+		["When new spells are waiting and a trainer of your class is close, a card says so once per level and town, never in combat."] = "Quand de nouveaux sorts vous attendent et qu'un maître de votre classe est proche, une carte le signale une fois par niveau et par ville, jamais en combat.",
 		["New spells"] = "Nouveaux sorts",
 		["Learn"] = "Apprendre",
 		["Learn all"] = "Tout apprendre",
@@ -55,6 +67,10 @@ local LOCALES = {
 		["Trainer reminders are off."] = "Les rappels du maître sont désactivés.",
 	},
 	ptBR = {
+		["Trainer panel"] = "Painel do instrutor",
+		["At your class trainer, a panel lists the spells you can learn now with their cost, a Learn button for each and Learn all. It only trains when you click."] = "No seu instrutor de classe, um painel lista os feitiços que você pode aprender agora com o custo, um botão Aprender para cada um e Aprender tudo. Só treina quando você clica.",
+		["Trainer nearby reminder"] = "Aviso de instrutor por perto",
+		["When new spells are waiting and a trainer of your class is close, a card says so once per level and town, never in combat."] = "Quando há feitiços novos e um instrutor da sua classe está perto, um cartão avisa uma vez por nível e cidade, nunca em combate.",
 		["New spells"] = "Feitiços novos",
 		["Learn"] = "Aprender",
 		["Learn all"] = "Aprender tudo",
@@ -71,6 +87,10 @@ local LOCALES = {
 		["Trainer reminders are off."] = "Os avisos do instrutor estão desativados.",
 	},
 	ruRU = {
+		["Trainer panel"] = "Панель наставника",
+		["At your class trainer, a panel lists the spells you can learn now with their cost, a Learn button for each and Learn all. It only trains when you click."] = "У наставника вашего класса панель показывает заклинания, которые можно выучить сейчас, их стоимость, кнопку «Выучить» для каждого и «Выучить всё». Обучение только по щелчку.",
+		["Trainer nearby reminder"] = "Напоминание: наставник рядом",
+		["When new spells are waiting and a trainer of your class is close, a card says so once per level and town, never in combat."] = "Когда ждут новые заклинания и рядом наставник вашего класса, карточка сообщает об этом один раз за уровень и город, никогда в бою.",
 		["New spells"] = "Новые заклинания",
 		["Learn"] = "Изучить",
 		["Learn all"] = "Изучить всё",
@@ -87,6 +107,10 @@ local LOCALES = {
 		["Trainer reminders are off."] = "Напоминания о наставнике выключены.",
 	},
 	koKR = {
+		["Trainer panel"] = "직업 전문가 창",
+		["At your class trainer, a panel lists the spells you can learn now with their cost, a Learn button for each and Learn all. It only trains when you click."] = "직업 전문가에게서 지금 배울 수 있는 주문을 비용과 함께 보여 주고, 주문마다 배우기 버튼과 모두 배우기 버튼이 있습니다. 클릭할 때만 배웁니다.",
+		["Trainer nearby reminder"] = "근처 전문가 알림",
+		["When new spells are waiting and a trainer of your class is close, a card says so once per level and town, never in combat."] = "새 주문을 배울 수 있고 직업 전문가가 가까이 있으면 레벨과 마을마다 한 번 카드로 알려 줍니다. 전투 중에는 알리지 않습니다.",
 		["New spells"] = "새 주문",
 		["Learn"] = "배우기",
 		["Learn all"] = "모두 배우기",
@@ -103,6 +127,10 @@ local LOCALES = {
 		["Trainer reminders are off."] = "트레이너 알림이 꺼졌습니다.",
 	},
 	zhCN = {
+		["Trainer panel"] = "训练师面板",
+		["At your class trainer, a panel lists the spells you can learn now with their cost, a Learn button for each and Learn all. It only trains when you click."] = "在你的职业训练师处，面板列出你现在可以学习的法术及其费用，每个法术都有“学习”按钮，还有“全部学习”。只在你点击时训练。",
+		["Trainer nearby reminder"] = "附近训练师提醒",
+		["When new spells are waiting and a trainer of your class is close, a card says so once per level and town, never in combat."] = "有新法术可学且附近有你职业的训练师时，每个等级和城镇用卡片提醒一次，战斗中从不提醒。",
 		["New spells"] = "新法术",
 		["Learn"] = "学习",
 		["Learn all"] = "全部学习",
@@ -119,6 +147,10 @@ local LOCALES = {
 		["Trainer reminders are off."] = "训练师提醒已关闭。",
 	},
 	zhTW = {
+		["Trainer panel"] = "訓練師面板",
+		["At your class trainer, a panel lists the spells you can learn now with their cost, a Learn button for each and Learn all. It only trains when you click."] = "在你的職業訓練師處，面板列出你現在可以學習的法術及其費用，每個法術都有「學習」按鈕，還有「全部學習」。只在你點擊時訓練。",
+		["Trainer nearby reminder"] = "附近訓練師提醒",
+		["When new spells are waiting and a trainer of your class is close, a card says so once per level and town, never in combat."] = "有新法術可學且附近有你職業的訓練師時，每個等級和城鎮用卡片提醒一次，戰鬥中從不提醒。",
 		["New spells"] = "新法術",
 		["Learn"] = "學習",
 		["Learn all"] = "全部學習",

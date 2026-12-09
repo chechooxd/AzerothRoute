@@ -223,6 +223,13 @@ register(QUESTING, L["Buttons"], L["Targeting"], {
 	{ kind = "toggle", key = "qol.craftButton", label = L["Craft button"],
 		help = L["On a profession guide's craft step, a button below the guide window crafts what the step still asks for, as many as the materials in your bags allow. It opens the profession window first when it is closed. Only on your click, never in combat."],
 		search = "craft, crafting, profession, tradeskill, create, make, recipe, reagents, materials" },
+	-- QoL/Trainer.lua and UI/TrainerPanel.lua: the class trainer's panel and the nearby reminder (odd/tasks/zygor-rest.md S1a).
+	{ kind = "toggle", key = "qol.trainerPanel", label = L["Trainer panel"],
+		help = L["At your class trainer, a panel lists the spells you can learn now with their cost, a Learn button for each and Learn all. It only trains when you click."],
+		search = "trainer, class trainer, train, learn, spells, new spells, learn all" },
+	{ kind = "toggle", key = "qol.trainerNear", label = L["Trainer nearby reminder"],
+		help = L["When new spells are waiting and a trainer of your class is close, a card says so once per level and town, never in combat."],
+		search = "trainer, class trainer, reminder, new spells, nearby" },
 })
 
 -- Map > Rares, travel & zones > Rares and treasures: the treasures this character looted (Rares/Looted.lua;

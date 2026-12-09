@@ -90,3 +90,6 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
   following it, items from gathering-node loot, once per node), shown after 10 min with nodes/h. Nothing buys,
   crafts or sells. Tests/gold_guide_check.lua RED then GREEN; suite 38/38. In game: the trade-skill API on Forever,
   GetMerchantItemInfo's values, GetLootSourceInfo on nodes, the page layout; idle time counts while following.
+- L9 (T6, parent): settings switches for the trainer (qol.trainerPanel, qol.trainerNear) after the craft button,
+  translated in TrainerText.lua's LOCALES; RED (trainer_check: "the settings offer a toggle for qol.trainerPanel")
+  then GREEN; suite 38/38. T1-T5 merged on feat/zygor-rest and installed.
