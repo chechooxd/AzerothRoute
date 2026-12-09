@@ -7,6 +7,7 @@
 --   LookupPreview.Show(details, kind, id, y, width) -> height used (0: none)   placed at y under the pane's top
 --   LookupPreview.Hide(details)
 --   LookupPreview.Models { creature, dress }
+--   LookupPreview.Turnable(model)   drag to turn a model
 
 local ADDON, ns = ...
 local UI, Theme, W = ns.UI, ns.Theme, ns.Widgets
@@ -42,6 +43,8 @@ local function turnable(m)
 		if self.SetFacing then self:SetFacing(self.psFacing) end
 	end)
 end
+-- UI/StepModel.lua turns its model the same way.
+PV.Turnable = turnable
 
 local function build(parent)
 	if box then

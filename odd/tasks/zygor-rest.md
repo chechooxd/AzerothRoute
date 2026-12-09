@@ -57,3 +57,11 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
   only). Settings qol.trainerPanel and qol.trainerNear (on; no options switch yet). Tests/trainer_check.lua RED then
   GREEN; suite 34/34. In game: GetTrainerServiceInfo's value order on Forever (Engine.lua:15982 reads the 2nd value
   as the kind); quick successive purchases.
+- L5 (T2, S1b, S1c, S5): QoL/StepExtras.lua (LOCALES, StepNpc, StepMacro) and UI/StepModel.lua: the step's NPC as a
+  3D model beside the guide window with its name, drag to turn; qol.stepModel on, qol.stepModelCombat off; hidden
+  with no NPC, with the window, and in combat unless asked; uncached creatures drawn when they arrive. Step macro
+  "AzerothRouteStep" (per character) presses the step key; made only on a click (guide menu "Make step macro",
+  Options button), CreateMacro once then EditMacro, PickupMacro, never in combat, a message when macros are full; at
+  login a stale body is rewritten, a missing one never made. Options switches added. Tests/step_extras_check.lua RED
+  then GREEN; suite 35/35. In game: one action per macro press (key-down on and off), the macro icon, the model's
+  side and size, uncached NPCs.
