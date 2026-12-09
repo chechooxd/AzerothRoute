@@ -5,7 +5,7 @@ the arrow. Branch claude/azerothroute-2; delivery: feature commits, part of 0.6.
 
 ## Specs
 
-- S1 "Gathering routes": for Herbalism or Mining, the addon builds a loop of node spawn points (Polestar's
+- S1 "Gathering routes": for Herbalism or Mining, the addon builds a loop of node spawn points (the addon's
   gather data) in a zone suited to the character's current skill, e.g. "Minería 175-245: circuito en Tierras
   Inhóspitas".
 - S2 The arrow guides the player node to node around the loop, moving on when the player is near the point.
@@ -27,7 +27,7 @@ the arrow. Branch claude/azerothroute-2; delivery: feature commits, part of 0.6.
 - L1 (2026-11-21): "Si dale con esas mejoras para la 0.6 y cuando termines busquemos mas cosas como guías para
   ganar oro y mas cosas por el estilo" / "Gathering routes"
 - L2 (2026-11-21): no Icy Veins gold guide for Forever; third-party guides agree gathering is the best early gold.
-  Polestar has node spawn data (Core/GatherData.lua) used only for "While you're here" spots, no routes.
+  The addon has node spawn data (Core/GatherData.lua) used only for "While you're here" spots, no routes.
 - L3 (2026-11-21): built and checked (load_check 18, 19). Sample: Mining 180 at level 38 -> Arathi, Stranglethorn,
   Badlands; Mining 260 at 55 -> Burning Steppes. Fixed: zones whose spots the client cannot place (the new Forever
   maps in the mock) are not offered. Not yet seen in game. Part of 0.6.0 (the user keeps 0.6.0 open until they close it).

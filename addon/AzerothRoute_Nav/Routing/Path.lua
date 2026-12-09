@@ -1,4 +1,4 @@
--- Polestar's walking router. Started from Shortest Path Forever v1.16.0 (b1ad5bd) by Cillian Berragan (GPL-3.0-or-later); modified for Polestar since 2026-10-16.
+-- Started from Shortest Path Forever v1.16.0 (b1ad5bd) by Cillian Berragan (GPL-3.0-or-later); modified by Polestar since 2026-10-16 and by AzerothRoute since 2026-11-20.
 -- Routing/Path.lua: Copyright (C) 2026 Cillian Berragan (https://github.com/cjber/shortest-path-forever); Polestar's
 -- changes Copyright (c) 2026 The Polestar authors. This program is free software: you can redistribute it and/or modify
 -- it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3

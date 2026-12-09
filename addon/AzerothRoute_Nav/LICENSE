@@ -1,18 +1,19 @@
-Polestar Nav (addon/Polestar_Nav)
+AzerothRoute_Nav (addon/AzerothRoute_Nav)
 
 Polestar's walking router started from Shortest Path Forever v1.16.0 by
-Cillian Berragan, with thanks; Polestar maintains it since 2026-10-16.
+Cillian Berragan, with thanks; Polestar modified it since 2026-10-16.
 Routing/PathGrid.lua, Routing/Path.lua and Routing/PathJobs.lua began as his
 files (commit b1ad5bd) and keep his copyright, with Polestar's changes since:
 Copyright (C) 2026 Cillian Berragan (cjber),
 https://github.com/cjber/shortest-path-forever;
-Polestar's changes Copyright (c) 2026 The Polestar authors.
+Polestar's changes Copyright (c) 2026 The Polestar authors;
+AzerothRoute's changes since 2026-11-20 Copyright (c) 2026 The AzerothRoute authors.
 Routing/Costs.lua, the walking maps of Eastern Kingdoms, Kalimdor and
 Zephras Isle (Nav/Nav0*.lua, Nav/Nav1*.lua, Nav/Nav2991*.lua), the
 chokepoints (Nav/Chokepoints.lua),
 PACK.json, API.lua and the TOC are Polestar's: Copyright (c) 2026 The Polestar
-authors. The maps are written in a format grown from his by a port of his map baker
-(tools/lib/nav/pack.js in Polestar's repository): Portions Copyright (C) 2026
+authors. The maps are written in a format grown from his by a port of his map baker:
+Portions Copyright (C) 2026
 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for
 Polestar, 2026-10-15.
 

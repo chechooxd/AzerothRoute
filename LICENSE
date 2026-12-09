@@ -12,10 +12,9 @@ details.
 
 Third-party components and data keep their own licences; see THIRD_PARTY.md.
 
-AzerothRoute 2 is a modified version of Polestar (https://github.com/fitzforge/polestar),
+AzerothRoute is a modified version of Polestar (https://github.com/fitzforge/polestar),
 Copyright (c) 2026 The Polestar authors, licensed under the GNU General Public License, version 3
-only. Polestar's own notices (Shortest Path Forever and CMaNGOS portions) are in
-addon/AzerothRoute/LICENSE; addon/AzerothRoute_Nav/LICENSE covers the walking router.
+only.
 
 World of Warcraft and Blizzard Entertainment are trademarks or registered
 trademarks of Blizzard Entertainment, Inc. AzerothRoute is not affiliated with

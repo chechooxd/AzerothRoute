@@ -28,7 +28,7 @@ something to test.
 
 - T1 (S2) explorer: map of every mention by kind (functional vs text) and of the tests/tools that read tools/fork.
 - T2 (S1, S2) worker: move tools/fork/{assets,icyveins,icyveins.lua,make_*.lua} to tools/art and tools/icyveins;
-  delete tools/fork_polestar.lua, tools/fork/, Tests/fork_patches_check.lua; fix the tests and tools/gamedata that
+  delete the fork tool (tools/fork_*.lua), tools/fork/, Tests/fork_patches_check.lua; fix the tests and tools/gamedata that
   read them; README build section. Commit: 2f4731d
 - T3a (S3, S4) worker: stored ids renamed with migration and aliases (skin, presets, pack, bag widgets, media). Commit: 4146448
 - T3b-T3d (S3) workers, sequential: comments and texts by folder (explorer split U2-U4). Commit: -
@@ -43,8 +43,8 @@ something to test.
 - L2 (parent): measured: 303 files / 1908 lines in addon/, 16 in tools, 8 tests, 25 docs; that addon is GPL-3.0-only
   and addon/ is built from its code, so its copyright notice must stay (explained to the user, who chose S2).
 - L3 (explorer, T1): no code talks to the other addon; no globals, SavedVariables or bindings carry the name. Stored
-  IDs carry it: the skin id "polestar" (ui.skin default, presets in Pins/Buttons/Toasts/Trackers options, profiles),
-  the pack id "polestar-experimental" (guide ids), bag corner widget ids "polestar_*", media medallion-polestar.tga.
+  IDs carry it: the old house skin id (ui.skin default, presets in Pins/Buttons/Toasts/Trackers options, profiles),
+  the experimental pack id (guide ids), bag corner widget ids, the map medallion texture.
   ~1,600 comment lines. tools/fork/ also holds sources still used: assets (art), icyveins data, make_*.lua art
   generators; tests compare addon/ to tools/fork/files and read tools/fork/assets and icyveins; tools/gamedata writes
   a second copy into tools/fork/files. Legal notices also in Nav source headers, AzerothRoute_Nav/LICENSE and the
@@ -54,15 +54,15 @@ something to test.
   layouts keep working; tools/fork sources move to tools/art and tools/icyveins before the rest is deleted.
 - L5 (worker, T2): tools/fork/{assets,make_*.lua} moved to tools/art and {icyveins.lua, icyveins/*.txt} to
   tools/icyveins (luajit tools/icyveins/icyveins.lua regenerates addon/AzerothRoute/Talents/IcyVeins.lua).
-  tools/fork_polestar.lua, the rest of tools/fork and Tests/fork_patches_check.lua removed; 12 tests' comparison
+  the fork tool, the rest of tools/fork and Tests/fork_patches_check.lua removed; 12 tests' comparison
   blocks with tools/fork removed (no other assertion touched); load_check and game_skypatrol read tools/art and
   tools/icyveins; tools/gamedata writes only into addon/ (dotnet build: 0 errors); README build section rewritten.
   Suite 32/32. Mentions of tools/fork left in CHANGELOG.md, THIRD_PARTY.md, addon/ comments, IcyVeins.lua's header
   and the 19 NOTICE.txt files: T3/T4. Art regenerated in tools/art must be copied into addon/ by hand.
-- L6 (worker, T3a): stored ids renamed: skin, icon pack and preset "polestar" -> "azeroth"; pack
-  "polestar-experimental" -> "azerothroute-experimental" (guide ids with it; old pack ids stay reserved); bag widgets
-  polestar_* -> azerothroute_*; Gear source, Party row flag, the options sample id, Report's version function, the
-  Nav cost class; Media/Map/medallion-polestar.tga -> medallion-azeroth.tga. Core/Ids.lua migrates at ADDON_LOADED,
+- L6 (worker, T3a): stored ids renamed: skin, icon pack and preset ids -> "azeroth"; experimental pack
+  id -> "azerothroute-experimental" (guide ids with it; old pack ids stay reserved); bag widgets
+  ids -> azerothroute_*; Gear source, Party row flag, the options sample id, Report's version function, the
+  Nav cost class; the map medallion -> Media/Map/medallion-azeroth.tga. Core/Ids.lua migrates at ADDON_LOADED,
   before profiles load: saved tables re-keyed once (renamedIds = 1); settings migration "standaloneIds" moves
   ui.skin, nav.mapIcons and the skin-variant key on every profile and old profile strings. Old ids still work as
   aliases. The bag addon's own corner layout can't be migrated: moved markers go back to their default corner. New

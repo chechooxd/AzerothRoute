@@ -1,5 +1,5 @@
 -- AzerothRoute: draws AzerothRoute's own brand textures (uncompressed 32-bit TGA, top-left origin,
--- the format of the Polestar textures they replace) into tools/art/assets/AzerothRoute/Media/UI/.
+-- the format of the textures they replace) into tools/art/assets/AzerothRoute/Media/UI/.
 --   luajit tools/art/make_art.lua
 -- The mark: a compass ring, a dashed route from a start dot to a map pin. Tinted textures (emblem,
 -- watermark, wordmark, band-stars) are white shapes whose alpha the theme colours; logo is in colour.
@@ -155,7 +155,7 @@ local function ticks(cx, cy, r1, r2, w)
     end
 end
 
--- inset: the share of the texture the mark's ink spans (Polestar's emblem slots expect about 0.73).
+-- inset: the share of the texture the mark's ink spans (the emblem slots expect about 0.73).
 local function mark(cv, size, colors, inset)
     inset = inset or 0.97
     local scale = size * inset / 120
@@ -253,7 +253,7 @@ local function wordmark(name, text, gw, gh, gap, w)
     writeTGA(cv, name)
 end
 
--- Ink widths match Polestar's (181 and 125 px): the menus size their columns to them.
+-- Ink widths match the textures they replace (181 and 125 px): the menus size their columns to them.
 wordmark("wordmark", "AZEROTHROUTE", 11, 17, 4.1, 2.1)
 wordmark("wordmark-small", "AZEROTHROUTE", 7.4, 12, 3, 1.6)
 

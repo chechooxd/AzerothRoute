@@ -7,7 +7,7 @@ Branch: feat/sell-advice. Delivery: ask-on-risk (local commits, merge into maste
 
 - S1. "Asistente de venta en la subasta: pone precio a lo que llevas en las bolsas y te dice si conviene
   subastarlo o venderlo al vendedor." Items considered: the bags' tradeable items (not bound, not quest
-  items, not grey), less those Polestar protects (marked to keep, kept for a later step: Marks.Protected)
+  items, not grey), less those the addon protects (marked to keep, kept for a later step: Marks.Protected)
   and those a quest still needs (QuestDB.IsItemNeeded); the same item once, its counts summed.
 - S2. Verdict per item from the cheapest listing seen (Materials.Price: the player's searches, else
   Auctionator) against the merchant's price: "auction" when the listing, less the house's 5% cut, is worth

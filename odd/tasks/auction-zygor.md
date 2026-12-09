@@ -29,7 +29,7 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
 - S8. "Ocultar objetos de la lista de venta": "Clic derecho para ocultar un objeto; se guarda por personaje."
 - S9. "Mejoras en la lista de compra": "Baja la cantidad al ganar una compra y permite añadir objetos a mano."
 - S10. Project conventions: new or changed strings in English with the 8 locales of Core/Identity.lua; README;
-  every change to a Polestar file is a patch in tools/fork/<feature>.lua and every AzerothRoute-owned file has its
+  every change to a base file is a patch in tools/fork/<feature>.lua and every AzerothRoute-owned file has its
   copy in tools/fork/files/ (as tools/fork/sell_advice.lua); fork_patches_check passes.
 
 ## Design (parent's, binding for the tasks)
@@ -92,7 +92,7 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   Patches: tools/fork/auction_buys.lua (Materials, Quests/AuctionBuys, UI/AuctionBuys); 6 strings in 8 locales.
   Evidence: RED Tests/auction_buys_more_check.lua failed ("must offer AuctionBuys.Own, .Add and .Remove"); GREEN
   it passes; all 28 Tests/*_check.lua pass (fork_patches_check: 332 patches in addon/). Full fork check against
-  the Polestar folder not run. Open in-game checks: the message text on Forever (ERR_AUCTION_WON_S, one message per
+  the base folder not run. Open in-game checks: the message text on Forever (ERR_AUCTION_WON_S, one message per
   purchase?) and whether COMMODITY_PURCHASED/ITEM_PURCHASED also fire (the dedup); Shift-click into the box with
   and without a chat box open (no double insert); the box and rows' layout docked at the Auction House; at 0 no
   next item is auto-selected (Zygor does; left for T2's panel).
@@ -111,7 +111,7 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   RED: Tests/auction_tooltip_check.lua failed "QoL/AuctionTooltip.lua must set ns.AuctionTooltip" before the code.
   GREEN: it passes (exact lines, trend/status only with a trend, ages 600/601/7200/7201 s, unknown, bind-on-pickup
   and soulbound items without lines, the option, the OnTooltipSetItem fallback with TooltipDataProcessor absent,
-  translations); all 30 Tests/*_check.lua pass; full fork check against F:/addons/Polestar-0.4.1.1: "340 patches
+  translations); all 30 Tests/*_check.lua pass; full fork check against the base 0.4.1.1 folder: "340 patches
   in addon/, 772 regenerated files identical". Open in-game checks: the lines on bag, merchant, chat-link
   (ItemRefTooltip) and Auction House row tooltips on Forever; ITEM_SOULBOUND matching a bound BoE's line; no
   duplicate lines on a tooltip refresh; the colours readable; an options toggle for qol.auctionTooltip (parent's
@@ -136,10 +136,10 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   after a post, BAG_UPDATE_DELAYED / ITEM_COUNT_CHANGED / AUCTION_OWNED_LIST_UPDATE (0.2 s debounce) fill the same item
   while some is left, else the first auction row not hidden; hidden items per character (CharState().sellHidden),
   right-click menu Hide / Show again / Forget my price, "Hidden (N)" toggle. 25 strings in AUCTION_PANEL_LOCALES
-  (8 locales). No Polestar file changed: no tools/fork/auction_panel.lua (copies in tools/fork/files/ identical).
+  (8 locales). No base file changed: no tools/fork/auction_panel.lua (copies in tools/fork/files/ identical).
   Evidence: RED Tests/auction_panel_check.lua "SellAdvice.Fill is missing", Tests/sell_advice_check.lua "the What to
   sell tab is gone"; GREEN both pass; all 30 Tests/*_check.lua pass; fork_patches_check against
-  F:/addons/Polestar-0.4.1.1: "338 patches in addon/, 771 regenerated files identical". Open in-game checks: the
+  the base 0.4.1.1 folder: "338 patches in addon/, 771 regenerated files identical". Open in-game checks: the
   panel's place and height beside the house (scale, screen edge); SetDisplayMode's argument identity against
   AuctionHouseFrameDisplayMode and GetDisplayMode on Forever; QuantityInput:SetQuantity / PriceInput:SetAmount taking
   effect (Post button's total updates) and Blizzard's own default price not overwriting ours after its search;
@@ -156,11 +156,11 @@ Branch: feat/auction-zygor (from fix/sell-advice-tab-taint). Delivery: local com
   right after qol.auctionBuys in the same page / tab / section; off removes the lines, on brings them back through
   the toggle's key; the 2 strings translated in esMX, esES and the 7 others) failed "the settings offer a toggle for
   qol.auctionTooltip" before the change. GREEN: it passes; all 30 Tests/*_check.lua pass; full fork check against
-  F:/addons/Polestar-0.4.1.1: "341 patches in addon/, 772 regenerated files identical". Open in-game check: the
+  the base 0.4.1.1 folder: "341 patches in addon/, 772 regenerated files identical". Open in-game check: the
   toggle shows in the settings window and turns the tooltip lines off/on live. Commit: left to the parent.
 - L8 (T5, parent): T1, T4, T3, T2 and the settings switch merged into feat/auction-zygor; Identity.lua conflicts were
   separate locale blocks (kept both; one shared `end` restored after a merge broke the file, caught by the suite).
-  Evidence: 31/31 Tests/*_check.lua pass; full fork check against F:/addons/Polestar-0.4.1.1: "341 patches in addon/,
+  Evidence: 31/31 Tests/*_check.lua pass; full fork check against the base 0.4.1.1 folder: "341 patches in addon/,
   772 regenerated files identical". Accepted worker choices: merchant rows keep the Merchant chip; the panel hides
   the auction-buys docked window while open; remembered prices per auction house, hidden items per character.
   In-game checks (none run yet): the panel's place and Sell/Buy/hidden switching; the filled count and price

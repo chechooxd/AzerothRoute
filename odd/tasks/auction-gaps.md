@@ -4,7 +4,7 @@ Objective: the five small gaps left after odd/tasks/auction-zygor.md (Zygor's be
 reference copy in .scratch/zygor-auction, git-ignored). Branch: feat/auction-gaps. Delivery: local commits, merge into
 master on the user's word, merged branches deleted (user: "borralas tu cada que pasen a master"). Runner: luajit
 Tests/*_check.lua (C:/Users/sergi/AppData/Local/Programs/LuaJIT/bin/luajit.exe); full fork check:
-PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Tests/fork_patches_check.lua "F:/addons/Polestar-0.4.1.1".
+PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Tests/fork_patches_check.lua <base 0.4.1.1 folder>.
 
 ## Specs
 
@@ -20,7 +20,7 @@ PATH="/c/Users/sergi/AppData/Local/Programs/LuaJIT/bin:$PATH" luajit Tests/fork_
 - S5. "Actualizar las otras ventanas tras un escaneo": "Al terminar el escaneo completo solo se avisa al panel. La
   ventana de materiales y la lista de compra no se actualizan hasta su siguiente evento."
 - S6. Conventions: strings in English with the 8 locales of Core/Identity.lua (each unit its own locale block);
-  Polestar files changed only through tools/fork/<feature>.lua patches; AzerothRoute-owned files with identical
+  Base files changed only through tools/fork/<feature>.lua patches; AzerothRoute-owned files with identical
   copies in tools/fork/files/; README fork section; full fork check identical.
 
 ## Tasks

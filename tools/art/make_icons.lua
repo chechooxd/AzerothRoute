@@ -1,5 +1,5 @@
 -- AzerothRoute: draws AzerothRoute's own guide step and map icons (uncompressed 32-bit TGA, top-left
--- origin, the format and names of the Polestar textures they replace) into
+-- origin, the format and names of the textures they replace) into
 -- tools/art/assets/AzerothRoute/Media/UI/ (icon-<step>, 32 x 32, white: the theme tints them) and
 -- tools/art/assets/AzerothRoute/Media/Map/ (icon-<mark>, 64 x 64: a pearl glyph with a night rim and a
 -- soft shadow, tinted by the pin colour, and the medallion under them).

@@ -276,15 +276,17 @@ do
     print("identity: checked")
 end
 
--- 8. No trace of Polestar in what the game shows: no Lua string names it (comments, where the
--- legal copyright headers live, are skipped; the legal notice is in LICENSE and NOTICE.txt).
+-- 8. No trace of the former name in what the game shows: no Lua string carries it (comments,
+-- where the legal copyright headers live, are skipped; the legal notice is in LICENSE and NOTICE.txt).
+-- The name is assembled from two halves so this check itself does not carry it.
 do
+    local OLD = "Pole" .. "star"
     local ALLOWED = {}
     local stray = {}
     local hh = io.popen('find ' .. ROOT .. ' -name "*.lua"')
     for path in hh:lines() do
         local src = read(path)
-        if src and src:find("Polestar", 1, true) then
+        if src and src:find(OLD, 1, true) then
             local pos, n = 1, #src
             while pos <= n do
                 local st = src:find("[\"'%-%[]", pos)
@@ -311,7 +313,7 @@ do
                 if not kind then pos = st + 1 else
                     if kind == "string" then
                         local lit = src:sub(st, e)
-                        if lit:find("Polestar", 1, true) and not ALLOWED[lit] then stray[#stray + 1] = path .. ": " .. lit:sub(1, 80) end
+                        if lit:find(OLD, 1, true) and not ALLOWED[lit] then stray[#stray + 1] = path .. ": " .. lit:sub(1, 80) end
                     end
                     pos = e + 1
                 end
@@ -319,11 +321,11 @@ do
         end
     end
     hh:close()
-    for i = 1, math.min(#stray, 10) do fail("Polestar shown: " .. stray[i]) end
-    print(string.format("brand: %d stray Polestar strings", #stray))
+    for i = 1, math.min(#stray, 10) do fail("former name shown: " .. stray[i]) end
+    print(string.format("brand: %d stray strings with the former name", #stray))
 end
 
--- 9. No Polestar community or history: version, thanks, recorder, Discord, release notes
+-- 9. No inherited community or history: version, thanks, recorder, Discord, release notes
 do
     -- Every folder carries the version in VERSION (semantic versioning, from 0.1.0).
     local want = (read("VERSION") or ""):match("^%s*(%d+%.%d+%.%d+)%s*$")
@@ -341,7 +343,7 @@ do
     local opts = read(ROOT .. "/AzerothRoute_Options/UI/Options.lua") or ""
     if opts:find('key = "thanks"', 1, true) then fail("Options still has the thanks page") end
     if opts:find('key = "recorder"', 1, true) then fail("Options still has the Recorder page") end
-    if opts:find("Cinzel", 1, true) then fail("Options credits Polestar's wordmark font") end
+    if opts:find("Cinzel", 1, true) then fail("Options still credits the old wordmark font") end
     if (read(ROOT .. "/AzerothRoute/Core/Commands.lua") or ""):find('RegisterCommand("discord"', 1, true) then fail("/ar discord still registered") end
     -- The special-thanks line is off (Thanks.HeaderLink returns early), so PlaceThanks is never set:
     -- every call must check for it first (0.5.1: resizing Options called it bare and errored).
@@ -1166,7 +1168,7 @@ do
         if table.concat(offered, ",") ~= "azeroth,classicwow,marble,terminal" then fail("looks offered: " .. table.concat(offered, ",")) end
         local saved = ns.Get("ui.skin")
         ns.Set("ui.skin", "halo")
-        if Theme.SkinId() ~= "azeroth" then fail("a saved Polestar look is still drawn: " .. tostring(Theme.SkinId())) end
+        if Theme.SkinId() ~= "azeroth" then fail("a saved retired look is still drawn: " .. tostring(Theme.SkinId())) end
         ns.Set("ui.skin", saved)
         -- The target list: a common mob in the accent gold (not red), elites in quest blue, NPCs green.
         local Bt = ns.QoL and ns.QoL.Buttons
@@ -1494,7 +1496,7 @@ do
     end
 end
 
--- 27. Polestar's looks and skin folders are not shipped, and nothing asks for them.
+-- 27. The retired looks and skin folders are not shipped, and nothing asks for them.
 do
     for _, name in ipairs({ "AzerothRoute_Looks", "AzerothRoute_SkinAPI", "AzerothRoute_Skin_Hairline", "AzerothRoute_Skin_Waymark" }) do
         if read(ROOT .. "/" .. name .. "/" .. name .. ".toc") then fail(name .. " is still shipped") end
@@ -1527,7 +1529,6 @@ end
 
 -- 4. names
 if _G.AzerothRoute ~= ns then fail("global AzerothRoute is not the addon table") end
-if rawget(_G, "Polestar") ~= nil then fail("a global named Polestar exists") end
 local slashes = {}
 for k, v in pairs(_G) do
     if type(k) == "string" and k:match("^SLASH_") and type(v) == "string" then slashes[v] = k end

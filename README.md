@@ -2,10 +2,8 @@
 
 Leveling guides for World of Warcraft: Forever (Interface 16001).
 
-AzerothRoute is a modified version of [Polestar](https://github.com/fitzforge/polestar)
-(Copyright (c) 2026 The Polestar authors, GPL-3.0-only): Polestar's guides, guide engine, walking
-routes and interface under AzerothRoute's name, with AzerothRoute's own changes on top.
-The earlier engine (its own code) is kept at the git tag `v1.0-final`.
+AzerothRoute brings leveling guides, a guide engine, walking routes and its own interface.
+AzerothRoute 1's engine is kept at the git tag `v1.0-final`.
 
 ## Versioning
 
@@ -20,8 +18,7 @@ bash tools/install.sh
 
 It copies every folder of `addon/` into `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`
 (pass another AddOns path as the first argument), replacing the older copy of each folder. Then quit the
-game and start it again: a `/reload` does not load new addon folders. Run AzerothRoute or Polestar, not
-both: turn one off in the AddOns list on the character screen.
+game and start it again: a `/reload` does not load new addon folders.
 
 In game: `/ar` (or `/azerothroute`). AzerothRoute 1's auto-accept, auto-turn-in, target button and
 minimap button settings carry over on the first login.
@@ -63,11 +60,9 @@ shown the creature, or the existing action icon otherwise.
   `Tests/load_check.lua` fails when a shipped texture differs from the drawn one. AzerothRoute's look is
   WoW Forever's blue and gold: night blue #0A1A33 grounds, gold #F2C14E accent, Forever blue #4DB4FF for
   quests and the route, warm white #F5EFE0 text, jade for what is done (the "Azeroth" scheme, the default).
-- Nothing in the game names Polestar except one legal line on the Options page ("Based on Polestar by
-  The Polestar authors (GPL-3.0-only)"): Polestar's community features (Discord, Recorder, founder alert,
-  thanks line, GitHub issues) are turned off, reports go to AzerothRoute's developer with `/ar report`, and
-  `Tests/load_check.lua` fails on any other string naming Polestar. Comments and the LICENSE, NOTICE and
-  CREDITS files keep Polestar's copyright, as the GPL requires.
+- The game shows no credits or community links but AzerothRoute's own (no Discord, Recorder, founder
+  alert, thanks line or GitHub issues): reports go to AzerothRoute's developer with `/ar report`. The
+  legal notices are in LICENSE, THIRD_PARTY.md and each addon folder's NOTICE.txt.
 - Talent plans come from Icy Veins' WoW Forever leveling guides. `tools/icyveins/leveling.txt`
   holds each spec's point for every level from 10 to 60 and `tools/icyveins/trees.txt` each
   class's current tree, both read from the guides' level slider and calculator.
@@ -119,7 +114,7 @@ shown the creature, or the existing action icon otherwise.
 - Players can import their own plan: the + (Import a plan) button in a plan's header opens a card
   that takes an Icy Veins talent calculator link, whose `#tc-` part holds one letter per point in pick order. `tools/icyveins/calculator.txt`
   maps each class's letters to talents; `Talents/Import.lua` decodes a link and saves it per character.
-- Gathering routes (`Core/Routes.lua`, `UI/Routes.lua`) are built in the game from Polestar's node spawn
+- Gathering routes (`Core/Routes.lua`, `UI/Routes.lua`) are built in the game from the node spawn
   data (`Core/GatherData.lua`, read through `Gather.Spots`): no route is copied from a guide.
 - The hub keeps seven sections on its top bar (Guides, Lookup, Dungeons, Talents, Characters, World,
   Options). A section that declares `group = "<key>"` in `UI.RegisterSection` lives inside another one:
@@ -170,11 +165,11 @@ To test the release workflow without touching the checkout's version or tags:
 
 ## Plan
 
-`odd/tasks/azerothroute-2-polestar-base.md` lists every user story (setup wizard, guide window,
+`odd/tasks/azerothroute-2-base.md` lists every user story (setup wizard, guide window,
 navigation, Guide Center sections, quests, targeting, gear, themes, options, languages, AzerothRoute's
 own additions) and the open decisions.
 
 ## License
 
 AzerothRoute is free software under the GNU General Public License, version 3 only (LICENSE).
-THIRD_PARTY.md lists Polestar and every other component and data source with its licence.
+THIRD_PARTY.md lists every component and data source AzerothRoute contains, with its licence.

@@ -1,6 +1,6 @@
 -- AzerothRoute: turns Icy Veins' WoW Forever leveling talent builds (tools/icyveins/leveling.txt)
 -- and talent trees (tools/icyveins/trees.txt) into AzerothRoute/Talents/IcyVeins.lua, the
--- talent plans AzerothRoute shows in place of Polestar's.
+-- talent plans AzerothRoute shows.
 --
 -- Every talent of a class's current tree is matched to the addon's talent snapshot (Talents/Builds.lua)
 -- by spell ID, else by name: a match whose rank count or name changed since the snapshot is corrected
