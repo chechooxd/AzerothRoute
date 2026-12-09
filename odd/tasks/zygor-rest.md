@@ -33,7 +33,7 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
 - T4 (S3a, S3b, S5) worker, worktree zr-craft. Commit: fe323f2
 - T5 (S4, S5) worker, worktree zr-gold. Commit: 0c24aa3
 - T6 parent: merges, README, suite, install, in-game list. Commit: 457127e
-- T7 (S7) worker, worktree zr-model: the step model on hover, closable, an always-show option. Commit: -
+- T7 (S7) worker, worktree zr-model: the step model on hover, closable, an always-show option. Commit: 93d9250
 - T8 (S8) worker, worktree zr-scan: the full scan reads every row and keeps it, with a diagnosis line. Commit: -
 
 ## Log
