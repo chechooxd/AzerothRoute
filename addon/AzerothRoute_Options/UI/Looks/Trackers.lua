@@ -1,6 +1,6 @@
--- Trackers: the options page for how Polestar's small always-there panels
+-- Trackers: the options page for how AzerothRoute's small always-there panels
 -- look and when they show (Options > Look > Trackers, key `trackers`), and
--- its pinned previews. The trackers' look itself is core (Polestar/UI/Trackers.lua,
+-- its pinned previews. The trackers' look itself is core (AzerothRoute/UI/Trackers.lua,
 -- UI.Trackers); this file is part of the settings window's addon.
 --
 --   UI.Trackers.Preview(view, tab)   the options' pinned preview, a band (UI.Preview.Band):

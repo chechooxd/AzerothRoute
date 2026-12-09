@@ -84,7 +84,7 @@
 --       goal) as that goal's note, before the goal's own: the guide window
 --       shows it under the goal, compact mode too, where the step's note (its
 --       tip) is folded away. The pick-up and attunement guides mark every
---       quest they add to reach one of theirs (Fitz, 0.3.7-rc1: nothing on
+--       quest they add to reach one of theirs (0.3.7-rc1: nothing on
 --       A Recipe For Death's steps said they were there for the Ruins of
 --       Lordaeron's The New Plague).
 --   The pick-up guide's first goal also says how many of its steps are such
@@ -772,7 +772,7 @@ local function crumbsFirst(plan, key)
 end
 
 -- The level from which the heads-up offers page quest pq (rec: its Codex
--- quest): one below its quest level (Fitz, 2026-11-10: the game offers many
+-- quest): one below its quest level (2026-11-10: the game offers many
 -- 3-5 levels early, and the dungeon cards stacked up there), never below the
 -- level the game takes it at.
 function Dungeons.OfferLevel(pq, rec)

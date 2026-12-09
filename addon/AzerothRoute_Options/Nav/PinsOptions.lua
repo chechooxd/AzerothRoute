@@ -1,5 +1,5 @@
 -- The settings window's Map pins page (look group, key "mappins"): every
--- mark Polestar draws on the world map and the minimap, on two tabs. Pins:
+-- mark AzerothRoute draws on the world map and the minimap, on two tabs. Pins:
 -- the target (its size, glow, where it shows, its spawn areas and the trail
 -- toward it), then the numbered pins of the steps ahead (a player asked for
 -- bigger ones: their size, colour, numbers, fade, count and minimap size).

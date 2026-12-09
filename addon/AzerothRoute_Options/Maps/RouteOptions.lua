@@ -1,4 +1,4 @@
--- The Route lines page of Polestar's settings window (Look, key "routelines";
+-- The Route lines page of AzerothRoute's settings window (Look, key "routelines";
 -- docs/ARCHITECTURE.md, "Maps"): every setting of the route lines'
 -- look (Maps/RouteLines.lua) over a live preview of them. The gear beside
 -- Guide > Arrow & routes > "Route lines" opens it (UI.ShowOptions("routelines")).

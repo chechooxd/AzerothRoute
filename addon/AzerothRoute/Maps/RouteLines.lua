@@ -85,7 +85,7 @@ local type, ipairs, pairs, abs, cos, sin, floor, pcall = type, ipairs, pairs, ma
 local RouteLines = {}
 ns.RouteLines = RouteLines
 
--- Fitz's tuning of each style (0.3.6): the line at half size on the minimap,
+-- The tuning of each style (0.3.6): the line at half size on the minimap,
 -- the dots at 80 %, the sparkles at 150 %; all at full opacity.
 ns.RegisterDefaults("nav", { routeLines = true, lineStyle = "line", lineWidth = Strokes.LINE_WIDTH, dotColor = "route", minimapRouteAlpha = 1,
 	minimapLineSize = 0.5, minimapDotsSize = 0.8, minimapSparkleSize = 1.5,
@@ -310,7 +310,7 @@ end
 -- arrow aims ahead (joinPoint): sparkles have no straight stretch from the
 -- player to that point, so beside the path (a road along it) they started
 -- far ahead, at the minimap's edge or past the goal, and none showed by the
--- arrow (Fitz, 0.3.6).
+-- arrow (0.3.6).
 local function sparkleProgress()
 	for i = 1, #runs do runFrom[i] = 0 end
 	local first = runs[1]

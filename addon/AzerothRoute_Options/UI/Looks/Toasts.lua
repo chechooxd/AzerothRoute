@@ -1,6 +1,6 @@
--- Alerts & toasts: the options page for how each of Polestar's toasts looks
+-- Alerts & toasts: the options page for how each of AzerothRoute's toasts looks
 -- and moves (Options > Look > Alerts & toasts, key `alerts`), and its pinned
--- previews. The toasts' look itself is core (Polestar/UI/Toasts.lua,
+-- previews. The toasts' look itself is core (AzerothRoute/UI/Toasts.lua,
 -- UI.Toasts); this file is part of the settings window's addon.
 --
 --   UI.Toasts.Preview(view, tab)           the options' pinned preview, a band (UI.Preview.Band):

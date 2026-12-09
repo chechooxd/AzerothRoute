@@ -104,7 +104,7 @@ function Guides.Levels(g, faction)
 	return g.minLevel, g.maxLevel
 end
 
--- Another race's starting zone on the character's own side (Fitz,
+-- Another race's starting zone on the character's own side (
 -- 2026-10-30): a leveling guide from level 1 locked to races the character
 -- is not, for their faction and class. GuideMatches turns it away like any
 -- other race's guide; it is the one exception a character may still follow:

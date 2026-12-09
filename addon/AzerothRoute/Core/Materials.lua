@@ -40,7 +40,7 @@
 -- look at the inbox (MAIL_INBOX_UPDATE; cash-on-delivery mail left out), plus what the character bought at the
 -- Auction House since (COMMODITY_PURCHASED, ITEM_PURCHASED: it comes by mail); the account's other characters of
 -- this realm and faction from their Characters snapshot (Alts/Snapshot.lua, `mats`), shown always and counted only
--- with professions.altMaterials on (Fitz). The mail and the purchases count every item: Materials.Have is the one
+-- with professions.altMaterials on. The mail and the purchases count every item: Materials.Have is the one
 -- count of what the character holds, the auction house buys' too (Quests/AuctionBuys.lua). The bank snapshot holds
 -- the materials of the profession guides and of the guides in the tabs (Materials.Tracked), never the whole bank;
 -- an item it does not hold reads what the client reports.

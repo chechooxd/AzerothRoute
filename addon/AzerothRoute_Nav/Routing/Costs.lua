@@ -1,4 +1,4 @@
--- Polestar's walking router: what a step costs on each kind of ground, for each faction.
+-- AzerothRoute's walking router: what a step costs on each kind of ground, for each faction.
 -- Copyright (c) 2026 The Polestar authors. GPL-3.0-or-later, as the rest of this folder (LICENSE).
 --
 -- A map of format 2 carries a ground class byte per node (Routing/PathGrid.lua decodes it): bits 0-2 the base class

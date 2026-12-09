@@ -1,9 +1,9 @@
--- Unlock mode: every movable Polestar frame at once, moved where it stands.
--- Part of the settings' addon (Polestar_Options), loaded the first time the
--- mode is asked for: core keeps its door (Polestar/UI/Movers.lua: the
+-- Unlock mode: every movable AzerothRoute frame at once, moved where it stands.
+-- Part of the settings' addon (AzerothRoute_Options), loaded the first time the
+-- mode is asked for: core keeps its door (AzerothRoute/UI/Movers.lua: the
 -- commands, the saved settings, ns.Movers until this loads).
 --
--- /polestar unlock (or Guide > Window > Position > Move frames) lays a dim box
+-- /ar unlock (or Guide > Window > Position > Move frames) lays a dim box
 -- with an accent hairline, the frame's name and its size over each frame
 -- registered here, hidden ones too (at their default size). Drag a box to move
 -- its frame (Shift-drag keeps to one axis). It snaps to the screen's centre
@@ -1192,7 +1192,7 @@ local function watch(on)
 end
 
 -- The first unlock on the account says how it goes, once
--- (PolestarDB.moversHint), under the bar.
+-- (AzerothRouteDB.moversHint), under the bar.
 local function firstCallout()
 	local db = ns.DB()
 	if db.moversHint or not W.Callout then return end
@@ -1276,7 +1276,7 @@ function M.Unlock(key, opts)
 	return true
 end
 
--- The session ends; what moved stays (Save and exit, /polestar lock).
+-- The session ends; what moved stays (Save and exit, /ar lock).
 function M.Lock()
 	if not (unlocked or suspended) then return end
 	if unlocked then standDown() end
@@ -1328,7 +1328,7 @@ ns.On("SETTING_CHANGED", function(path)
 end)
 
 ---------------------------------------------------------------------------
--- Polestar's own frames
+-- AzerothRoute's own frames
 --
 -- Each keeps its saved key and its format, read and written here in the
 -- frame's own units (its scale): the guide window ui.pos { left, top or
@@ -1528,7 +1528,7 @@ if ns.Party then
 end
 
 -- The alerts: the rare alert (Rares/Toast.lua, rares.toastPoint), the
--- transport alert and Polestar's notices (Nav/Alerts.lua,
+-- transport alert and AzerothRoute's notices (Nav/Alerts.lua,
 -- toasts.transport.point) and the While you're here card (UI/WhileHere.lua,
 -- toasts.whilehere.point), and the heads-up card when it has a spot of its
 -- own (UI/ClassToast.lua, toasts.headsup.pos); each module re-places its card
@@ -1600,7 +1600,7 @@ do
 end
 
 -- The frames other modules gave core's door before this loaded (the alert
--- line, UI/Toasts.lua), after Polestar's own, as they came.
+-- line, UI/Toasts.lua), after AzerothRoute's own, as they came.
 local pending = M.pending
 M.pending = nil
 for _, spec in ipairs(pending or {}) do M.Register(spec) end

@@ -291,10 +291,10 @@ local function entranceOf(s)
 	return e
 end
 
--- Instances whose way in lies in one faction's land (Fitz, 2026-11-07): the
+-- Instances whose way in lies in one faction's land (2026-11-07): the
 -- other faction has to get through that land. side: whose land it is; text:
 -- what the other faction is told. The city dungeons among them are that
--- faction's only (Engine.EnemyCityDungeon, Fitz, 2026-11-14).
+-- faction's only (Engine.EnemyCityDungeon, 2026-11-14).
 local TERRITORY = {
 	["ruins-of-lordaeron"] = { side = "H", text = L["Entrance in Horde territory (outside the Undercity)"] },
 	["the-hall-of-thanes"] = { side = "A", text = L["Entrance in Alliance territory (in Ironforge)"] },

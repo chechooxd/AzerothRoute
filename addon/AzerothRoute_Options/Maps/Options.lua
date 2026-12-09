@@ -23,7 +23,7 @@ local function register(spec)
 	if not ok and err then ns.Debug(err) end
 end
 
--- Integrations > Freedoom Arcade (Maps/Arcade.lua): there while a copy of the game is (Polestar's own
+-- Integrations > Freedoom Arcade (Maps/Arcade.lua): there while a copy of the game is (AzerothRoute's own
 -- ships with it; the standalone addon takes its place when installed).
 if ns.Arcade then
 	register({ page = L["Integrations"], section = L["Compatible addons"], controls = {

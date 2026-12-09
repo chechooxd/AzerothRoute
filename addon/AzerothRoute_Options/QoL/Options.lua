@@ -42,7 +42,7 @@ local function markChoices()
 end
 
 -- Controls shown on two pages: on their home page and on Quality of Life,
--- where players look for conveniences (Fitz, 2026-11-05). One setting, two
+-- where players look for conveniences (2026-11-05). One setting, two
 -- places: both read and write the same key. Each call makes fresh tables, as
 -- the registry keeps per-control state (rows, caches).
 local C = {}
@@ -399,7 +399,7 @@ register(QOL, L["Trackers & map"], L["Experience"], {
 
 -- The game's own sharpening of its resampled image (the client CVar
 -- ResampleAlwaysSharpen; most visible with Render Scale under 100%). No
--- Polestar setting holds it: the row reads the game's value and writes it
+-- AzerothRoute setting holds it: the row reads the game's value and writes it
 -- only when the player clicks it, and the client keeps it. Nothing writes it
 -- at login, on a profile load, a reset or an import (set(nil), which a reset
 -- and a right-click send, does nothing). In combat the write waits for the

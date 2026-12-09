@@ -2,8 +2,8 @@
 -- settings window: the picture cards of the skins and schemes (the Theme
 -- page's picker, UI/Looks/Theme.lua) and a skin's preset, applied and undone
 -- on the player's word. Registration, the palettes and the hooks stay in
--- Polestar itself (Theme/SkinApi.lua, Theme/Theme.lua), whose internals this
--- reads through Polestar.ThemeInternal.
+-- AzerothRoute itself (Theme/SkinApi.lua, Theme/Theme.lua), whose internals this
+-- reads through AzerothRoute.ThemeInternal.
 
 local ns = AzerothRoute
 local Theme = ns.Theme
@@ -388,7 +388,7 @@ local function paintMini(p, w, h, alone, fit)
 		local er, eg, eb = Theme.Color("frameEdge")
 		for _, t in ipairs(p.hintEdge) do t:SetVertexColor(er, eg, eb, 1) end
 	end
-	-- The band: Polestar's own look's, its media the skin's.
+	-- The band: AzerothRoute's own look's, its media the skin's.
 	local band = look == "azeroth" and Theme.ShowsBand()
 	p.sky:SetTexture(Theme.SkinMedia("band") or Theme.Media("band"))
 	p.stars:SetTexture(Theme.SkinMedia("bandStars") or Theme.Media("band-stars"))
@@ -567,7 +567,7 @@ local function paletteOf(id, scheme)
 end
 
 local function paintCard(art, id, scheme, alone)
-	-- The palette: a scheme's card wears it on Polestar's own look.
+	-- The palette: a scheme's card wears it on AzerothRoute's own look.
 	drawing.pal = (not alone and ns.Get == realGet) and paletteOf(id, scheme) or resolve(id, scheme)
 	local p = art.psSkinCard or build(art)
 	local W = ns.Widgets
@@ -577,7 +577,7 @@ local function paintCard(art, id, scheme, alone)
 	paintMini(p, w, h, alone, art.psCardFit)
 end
 
--- Draw skin `id` (its `variant`; Polestar's own look in `scheme`) on `art`:
+-- Draw skin `id` (its `variant`; AzerothRoute's own look in `scheme`) on `art`:
 -- a card, drawn again after every live repaint, or (`alone`) the miniature
 -- alone, filling `art`, drawn once (its caller draws it again).
 local function draw(art, id, variant, scheme, alone)
@@ -639,7 +639,7 @@ function Theme.DrawSkinCard(card, id, variant, fit)
 	draw(card, id, variant, nil)
 end
 
--- A scheme's card: Polestar's own look in that scheme, the player's own
+-- A scheme's card: AzerothRoute's own look in that scheme, the player's own
 -- colours over it.
 function Theme.DrawSchemeCard(card, id)
 	if not (SCHEMES[id] or id == "ellesmere") then return end

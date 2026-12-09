@@ -725,7 +725,7 @@ local function keptDry(st, swim, mult, k, node)
 	end
 end
 
--- A point without a height (a map click, or the player while Polestar's walking floor is unknown: UnitPosition's
+-- A point without a height (a map click, or the player while AzerothRoute's walking floor is unknown: UnitPosition's
 -- height is a placeholder 0, so Nav/Walk.lua usually sends the floor it follows under the player, Path.SurfacesAt)
 -- could stand on any surface at its spot, so it starts from each one within a cell of it at a distinct height and the
 -- search keeps the cheapest: a street beside or over a canal is not walked from the canal bed, but a rock top or roof
@@ -867,7 +867,7 @@ local function connectWithin(st, swim, mult, k, nodes, R, h)
 end
 
 -- Lifts: the walking grid has no links between a lift's landings (the car moves, the ground does not), so the
--- searches join them here. The pack's lift chokepoints (PolestarNavChokepoints[map], Nav/Chokepoints.lua: kind
+-- searches join them here. The pack's lift chokepoints (AzerothRouteNavChokepoints[map], Nav/Chokepoints.lua: kind
 -- "lift", liftEnd "bottom" with pair, the index of its "top" landing, each with its height) give each lift's
 -- landings; a ride between a bottom landing and its top, either way, costs LIFT_COST (an average wait and the ride at
 -- run speed) and adds the yards between them. A landing is an abstract vertex (LIFT_ID + its index) joined to its

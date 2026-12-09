@@ -13,7 +13,7 @@ local ns = AzerothRoute
 local Nav = ns.Nav
 local L = ns.L
 
--- Polestar's own Nav (Nav/Nav.lua's Nav.HandoffOption): a stand-in Nav table
+-- AzerothRoute's own Nav (Nav/Nav.lua's Nav.HandoffOption): a stand-in Nav table
 -- has no rows to offer.
 if not (Nav and Nav.HandoffOption and ns.RegisterOptions) then return end
 
