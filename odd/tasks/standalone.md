@@ -88,3 +88,8 @@ something to test.
   the parent). Game NPC names like "Fitzwrench" stay (game data). Kept (S3): Ids.lua aliases, the copyright and
   "adapted for" headers, LICENSE/NOTICE/LICENSE-DATA/CREDITS. For T4: line 1 of AzerothRoute_Nav/Routing/Path*.lua
   headers (legal-only wording), the tools/gamedata generators that write the Names/Subzones headers. Suite 33/33.
+- L10 (worker, T4, 3dc03d4): tests, tools, README, CHANGELOG and odd/tasks no longer name it (odd/tasks renamed
+  azerothroute-2-base.md, guides-import.md, ui-parity.md); load_check keeps its in-game string guard. Legal-only
+  wording: LICENSE's modified-version paragraph, THIRD_PARTY.md's single entry, the 21 NOTICE.txt files, the data
+  licences (permission chains verbatim), Nav CREDITS.md and LICENSE, the Path*.lua headers. addon/AzerothRoute/LICENSE
+  (the original licence file shipped with the code, with its own notices) is kept as it is (S3). Suite 33/33.
