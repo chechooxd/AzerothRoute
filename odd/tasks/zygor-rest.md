@@ -49,3 +49,11 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
   .scratch/zygor-auction/GoldUI/Gold.lua).
 - L3 (parent): resumed after odd/tasks/standalone.md: no patches or fork copies; workers run one at a time, each
   in its own worktree (five at once ran the machine out of memory).
+- L4 (T1, S1a, S5): QoL/Trainer.lua (+ QoL/TrainerText.lua with the LOCALES table, UI/TrainerPanel.lua): at the
+  player's class trainer a panel lists the spells to learn with each cost, the total and the money, Learn per spell
+  and Learn all (only on a click, never in combat; what the money does not cover is skipped and named). When new
+  spells wait and a trainer of the player's class and side is within 100 yd: a card with Show me (else a chat line),
+  once per level per trainer town, never in combat or with the trainer open. Engine.ClassTrainerPlaces() added (read
+  only). Settings qol.trainerPanel and qol.trainerNear (on; no options switch yet). Tests/trainer_check.lua RED then
+  GREEN; suite 34/34. In game: GetTrainerServiceInfo's value order on Forever (Engine.lua:15982 reads the 2nd value
+  as the kind); quick successive purchases.

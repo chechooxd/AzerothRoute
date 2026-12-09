@@ -49,6 +49,14 @@ minimap button settings carry over on the first login.
 Both use the active AzerothRoute skin. The target card uses a 2D portrait when the game has
 shown the creature, or the existing action icon otherwise.
 
+## Helpers
+
+- **Class trainer.** At your class trainer, AzerothRoute opens a panel next to the trainer's window with the
+  spells you can learn now: each one's cost, the total and your money, a *Learn* button per spell and *Learn all*.
+  It only trains when you click, learns what your money covers, and names the spells it skipped for lack of money.
+  Away from the trainer, when new spells are waiting and a trainer of your class is within about 100 yards, a card
+  says so once per level and town, never in combat, with *Show me* to point the arrow at the trainer.
+
 ## How the repository is built
 
 `addon/` is the source: edit it directly. `bash tools/install.sh` installs it (see Install).

@@ -8964,6 +8964,11 @@ function Engine.IsClassTrainer(npc)
 	return classes[player.class] == true
 end
 
+-- The registered class trainers, one per town (Core/ClassTrainers.lua): { npc,
+-- npcName, map, x, y, z, f, faction, classes }. Read only: QoL/Trainer.lua
+-- measures them for its "new spells, a trainer is near" reminder.
+function Engine.ClassTrainerPlaces() return classTrainers.candidates end
+
 -- The active guide's next class training stop from the live step, whichever
 -- step is on screen: its place among the applicable steps (the live step is
 -- 1) and the step's title. A `train` goal that already reads done (trained
