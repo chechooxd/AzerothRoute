@@ -121,3 +121,15 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
   REPLICATE_ITEM_LIST_UPDATE and ends with every row read or skipped and the list settled. AuctionScan.Summary()
   saved per house; a chat line at the end with the counts and "Saved at your next logout or /reload."; /ar scan
   prints the last summary. Tests RED then GREEN; suite 38/38. Open: closing the house mid-scan still stores nothing.
+- L14 (user): "como le hace zygor para el escaner de subasta ? y por que lo estamos haciendo distinto ?" Then chose
+  "Ir directo al método de Zygor": "Quito la lectura sin esperar y hago exactamente lo que hace Zygor: esperar al
+  aviso del juego, tolerar menos de 200 anuncios sin datos y cerrar a los 2 s. Lo más probado, sin suposiciones."
+  Zygor's scan (.scratch/zygor-auction/Code-Forever/Scan.lua, read by the parent): rows without hasAllInfo (or link/
+  name) are counted and the pass breaks (asking for the row sends it as a query to the server, its comment says);
+  scanning resumes on REPLICATE_ITEM_LIST_UPDATE (scan_waits_for_RILU); at most QUERY_AT_FIRST (10000) / QUERY_AT_ONCE
+  missing rows per pass; when fewer than 200 rows are missing a 2 s timer closes the scan with what it has
+  (Scan.lua:705-709, 816-817, 879-889).
+- S9. (L14) The full scan follows Zygor's method: rows are read only with their full data; missing rows break the
+  pass and the scan resumes on the game's list update; under 200 missing rows, 2 s later the scan closes with what it
+  has; no reading of incomplete rows. The summary, chat line and /ar scan stay.
+- T9 (S9) worker, worktree zr-scan2: the full scan on Zygor's method. Commit: -
