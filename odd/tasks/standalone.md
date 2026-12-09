@@ -82,3 +82,9 @@ something to test.
   lines in Nav/Alerts, Journey, Nearby, Prompts, Transit, TravelData, Walk (x2), UI/JourneyPanel.lua:39,
   QoL/Flight.lua:25. An outside checkout to master at 20:13 interrupted the first run (reverted by the worker; the
   rerun used an isolated worktree). Suite 33/33.
+- L9 (worker, T3d U4, d6269c4): Options, Codex, Nav, QuestDB/ItemDB/Guides/Experimental and the 9 locale packs no longer
+  name it (90 files; 373 dead locale lines deleted, ~200 comment lines rewritten); the founder's 8 unused locale keys
+  and Media/UI/founder-emblem.tga removed; ClientInfo.lua's header rewritten; Fitz credits dropped (Talents.lua:39 by
+  the parent). Game NPC names like "Fitzwrench" stay (game data). Kept (S3): Ids.lua aliases, the copyright and
+  "adapted for" headers, LICENSE/NOTICE/LICENSE-DATA/CREDITS. For T4: line 1 of AzerothRoute_Nav/Routing/Path*.lua
+  headers (legal-only wording), the tools/gamedata generators that write the Names/Subzones headers. Suite 33/33.
