@@ -65,3 +65,11 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
   login a stale body is rewritten, a missing one never made. Options switches added. Tests/step_extras_check.lua RED
   then GREEN; suite 35/35. In game: one action per macro press (key-down on and off), the macro icon, the model's
   side and size, uncached NPCs.
+- L6 (T3, S2, S5): Quests/PartyFollow.lua (LOCALES, follow and wait), hooks in Quests/Party.lua, a Wait here button in
+  UI/PartyPanel.lua, /azerothroute party follow|wait, an Options switch (Questing > Quests > Party steps). Step
+  sharing, the ahead/behind line and the prompted sync already existed. party.followLeader (off; turning it on is the
+  consent): the leader's sync on the guide you have open is accepted without a prompt, and their steps ahead move you
+  there; never backwards, never another guide, never a non-leader. Wait here: names who is behind; when every counted
+  member (online, same guide, step known) reaches it, a chat line and the ready-check sound, once. Members without
+  AzerothRoute named once and not counted. Tests/party_sync_check.lua RED then GREEN; suite 36/36. In game: the panel
+  header with two buttons, the ready-check sound on Forever, a follow jump in combat.

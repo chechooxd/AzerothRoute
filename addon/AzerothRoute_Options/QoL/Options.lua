@@ -456,3 +456,12 @@ register(QOL, L["Game"], L["Game options"], {
 		set = setSharpen },
 	C.instantQuestText(), C.hideErrors(), C.hideQuestTracker(),
 })
+
+-- Questing > Quests > Party steps: following the party leader's step (Quests/PartyFollow.lua; odd/tasks/zygor-rest.md S2).
+if ns.Party and ns.Party.ToggleFollow then
+	register(QUESTING, L["Quests"], L["Party steps"], {
+		{ kind = "toggle", key = "party.followLeader", label = L["Follow the party leader's step"],
+			help = L["When the party leader moves ahead on the guide you have open, you jump to their step, and their Sync to my guide is accepted without a prompt. Other guides are ignored. Off: every request asks you first."],
+			search = "group, party, sync, follow, leader, together, step" },
+	})
+end

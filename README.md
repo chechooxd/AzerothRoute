@@ -62,6 +62,12 @@ shown the creature, or the existing action icon otherwise.
   guide window's menu or under Options > Questing > Buttons, makes one macro for this character that does what the
   step key does and puts it on your cursor to drop on an action bar; only on a click, never in combat, and when your
   character macros are full it says so.
+- **Party step-sync.** Party members who run AzerothRoute share their guide and step; the guide window's party line
+  shows who is ahead, behind or on your step. Turn on *Follow the party leader's step* (Options > Questing > Quests >
+  Party steps, or `/ar party follow`) and you jump to the leader's step whenever they move ahead on the guide you have
+  open; other guides are ignored and nothing moves you back. With it off, every request asks first. *Wait here* in
+  the party panel (or `/ar party wait`) waits for the party at your step and tells you, with a sound, when everyone on
+  your guide has reached it. Members without AzerothRoute are not counted.
 
 ## How the repository is built
 
