@@ -148,6 +148,11 @@ for _, c in ipairs({
 	{ kind = "toggle", key = "qol.rareButton", label = L["Rare button"],
 		help = L["Shows a button that targets a rare AzerothRoute spotted nearby, until it dies or is out of sight. Bindable."], search = "rare elite, target rare, keybind" },
 	C.stepInteract(),
+	-- QoL/StepExtras.lua: the step key as a macro for the action bars, made only on this click (odd/tasks/zygor-rest.md S1c).
+	{ kind = "button", icon = "icon-interact", button = L["Make macro"], label = L["Step macro"],
+		help = L["Makes a macro for this character that does what the step key does and puts it on your cursor, to drop on an action bar. Never in combat."],
+		search = "macro, step macro, action bar, drag, step key, keybind",
+		onClick = function() if QoL.StepMacro then QoL.StepMacro.Make() end end },
 	-- How they look (size, layout, text, opacity...) is the Buttons page's (QoL/ButtonsOptions.lua).
 	{ kind = "button", icon = "palette", button = L["Open"], label = L["Button look"], new = "0.3.8",
 		help = L["Size, spacing, layout, backing, text, opacity and glow of these buttons, with a live preview, on the Buttons page."],
@@ -207,7 +212,42 @@ register(QUESTING, L["Buttons"], L["Targeting"], {
 		help = L["A new one each press skips the NPCs' icon and leaves a mob that has one as it is."], search = "raid marker, raid icon, skull" },
 	{ kind = "dropdown", key = "qol.markNpc", label = L["Icon on NPCs"], choices = markChoices, disabled = markOff,
 		help = L["A new one each press, so the last few NPCs keep theirs. Every press counts, even one that marks nothing."], search = "raid marker, raid icon, star" },
+	-- UI/StepModel.lua: the step's NPC beside the guide window, on hover or always (odd/tasks/zygor-rest.md S1b, S7).
+	{ kind = "toggle", key = "qol.stepModel", label = L["Step NPC model"],
+		help = L["While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step."],
+		search = "3d model, npc model, creature viewer, portrait, step npc, quest giver, model" },
+	{ kind = "toggle", key = "qol.stepModelCombat", label = L["Show it in combat"], child = true,
+		disabled = function() return not QoL.On("stepModel") end,
+		help = L["Keeps the step's NPC model up while you fight."], search = "3d model, npc model, combat" },
+	{ kind = "toggle", key = "qol.stepModelAlways", label = L["Always show it"], child = true,
+		disabled = function() return not QoL.On("stepModel") end,
+		help = L["Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step."],
+		search = "3d model, npc model, always, hover, pin" },
+	-- UI/CraftButton.lua: crafts a profession step's recipe, only on the click (odd/tasks/zygor-rest.md S3a).
+	{ kind = "toggle", key = "qol.craftButton", label = L["Craft button"],
+		help = L["On a profession guide's craft step, a button below the guide window crafts what the step still asks for, as many as the materials in your bags allow. It opens the profession window first when it is closed. Only on your click, never in combat."],
+		search = "craft, crafting, profession, tradeskill, create, make, recipe, reagents, materials" },
+	-- QoL/Trainer.lua and UI/TrainerPanel.lua: the class trainer's panel and the nearby reminder (odd/tasks/zygor-rest.md S1a).
+	{ kind = "toggle", key = "qol.trainerPanel", label = L["Trainer panel"],
+		help = L["At your class trainer, a panel lists the spells you can learn now with their cost, a Learn button for each and Learn all. It only trains when you click."],
+		search = "trainer, class trainer, train, learn, spells, new spells, learn all" },
+	{ kind = "toggle", key = "qol.trainerNear", label = L["Trainer nearby reminder"],
+		help = L["When new spells are waiting and a trainer of your class is close, a card says so once per level and town, never in combat."],
+		search = "trainer, class trainer, reminder, new spells, nearby" },
 })
+
+-- Map > Rares, travel & zones > Rares and treasures: the treasures this character looted (Rares/Looted.lua;
+-- odd/tasks/zygor-rest.md S3b), beside the treasure pins' own switches (Rares/Options.lua).
+if ns.Rares and ns.Rares.TreasureLooted then
+	local function lootedOff() return not ns.Rares.Get("enabled") end
+	register(L["Map"], L["Rares, travel & zones"], L["Rares and treasures"], {
+		{ kind = "toggle", key = "rares.markLooted", label = L["Mark looted treasures"], disabled = lootedOff,
+			help = L["Treasures this character has looted (or whose quest is done) are dimmed on the map, with when in the tooltip."],
+			search = "treasure, chest, looted, collected, opened, map pins, dim" },
+		{ kind = "toggle", key = "rares.hideLooted", label = L["Hide looted treasures"], disabled = lootedOff,
+			help = L["Looted treasures leave the map instead."], search = "treasure, chest, looted, collected, hide, map pins" },
+	})
+end
 
 -- Questing > Rewards & gear: the reward panel, and gear offered after a kill, a chest or a merchant.
 register(QUESTING, L["Rewards & gear"], L["Quest rewards"], {
@@ -444,3 +484,12 @@ register(QOL, L["Game"], L["Game options"], {
 		set = setSharpen },
 	C.instantQuestText(), C.hideErrors(), C.hideQuestTracker(),
 })
+
+-- Questing > Quests > Party steps: following the party leader's step (Quests/PartyFollow.lua; odd/tasks/zygor-rest.md S2).
+if ns.Party and ns.Party.ToggleFollow then
+	register(QUESTING, L["Quests"], L["Party steps"], {
+		{ kind = "toggle", key = "party.followLeader", label = L["Follow the party leader's step"],
+			help = L["When the party leader moves ahead on the guide you have open, you jump to their step, and their Sync to my guide is accepted without a prompt. Other guides are ignored. Off: every request asks you first."],
+			search = "group, party, sync, follow, leader, together, step" },
+	})
+end

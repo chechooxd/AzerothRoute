@@ -258,7 +258,7 @@ function Rares.Info(kind, id)
 	if kind == "treasure" then
 		local o = C.Object(id)
 		if not o then return nil end
-		return { kind = "treasure", id = id, name = o.name, spawns = o.spawns or {}, loot = C.Loot and C.Loot("treasure", id) or o.loot or {} }
+		return { kind = "treasure", id = id, name = o.name, quest = o.quest, spawns = o.spawns or {}, loot = C.Loot and C.Loot("treasure", id) or o.loot or {} }
 	end
 	local n = C.Npc(id)
 	if not n then return nil end

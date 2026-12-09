@@ -44,6 +44,10 @@
 -- no such guide or step for them, already there). Accepting opens the guide
 -- (another tab when needed) and skips the steps up to it (Engine.SkipUpTo);
 -- ticks and skips the member had stay. Once per SYNC_GAP seconds each way.
+-- A member with party.followLeader on accepts the party leader's request
+-- on the guide they have open without a prompt, and follows the leader's
+-- "2P|" forward on it; "Wait here" tells you when every member on your
+-- guide has reached your step (both Quests/PartyFollow.lua).
 --
 -- Who you are: "2U|<level>|<XP %>|<class id>|<race id>|<AzerothRoute
 -- version>", version 2, which every version-1 decoder (Decode, DecodePos)
@@ -1004,6 +1008,7 @@ local function memberWho(key)
 	local info = Party.UnitInfo(units[key], key)
 	return { class = info.class or me.class, race = info.race or me.race, faction = me.faction }
 end
+Party.MemberWho = memberWho
 
 -- Goals' quests as a prompt names them, NOTE_MAX at most.
 local function questList(goals)
@@ -1153,6 +1158,13 @@ local function onSyncRequest(key, name, at)
 	if offer.same then return answer("=") end
 	local req = { key = key, name = name, at = at, who = who }
 	sync.pending = req
+	-- The party leader's request with "Follow the party leader's step" on, on
+	-- the guide you have open: that setting is the consent, so no prompt
+	-- (Quests/PartyFollow.lua). Anything else asks.
+	if Party.FollowsRequest and Party.FollowsRequest(key, offer) then
+		if Party.AcceptSync(req) and Party.Followed then Party.Followed(name) end
+		return
+	end
 	if not showPrompt(Party.SyncPrompt(name, offer), req) then
 		sync.pending = nil
 		answer("n")
@@ -1303,6 +1315,8 @@ local function onAddonMessage(_, prefix, text, channel, sender)
 	if at then
 		heard(key, false)
 		if request then return onSyncRequest(key, short, at) end
+		-- The leader's new step, for a member who follows it (Quests/PartyFollow.lua).
+		if Party.OnMemberStep then Party.OnMemberStep(key, short, at) end
 		if not ns.Get("party.show") then return end
 		memberFor(key, short).at = at
 		progressChanged()
@@ -1927,6 +1941,19 @@ end
 -- Member m as Engine.StepHiddenFor takes them (memberWho).
 local function whoOf(m) return memberWho(m.key) end
 
+-- Where each member whose progress we have is on guide g (your active
+-- one), by name: { key, name, step (its index in your copy; nil when not
+-- known), other (they are on another guide), who (memberWho) }.
+function Party.MemberSteps(g)
+	local out, mine = {}, Party.MyPos() or {}
+	for _, m in ipairs(Party.Members()) do
+		local s = g and theirStep(m, g, mine) or nil
+		local guide = (m.at and m.at.guide) or (m.pos and m.pos.guide)
+		out[#out + 1] = { key = m.key, name = m.name, step = s, other = g ~= nil and guide ~= nil and guide ~= g.id, who = whoOf(m) }
+	end
+	return out
+end
+
 -- The guide window's party line for the live step, and whether the group
 -- waits on it (the line then offers "Go on without them"), or nil. Where
 -- members are on your guide: "Ana: 3 steps ahead", "Ben: 1 step behind",
@@ -1941,6 +1968,9 @@ function Party.StepLine()
 	local E = ns.Engine
 	local g = mine and mine.step and E.GetGuide and E.GetGuide()
 	local parts, list = {}, Party.Members()
+	-- "Wait here" (Quests/PartyFollow.lua): who has not reached that step.
+	local waiting = Party.WaitLine and Party.WaitLine()
+	if waiting then parts[1] = waiting end
 	for _, m in ipairs(list) do
 		local p = m.pos
 		local theirs = g and theirStep(m, g, mine)

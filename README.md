@@ -49,6 +49,41 @@ minimap button settings carry over on the first login.
 Both use the active AzerothRoute skin. The target card uses a 2D portrait when the game has
 shown the creature, or the existing action icon otherwise.
 
+## Helpers
+
+- **Class trainer.** At your class trainer, AzerothRoute opens a panel next to the trainer's window with the
+  spells you can learn now: each one's cost, the total and your money, a *Learn* button per spell and *Learn all*.
+  It only trains when you click, learns what your money covers, and names the spells it skipped for lack of money.
+  Away from the trainer, when new spells are waiting and a trainer of your class is within about 100 yards, a card
+  says so once per level and town, never in combat, with *Show me* to point the arrow at the trainer.
+- **Step NPC and step macro.** While your pointer is on the step in the guide window, a 3D model of the NPC or mob
+  it sends you to shows beside the window (drag to turn it); its close button hides it until the next step (Options >
+  Questing > Buttons > Targeting: "Step NPC model", "Show it in combat", "Always show it"). "Make step macro", in the
+  guide window's menu or under Options > Questing > Buttons, makes one macro for this character that does what the
+  step key does and puts it on your cursor to drop on an action bar; only on a click, never in combat, and when your
+  character macros are full it says so.
+- **Party step-sync.** Party members who run AzerothRoute share their guide and step; the guide window's party line
+  shows who is ahead, behind or on your step. Turn on *Follow the party leader's step* (Options > Questing > Quests >
+  Party steps, or `/ar party follow`) and you jump to the leader's step whenever they move ahead on the guide you have
+  open; other guides are ignored and nothing moves you back. With it off, every request asks first. *Wait here* in
+  the party panel (or `/ar party wait`) waits for the party at your step and tells you, with a sound, when everyone on
+  your guide has reached it. Members without AzerothRoute are not counted.
+- **Craft and treasures.** On a profession guide's craft step, a button below the guide window crafts what the step
+  still needs, as many as the materials in your bags allow; if the profession window is closed, the first click
+  opens it. Only when you click, never in combat (Options: Craft button). Treasure pins on the world map and minimap
+  show the treasures this character has already looted, dimmed with when in the tooltip, or hide them (Map > Rares
+  and treasures: Mark looted treasures, Hide looted treasures).
+- **Gold guide.** A hub page (World > Gold guide) shows what your crafts and gathering routes pay, from the auction
+  prices AzerothRoute already has. *Crafting profit* lists the recipes you know (read from each profession window),
+  best profit first: the materials' cost (auction, or the merchant price you saw), what the product sells for after
+  the 5% cut (or at a merchant when that pays more), the prices' age and how much history there is; recipes missing a
+  price are counted as left out. *Gathering gold per hour* measures your own gathering while you follow a Herbalism or
+  Mining route (Follow): after 10 minutes it shows gold and nodes per hour. Nothing is bought, crafted or sold.
+- **Full auction scan.** It reads the house the way Zygor's full scan does: only listings the game has sent whole;
+  when some are missing it waits for the game's next list update, and with fewer than 200 still missing it finishes
+  2 seconds later. A chat line gives the listings read, the items priced and how many never arrived; `/ar scan` shows
+  the last scan's numbers. Prices are written to disk when you log out or `/reload`.
+
 ## How the repository is built
 
 `addon/` is the source: edit it directly. `bash tools/install.sh` installs it (see Install).

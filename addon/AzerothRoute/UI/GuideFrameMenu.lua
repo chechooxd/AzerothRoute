@@ -54,6 +54,9 @@ ns.UI.GuideFrame.Part(function(GF)
 		-- The quest items to buy at the auction house (UI/AuctionBuys.lua), while there are any.
 		local ah = UI.AuctionBuys and UI.AuctionBuys.MenuItem()
 		if ah then table.insert(items, 5, ah) end
+		-- The step macro (QoL/StepExtras.lua): made and put on the cursor only on this click, never in combat.
+		local macro = ns.QoL and ns.QoL.StepMacro
+		if macro then table.insert(items, 5, macro.MenuItem()) end
 		-- Gather, buy or mix, for a guide with a material to choose a way for (UI/Materials.lua).
 		local mats = UI.Materials and UI.Materials.MenuItems()
 		for _, it in ipairs(mats or {}) do items[#items + 1] = it end

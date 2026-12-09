@@ -11,7 +11,10 @@
 -- /azerothroute party (which says why when nothing can show yet; "/azerothroute
 -- party debug" prints Party.Debug); its place is kept in party.panelPos.
 -- "Sync to my guide" in its header (and /azerothroute party sync) asks the
--- party to move to your step (Party.RequestSync). Its scale, width, opacity,
+-- party to move to your step (Party.RequestSync); "Wait here" beside it (and
+-- /azerothroute party wait) waits for the party at your step, "Stop
+-- waiting" while it does (Party.WaitForParty); /azerothroute party follow
+-- switches party.followLeader (Quests/PartyFollow.lua). Its scale, width, opacity,
 -- type, ground and what it does in a fight or an instance are the player's
 -- (trackers.party.*, Options > Trackers; PP.NewPanel/FillRows draw a sandbox
 -- one for its preview).
@@ -34,6 +37,14 @@ local REFRESH = 2 -- seconds between repaints while shown (dead, far, offline)
 
 local F, ticker
 local inCombat = false
+
+-- Panel p's "Wait here" button: "Stop waiting" while the party is waited for.
+function PP.WaitLabel(p)
+	local b = p and p.Wait
+	if not b then return end
+	local P = ns.Party
+	W.SetButtonText(b, (P and P.IsWaitingForParty and P.IsWaitingForParty()) and L["Stop waiting"] or L["Wait here"])
+end
 
 local function hexOf(r, g, b)
 	return ("|cff%02x%02x%02x"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
@@ -131,6 +142,15 @@ local function dress(p, sandbox)
 	p.Sync.psTip = L["Sync to my guide"]
 	p.Sync.psTipLines = { L["Asks your party to move to your step. Each of them gets a prompt; nothing changes for anyone who declines."] }
 	p.Sync:SetPoint("RIGHT", p.Close, "LEFT", -4, 0)
+	p.Wait = W.Button(p, "", sandbox and noop or function()
+		if ns.Party.WaitForParty then ns.Party.WaitForParty() end
+		PP.WaitLabel(p)
+	end, { ghost = true, height = 18 })
+	p.Wait.psTight = true
+	p.Wait.psTip = L["Wait here"]
+	p.Wait.psTipLines = { L["Waits for the party at your step: the guide window's party line names who is behind, and chat tells you when everyone has reached it."] }
+	p.Wait:SetPoint("RIGHT", p.Sync, "LEFT", -4, 0)
+	PP.WaitLabel(p)
 	p.rows = {}
 	local TR = trackers()
 	if TR then
@@ -237,6 +257,7 @@ local function refresh(list)
 	if not (F and F:IsShown()) then return end
 	list = list or ns.Party.Roster()
 	if #list == 0 then return F:Hide() end
+	PP.WaitLabel(F)
 	PP.FillRows(F, list)
 end
 -- The ticker and STEP_CHANGED pass arguments of their own: never a list.
@@ -279,13 +300,20 @@ end
 -- The guide window's party line and /azerothroute party: an open panel closes
 -- (and stays closed: party.panel false), a closed one opens, or it says why
 -- it cannot yet. "/azerothroute party debug": Party.Debug's lines; "/azerothroute
--- party sync": Party.RequestSync.
+-- party sync": Party.RequestSync; "wait": Party.WaitForParty; "follow":
+-- Party.ToggleFollow.
 function PP.Toggle(arg)
 	if type(arg) == "string" and arg:lower() == "debug" then
 		for _, line in ipairs(ns.Party.Debug()) do ns.Print(line) end
 		return
 	end
 	if type(arg) == "string" and arg:lower() == "sync" then return ns.Party.RequestSync() end
+	if type(arg) == "string" and arg:lower() == "wait" and ns.Party.WaitForParty then
+		ns.Party.WaitForParty()
+		if F then PP.WaitLabel(F) end
+		return
+	end
+	if type(arg) == "string" and arg:lower() == "follow" and ns.Party.ToggleFollow then return ns.Party.ToggleFollow() end
 	if F and F:IsShown() then return ns.Set("party.panel", false) end
 	ns.Set("party.panel", true)
 	if not (F and F:IsShown()) then

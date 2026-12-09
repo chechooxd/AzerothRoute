@@ -20,6 +20,10 @@
 	<Script file="AuctionTooltip.lua"/>
 	<Script file="Spells.lua"/>
 	<Script file="ClassSpells.lua"/>
+	<Script file="TrainerText.lua"/>
+	<Script file="Trainer.lua"/>
+	<Script file="StepExtras.lua"/>
+	<Script file="Craft.lua"/>
 	<Script file="Rewards.lua"/>
 	<Script file="Equip.lua"/>
 	<Script file="Wear.lua"/>

@@ -3507,6 +3507,27 @@ function Own.needOf(goal)
 	return math.max(0, count - math.ceil(used - 0.001))
 end
 
+-- Crafts a `craft` goal still asks for (QoL/Craft.lua's button; odd/tasks/zygor-rest.md S3a): count-tracked, the
+-- created items short of its count; skill-tracked, the expected crafts from the player's skill to its untilSkill
+-- (Own.craftsFrom; one per skill point without the recipe's colours); a manual one, 1; 0 once met or not a craft.
+-- Read only.
+function Engine.CraftsLeft(goal)
+	if type(goal) ~= "table" or goal.t ~= "craft" then return 0 end
+	local mode = craftMode(goal)
+	if mode == "skill" then
+		local rank = skillRank(goal) or 0
+		if rank >= goal.untilSkill then return 0 end
+		local n = math.ceil(Own.craftsFrom(goal, rank, rank) - 0.001)
+		if n <= 0 then n = goal.untilSkill - rank end
+		return n
+	elseif mode == "count" then
+		local done, have, need = countState(goal)
+		if done then return 0 end
+		return need - have
+	end
+	return 1
+end
+
 ---------------------------------------------------------------------------
 -- Materials (docs/GUIDE_FORMAT.md, "Materials"; Core/Materials.lua): an item
 -- a profession guide both gathers (`collect … gather`) and buys (`auction`)
@@ -8963,6 +8984,11 @@ function Engine.IsClassTrainer(npc)
 	if not player then refreshPlayer() end
 	return classes[player.class] == true
 end
+
+-- The registered class trainers, one per town (Core/ClassTrainers.lua): { npc,
+-- npcName, map, x, y, z, f, faction, classes }. Read only: QoL/Trainer.lua
+-- measures them for its "new spells, a trainer is near" reminder.
+function Engine.ClassTrainerPlaces() return classTrainers.candidates end
 
 -- The active guide's next class training stop from the live step, whichever
 -- step is on screen: its place among the applicable steps (the live step is

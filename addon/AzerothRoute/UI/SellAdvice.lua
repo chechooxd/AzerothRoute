@@ -18,8 +18,8 @@
 -- in (Materials.Search). Each row starts with its buy status (UI.AuctionBuys.BuyStatus: Good price, Fair price, Rising,
 -- Better wait), the item searched last is marked, and when it is bought to the last of it the list moves on to the
 -- next item (UI.AuctionBuys.MoveOn). The docked list window (UI/AuctionBuys.lua) gives way to the panel while it is open.
--- The footer: Full scan (AuctionScan.Start; its progress, Stop scan while it runs, why it failed), Price my bags
--- (SellAdvice.Scan) and the last full scan's age.
+-- The footer: Full scan (AuctionScan.Start; its progress, Stop scan while it runs, why it failed or how much a stalled
+-- scan left), Price my bags (SellAdvice.Scan) and the last full scan's age.
 --
 --   UI.SellAdvice.Layout() ; UI.SellAdvice.Open() / .Close() (the player's close; Open brings it back)
 --   UI.SellAdvice.Frame() -> the panel | nil ; .Mode() -> "sell" | "buy" | nil ; .Reopen() -> the house's button | nil
@@ -272,7 +272,10 @@ local function layoutFooter()
 		F.Progress:Show()
 		W.SetProgress(F.Progress, (total and total > 0) and (done or 0) / total or 0, WIDTH - PAD * 2)
 	elseif state == "failed" then
+		-- A stalled scan: how many listings were still loading and how many items it priced (AuctionScan.Summary).
+		local sum = why == "timeout" and A.Summary and A.Summary()
 		status = why == "cooldown" and L["The house did not answer: a full scan can only run every so often. Try again later."]
+			or (sum and A.ResultLine and A.ResultLine(sum))
 			or L["The scan stopped: no listings came for 30 seconds. Try again."]
 	end
 	if state ~= "scanning" then F.Progress:Hide() end
