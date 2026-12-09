@@ -30,7 +30,7 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
 - T1 (S1a, S5) worker, worktree zr-trainer. Commit: 4b335d0
 - T2 (S1b, S1c, S5) worker, worktree zr-step. Commit: a71f6c5
 - T3 (S2, S5) worker, worktree zr-party. Commit: 9b99642
-- T4 (S3a, S3b, S5) worker, worktree zr-craft. Commit: -
+- T4 (S3a, S3b, S5) worker, worktree zr-craft. Commit: fe323f2
 - T5 (S4, S5) worker, worktree zr-gold. Commit: -
 - T6 parent: merges, README, suite, install, in-game list. Commit: -
 
