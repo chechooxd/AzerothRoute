@@ -133,3 +133,10 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
   pass and the scan resumes on the game's list update; under 200 missing rows, 2 s later the scan closes with what it
   has; no reading of incomplete rows. The summary, chat line and /ar scan stay.
 - T9 (S9) worker, worktree zr-scan2: the full scan on Zygor's method. Commit: -
+- L15 (T9, S9, S5): Core/AuctionScan.lua on Zygor's method (its Scan.lua 63-79, 242-282, 445-530, 598-900): a row is
+  read only with its full data and an item id (the read-at-once path and RequestLoadItemDataByID removed); the game's
+  list update starts the reading; a pass stops after 10000 (first) / 2000 missing rows and the scan resumes on the
+  next REPLICATE_ITEM_LIST_UPDATE from the first unread row; a pass with nothing missing ends it; under 200 missing,
+  2 s after the last pass it closes done ("(N listings never arrived)"); 5 s without an answer = cooldown; 30 s without
+  growth or an update = failed, keeping what it read. Summary, /ar scan, panel status, Abort and house close
+  unchanged. Tests RED then GREEN; suite 38/38. Open: closing the house mid-scan stores nothing.
