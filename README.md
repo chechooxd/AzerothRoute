@@ -79,6 +79,10 @@ shown the creature, or the existing action icon otherwise.
   the 5% cut (or at a merchant when that pays more), the prices' age and how much history there is; recipes missing a
   price are counted as left out. *Gathering gold per hour* measures your own gathering while you follow a Herbalism or
   Mining route (Follow): after 10 minutes it shows gold and nodes per hour. Nothing is bought, crafted or sold.
+- **Full auction scan.** It reads the house the way Zygor's full scan does: only listings the game has sent whole;
+  when some are missing it waits for the game's next list update, and with fewer than 200 still missing it finishes
+  2 seconds later. A chat line gives the listings read, the items priced and how many never arrived; `/ar scan` shows
+  the last scan's numbers. Prices are written to disk when you log out or `/reload`.
 
 ## How the repository is built
 
