@@ -73,6 +73,12 @@ shown the creature, or the existing action icon otherwise.
   opens it. Only when you click, never in combat (Options: Craft button). Treasure pins on the world map and minimap
   show the treasures this character has already looted, dimmed with when in the tooltip, or hide them (Map > Rares
   and treasures: Mark looted treasures, Hide looted treasures).
+- **Gold guide.** A hub page (World > Gold guide) shows what your crafts and gathering routes pay, from the auction
+  prices AzerothRoute already has. *Crafting profit* lists the recipes you know (read from each profession window),
+  best profit first: the materials' cost (auction, or the merchant price you saw), what the product sells for after
+  the 5% cut (or at a merchant when that pays more), the prices' age and how much history there is; recipes missing a
+  price are counted as left out. *Gathering gold per hour* measures your own gathering while you follow a Herbalism or
+  Mining route (Follow): after 10 minutes it shows gold and nodes per hour. Nothing is bought, crafted or sold.
 
 ## How the repository is built
 

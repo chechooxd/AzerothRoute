@@ -82,3 +82,11 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
   rares.markLooted (on), rares.hideLooted (off); Options switches. Tests/craft_treasures_check.lua RED then GREEN;
   suite 37/37. In game: which craft API Forever has, professionID = skill line, the button's place,
   GetLootSourceInfo on chests, the dimmed pin; classic Enchanting's separate window is not handled.
+- L8 (T5, S4, S5): Core/GoldGuide.lua (LOCALES, Crafting/PerHour) and UI/GoldGuide.lua: hub page "Gold guide" (World
+  group). Crafting: known recipes read from the open profession window (merged per character), reagents at the
+  cheaper of auction and merchant prices learned at merchants, products at auction less 5% or the merchant price,
+  ranked by profit with the oldest price's age and AuctionScan.Quality; recipes missing a price counted as left out.
+  Gathering: the route data has spots, not nodes or time, so gold per hour is measured per route (time while
+  following it, items from gathering-node loot, once per node), shown after 10 min with nodes/h. Nothing buys,
+  crafts or sells. Tests/gold_guide_check.lua RED then GREEN; suite 38/38. In game: the trade-skill API on Forever,
+  GetMerchantItemInfo's values, GetLootSourceInfo on nodes, the page layout; idle time counts while following.

@@ -64,6 +64,7 @@
 	<Script file="Cards.lua"/>
 	<Script file="Milestone.lua"/>
 	<Script file="Routes.lua"/>
+	<Script file="GoldGuide.lua"/>
 	<Script file="Copy.lua"/>
 	<Script file="QuestRoom.lua"/>
 	<Script file="Materials.lua"/>
