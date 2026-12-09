@@ -73,3 +73,12 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
   member (online, same guide, step known) reaches it, a chat line and the ready-check sound, once. Members without
   AzerothRoute named once and not counted. Tests/party_sync_check.lua RED then GREEN; suite 36/36. In game: the panel
   header with two buttons, the ready-check sound on Forever, a follow jump in combat.
+- L7 (T4, S3a, S3b, S5): QoL/Craft.lua (LOCALES, Plan/Do) and UI/CraftButton.lua: on a profession craft step a
+  button below the guide window crafts what the step still needs (Engine.CraftsLeft, read only), limited by the
+  reagents in the bags; only on a click, never in combat; opens a closed profession window first
+  (C_TradeSkillUI.OpenTradeSkill), crafts with C_TradeSkillUI.CraftRecipe, else DoTradeSkill. qol.craftButton (on).
+  Treasure pins already existed (Rares/Pins.lua); Rares/Looted.lua marks looted ones (done quest if any, else this
+  character's loot via LOOT_OPENED/GetLootSourceInfo, Codex treasures only), dimmed with "Looted <ago>" or hidden;
+  rares.markLooted (on), rares.hideLooted (off); Options switches. Tests/craft_treasures_check.lua RED then GREEN;
+  suite 37/37. In game: which craft API Forever has, professionID = skill line, the button's place,
+  GetLootSourceInfo on chests, the dimmed pin; classic Enchanting's separate window is not handled.

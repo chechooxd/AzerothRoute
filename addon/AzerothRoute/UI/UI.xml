@@ -52,6 +52,7 @@
 	<Script file="QuestLinks.lua"/>
 	<Script file="Preview.lua"/>
 	<Script file="StepModel.lua"/>
+	<Script file="CraftButton.lua"/>
 	<Script file="Lookup.lua"/>
 	<Script file="DungeonUpgrades.lua"/>
 	<Script file="Dungeons.lua"/>

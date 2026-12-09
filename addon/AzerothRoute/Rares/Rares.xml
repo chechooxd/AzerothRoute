@@ -1,5 +1,6 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
 	<Script file="Rares.lua"/>
+	<Script file="Looted.lua"/>
 	<Script file="Detect.lua"/>
 	<Script file="Pins.lua"/>
 	<Script file="Toast.lua"/>

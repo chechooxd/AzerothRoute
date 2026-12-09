@@ -219,7 +219,24 @@ register(QUESTING, L["Buttons"], L["Targeting"], {
 	{ kind = "toggle", key = "qol.stepModelCombat", label = L["Show it in combat"], child = true,
 		disabled = function() return not QoL.On("stepModel") end,
 		help = L["Keeps the step's NPC model up while you fight."], search = "3d model, npc model, combat" },
+	-- UI/CraftButton.lua: crafts a profession step's recipe, only on the click (odd/tasks/zygor-rest.md S3a).
+	{ kind = "toggle", key = "qol.craftButton", label = L["Craft button"],
+		help = L["On a profession guide's craft step, a button below the guide window crafts what the step still asks for, as many as the materials in your bags allow. It opens the profession window first when it is closed. Only on your click, never in combat."],
+		search = "craft, crafting, profession, tradeskill, create, make, recipe, reagents, materials" },
 })
+
+-- Map > Rares, travel & zones > Rares and treasures: the treasures this character looted (Rares/Looted.lua;
+-- odd/tasks/zygor-rest.md S3b), beside the treasure pins' own switches (Rares/Options.lua).
+if ns.Rares and ns.Rares.TreasureLooted then
+	local function lootedOff() return not ns.Rares.Get("enabled") end
+	register(L["Map"], L["Rares, travel & zones"], L["Rares and treasures"], {
+		{ kind = "toggle", key = "rares.markLooted", label = L["Mark looted treasures"], disabled = lootedOff,
+			help = L["Treasures this character has looted (or whose quest is done) are dimmed on the map, with when in the tooltip."],
+			search = "treasure, chest, looted, collected, opened, map pins, dim" },
+		{ kind = "toggle", key = "rares.hideLooted", label = L["Hide looted treasures"], disabled = lootedOff,
+			help = L["Looted treasures leave the map instead."], search = "treasure, chest, looted, collected, hide, map pins" },
+	})
+end
 
 -- Questing > Rewards & gear: the reward panel, and gear offered after a kill, a chest or a merchant.
 register(QUESTING, L["Rewards & gear"], L["Quest rewards"], {

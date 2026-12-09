@@ -68,6 +68,11 @@ shown the creature, or the existing action icon otherwise.
   open; other guides are ignored and nothing moves you back. With it off, every request asks first. *Wait here* in
   the party panel (or `/ar party wait`) waits for the party at your step and tells you, with a sound, when everyone on
   your guide has reached it. Members without AzerothRoute are not counted.
+- **Craft and treasures.** On a profession guide's craft step, a button below the guide window crafts what the step
+  still needs, as many as the materials in your bags allow; if the profession window is closed, the first click
+  opens it. Only when you click, never in combat (Options: Craft button). Treasure pins on the world map and minimap
+  show the treasures this character has already looted, dimmed with when in the tooltip, or hide them (Map > Rares
+  and treasures: Mark looted treasures, Hide looted treasures).
 
 ## How the repository is built
 

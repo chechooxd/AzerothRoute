@@ -11,7 +11,9 @@
 --   Rares.BuildPins(o) -> pins       pure: the pin selection
 --     o = { kind = "rare"|"treasure", list = { Rares.Info records }, level = player level,
 --           hideGrey, history = { [key] = entry }, now = epoch,
---           onClick = fn(rec, spawn, button) }
+--           onClick = fn(rec, spawn, button),
+--           looted = fn(rec) -> epoch | true | nil, markLooted, hideLooted }   (treasures only, Looted.lua:
+--           a looted one is dimmed with a line in its tooltip, or left out with hideLooted)
 --   Rares.RefreshPins()
 
 local ADDON, ns = ...
@@ -44,12 +46,16 @@ local function rgb(name)
 	return 1, 1, 1, 1
 end
 
-local function tooltip(rec, entry, now)
+local function tooltip(rec, entry, now, looted)
 	return function(tip)
 		tip:SetText(rec.name or "?", rgb(Rares.ColorName(rec.kind)))
 		local lv = Rares.LevelText(rec.level, rec.levelMax)
 		local kind = Rares.KindText(rec.kind, rec.elite)
 		tip:AddLine(lv and (format(L["Level %s"], lv) .. " " .. kind) or kind, rgb("textDim"))
+		if looted then
+			local ago = type(looted) == "number" and Rares.AgoText(looted, now)
+			tip:AddLine(ago and format(L["Looted %s"], ago) or L["Looted"], rgb("textDim"))
+		end
 		if entry and entry.t then
 			tip:AddLine(format(L["Last seen %s"], Rares.AgoText(entry.t, now)), rgb("text"))
 		end
@@ -74,6 +80,10 @@ function Rares.BuildPins(o)
 		local key = Rares.Key(kind, rec.id)
 		local top = rec.levelMax or rec.level
 		local skip = grey and top and top > 0 and top <= grey
+		-- A treasure this character looted (Looted.lua): dimmed, or left out.
+		local looted = kind == "treasure" and (o.markLooted or o.hideLooted) and o.looted and o.looted(rec) or nil
+		if looted and o.hideLooted then skip = true end
+		if not o.markLooted then looted = nil end
 		if not skip then
 			local entry = o.history and o.history[key]
 			local recent = entry and entry.t and now - entry.t < RECENT
@@ -94,9 +104,10 @@ function Rares.BuildPins(o)
 							color = color,
 							ring = rec.elite and color or nil,
 							ring2 = recent and color or nil,
-							priority = recent and 4 or (rec.elite and 3 or 2),
+							priority = looted and 1 or (recent and 4 or (rec.elite and 3 or 2)),
+							state = looted and "dim" or nil, looted = looted and true or nil,
 							kind = kind, id = rec.id, key = key,
-							tooltip = tooltip(rec, entry, now),
+							tooltip = tooltip(rec, entry, now, looted),
 							onClick = o.onClick and function(button) o.onClick(rec, spawn, button) end or nil,
 						}
 					end
@@ -194,6 +205,7 @@ local function apply(kind)
 	local pins = list and Rares.BuildPins({
 		kind = kind, list = list, level = ns.Compat.GetPlayerInfo().level, hideGrey = Rares.Get("hideGrey"),
 		history = Rares.History(), now = serverTime(), onClick = click,
+		looted = Rares.TreasureLooted, markLooted = Rares.Get("markLooted"), hideLooted = Rares.Get("hideLooted"),
 	})
 	if pins and #pins > 0 then
 		Pins.SetLayer(layer, pins, { world = world, minimap = minimap, edge = false })
@@ -296,6 +308,10 @@ ns.On("CODEX_LOADED", function()
 	later(Rares.RefreshPins)
 end)
 ns.On("RARES_HISTORY", onHistory)
+-- A treasure just looted: its pin dims (or leaves) on the next frame.
+ns.On("RARES_LOOTED", function()
+	if lists.treasure then later(function() apply("treasure") end) end
+end)
 
 ns.On("SETTING_CHANGED", function(path)
 	if not ns.IsLoggedIn() then return end
