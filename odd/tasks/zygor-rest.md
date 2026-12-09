@@ -27,7 +27,7 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
 
 ## Tasks
 
-- T1 (S1a, S5) worker, worktree zr-trainer. Commit: -
+- T1 (S1a, S5) worker, worktree zr-trainer. Commit: 4b335d0
 - T2 (S1b, S1c, S5) worker, worktree zr-step. Commit: -
 - T3 (S2, S5) worker, worktree zr-party. Commit: -
 - T4 (S3a, S3b, S5) worker, worktree zr-craft. Commit: -
