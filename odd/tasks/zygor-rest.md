@@ -33,6 +33,8 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
 - T4 (S3a, S3b, S5) worker, worktree zr-craft. Commit: fe323f2
 - T5 (S4, S5) worker, worktree zr-gold. Commit: 0c24aa3
 - T6 parent: merges, README, suite, install, in-game list. Commit: 457127e
+- T7 (S7) worker, worktree zr-model: the step model on hover, closable, an always-show option. Commit: -
+- T8 (S8) worker, worktree zr-scan: the full scan reads every row and keeps it, with a diagnosis line. Commit: -
 
 ## Log
 
@@ -93,3 +95,15 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
 - L9 (T6, parent): settings switches for the trainer (qol.trainerPanel, qol.trainerNear) after the craft button,
   translated in TrainerText.lua's LOCALES; RED (trainer_check: "the settings offer a toggle for qol.trainerPanel")
   then GREEN; suite 38/38. T1-T5 merged on feat/zygor-rest and installed.
+- L10 (user, in game): "el modelo 3D que aparece, me gustaria que solo fuera quizas un hover om que se pueda cerrar
+  por que molesta que este ahi todo el rato, el escaneo de subasta es un desastre, no se escanea toda la subasta ni
+  queda bien guardado, y por lo mismo el poner precio igual falla."
+- L11 (parent, evidence): the player's SavedVariables (WTF/Account/<acct>/SavedVariables/AzerothRoute.lua):
+  AzerothRouteDB.auctionScan["-Horde"] (realm part empty) holds two server days: the earlier 5583 items, today's
+  (last 10:42) only 564: a stalled scan's partial read. Core/AuctionScan.lua readRow waits for every row whose
+  hasAllInfo is false (asking the client to load its item) even though the row already carries its item id, buyout
+  and quantity; with thousands of unloaded items the 30 s stall timeout ends the scan. SavedVariables are written
+  only on logout or /reload.
+- S7. (L10) The step NPC model: shown only while hovering the step in the guide window by default, with a close
+  button; an option keeps it always shown; qol.stepModel still turns it off.
+- S8. (L10) The full scan reads the whole house and keeps it; the prices it gives the sell flow come from it.
