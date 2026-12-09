@@ -56,9 +56,9 @@ shown the creature, or the existing action icon otherwise.
   It only trains when you click, learns what your money covers, and names the spells it skipped for lack of money.
   Away from the trainer, when new spells are waiting and a trainer of your class is within about 100 yards, a card
   says so once per level and town, never in combat, with *Show me* to point the arrow at the trainer.
-- **Step NPC and step macro.** Beside the guide window, a 3D model shows the NPC or mob the current step sends you
-  to, with its name under it; drag it to turn it. It hides on steps with no NPC and, unless you ask for it, in combat
-  (Options > Questing > Buttons > Targeting: "Step NPC model" and "Show it in combat"). "Make step macro", in the
+- **Step NPC and step macro.** While your pointer is on the step in the guide window, a 3D model of the NPC or mob
+  it sends you to shows beside the window (drag to turn it); its close button hides it until the next step (Options >
+  Questing > Buttons > Targeting: "Step NPC model", "Show it in combat", "Always show it"). "Make step macro", in the
   guide window's menu or under Options > Questing > Buttons, makes one macro for this character that does what the
   step key does and puts it on your cursor to drop on an action bar; only on a click, never in combat, and when your
   character macros are full it says so.

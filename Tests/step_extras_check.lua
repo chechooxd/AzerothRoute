@@ -1,6 +1,7 @@
 -- The step's NPC model and the step macro (QoL/StepExtras.lua, UI/StepModel.lua; odd/tasks/zygor-rest.md S1b,
--- S1c): beside the guide window, a 3D model of the creature the current step sends you to (talk, turn in, kill...),
--- with a setting (on by default), hidden on a step with no NPC and, unless asked, in combat. The step macro: one
+-- S1c, S7): beside the guide window, a 3D model of the creature the current step sends you to (talk, turn in,
+-- kill...), with a setting (on by default), shown while the pointer is on the step (or always, when asked), with a
+-- close button for the step, hidden on a step with no NPC and, unless asked, in combat. The step macro: one
 -- per-character macro that presses the step key, made only on the player's click, never in combat, never past the
 -- character macro limit, and put on the cursor; made once, then kept current with EditMacro.
 -- Run with luajit Tests/step_extras_check.lua [generated addon directory].
@@ -145,7 +146,107 @@ end
 
 assert(ns.Get("qol.stepModel") == true, "the model is on by default")
 assert(ns.Get("qol.stepModelCombat") == false, "the model hides in combat by default")
+assert(ns.Get("qol.stepModelAlways") == false, "by default only while the pointer is on the step (odd/tasks/zygor-rest.md S7)")
 
+-- On hover (S7): the pointer on the guide window's step (its card) shows the model; it hides a moment after the
+-- pointer leaves both the step and the model, so the player can reach the model to turn it.
+local card = assert(GF.parts and GF.parts.card, "the guide window's step card")
+card.IsVisible = function() return true end -- the window shows the step (no guide is loaded here to draw it)
+local onStep, onModel = false, false
+card.IsMouseOver = function() return onStep end
+local function enter(f) local fn = f:GetScript("OnEnter"); if fn then fn(f) end end
+local function leave(f) local fn = f:GetScript("OnLeave"); if fn then fn(f) end end
+local function hidden() return modelShown() == nil and not (SM.Frame() and SM.Frame():IsShown()) end
+
+step = { view = { goals = { { t = "talk", status = "active", npc = 3143 } } } }
+settle()
+assert(hidden(), "hidden by default on a step with an NPC")
+enter(GF.frame)
+assert(hidden(), "the pointer on the window but not on the step: still hidden")
+onStep = true
+enter(GF.frame)
+assert(modelShown() == 3143, "the pointer on the step shows its NPC: " .. tostring(SM.Shown()))
+assert(SM.Frame():GetParent() == UIParent or SM.Frame():GetParent() == GF.frame, "a frame of its own by the window")
+local box = SM.Frame()
+box.IsMouseOver = function() return onModel end
+onStep = false
+leave(GF.frame)
+assert(modelShown() == 3143, "not at once: a moment to reach the model")
+mock:RunTimers(3)
+assert(hidden(), "hidden shortly after the pointer leaves the step")
+
+-- Onto the model: kept; off it too: hidden.
+onStep = true
+enter(GF.parts.person)
+assert(modelShown() == 3143, "the step's header counts as the step")
+onStep, onModel = false, true
+leave(GF.parts.person)
+enter(box)
+mock:RunTimers(3)
+assert(modelShown() == 3143, "the pointer on the model keeps it")
+onModel = false
+leave(box)
+mock:RunTimers(3)
+assert(hidden(), "off the step and the model: hidden")
+
+-- Hovering across a step change: the next step's NPC.
+onStep = true
+enter(GF.frame)
+step = { view = { goals = { { t = "kill", status = "active", npc = 3098 } } } }
+settle()
+assert(modelShown() == 3098, "the next step's NPC while hovering")
+
+-- The close button: hidden for this step, even on hover; the next step brings it back.
+local close = assert(box.Close, "a close button on the model")
+close:Click()
+assert(hidden(), "closed: hidden")
+enter(GF.frame)
+ns.Fire("STEP_UPDATED")
+mock:RunTimers(3)
+assert(hidden(), "closed: stays hidden on this step, hover or progress")
+step = { view = { goals = { { t = "talk", status = "active", npc = 3143 } } } }
+settle()
+enter(GF.frame)
+assert(modelShown() == 3143, "the next step resets the close")
+
+-- Off: hover shows nothing.
+ns.Set("qol.stepModel", false)
+mock:RunTimers(3)
+enter(GF.frame)
+assert(hidden(), "off: hover shows nothing")
+ns.Set("qol.stepModel", true)
+mock:RunTimers(3)
+
+-- Combat on hover: the same rule.
+combat = true
+mock:Fire("PLAYER_REGEN_DISABLED")
+enter(GF.frame)
+assert(hidden(), "hover in combat: hidden by default")
+ns.Set("qol.stepModelCombat", true)
+mock:RunTimers(3)
+assert(modelShown() == 3143, "hover in combat: shown when asked")
+ns.Set("qol.stepModelCombat", false)
+combat = false
+mock:Fire("PLAYER_REGEN_ENABLED")
+onStep = false
+leave(GF.frame)
+mock:RunTimers(3)
+assert(hidden(), "left after combat: hidden")
+
+-- Always shown (qol.stepModelAlways): no hover needed; the close button still hides it until the next step.
+ns.Set("qol.stepModelAlways", true)
+mock:RunTimers(3)
+assert(modelShown() == 3143, "always: shown without hover")
+box.Close:Click()
+assert(hidden(), "always: the close button hides it")
+ns.Fire("STEP_UPDATED")
+mock:RunTimers(3)
+assert(hidden(), "always: closed for this step")
+step = { view = { goals = { { t = "kill", status = "active", npc = 3098 } } } }
+settle()
+assert(modelShown() == 3098, "always: back on the next step")
+
+-- The rest of these checks with it always shown (the rules before S7).
 step = { view = { goals = { { t = "talk", status = "active", npc = 3143 } } } }
 settle()
 assert(modelShown() == 3143, "the step's NPC beside the guide window: " .. tostring(SM.Shown()))
@@ -302,6 +403,24 @@ assert(#created == 1 and #picked == 1, "the menu entry makes it on the click")
 
 -- Translations.
 assert(ns.L["Make step macro"] == "Make step macro")
+-- The words S7 added, in each of the 8 languages (QoL/StepExtras.lua's LOCALES), loaded as each client would.
+local S7_WORDS = {
+	"Always show it",
+	"Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step.",
+	"While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step.",
+	"Hide until the next step",
+}
+local realLocale = _G.GetLocale
+for _, locale in ipairs({ "esES", "deDE", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
+	_G.GetLocale = function() return locale end
+	local words = {}
+	local fake = { L = words, QoL = {}, RegisterDefaults = function() end, OnLogin = function() end }
+	assert(loadfile(root .. "/AzerothRoute/QoL/StepExtras.lua"))("AzerothRoute", fake)
+	for _, key in ipairs(S7_WORDS) do
+		assert(type(words[key]) == "string" and words[key] ~= "" and words[key] ~= key, locale .. " lacks: " .. key)
+	end
+end
+_G.GetLocale = realLocale
 
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("step_extras_check: OK")

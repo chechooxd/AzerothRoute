@@ -1,6 +1,6 @@
 -- The step's NPC and the step macro (odd/tasks/zygor-rest.md S1b, S1c), with their words in the client's language
 -- (English is the key, the other languages are the LOCALES table below, applied to ns.L at load). UI/StepModel.lua
--- draws the NPC beside the guide window. Original AzerothRoute code (GPL-3.0-only).
+-- draws the NPC beside the guide window while the pointer is on the step, or always (qol.stepModelAlways; S7). Original AzerothRoute code (GPL-3.0-only).
 --
 --   StepExtras.StepNpc(view, raw) -> creature id | nil   the creature the current step sends you to: the first
 --       open goal (guide order) that talks to, accepts from, turns in to, trains at, buys from... an NPC, or kills
@@ -31,9 +31,12 @@ local LOCALES = {
 		["Step macro on your cursor: drop it on an action bar."] = "Macro del paso en tu cursor: suéltala en una barra de acción.",
 		["This client can't make macros."] = "Este cliente no puede crear macros.",
 		["Step NPC model"] = "Modelo del PNJ del paso",
-		["Beside the guide window, a 3D model of the NPC or mob the current step sends you to. Hidden on steps with none. Drag it to turn it."] = "Junto a la ventana de la guía, un modelo 3D del PNJ o enemigo al que te manda el paso actual. Se oculta en los pasos que no tienen. Arrástralo para girarlo.",
+		["While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step."] = "Mientras el puntero está sobre el paso en la ventana de la guía, junto a ella aparece un modelo 3D del PNJ o enemigo al que te manda. Se oculta en los pasos que no tienen. Arrástralo para girarlo; su botón de cerrar lo oculta hasta el siguiente paso.",
+		["Hide until the next step"] = "Ocultar hasta el siguiente paso",
 		["Show it in combat"] = "Mostrarlo en combate",
 		["Keeps the step's NPC model up while you fight."] = "Mantiene el modelo del PNJ del paso mientras luchas.",
+		["Always show it"] = "Mostrarlo siempre",
+		["Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step."] = "Mantiene el modelo del PNJ del paso junto a la ventana de la guía, no solo mientras el puntero está sobre el paso. Su botón de cerrar sigue ocultándolo hasta el siguiente paso.",
 		["Step macro"] = "Macro del paso",
 		["Make macro"] = "Crear macro",
 		["Makes a macro for this character that does what the step key does and puts it on your cursor, to drop on an action bar. Never in combat."] = "Crea una macro para este personaje que hace lo mismo que la tecla del paso y la pone en tu cursor para soltarla en una barra de acción. Nunca en combate.",
@@ -46,9 +49,12 @@ local LOCALES = {
 		["Step macro on your cursor: drop it on an action bar."] = "Schritt-Makro am Mauszeiger: Zieh es auf eine Aktionsleiste.",
 		["This client can't make macros."] = "Dieser Client kann keine Makros erstellen.",
 		["Step NPC model"] = "Modell des Schritt-NPCs",
-		["Beside the guide window, a 3D model of the NPC or mob the current step sends you to. Hidden on steps with none. Drag it to turn it."] = "Neben dem Leitfadenfenster ein 3D-Modell des NPCs oder Gegners, zu dem dich der aktuelle Schritt schickt. Bei Schritten ohne einen ausgeblendet. Ziehen dreht es.",
+		["While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step."] = "Solange dein Mauszeiger auf dem Schritt im Leitfadenfenster liegt, erscheint daneben ein 3D-Modell des NPCs oder Gegners, zu dem er dich schickt. Bei Schritten ohne einen ausgeblendet. Ziehen dreht es; sein Schließen-Knopf blendet es bis zum nächsten Schritt aus.",
+		["Hide until the next step"] = "Bis zum nächsten Schritt ausblenden",
 		["Show it in combat"] = "Im Kampf zeigen",
 		["Keeps the step's NPC model up while you fight."] = "Lässt das Modell des Schritt-NPCs sichtbar, während du kämpfst.",
+		["Always show it"] = "Immer zeigen",
+		["Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step."] = "Lässt das Modell des Schritt-NPCs neben dem Leitfadenfenster, nicht nur während dein Mauszeiger auf dem Schritt liegt. Sein Schließen-Knopf blendet es weiterhin bis zum nächsten Schritt aus.",
 		["Step macro"] = "Schritt-Makro",
 		["Make macro"] = "Makro erstellen",
 		["Makes a macro for this character that does what the step key does and puts it on your cursor, to drop on an action bar. Never in combat."] = "Erstellt für diesen Charakter ein Makro, das tut, was die Schritt-Taste tut, und legt es auf deinen Mauszeiger, um es auf eine Aktionsleiste zu ziehen. Nie im Kampf.",
@@ -61,9 +67,12 @@ local LOCALES = {
 		["Step macro on your cursor: drop it on an action bar."] = "Macro d'étape sur votre curseur : déposez-la sur une barre d'action.",
 		["This client can't make macros."] = "Ce client ne peut pas créer de macros.",
 		["Step NPC model"] = "Modèle du PNJ de l'étape",
-		["Beside the guide window, a 3D model of the NPC or mob the current step sends you to. Hidden on steps with none. Drag it to turn it."] = "À côté de la fenêtre du guide, un modèle 3D du PNJ ou du monstre vers lequel l'étape actuelle vous envoie. Masqué sur les étapes qui n'en ont pas. Faites-le glisser pour le tourner.",
+		["While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step."] = "Tant que votre curseur est sur l'étape dans la fenêtre du guide, un modèle 3D du PNJ ou du monstre vers lequel elle vous envoie s'affiche à côté. Masqué sur les étapes qui n'en ont pas. Faites-le glisser pour le tourner ; son bouton de fermeture le masque jusqu'à l'étape suivante.",
+		["Hide until the next step"] = "Masquer jusqu'à l'étape suivante",
 		["Show it in combat"] = "L'afficher en combat",
 		["Keeps the step's NPC model up while you fight."] = "Garde le modèle du PNJ de l'étape affiché pendant le combat.",
+		["Always show it"] = "Toujours l'afficher",
+		["Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step."] = "Garde le modèle du PNJ de l'étape à côté de la fenêtre du guide, pas seulement quand votre curseur est sur l'étape. Son bouton de fermeture le masque toujours jusqu'à l'étape suivante.",
 		["Step macro"] = "Macro d'étape",
 		["Make macro"] = "Créer la macro",
 		["Makes a macro for this character that does what the step key does and puts it on your cursor, to drop on an action bar. Never in combat."] = "Crée pour ce personnage une macro qui fait ce que fait la touche d'étape et la place sur votre curseur, à déposer sur une barre d'action. Jamais en combat.",
@@ -76,9 +85,12 @@ local LOCALES = {
 		["Step macro on your cursor: drop it on an action bar."] = "Macro da etapa no cursor: solte-a numa barra de ações.",
 		["This client can't make macros."] = "Este cliente não pode criar macros.",
 		["Step NPC model"] = "Modelo do PNJ da etapa",
-		["Beside the guide window, a 3D model of the NPC or mob the current step sends you to. Hidden on steps with none. Drag it to turn it."] = "Ao lado da janela do guia, um modelo 3D do PNJ ou inimigo para o qual a etapa atual te manda. Oculto nas etapas sem um. Arraste para girá-lo.",
+		["While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step."] = "Enquanto o cursor está sobre a etapa na janela do guia, um modelo 3D do PNJ ou inimigo para o qual ela te manda aparece ao lado da janela. Oculto nas etapas sem um. Arraste para girá-lo; o botão de fechar o oculta até a próxima etapa.",
+		["Hide until the next step"] = "Ocultar até a próxima etapa",
 		["Show it in combat"] = "Mostrar em combate",
 		["Keeps the step's NPC model up while you fight."] = "Mantém o modelo do PNJ da etapa visível enquanto você luta.",
+		["Always show it"] = "Mostrar sempre",
+		["Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step."] = "Mantém o modelo do PNJ da etapa ao lado da janela do guia, não só enquanto o cursor está sobre a etapa. O botão de fechar ainda o oculta até a próxima etapa.",
 		["Step macro"] = "Macro da etapa",
 		["Make macro"] = "Criar macro",
 		["Makes a macro for this character that does what the step key does and puts it on your cursor, to drop on an action bar. Never in combat."] = "Cria uma macro para este personagem que faz o mesmo que a tecla da etapa e a coloca no cursor, para soltar numa barra de ações. Nunca em combate.",
@@ -91,9 +103,12 @@ local LOCALES = {
 		["Step macro on your cursor: drop it on an action bar."] = "Макрос шага на курсоре: перетащите его на панель команд.",
 		["This client can't make macros."] = "Этот клиент не может создавать макросы.",
 		["Step NPC model"] = "Модель НИП шага",
-		["Beside the guide window, a 3D model of the NPC or mob the current step sends you to. Hidden on steps with none. Drag it to turn it."] = "Рядом с окном гида — 3D-модель НИП или противника, к которому ведёт текущий шаг. Скрыта на шагах без него. Перетащите, чтобы повернуть.",
+		["While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step."] = "Пока указатель находится на шаге в окне гида, рядом с окном показывается 3D-модель НИП или противника, к которому ведёт шаг. Скрыта на шагах без него. Перетащите, чтобы повернуть; кнопка закрытия скрывает её до следующего шага.",
+		["Hide until the next step"] = "Скрыть до следующего шага",
 		["Show it in combat"] = "Показывать в бою",
 		["Keeps the step's NPC model up while you fight."] = "Модель НИП шага остаётся на экране во время боя.",
+		["Always show it"] = "Показывать всегда",
+		["Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step."] = "Модель НИП шага остаётся рядом с окном гида, а не только пока указатель на шаге. Кнопка закрытия по-прежнему скрывает её до следующего шага.",
 		["Step macro"] = "Макрос шага",
 		["Make macro"] = "Создать макрос",
 		["Makes a macro for this character that does what the step key does and puts it on your cursor, to drop on an action bar. Never in combat."] = "Создаёт для этого персонажа макрос, который делает то же, что клавиша шага, и помещает его на курсор, чтобы перетащить на панель команд. Никогда в бою.",
@@ -106,9 +121,12 @@ local LOCALES = {
 		["Step macro on your cursor: drop it on an action bar."] = "단계 매크로가 커서에 있습니다. 행동 단축바에 놓으세요.",
 		["This client can't make macros."] = "이 클라이언트는 매크로를 만들 수 없습니다.",
 		["Step NPC model"] = "단계 NPC 모델",
-		["Beside the guide window, a 3D model of the NPC or mob the current step sends you to. Hidden on steps with none. Drag it to turn it."] = "가이드 창 옆에 현재 단계가 안내하는 NPC나 몬스터의 3D 모델을 보여 줍니다. 없는 단계에서는 숨겨집니다. 끌어서 돌릴 수 있습니다.",
+		["While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step."] = "가이드 창의 단계에 마우스 포인터를 올려 두는 동안, 그 단계가 안내하는 NPC나 몬스터의 3D 모델이 창 옆에 표시됩니다. 없는 단계에서는 숨겨집니다. 끌어서 돌릴 수 있고, 닫기 버튼을 누르면 다음 단계까지 숨겨집니다.",
+		["Hide until the next step"] = "다음 단계까지 숨기기",
 		["Show it in combat"] = "전투 중에도 표시",
 		["Keeps the step's NPC model up while you fight."] = "전투 중에도 단계 NPC 모델을 계속 보여 줍니다.",
+		["Always show it"] = "항상 표시",
+		["Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step."] = "포인터가 단계 위에 있을 때만이 아니라 항상 가이드 창 옆에 단계 NPC 모델을 보여 줍니다. 닫기 버튼으로 다음 단계까지 숨길 수 있습니다.",
 		["Step macro"] = "단계 매크로",
 		["Make macro"] = "매크로 만들기",
 		["Makes a macro for this character that does what the step key does and puts it on your cursor, to drop on an action bar. Never in combat."] = "단계 키와 같은 일을 하는 이 캐릭터용 매크로를 만들어 커서에 올립니다. 행동 단축바에 놓으세요. 전투 중에는 만들지 않습니다.",
@@ -121,9 +139,12 @@ local LOCALES = {
 		["Step macro on your cursor: drop it on an action bar."] = "步骤宏在你的光标上：把它放到动作条上。",
 		["This client can't make macros."] = "此客户端无法创建宏。",
 		["Step NPC model"] = "步骤NPC模型",
-		["Beside the guide window, a 3D model of the NPC or mob the current step sends you to. Hidden on steps with none. Drag it to turn it."] = "在指南窗口旁显示当前步骤要你去找的NPC或怪物的3D模型。没有时隐藏。拖动可旋转。",
+		["While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step."] = "鼠标指针停在指南窗口中的步骤上时，窗口旁会显示该步骤要你去找的NPC或怪物的3D模型。没有时隐藏。拖动可旋转；关闭按钮会将其隐藏到下一步。",
+		["Hide until the next step"] = "隐藏到下一步",
 		["Show it in combat"] = "战斗中显示",
 		["Keeps the step's NPC model up while you fight."] = "战斗时也保留步骤NPC模型。",
+		["Always show it"] = "始终显示",
+		["Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step."] = "让步骤NPC模型一直显示在指南窗口旁，而不仅在指针停在步骤上时。关闭按钮仍会将其隐藏到下一步。",
 		["Step macro"] = "步骤宏",
 		["Make macro"] = "创建宏",
 		["Makes a macro for this character that does what the step key does and puts it on your cursor, to drop on an action bar. Never in combat."] = "为此角色创建一个与步骤键作用相同的宏并放到你的光标上，以便放到动作条上。战斗中不会创建。",
@@ -136,9 +157,12 @@ local LOCALES = {
 		["Step macro on your cursor: drop it on an action bar."] = "步驟巨集在你的游標上：把它放到快捷列上。",
 		["This client can't make macros."] = "此用戶端無法建立巨集。",
 		["Step NPC model"] = "步驟NPC模型",
-		["Beside the guide window, a 3D model of the NPC or mob the current step sends you to. Hidden on steps with none. Drag it to turn it."] = "在指南視窗旁顯示目前步驟要你去找的NPC或怪物的3D模型。沒有時隱藏。拖曳可旋轉。",
+		["While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step."] = "滑鼠指標停在指南視窗中的步驟上時，視窗旁會顯示該步驟要你去找的NPC或怪物的3D模型。沒有時隱藏。拖曳可旋轉；關閉按鈕會將其隱藏到下一步。",
+		["Hide until the next step"] = "隱藏到下一步",
 		["Show it in combat"] = "戰鬥中顯示",
 		["Keeps the step's NPC model up while you fight."] = "戰鬥時也保留步驟NPC模型。",
+		["Always show it"] = "永遠顯示",
+		["Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step."] = "讓步驟NPC模型一直顯示在指南視窗旁，而不只在指標停在步驟上時。關閉按鈕仍會將其隱藏到下一步。",
 		["Step macro"] = "步驟巨集",
 		["Make macro"] = "建立巨集",
 		["Makes a macro for this character that does what the step key does and puts it on your cursor, to drop on an action bar. Never in combat."] = "為此角色建立一個與步驟鍵作用相同的巨集並放到你的游標上，以便放到快捷列上。戰鬥中不會建立。",
@@ -154,7 +178,8 @@ end
 
 local type, format = type, string.format
 
-ns.RegisterDefaults("qol", { stepModel = true, stepModelCombat = false })
+-- stepModelAlways: the model stays up, not only while the pointer is on the step (odd/tasks/zygor-rest.md S7).
+ns.RegisterDefaults("qol", { stepModel = true, stepModelCombat = false, stepModelAlways = false })
 
 local SX = {}
 QoL.StepExtras = SX

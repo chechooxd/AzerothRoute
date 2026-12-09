@@ -212,13 +212,17 @@ register(QUESTING, L["Buttons"], L["Targeting"], {
 		help = L["A new one each press skips the NPCs' icon and leaves a mob that has one as it is."], search = "raid marker, raid icon, skull" },
 	{ kind = "dropdown", key = "qol.markNpc", label = L["Icon on NPCs"], choices = markChoices, disabled = markOff,
 		help = L["A new one each press, so the last few NPCs keep theirs. Every press counts, even one that marks nothing."], search = "raid marker, raid icon, star" },
-	-- UI/StepModel.lua: the step's NPC beside the guide window (odd/tasks/zygor-rest.md S1b).
+	-- UI/StepModel.lua: the step's NPC beside the guide window, on hover or always (odd/tasks/zygor-rest.md S1b, S7).
 	{ kind = "toggle", key = "qol.stepModel", label = L["Step NPC model"],
-		help = L["Beside the guide window, a 3D model of the NPC or mob the current step sends you to. Hidden on steps with none. Drag it to turn it."],
+		help = L["While your pointer is on the step in the guide window, a 3D model of the NPC or mob it sends you to shows beside the window. Hidden on steps with none. Drag it to turn it; its close button hides it until the next step."],
 		search = "3d model, npc model, creature viewer, portrait, step npc, quest giver, model" },
 	{ kind = "toggle", key = "qol.stepModelCombat", label = L["Show it in combat"], child = true,
 		disabled = function() return not QoL.On("stepModel") end,
 		help = L["Keeps the step's NPC model up while you fight."], search = "3d model, npc model, combat" },
+	{ kind = "toggle", key = "qol.stepModelAlways", label = L["Always show it"], child = true,
+		disabled = function() return not QoL.On("stepModel") end,
+		help = L["Keeps the step's NPC model beside the guide window, not only while your pointer is on the step. Its close button still hides it until the next step."],
+		search = "3d model, npc model, always, hover, pin" },
 	-- UI/CraftButton.lua: crafts a profession step's recipe, only on the click (odd/tasks/zygor-rest.md S3a).
 	{ kind = "toggle", key = "qol.craftButton", label = L["Craft button"],
 		help = L["On a profession guide's craft step, a button below the guide window crafts what the step still asks for, as many as the materials in your bags allow. It opens the profession window first when it is closed. Only on your click, never in combat."],

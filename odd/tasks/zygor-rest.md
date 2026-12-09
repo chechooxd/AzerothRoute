@@ -107,3 +107,8 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
 - S7. (L10) The step NPC model: shown only while hovering the step in the guide window by default, with a close
   button; an option keeps it always shown; qol.stepModel still turns it off.
 - S8. (L10) The full scan reads the whole house and keeps it; the prices it gives the sell flow come from it.
+- L12 (T7, S7): UI/StepModel.lua: the model shows only while the pointer is on the guide window's step (OnEnter/
+  OnLeave hooked with HookScript on the window, the step card's header, goal list and rows, and the model, plus a
+  0.1 s watcher over the window) and hides 0.4 s after the pointer leaves both (crossing onto the model keeps it). A
+  close button hides it until the next step, guide or tab. qol.stepModelAlways (off; "Always show it") keeps it
+  shown, still closable. Tests/step_extras_check.lua RED then GREEN; suite 38/38.
