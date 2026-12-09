@@ -1,4 +1,4 @@
--- Polestar.MapCanvas: Polestar's drawings on Blizzard's map frames (the
+-- AzerothRoute.MapCanvas: AzerothRoute's drawings on Blizzard's map frames (the
 -- world map, the battlefield map), on frames of its own, without writing
 -- into the map. Contract: docs/ARCHITECTURE.md, "MapCanvas".
 --
@@ -11,11 +11,11 @@
 -- tables (a data provider, a pin pool, a pin AcquirePin handed out, any
 -- field a Blizzard method sets when an addon calls it) taints that code and
 -- the game blocks the call: "An action was blocked because of taint from
--- Polestar". So Polestar adds no data provider, acquires no pin and calls
+-- AzerothRoute". So AzerothRoute adds no data provider, acquires no pin and calls
 -- no map method that writes. Its frames are children of the map's canvas
 -- (parenting is the client's, in C: the scroll frame clips them and they
 -- show and hide with the map), each made with no parent, then set under the
--- canvas (Polestar.CreateFrameUnder, Core/Init.lua): the gamepad interface
+-- canvas (AzerothRoute.CreateFrameUnder, Core/Init.lua): the gamepad interface
 -- hooks CreateFrame and, for a parent on the open map, rebuilds the map's
 -- buttons in the caller's code. The map is only read, through
 --   map:GetMapID(), map:GetCanvas(), map:GetCanvasScale(),
@@ -28,16 +28,16 @@
 -- OpenMap's stitched map, Nav/Pins.lua). Frames on the canvas carry
 -- no field the client's code reads on the frames it finds there (owningMap
 -- on the mouse focus, smartNavigation* and the other SmartNavigation keys
--- on the buttons it scans): such a field would be Polestar's value in that
+-- on the buttons it scans): such a field would be AzerothRoute's value in that
 -- code.
 --
--- One view per map frame, shared by every module: a frame of Polestar's on
+-- One view per map frame, shared by every module: a frame of AzerothRoute's on
 -- the canvas (view.frame) whose OnUpdate runs only while the map is shown
 -- (the client does not update a hidden frame's children). Each frame it
 -- compares the map ID, the canvas size, scale and zoom, the pin scale and
 -- the alpha, a handful of reads, and tells its listeners only what changed.
 -- Every module's frames on that map are made under view.frame, not the
--- canvas: while Polestar is hidden (ns.Hidden) the view frame hides, which
+-- canvas: while AzerothRoute is hidden (ns.Hidden) the view frame hides, which
 -- takes them all off the map and stops the ticks ("hide"), and showing it
 -- again draws everything afresh ("show" on the open map's next frame). None
 -- of the frames on the canvas is a button to the gamepad's navigation (a
@@ -45,13 +45,13 @@
 -- a script back as it scans the map (Nav/Pins.lua says how pins take clicks).
 --
 --   MapCanvas.Watch(map, fn) -> view | nil    fn(view, what, elapsed), what:
---       "show"   the map opened, or Polestar came back on the open map (the
+--       "show"   the map opened, or AzerothRoute came back on the open map (the
 --                view's values are fresh): draw everything
 --       "map"    another map is shown: draw everything
 --       "size"   the canvas was resized (positions in canvas units changed)
 --       "scale"  the canvas scale, the zoom or the pin scale changed
 --       "alpha"  the map's global alpha changed (the battlefield map's opacity)
---       "hide"   the map closed, or Polestar was hidden
+--       "hide"   the map closed, or AzerothRoute was hidden
 --       "tick"   every frame while the map is shown, after the above
 --   view.map, view.canvas, view.frame, view.shown, view.mapID, view.width,
 --   view.height, view.scale, view.zoom (0..1), view.pinScale, view.alpha
@@ -61,7 +61,7 @@
 --       at startScale zoomed out, endScale zoomed in
 --
 --   MapCanvas.Add(map)   another addon's map canvas (a MapCanvasMixin frame,
---       e.g. Polestar: UI's PolestarUIWorldMapCanvas): every module that draws
+--       e.g. AzerothRoute: UI's AzerothRouteUIWorldMapCanvas): every module that draws
 --       on the world map draws on it too, with frames of its own. Call it once,
 --       after the frame is made; it is only read, as the world map is.
 --   MapCanvas.OnAdd(fn)  fn(map) for every map added, now and later (modules)
@@ -166,7 +166,7 @@ function MapCanvas.Watch(map, fn)
 	return view
 end
 
--- Hiding Polestar takes its drawings off every map at once.
+-- Hiding AzerothRoute takes its drawings off every map at once.
 ns.On("AZEROTHROUTE_HIDDEN", function(hidden)
 	for _, view in pairs(views) do view.frame:SetShown(not hidden) end
 end)

@@ -1,4 +1,4 @@
--- Polestar.Names: quest, NPC, object and item names in the client's
+-- AzerothRoute.Names: quest, NPC, object and item names in the client's
 -- language. Contract: docs/ARCHITECTURE.md, "Names".
 --
 -- The guides and data packs name things in English. On a client in another
@@ -10,7 +10,7 @@
 --     The client's own name first (a quest's title, C_QuestLog; an item's,
 --     C_Item; an NPC's or object's as the client named it in play, below),
 --     then the names pack of its language, Names.lua in the language folder
---     Polestar_<locale> (built by `forge data names`; our guides' texts and
+--     AzerothRoute_<locale> (built by `forge data names`; our guides' texts and
 --     the interface strings share the folder), already in through
 --     Core/Locale.lua (when that failed, loaded on demand on the first ask),
 --     else nil. Always nil on an English client (enUS, enGB), which
@@ -32,14 +32,14 @@
 --     server; an item's name from the pack only (Lookup indexes thousands)
 --   Names.Learn(unit) -> name | nil   -- remembers the name the client shows
 --     for an NPC or a quest-giving object (by its GUID's id), per client
---     language, in PolestarDB.names; done on target, mouseover, nameplates
+--     language, in AzerothRouteDB.names; done on target, mouseover, nameplates
 --     and NPC windows. A learned name comes before the pack's; one equal to
 --     the pack's is not kept; at most 2,000 per language, oldest dropped
 --     first. A change fires NAME_LEARNED(kind, id) and redraws the guide
 --     window when its current or next step names that id.
 --   Names.Localised() -> bool   -- not an English client
 --   Names.Ready() -> bool       -- the pack is in, or will not load this session
---   Names.PackName() -> "Polestar_<locale>" | nil (English)
+--   Names.PackName() -> "AzerothRoute_<locale>" | nil (English)
 --   Names.AddChunk(locale, kind, lo, hi, text)   -- the pack's files: one
 --     LuaChunks chunk (Core/LuaChunks.lua) of "<id>\t<name>" lines of kind
 --     quest npc object item, or another a pack adds; ignored unless locale is
@@ -59,7 +59,7 @@ local PACK = localised and ("AzerothRoute_" .. locale) or nil
 
 local LuaChunks = ns.LuaChunks
 local store = LuaChunks.New()
--- Names the client showed in play live in PolestarDB.names[locale]
+-- Names the client showed in play live in AzerothRouteDB.names[locale]
 -- ({ npc = { [id] = name }, object = {...}, order = { "n<id>"|"o<id>", ... } },
 -- oldest first), read through ns.DB() each time once saved variables are in
 -- (ADDON_LOADED); at most LEARN_CAP ids, the oldest dropped first.
@@ -259,7 +259,7 @@ function Names.Get(kind, id)
 end
 
 -- A game name in the client's language (Names.Get), else `english` through
--- Polestar's own strings: the names the settings' previews show ("Kobold
+-- AzerothRoute's own strings: the names the settings' previews show ("Kobold
 -- Vermin" read "Kobold Vermin" in every language).
 function Names.Or(kind, id, english)
 	return Names.Get(kind, id) or ns.L[english]

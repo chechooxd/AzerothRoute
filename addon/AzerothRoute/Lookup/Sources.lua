@@ -1,4 +1,4 @@
--- Polestar.Lookup.Sources: where an item, mount or pet comes from (and where
+-- AzerothRoute.Lookup.Sources: where an item, mount or pet comes from (and where
 -- an NPC, quest, dungeon or treasure is), ranked for this character.
 -- Contract: docs/ARCHITECTURE.md, "Lookup".
 --

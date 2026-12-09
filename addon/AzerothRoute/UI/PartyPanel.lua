@@ -1,16 +1,16 @@
 -- The party panel: a small movable panel with one row per party member who
--- runs Polestar (Quests/Party.lua, Party.Roster: those who have spoken it):
+-- runs AzerothRoute (Quests/Party.lua, Party.Roster: those who have spoken it):
 -- the name in its class colour, level and XP, the step they are on (or
 -- "Other guide"), what they still need of your live step, and whether they
 -- are dead, far away or offline. Nothing shows without such a member. A
 -- click on a row points the arrow at the member where the client gives
 -- their place on the map (Party.PointAt). Opens by itself once a member's
--- Polestar is heard while party sync listens in a party, unless the player
+-- AzerothRoute is heard while party sync listens in a party, unless the player
 -- closed it (party.panel false); hidden with the guide, and in combat when
 -- the guide hides there. Toggled from the guide window's party line and
--- /polestar party (which says why when nothing can show yet; "/polestar
+-- /azerothroute party (which says why when nothing can show yet; "/azerothroute
 -- party debug" prints Party.Debug); its place is kept in party.panelPos.
--- "Sync to my guide" in its header (and /polestar party sync) asks the
+-- "Sync to my guide" in its header (and /azerothroute party sync) asks the
 -- party to move to your step (Party.RequestSync). Its scale, width, opacity,
 -- type, ground and what it does in a fight or an instance are the player's
 -- (trackers.party.*, Options > Trackers; PP.NewPanel/FillRows draw a sandbox
@@ -276,9 +276,9 @@ local function whyNot()
 	return nil
 end
 
--- The guide window's party line and /polestar party: an open panel closes
+-- The guide window's party line and /azerothroute party: an open panel closes
 -- (and stays closed: party.panel false), a closed one opens, or it says why
--- it cannot yet. "/polestar party debug": Party.Debug's lines; "/polestar
+-- it cannot yet. "/azerothroute party debug": Party.Debug's lines; "/azerothroute
 -- party sync": Party.RequestSync.
 function PP.Toggle(arg)
 	if type(arg) == "string" and arg:lower() == "debug" then
@@ -319,7 +319,7 @@ local function onLive(on)
 end
 
 ns.On("PARTY_LIVE", onLive)
--- A member who speaks Polestar (or leaves) shows or hides the panel; a
+-- A member who speaks AzerothRoute (or leaves) shows or hides the panel; a
 -- member's XP alone comes as PARTY_PANEL (Party.lua panelChanged).
 ns.On("PARTY_PROGRESS", PP.Sync)
 ns.On("PARTY_PANEL", PP.Sync)

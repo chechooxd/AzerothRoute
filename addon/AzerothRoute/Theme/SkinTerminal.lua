@@ -1,6 +1,6 @@
 -- AzerothRoute: the Terminal skin, a cyberpunk code terminal over AzerothRoute's layout (the top bar, the
 -- tabs and the short header of Theme/Battlenet.lua stay). Near-black grounds under CRT scanlines
--- (Media/UI/scanlines, drawn by tools/fork/make_skin_art.lua), phosphor green text, a neon cyan accent
+-- (Media/UI/scanlines, drawn by tools/art/make_skin_art.lua), phosphor green text, a neon cyan accent
 -- and edges, a magenta line for selections, HUD brackets on the windows' corners, sharp rectangular neon
 -- switches, console bar sliders with steppers, stepped cyan selectors, cyan scrollbars, and square corners.
 -- Registered through the Skin API (Theme/SkinApi.lua, Theme/SkinCheck.lua) and Theme/SkinChrome.lua.
@@ -454,7 +454,7 @@ local function register()
 		addon = ADDON,
 		author = "AzerothRoute",
 		desc = L["A neon code terminal: phosphor green text on black under scanlines, cyan edges and HUD corners."],
-		base = "polestar",
+		base = "azeroth",
 		tokens = TOKENS,
 		font = "fira",
 		textShadow = false,

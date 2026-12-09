@@ -279,19 +279,6 @@ do
 	end
 	GetLocale = origGetLocale
 
-	-- 8. Mirror parity
-	local function readAll(path)
-		local f = assert(io.open(path, "rb"))
-		local s = f:read("*a")
-		f:close()
-		return s
-	end
-	for _, pair in ipairs({
-		{ "addon/AzerothRoute/UI/PlayerAuras.lua", "tools/fork/files/UI/PlayerAuras.lua" },
-		{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
-	}) do
-		assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
-	end
 end
 
-print("combat_auras_check (T2.1 + T5): PlayerAuras, legacy retirement, and fork parity passed")
+print("combat_auras_check (T2.1 + T5): PlayerAuras, and legacy retirement passed")

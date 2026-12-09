@@ -9,7 +9,7 @@ local ADDON, ns = ...
 local Compat = {}
 ns.Compat = Compat
 
--- Era map frames, filled by Polestar.RegisterMapFrames (Core/Guides.lua).
+-- Era map frames, filled by AzerothRoute.RegisterMapFrames (Core/Guides.lua).
 ns.MapFrames = ns.MapFrames or { era = {} }
 
 local type, tonumber = type, tonumber
@@ -208,7 +208,7 @@ end
 
 -- The player's run speed in yd/s (GetUnitSpeed's second value), or nil while
 -- the client keeps it secret or does not say: the travel planner's arithmetic
--- on a secret speed was blocked and logged as Polestar's taint (#2533).
+-- on a secret speed was blocked and logged as AzerothRoute's taint (#2533).
 function Compat.GetRunSpeed()
 	if not GetUnitSpeed then return nil end
 	local ok, _, run = pcall(GetUnitSpeed, "player")
@@ -324,7 +324,7 @@ function Compat.GetCurrentTaxiNode()
 end
 
 -- Another addon installed and enabled: loaded, or loadable when it loads
--- after Polestar. C_AddOns.IsAddOnLoaded / DoesAddOnExist / GetAddOnInfo
+-- after AzerothRoute. C_AddOns.IsAddOnLoaded / DoesAddOnExist / GetAddOnInfo
 -- (AddOnsDocumentation.lua).
 function Compat.AddOnPresent(name)
 	local A = C_AddOns
@@ -418,7 +418,7 @@ function Compat.Placeholder(name)
 end
 
 -- A quest's lines, read once per moment (ns.Moment, Core/Init.lua: the same
--- number in the same frame means nothing Polestar knows of has changed, so
+-- number in the same frame means nothing AzerothRoute knows of has changed, so
 -- neither has the log): a step's view, an evaluation or the arrival poll asks
 -- for the same quest once per goal on its line. The lines are read-only for
 -- every caller (one table per quest per moment, no longer one per call).
@@ -1008,7 +1008,7 @@ end
 -- docs/NAV_QA.md C3); it is only the
 -- fallback on a client without C_Map.OpenWorldMap. Never in combat, and
 -- never with the gamepad interface (ns.GamepadUI): the map opened from
--- addon code joins the gamepad's focus in Polestar's name, and its close
+-- addon code joins the gamepad's focus in AzerothRoute's name, and its close
 -- is blocked. The button that would open it is not shown then.
 --   Compat.CanOpenWorldMap() -> bool ; Compat.OpenWorldMap(uiMapID) -> opened
 local function worldMapOpener()
@@ -1077,7 +1077,7 @@ end
 -- A unit's position on its best map (map, x and y in 0-100); nil where the
 -- client does not say or keeps the map or the position secret (#2533: the
 -- percent was worked out on a secret value, which the client blocks and logs
--- as Polestar's taint).
+-- as AzerothRoute's taint).
 local function mapPosition(unit)
 	if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
 	local map = readable(C_Map.GetBestMapForUnit(unit))
@@ -1121,7 +1121,7 @@ end
 -- like the compiler writes), then `x,y live` for the hint; nil where the
 -- game gives no position. The client reports live-frame coordinates, and
 -- typed coordinates are read in the Era frame unless marked, so the goal
--- modifier `live` goes with them (Forever moved some zones). /polestar where
+-- modifier `live` goes with them (Forever moved some zones). /ar where
 -- and the report window's right spot (UI/Report.lua).
 -- Not in the Compat table: it reads ns.Compat at the call, so a test's fake
 -- Compat gives it the position.

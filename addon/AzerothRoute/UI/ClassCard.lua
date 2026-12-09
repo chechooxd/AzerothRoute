@@ -375,7 +375,7 @@ local paint -- below
 local function newCard(parent)
 	local F = CreateFrame("Frame", nil, parent)
 	F:Hide()
-	-- Its text keeps Polestar's general size (ui.textSize), not the guide
+	-- Its text keeps AzerothRoute's general size (ui.textSize), not the guide
 	-- window's it sits in: the class quest heads-up it pairs with can sit
 	-- free of the window (toasts.headsup.place).
 	Theme.TextScope(F, false)
@@ -557,7 +557,7 @@ function CC.Fill(guide, index, view)
 	for _, part in ipairs({ F.Ring, F.Disc, F.Icon, F.Head, F.Title }) do part:SetShown(not slim) end
 	if slim then F.Learn:Hide(); F.Badge:Hide() end
 	F.Trip:SetShown(not (F.psCompact or slim))
-	-- Not in another faction's guide (#2462): its banner says Polestar won't guide it, so no "just follow the guide".
+	-- Not in another faction's guide (#2462): its banner says AzerothRoute won't guide it, so no "just follow the guide".
 	F.psOther = ns.Guides.OtherFaction ~= nil and ns.Guides.OtherFaction(guide, p) ~= nil
 	F.Only:SetShown(not (F.psCompact or slim or F.psOther) and look("note", true) ~= false)
 	F.Accept:SetShown(fold ~= nil)

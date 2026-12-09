@@ -16,7 +16,7 @@
 --   lit, the words dim (cut where a language's do not fit; the tooltip has
 --   them whole);
 -- - the chips: the state ("Recommended", "Your current route",
---   "Experimental" for one of Polestar's experimental guides, "Outlevelled")
+--   "Experimental" for one of AzerothRoute's experimental guides, "Outlevelled")
 --   and "New in Forever" with the mark;
 -- - the author's pitch, one short sentence (two lines at most);
 -- - a rule, then 3 pros (a check) and 1 con (a cross), a short phrase each
@@ -135,7 +135,7 @@ local function consOf(o)
 end
 
 -- The state chip's text and kind: the route open now, the recommended one,
--- one of Polestar's experimental guides, one the character outlevelled.
+-- one of AzerothRoute's experimental guides, one the character outlevelled.
 local function stateOf(o)
 	if o.open then return L["Your current route"], "success" end
 	if o.recommended then return L["Recommended"], "accent" end
@@ -153,7 +153,7 @@ local function goText(o)
 end
 
 -- Whether the Forever mark shows: the zone's quests are mostly Forever's own
--- and the player shows the mark (ui.newInForever, Polestar.NewQuests).
+-- and the player shows the mark (ui.newInForever, AzerothRoute.NewQuests).
 local function markShown(o)
 	if not o.newInForever then return false end
 	local N = ns.NewQuests
@@ -490,7 +490,7 @@ local function build()
 	W.Painter(F.Glow, function(t)
 		local r, g, b = Theme.Accent()
 		t:SetVertexColor(r, g, b, 0.3)
-		t:SetShown(Theme.SkinKey() == "polestar")
+		t:SetShown(Theme.SkinKey() == "azeroth")
 	end)
 	F.Title = W.Text(head, "hero", "text")
 	F.Title:SetPoint("TOPLEFT", F.Emblem, "TOPRIGHT", 14, 4)
@@ -608,7 +608,7 @@ local function layout(choice)
 	-- Taller than the screen (a large UI scale): the whole window shrinks to
 	-- fit, so nothing runs off its top or bottom, and sits in the screen's
 	-- middle (its usual place, a little above, would push its top off). (Its
-	-- layer, Polestar.UIParent, is the screen's size at UIParent's scale.)
+	-- layer, AzerothRoute.UIParent, is the screen's size at UIParent's scale.)
 	local room = UIParent:GetHeight() or 0
 	local fit = room > 0 and min(1, (room - FIT_MARGIN * 2) / height) or 1
 	F:SetScale(fit)

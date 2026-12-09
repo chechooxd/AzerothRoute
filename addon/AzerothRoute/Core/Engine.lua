@@ -260,7 +260,7 @@ local function missingPre(goal)
 end
 
 -- Whether experimental offer `id` of guide `from` (Guides.ExperimentalOffer:
--- one of Polestar's experimental guides, offered by a route choice of ours)
+-- one of AzerothRoute's experimental guides, offered by a route choice of ours)
 -- is taken: the player chose it (CharState().routes) and its guide is in.
 -- Only then does the route go there by itself (routeNext, the catch-up, the
 -- hand-in plan, the chain's needs); until then the route is the same as
@@ -908,7 +908,7 @@ function Own.deathskips()
 	return not (rules and rules.IsHardcoreActive and rules.IsHardcoreActive())
 end
 
--- `when upgrade`: Polestar's gear advice (Gear.IsUpgrade: wearable now and at
+-- `when upgrade`: AzerothRoute's gear advice (Gear.IsUpgrade: wearable now and at
 -- least the "minimum upgrade" better than what is worn) rates the item an
 -- upgrade. When it cannot judge (gear advice off, the item's stats or the
 -- spec's weights unknown) the item counts as one, so the step is shown and
@@ -1020,7 +1020,7 @@ function Own.groupOpen(step, q)
 	return not takes
 end
 
--- City dungeons (Fitz, 2026-11-14): an instance whose way in is inside a
+-- City dungeons (2026-11-14): an instance whose way in is inside a
 -- faction's capital, or under it (the Ruins of Lordaeron, the Undercity's),
 -- is that faction's only. The other faction never runs it, is never asked
 -- about it, never sees it in Dungeons in my route or the hub's For your level
@@ -1075,7 +1075,7 @@ end
 -- run), its other predicates hold (`when onquest`: a quest of the dungeon in
 -- the log). Either way the step's own conditions come first: below its level
 -- gate (`when level>=43`) neither a pick-up nor the run has anything to do,
--- so Ask doesn't ask and the route keeps the solo path (Fitz, 2026-11-13:
+-- so Ask doesn't ask and the route keeps the solo path (2026-11-13:
 -- never a dungeon too low). Such a step with nothing to do now does not apply:
 -- the route passes it as it would for a player who skips. A step asked about
 -- again while it is being judged (a prerequisite's hand-in in the same step:
@@ -1265,7 +1265,7 @@ function Own.failsForNow(step, taken)
 end
 
 -- A `next` option's `when` (from.nextWhen[id], format 4): whether it holds
--- now. Checked each time Polestar lists the options (routeOptions,
+-- now. Checked each time AzerothRoute lists the options (routeOptions,
 -- ChooseRoute, Engine.RouteOffered: Guides.OfferedBy, the guide menu), on
 -- the character as they are then: at the hand-off, that decides the route.
 function Own.optionHolds(from, id)
@@ -1739,7 +1739,7 @@ function Own.skipRoot(p, depth)
 	return nil
 end
 
--- Every guide stands on its own (#1353; Fitz 2026-11-08, AGENTS.md). A
+-- Every guide stands on its own (#1353; 2026-11-08, AGENTS.md). A
 -- character who opens a leveling guide without the guides before it (a fresh
 -- start at the guide's level, a skipped guide, or 0.3.5's new route order
 -- for a 0.3.4 character) has accepts here whose prerequisites an EARLIER
@@ -2493,8 +2493,8 @@ function Own.otherStart(g)
 	return c.v
 end
 
--- Such a guide the character has not reached: Polestar does not guide them
--- there (Fitz, 2026-10-30). While none of it is played (Own.untouched) and
+-- Such a guide the character has not reached: AzerothRoute does not guide them
+-- there (2026-10-30). While none of it is played (Own.untouched) and
 -- the player is outside its zone, the guide window shows a notice instead of
 -- its live step (Engine.AwayStart) and the arrow points nowhere; arriving
 -- lifts it, and once a quest of it is taken it does not come back. Cached
@@ -2785,7 +2785,7 @@ end
 
 -- The NPC a goal is done with (the chosen candidate's, if any; the banker
 -- for a material taken from the bank, none from the mail: Own.materialPlace),
--- named in the client's language where Polestar.Names has it.
+-- named in the client's language where AzerothRoute.Names has it.
 local function npcOf(goal)
 	local held = (goal.t == "auction" or goal.gather) and Own.materialPlace(goal)
 	if held then return held.npc, held.npc and (ns.Names.Npc(held.npc) or held.name) or nil end
@@ -2810,7 +2810,7 @@ end
 -- spot not visited for FORGET seconds takes over (all visited: the one
 -- visited longest ago), so a circuit forms. CycleSpot moves on by hand (or
 -- to a given spot); a spot picked that way holds until reached.
--- Dwell (Fitz, 2026-11-09: the arrow cycles a step's places by itself): a
+-- Dwell (2026-11-09: the arrow cycles a step's places by itself): a
 -- camp or searched spot the player has stood in for Spots.DWELL seconds
 -- (moving at most Spots.STILL yards), out of combat and with no progress on
 -- its goal, and with no fight or progress on its ground in the last FORGET
@@ -3195,7 +3195,7 @@ local goalDone
 -- lists Murloc Streamrunners first, so `oi` alone read the other
 -- objective's count and ticked the other line. With more than one line: the
 -- line labelled with the goal's target (its NPC, item or object, in the
--- client's language where Polestar.Names has it) wins, else the line holding
+-- client's language where AzerothRoute.Names has it) wins, else the line holding
 -- that name with the least else in its label ("Murloc" never takes "Murloc
 -- Streamrunner slain"), the compiled `oi` among equals; with no name, or no
 -- line holding it (a label not filled in yet, another language), `oi` as
@@ -3349,7 +3349,7 @@ end
 
 -- The client's name for objective `text` (the quest data's English) of quest
 -- q: the Codex's objective of q with that text, named by what it counts, its
--- NPC, item or object (Polestar.Names). Nil for an event ("Sit near the
+-- NPC, item or object (AzerothRoute.Names). Nil for an event ("Sit near the
 -- campfire": no name to give), a name the client lacks, or without the Codex.
 Own.OBJECTIVE_NAMES = { kill = "Npc", item = "Item", object = "Object" }
 function Own.objectiveName(q, text)
@@ -4380,7 +4380,7 @@ local function anchorStep(added)
 	local steps = guide.steps
 	-- Progress counts only on a quest the guide offers before (or at) that
 	-- goal: a quest taken in another guide (or further on in this one) is no
-	-- sign of where the player is in this guide. Fitz, 0.3.6: Tincho, a Horde
+	-- sign of where the player is in this guide. 0.3.6: Tincho, a Horde
 	-- Warrior at 28.7 carrying Dangerous! (567) from the 22-24 Hillsbrad visit,
 	-- was put at Tarren Mill in Hillsbrad 29-32: that quest's done kills at the
 	-- Azurelode Mine (step 32) passed the flight to the Crossroads, Orgrimmar,
@@ -4727,7 +4727,7 @@ end
 
 -- Placement: where the quest log puts the player in the guide. Runs while the
 -- tab is being placed (`placing`: its guide was just loaded at login, reload,
--- in a new tab, after /polestar reset).
+-- in a new tab, after /ar reset).
 --
 -- The start is the first open step with work the player has started (a goal
 -- of a quest in the log: objectives in progress, ready to turn in) or can do
@@ -5400,7 +5400,7 @@ end
 -- verb, subject, subjectKind, detail. An accept above the character's level
 -- says from which level (an attunement's quests stay in its guide until then).
 -- Quests, NPCs, objects and items are named in the client's language where
--- Polestar.Names has them, else as the guide names them. `s`: the goal's step
+-- AzerothRoute.Names has them, else as the guide names them. `s`: the goal's step
 -- (Own.onThroughZone), when known.
 local function describe(goal, s)
 	local t = goal.t
@@ -5642,7 +5642,7 @@ function Own.carriedTo(s, g, goal, status)
 	return to
 end
 
--- Travel steps say what they're for (Fitz, 2026-11-10, #1588: a flight to
+-- Travel steps say what they're for (2026-11-10, #1588: a flight to
 -- Camp Taurajo read as "for no reason"; its work was Feegly and the Great
 -- Lift, south of the camp): a step whose open goals are travel only
 -- (Own.transitKind: flights and gotos) names the work it leads to, the
@@ -5732,7 +5732,7 @@ local function goalView(s, g, goal, stepStatus, group)
 	end
 	local unavail = status == "skipped" and unavailableFor(goal) or nil
 	-- An accept or direct hand-in waiting for the character's level is no task
-	-- yet (Fitz, 0.3.6: no level text on pick-ups): not shown, like a goal for another
+	-- yet (0.3.6: no level text on pick-ups): not shown, like a goal for another
 	-- class; the level-up brings it back (Own.clearMarks). Unless the route
 	-- waits on it (Own.waitsOnLevel: a guide that is no leveling guide, or a
 	-- dungeon run ahead, with nothing else left open there): then its
@@ -6968,7 +6968,7 @@ function Own.matchSteps(old, new)
 	return map
 end
 
--- Polestar.API.ReplaceSteps' match (Engine.ReplaceSteps) of guide `from`'s
+-- AzerothRoute.API.ReplaceSteps' match (Engine.ReplaceSteps) of guide `from`'s
 -- steps with the new list `g`'s, by their keys (verbs and ids), never by
 -- number. The steps before the live step `live` (done, skipped, or not for
 -- the character) whose goals the new list has nowhere stay where they were,
@@ -7788,7 +7788,7 @@ end
 -- Runs f(...) for the update's mapping of guide `id`; an error drops what the
 -- update noted for it (the plain restore: kept steps only, with what earlier
 -- updates passed while it is set aside), says one line in the debug log
--- (/polestar report) and shows none. -> true when f ran clean.
+-- (/ar report) and shows none. -> true when f ran clean.
 function Own.safely(what, id, f, ...)
 	local ok, err = pcall(f, ...)
 	if ok then return true end
@@ -8486,7 +8486,7 @@ end
 -- (Own.repairsInTown, #1400); a `vendor` naming its NPC (a mount vendor)
 -- stays that NPC's. A window still open when the step changes counts for
 -- nothing in the new step: only what opens, or what the player does, while
--- it is current (Fitz: "clear signals from the game"). Returns true if
+-- it is current ("clear signals from the game"). Returns true if
 -- anything changed.
 local function latch(kind, npc)
 	if not (guide and current and player) then return false end
@@ -8601,7 +8601,7 @@ local pendingChoices = {} -- ROUTE_CHOICE from-guide ids, fired at the end of th
 -- stand (1-minute bands), then the author's order. An option with `when`
 -- (`nextWhen`) is offered only while it holds (Own.optionHolds): with one
 -- option left the Engine continues to it, with none the guide ends there.
--- An experimental offer (Guides.ExperimentalOffer: one of Polestar's
+-- An experimental offer (Guides.ExperimentalOffer: one of AzerothRoute's
 -- experimental guides) is offered beside the others, from the experimental
 -- index while its pack is off (Guides.Experimental), but never recommended
 -- and never taken by itself: only once the player chose it (Own.offerTaken).
@@ -9274,7 +9274,7 @@ end
 -- goal of its work does, or is a class quest by the quest database (Cat Form
 -- at the end of The Barrens for Druids). Such quests and trips are also done
 -- in class guides and on their own schedule, so they are never a leveling
--- guide's end done ahead (Fitz, 2026-11-06). (On Own: the main chunk is at
+-- guide's end done ahead (2026-11-06). (On Own: the main chunk is at
 -- Lua's 200 locals.)
 function Own.someOnly(only)
 	return type(only) == "table" and ((type(only.classes) == "table" and #only.classes > 0) or (type(only.races) == "table" and #only.races > 0))
@@ -9461,7 +9461,7 @@ local function evaluateLoaded(active)
 	-- for good) are said, never silently: when the live step moves past its
 	-- step, and when the step looked at follows forward past its own. While
 	-- the player looks at another step the notice waits, and comes with the
-	-- live step when they are back on it (#741, #739: Fitz pages a lot).
+	-- live step when they are back on it (#741, #739: players page a lot).
 	-- STEP_SKIPPED(fromStep, toStep, { { quest, title, reason, text }, ... }),
 	-- before STEP_CHANGED, so the window shows it with the step.
 	if active and not wasPlacing then
@@ -9754,6 +9754,7 @@ end
 -- the catch-up passes whole chains on to the next, as the login's pick does,
 -- instead of staying open, finished.
 function Engine.OpenTab(id, activate, auto)
+	id = ns.Ids.Guide(id) -- an old id names its guide (Core/Ids.lua)
 	if id and not Engine.TabIds()[id] then Own.withFeeders(id, true) end
 	local g = id and Guides.Get(id)
 	if not g or not ns.IsLoggedIn() then return nil end
@@ -9798,7 +9799,7 @@ end
 -- Closing the active tab activates its right neighbour (else the left one);
 -- closing the last tab leaves no guide. The player's close keeps the tab
 -- among the closed ones (Engine.ReopenClosedTab) and fires
--- TAB_CLOSED(guideId), for the window's undo. `quiet`: Polestar closes a tab
+-- TAB_CLOSED(guideId), for the window's undo. `quiet`: AzerothRoute closes a tab
 -- it is done with (a finished dungeon pick-up or class guide, a generated
 -- guide reopening rebuilt), which is neither kept nor announced.
 function Engine.CloseTab(index, quiet)
@@ -9907,6 +9908,7 @@ function Engine.GetGuide() return guide end
 -- back at the step the player was looking at (Own.replaceTab). nil closes
 -- the active tab.
 function Engine.SetGuide(id)
+	id = ns.Ids.Guide(id)
 	if id ~= nil and not Guides.Get(id) then return false end
 	if not ns.IsLoggedIn() then
 		local s = ns.CharState()
@@ -10550,7 +10552,7 @@ function Engine.StartNext(fromId)
 	return true
 end
 
--- The guide Polestar goes on with after `fromId` now (as at its hand-off),
+-- The guide AzerothRoute goes on with after `fromId` now (as at its hand-off),
 -- or nil: none is offered, or the player has to choose first.
 function Engine.NextGuide(fromId)
 	local from = fromId and Guides.Get(fromId)
@@ -10627,7 +10629,7 @@ function Engine.RouteChoiceFor(id)
 	return from and from.id or nil
 end
 
--- `/polestar path`: the waiting choice of the active tab, else the choice that
+-- `/ar path`: the waiting choice of the active tab, else the choice that
 -- offered the active guide. Fires ROUTE_CHOICE; returns the from-guide id or nil.
 function Engine.OfferRouteChoice()
 	local fromId = Engine.PendingRouteChoice() or (guide and Engine.RouteChoiceFor(guide.id))
@@ -10639,7 +10641,7 @@ function Engine.GetStepIndex() return current end
 
 function Engine.GetStepCount() return guide and #guide.steps or 0 end
 
--- A step whose only goals for this character are `hearth` (0.3.3, Fitz):
+-- A step whose only goals for this character are `hearth` (0.3.3):
 -- hearthing is no step of its own. The arrow's route to the next step's work
 -- takes the Hearthstone when it clearly pays (Nav/Travel.lua, HEARTH_MARGIN
 -- and HEARTH_MIN_TRIP), wherever it is bound. `sethome` stays a step.
@@ -10662,7 +10664,7 @@ end
 -- for the character, nothing open but gotos and a `fly` (a flight step: the
 -- walk to a flight master and the flight) or gotos alone (a walk): it is a
 -- way to the work after it, not work of its own. With the travel planner on
--- and leading on Polestar's own arrow (nav.travel and nav.arrow on, neither
+-- and leading on AzerothRoute's own arrow (nav.travel and nav.arrow on, neither
 -- TomTom's arrow nor a hand-off to another addon; Own.plannerFlies):
 --   * a flight step's arrow leads to the flight's end, a node the character
 --     knows, so the route flies there from whichever flight master reaches
@@ -10691,7 +10693,7 @@ end
 -- (Own.unknownLanding, Own.landingReached); so too with no arrow at all
 -- (nav.arrow off, Own.travelsToLanding: #2260, "Fly to Astranaar" at
 -- Auberdine's flight master with no flight path there and no way on said).
--- A landing it may have though Polestar doesn't know it (Nav.TaxiMaybe: no
+-- A landing it may have though AzerothRoute doesn't know it (Nav.TaxiMaybe: no
 -- flight map opened on that continent yet, #1795) stays a flight: the
 -- planner flies there at a cost. With the planner off the guide's steps hold
 -- as written, and with TomTom's arrow or a hand-off a landing not known does
@@ -10701,7 +10703,7 @@ end
 Own.FLY_MARGIN, Own.FLY_SHARE = 60, 0.1 -- seconds, and share of the trip via the flight's end
 Own.flyVerdicts = setmetatable({}, { __mode = "k" }) -- guide -> { [step] = { passed, known } }
 
--- The travel route leads, on Polestar's own arrow: the route's legs ("Walk to
+-- The travel route leads, on AzerothRoute's own arrow: the route's legs ("Walk to
 -- the flight master", "Fly to ...") show only there. TomTom's arrow and the
 -- hand-off to Shortest Path Forever get the target alone.
 function Own.plannerFlies()
@@ -10710,7 +10712,7 @@ end
 
 -- A flight step to a landing the character has no flight path to leads there
 -- as travel (Own.unknownLanding): the planner on, and neither TomTom's arrow
--- nor a hand-off leading; Polestar's own arrow on (Own.plannerFlies) or off.
+-- nor a hand-off leading; AzerothRoute's own arrow on (Own.plannerFlies) or off.
 function Own.travelsToLanding()
 	local nav = ns.Nav
 	if not (nav and nav.GetKnownTaxiNodes and nav.GetTaxiNode and ns.Get("nav.travel")) then return false end
@@ -10765,7 +10767,7 @@ function Own.unknownLanding(goal)
 	return node and node.map and node.x and node.y and node or nil
 end
 
--- The landing node of a `fly` goal the character may have though Polestar
+-- The landing node of a `fly` goal the character may have though AzerothRoute
 -- doesn't know it (Nav.TaxiMaybe, #1795), while the planner leads; else nil.
 -- Led to and arrived at like a known landing (Own.flyAimed, Own.landingNode).
 function Own.maybeLanding(goal)
@@ -11139,7 +11141,7 @@ function Own.flyAimed(s)
 		end
 	end
 	if not goal then return nil end
-	-- With Polestar's arrow off only a landing not known is led to (as travel); the others hold as written.
+	-- With AzerothRoute's arrow off only a landing not known is led to (as travel); the others hold as written.
 	local node
 	if Own.plannerFlies() then
 		node = Own.knownLanding(goal) or Own.maybeLanding(goal) or Own.unknownLanding(goal)
@@ -11213,7 +11215,7 @@ function Own.flyFromAim(s)
 	}
 end
 
--- A step that is not a step of its own for this character (#942, Fitz): an
+-- A step that is not a step of its own for this character (#942): an
 -- along step, whose goals read under "Along the way" of the steps the player
 -- travels to (Engine.GetAlong); one whose `only` leaves out their class,
 -- race or faction, or every goal's `only` does (a Druid's Dendrite
@@ -11786,7 +11788,7 @@ end
 --     step gets for its own later goal: Cozzle's Key before his footlocker,
 --     #2330) holds it back until that collect is done (Own.hereAfterOwn);
 --   * with mobs at most HERE_MOBS_ABOVE levels over the player (a spot's `lvl`,
---     else the goal's), measured to such places only (Fitz: never send a solo
+--     else the goal's), measured to such places only (never send a solo
 --     player at mobs 2 or more levels above them; 1 is fine);
 --   * any size: whatever is left (15 quilboars as much as 2), the player is there
 --     already.
@@ -11810,7 +11812,7 @@ end
 -- staying near its NPC on the way (Own.hereSoon: HERE_SOON_NEAR yards,
 -- HERE_SOON_SECONDS of walking), is left to it, unless the player stands at its NPC: within HERE_AT
 -- yards a hand-in shows whatever its step (0.3.5's reach, which 0.3.6
--- must never fall short of: Fitz walked past Seer Graytongue with the
+-- must never fall short of: a player walked past Seer Graytongue with the
 -- guide's hand-in one step on, after a trip 530 yd north to Grull).
 -- And, the same way, a finished quest no step from the live one on hands
 -- in (left by an older route, a jump to another guide, or never on the
@@ -11822,7 +11824,7 @@ end
 -- allocation-free), measured from the player wherever the live step leads:
 -- of the candidates within behavior.whileHereRadius yards of the centre of
 -- any place their target spawns, the point the arrow leads to (the guide's spots and the alternatives
--- alike: Fitz stood among Zhevra Runners in an alternative spot's camp), or
+-- alike: a player stood among Zhevra Runners in an alternative spot's camp), or
 -- with one of their mobs in sight (a nameplate, the target, the mouseover:
 -- HERE_SEEN yards, whatever the spawn data says; a hand-in by its detour,
 -- above), the one whose target spawns in the fewest places on the map
@@ -11933,7 +11935,7 @@ end
 -- hand-in or a pick-up its quest; work its quest's objective (`oi`), else
 -- the item it collects or the mob it kills. The guide often has one
 -- objective on several steps (Raptor Horns on each of the Barrens' raptor
--- camp visits: Fitz saw "Collect Intact Raptor Horn 0/5" three times, from
+-- camp visits: a player saw "Collect Intact Raptor Horn 0/5" three times, from
 -- steps 21, 34 and 45); While you're here says it once (Own.hereGroups).
 function Own.hereKey(e)
 	local goal = e.goal
@@ -12009,7 +12011,7 @@ end
 -- Whether candidate e is muted: dismissed once, until HERE_MUTE s have
 -- passed and the player has been HERE_DISMISS_AWAY yards from where they
 -- stood when dismissing it (m.far, the poll's). Then it comes again in
--- reach anywhere, the same spawn area too (Fitz: the spores grow at one
+-- reach anywhere, the same spawn area too (the spores grow at one
 -- pool). Allocation-free.
 function Own.hereMuted(e)
 	local m = Own.hereMutes[e.goal]
@@ -12246,7 +12248,7 @@ function Own.hereSoonOf(s, goal, live)
 end
 
 ---------------------------------------------------------------------------
--- Accepts ahead (Fitz, 0.3.6: "I'm here and you'd expect it to send me
+-- Accepts ahead (0.3.6: "I'm here and you'd expect it to send me
 -- backwards to grab the dynamic quest behind"). Talking to an NPC whose
 -- accept the loaded guide takes in any later step, auto-accept takes it now
 -- (Engine.WantsQuest, Own.aheadWants), and walking near one While you're
@@ -12257,7 +12259,7 @@ end
 -- class and race gates, what a catch-up or an update left out), neither is
 -- skipped, the accept is no `optional` or group/elite (`group`) one the
 -- player has not chosen yet, its quest is not skipped, closed, below the
--- level it needs, more than HERE_ABOVE levels over the player (Fitz: no
+-- level it needs, more than HERE_ABOVE levels over the player (no
 -- quests far above) or dropped by a later `abandon`, and the log keeps
 -- LOG_SPARE slots free (Compat.GetLogCap). A timed quest (`limit`, seconds)
 -- is never a pick-up line nor taken for a step past the route's next AHEAD
@@ -12285,7 +12287,7 @@ Own.GOAL_SECONDS = 10 -- seconds each open goal on that walk costs besides the w
 function Own.logRoom()
 	local C = Compat()
 	-- Compat.GetLogCap: Forever's client answers 0 to GetMaxNumQuestsCanAccept
-	-- (Fitz on 0.3.6: no accept ahead with 14 quests of 40 in the log).
+	-- (0.3.6: no accept ahead with 14 quests of 40 in the log).
 	return C.GetLogCap() - Own.LOG_SPARE - #C.GetLogQuests()
 end
 
@@ -12652,7 +12654,7 @@ function Own.hereFits(s, g, goal, live, shown)
 		-- A pick-up: a quest a later step of the loaded guide takes that the
 		-- player can take now (Own.aheadOk with every prerequisite done: the
 		-- goal for the character and not skipped, level, skips, group answers,
-		-- closed breadcrumbs; never a timed one), weighed as a hand-in (Fitz on
+		-- closed breadcrumbs; never a timed one), weighed as a hand-in (seen on
 		-- 0.3.6: walking past Thork with The Disruption Ends open since Disrupt
 		-- the Attacks went in).
 		if not Own.hereTurnins or not Own.aheadOk(s, g, goal, Own.READY_NONE) then return nil end
@@ -13149,7 +13151,7 @@ end
 -- spawns, the alternatives too; once the player aimed the arrow at it, the
 -- spot the arrow leads to), else its point; a hand-in's NPC (with its
 -- detour and whether it is in the player's town: e.detour, e.town). The row, the
--- reach and the arrow so measure to the same point (Fitz: the row said 180 yd
+-- reach and the arrow so measure to the same point (the row said 180 yd
 -- to a zone-wide area's edge, the arrow 393 to its spot). A mob of the goal's
 -- seen around the player (Own.hereSaw: a nameplate, the target, the
 -- mouseover) puts it at HERE_SEEN yards at most (e.seen), whatever the spawn
@@ -13539,7 +13541,7 @@ function Own.hereTick(c, px, py)
 			Own.hereGroupSet(cur, Own.hereExpiredAt, now)
 			if Own.hereRemove(i, false) then aimed = true end
 		else
-			-- In reach the line holds, however long (Fitz: "it shouldn't
+			-- In reach the line holds, however long (asked for: "it shouldn't
 			-- expire unless I move away from those areas").
 			if Own.hereIn(cur, d) then cur.since = now end
 			cur.d = d
@@ -13770,7 +13772,7 @@ function Engine.DismissWhileHere(i)
 	return true
 end
 
--- The candidates now, in route order, for tests and /polestar debug:
+-- The candidates now, in route order, for tests and /ar debug:
 -- { { step, index, kind, left, measured, soon, credit, first }, ... };
 -- `measured`: the poll measures it (all of them, or the nearest HERE_MAX); a
 -- hand-in's `soon` (Own.hereSoon) and `credit` (its visit's seconds saved, or
@@ -13921,12 +13923,12 @@ ns.On("SETTING_CHANGED", function(path)
 end)
 
 ---------------------------------------------------------------------------
--- Flight paths you pass (Fitz, 2026-11-10; behavior.whileHereFlights): a
+-- Flight paths you pass (2026-11-10; behavior.whileHereFlights): a
 -- friendly flight master within the While-here radius whose flight path
 -- the character has not learned (Nav.UnknownTaxiOn: its faction's or
 -- neutral, on the player's continent, never a class's own flight such as the
 -- Druids' at Nighthaven, #2079; once a flight map has opened there: before
--- that a flight master not known may be one learnt before Polestar ran,
+-- that a flight master not known may be one learnt before AzerothRoute ran,
 -- #1795) is a line of its own: "Learn the flight
 -- path at Thelsamar"; a click leads the arrow to it. One at a time, after
 -- the quest lines (it never takes a place they fill), with their rules: not
@@ -15946,7 +15948,7 @@ function Own.talkAct()
 end
 
 -- A spell learned while a trainer's window is open: that is training done
--- there (Fitz: a train goal ticks only on a learned spell, never on the
+-- there (a train goal ticks only on a learned spell, never on the
 -- window opening). It checks off the step's `train` goals for that trainer
 -- (latch: the NPC named, a candidate of the character's class, or a class
 -- trainer for `train class`), and at a class trainer of the character's
@@ -16003,10 +16005,10 @@ end
 -- its quest marks it unavailable when the data says why (its level not
 -- reached, a prerequisite missing, its `parent` not in the log); one that
 -- offers it clears the mark, and so does taking that parent. A
--- refusal the data does not explain is never a skip (Fitz, #741: a giver the
+-- refusal the data does not explain is never a skip (#741: a giver the
 -- server lacks would take the quest and its later steps out of the guide):
 -- the accept stays open, the arrow stays on the giver, and its line says
--- "Not offered by <giver>? Report it with /polestar" (Own.notListed, this
+-- "Not offered by <giver>? Report it with /ar" (Own.notListed, this
 -- session, until the giver's window lists the quest or it is taken). From a
 -- gossip window with a chat option (Compat.GossipHasChat) the line says to
 -- try that option first: the quest can sit behind one, as Chief Engineer
@@ -16254,7 +16256,7 @@ end
 
 -- True when an applicable `verb` goal ("accept"/"turnin"/"direct") for questID
 -- sits in the live step (or the next `span` applicable steps after it, 0 by
--- default) of any open tab. Automation's gate (Fitz): it acts on the live
+-- default) of any open tab. Automation's gate: it acts on the live
 -- step, never on a step the player is only looking at (Prev/Next/Goto);
 -- ahead of it only a While-you're-here hand-in (Own.hereWants) and an
 -- accept of the next steps at the NPC the player talks to (Own.aheadWants).
@@ -16460,7 +16462,7 @@ function Own.replan(id)
 	evaluate()
 end
 
--- Guide `id` takes `steps` in place and for the session (Polestar.API.
+-- Guide `id` takes `steps` in place and for the session (AzerothRoute.API.
 -- ReplaceSteps, Core/API.lua; the registry's part is Guides.ReplaceSteps).
 -- The player's done steps stay: those before the live step that the new
 -- list does not carry on keep their place in front of it (Own.stepsKept);

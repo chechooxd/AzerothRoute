@@ -1,8 +1,8 @@
--- Polestar.Theme: colours, fonts, media and frame skins for the UI and Nav.
+-- AzerothRoute.Theme: colours, fonts, media and frame skins for the UI and Nav.
 -- Contract: docs/ARCHITECTURE.md, "Theme". Direction:
 -- docs/DESIGN.md ("The Guiding-Star Instrument").
 --
--- One world, always Polestar's own: night grounds under a starlit band, 1px
+-- One world, always AzerothRoute's own: night grounds under a starlit band, 1px
 -- hairlines, a white text ladder, the game's own font for the UI by default
 -- (Inter or EllesmereUI's on request) and the engraved wordmark for the
 -- identity. The user picks how deep the night runs (a colour
@@ -15,7 +15,7 @@
 -- reads (tests/theme.test.js holds every scheme to it).
 -- EllesmereUI is read only through its documented skinning API (accent,
 -- panel colour, font; repainted on S.OnLooksChanged); its frame primitives
--- are deliberately not applied: its shell art would replace Polestar's
+-- are deliberately not applied: its shell art would replace AzerothRoute's
 -- composition.
 
 local ADDON, ns = ...
@@ -31,13 +31,13 @@ local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\"
 -- Palette data
 ---------------------------------------------------------------------------
 
--- The house look's data (Theme/House.lua, loaded first): Polestar gold, the
+-- The house look's data (Theme/House.lua, loaded first): AzerothRoute gold, the
 -- status and subject colours every look starts from, the colour schemes and
 -- the type ladder; its painters below (HOUSE_PAINT).
 local DEFAULT_ACCENT, SHARED = ns.House.DEFAULT_ACCENT, ns.House.SHARED
 
 -- Tints laid on the game's own art (the world map), and light laid over
--- a Polestar ground (the night header's haze), never under text: the same
+-- an AzerothRoute ground (the night header's haze), never under text: the same
 -- in every scheme and outside the legibility guard.
 local ART = {
 	mapUnexplored = { 0.6, 0.66, 0.9, 1 }, -- multiplied onto unexplored map overlays
@@ -45,9 +45,9 @@ local ART = {
 }
 
 -- Another brand's colour, for its mark only: Discord's Blurple, as its
--- brand guidelines give it, on the Discord logo wherever Polestar links its
--- Discord (UI/Report.lua: the report window, the invite's copy window, the
--- sidebars' link). A logo, never text, so it sits outside the legibility
+-- brand guidelines give it, on the Discord logo where UI/Report.lua draws one
+-- (the report window, the invite's copy window, the sidebars' link; all
+-- switched off, as there is no community channel). A logo, never text, so it sits outside the legibility
 -- guard, the same in every scheme.
 local BRAND = {
 	discord = { 0.345, 0.396, 0.949, 1 },
@@ -68,17 +68,17 @@ local function hex(s, a)
 end
 Theme.HexColor = hex
 
--- Skins (ui.skin): "polestar", the house style above (the default), the
+-- Skins (ui.skin): "azeroth", the house style above (the default), the
 -- two directions of the design handoff, and the game's own looks
 -- (docs/ARCHITECTURE.md, "Skins"):
 --   "halo"      Forever · Halo: no frame, a dark veil with soft edges under
 --               the text, an off-white ladder, the game's gold, Fira Sans
 --   "hearth"    Forever · Hearth: an inn by the fire. Walnut grounds lit
 --               from above, parchment text, copper hairlines and an ember
---               accent, drawn in Polestar's own art (no client textures)
+--               accent, drawn in AzerothRoute's own art (no client textures)
 --   "forever", "blizzard", "classic"   the client's own art: WoW Forever's,
 --               the retail art (Blizzard Style) and the vanilla files
---               (Polestar_Looks/GameSkins.lua draws them)
+--               (AzerothRoute_Looks/GameSkins.lua draws them)
 -- A skin brings its whole palette, its fonts, its frame paints and its sizes.
 -- The colour scheme, ground colour and brightness belong to the house style;
 -- the player's own accent, window border and arrow colours win in every skin.
@@ -217,7 +217,7 @@ SKIN_PALETTES.classic = gamePalette({
 	control = hex("000000", 0.4), inputBg = hex("000000", 0.6), chip = hex("000000", 0.5),
 })
 Theme.SKIN_PALETTES = SKIN_PALETTES
-Theme.SKIN_ORDER = { "polestar", "halo", "hearth", "forever", "blizzard", "classic" }
+Theme.SKIN_ORDER = { "azeroth", "halo", "hearth", "forever", "blizzard", "classic" }
 -- Skins hidden from the picker while their issues are fixed. A saved value
 -- naming a hidden skin resolves to the house style at load; the raw saved
 -- value is left alone so the player's choice restores when the skin returns.
@@ -227,7 +227,7 @@ Theme.SKIN_ORDER = { "polestar", "halo", "hearth", "forever", "blizzard", "class
 local HIDDEN_SKINS = {}
 -- Tests may set Theme._testShowHidden = true to render hidden skins directly.
 Theme._testShowHidden = false
--- The skins drawn in the game's own colours and controls (Polestar_Looks/GameSkins.lua:
+-- The skins drawn in the game's own colours and controls (AzerothRoute_Looks/GameSkins.lua:
 -- the client's check boxes, sliders, red buttons, its font and hard shadow).
 local GAME_SKINS = { forever = true, blizzard = true, classic = true }
 -- The Skin API's registries (Theme.RegisterSkin / Theme.RegisterScheme at the
@@ -441,7 +441,7 @@ end
 local S -- EllesmereUI's (or ErgoBars') primitive table, once its callback ran
 local provider -- "EllesmereUI" or "ErgoBars": whose skinning API registered us
 
--- The name of the UI suite whose skinning contract Polestar registered with
+-- The name of the UI suite whose skinning contract AzerothRoute registered with
 -- (both offer the same one), or nil: known from the load on, before its
 -- callback hands the primitives over at login, so a settings page built
 -- early names it too.
@@ -646,7 +646,7 @@ end
 
 local P -- the resolved palette; rebuilt on the next read after a change
 -- A skin drawn on a picker card while another is in use (the settings'
--- Polestar_Options/Theme/SkinPicker.lua): its id and palette answer for the
+-- AzerothRoute_Options/Theme/SkinPicker.lua): its id and palette answer for the
 -- live ones while the card is painted; nothing is switched, saved or
 -- repainted.
 local drawing = {}
@@ -667,7 +667,7 @@ function Theme.SkinId()
 	local k = get("ui.skin")
 	-- AzerothRoute: its own designs only (its look and its own skins, Theme/SkinClassic.lua,
 	-- SkinMarble.lua); another saved choice is kept, never drawn.
-	local id = "polestar"
+	local id = "azeroth"
 	local own = SKINS[k]
 	if own and not own.builtin and own.addon == ADDON and not FAILED[k] then id = k end
 	if skinMemo then skinMemo.id = id end
@@ -685,7 +685,7 @@ function Theme.SkinChoices()
 	for _, id in ipairs(Theme.SKIN_ORDER) do
 		local s = SKINS[id]
 		-- AzerothRoute: its own designs only (its look and its own skins).
-		if s and (id == "polestar" or (not s.builtin and s.addon == ADDON)) and (Theme._testShowHidden or not HIDDEN_SKINS[id]) then
+		if s and (id == "azeroth" or (not s.builtin and s.addon == ADDON)) and (Theme._testShowHidden or not HIDDEN_SKINS[id]) then
 			if s.builtin then
 				out[#out + 1] = { value = id, text = s.label() }
 			else
@@ -705,7 +705,7 @@ local HOUSE_EXTRA = {
 	personName = "npc", tabRest = "textDim", rowLabel = "text", navRest = "textDim",
 	-- A close square a skin shows on the guide window's title (the guideTitle hook).
 	closeFill = "danger", closeEdge = "border", closeGlyph = "text",
-	-- Polestar's experimental guides' chip: a scheme or skin without its own
+	-- AzerothRoute's experimental guides' chip: a scheme or skin without its own
 	-- shows it in its dungeon violet.
 	experimental = "dungeon",
 }
@@ -715,7 +715,7 @@ local SKIN_EXTRA = { "closeFill", "closeEdge", "closeGlyph", "experimental" }
 -- Menus and popups open over other frames (a panel marked psMenu: the
 -- dropdown menus, a setting's cog, Quick settings; the tooltip too): their
 -- ground, menuBg, is never see-through, so the text under them stays out of
--- sight. On the Polestar base it is the panel colour at full opacity
+-- sight. On the AzerothRoute base it is the panel colour at full opacity
 -- whatever the panels' own; a look's or a skin's own is held at MENU_ALPHA
 -- at least.
 local function solidMenu(out, own)
@@ -754,15 +754,15 @@ end
 -- The built-in look the skin in use is drawn from: the skin itself for the
 -- six built in, the look a registered skin extends (its base, or its
 -- variant's). Modules that vary their own art by skin key it by this. The
--- game's looks and Hearth are drawn by their part (Polestar_Looks): with the
--- part missing or disabled, Polestar's own look stands in, whole (not the
--- look's sizes and controls on Polestar's frames).
+-- game's looks and Hearth are drawn by their part (AzerothRoute_Looks): with the
+-- part missing or disabled, AzerothRoute's own look stands in, whole (not the
+-- look's sizes and controls on AzerothRoute's frames).
 function Theme.SkinKey()
 	local m = not drawing.id and skinMemo
 	if m and m.key then return m.key end
 	local s = SKINS[Theme.SkinId()]
-	local key = s and baseOf(s) or "polestar"
-	if (GAME_SKINS[key] or key == "hearth") and Theme.LoadLooks and not Theme.LoadLooks(key) then key = "polestar" end
+	local key = s and baseOf(s) or "azeroth"
+	if (GAME_SKINS[key] or key == "hearth") and Theme.LoadLooks and not Theme.LoadLooks(key) then key = "azeroth" end
 	if m then m.key = key end
 	return key
 end
@@ -801,7 +801,7 @@ local function contextFor(s)
 		elvui = type(ElvUI) == "table" and type(ElvUI[1]) == "table" and ElvUI[1] or nil }
 end
 
--- A resolver's font as a font key: one of Polestar's, or the files it gave
+-- A resolver's font as a font key: one of AzerothRoute's, or the files it gave
 -- (kept as the skin's resolved family). -> key | nil
 local resolvedFont = {} -- skin id -> font key from its resolver, for this palette
 
@@ -945,9 +945,9 @@ end
 local function resolve(id, schemeKey)
 	id = id or Theme.SkinId()
 	local s = SKINS[id]
-	if s and baseOf(s) ~= "polestar" then
+	if s and baseOf(s) ~= "azeroth" then
 		-- A resolver that failed: the house style for the rest of the session.
-		return resolveSkin(id) or resolve("polestar", schemeKey)
+		return resolveSkin(id) or resolve("azeroth", schemeKey)
 	end
 	-- A skin on the house style may bring its own scheme (spec.scheme).
 	local own = s and not s.builtin and field(s, "scheme")
@@ -961,12 +961,12 @@ local function resolve(id, schemeKey)
 	if HOUSE_SCHEME[src] then out.experimental = copy(EXPERIMENTAL) end
 	-- A registered skin's own tokens (with its variant and resolver) over the
 	-- scheme, under the player's own colours; its accent stands in for
-	-- Polestar gold.
+	-- AzerothRoute gold.
 	local skinAccent, stoks
 	if s and not s.builtin then
 		local _media, failed
 		stoks, _media, failed = effective(s)
-		if failed then return resolve("polestar", schemeKey) end
+		if failed then return resolve("azeroth", schemeKey) end
 		givenBy[out] = stoks
 		for name, c in pairs(stoks or {}) do
 			if name == "accent" then skinAccent = c else out[name] = copy(c) end
@@ -1054,7 +1054,7 @@ local function resolve(id, schemeKey)
 	derived("inputBg", { out.shade[1], out.shade[2], out.shade[3], 0.35 })
 	derived("accent2", { r, g, b, 1 })
 	out.arrowGlow = copy(stoks and stoks.glow or out.arrowNear)
-	out.skin, out.skinId = "polestar", id
+	out.skin, out.skinId = "azeroth", id
 	return out
 end
 
@@ -1108,7 +1108,7 @@ end
 
 -- The game's tooltip keeps its own dark ground in every look (the client's
 -- TOOLTIP_DEFAULT_BACKGROUND_COLOR), so a palette colour may not read there:
--- a light look's ink (Vellum's) all but vanishes on it. Polestar's lines on
+-- a light look's ink (Vellum's) all but vanishes on it. AzerothRoute's lines on
 -- the game's tooltip (W.Tooltip's, Gear's) take this: the palette's colour
 -- where it reads at 4.5:1 on that ground, else moved toward the look's paper
 -- (a light look's panel, a dark look's text) until it does, as Nav's lines
@@ -1242,12 +1242,12 @@ function Theme.ShowsBand()
 	return get("ui.band") ~= false
 end
 
--- Whether the accent rim and its thrown light top Polestar's windows (ui.rim).
+-- Whether the accent rim and its thrown light top AzerothRoute's windows (ui.rim).
 function Theme.ShowsRim()
 	return get("ui.rim") ~= false
 end
 
--- The window ground's opacity (ui.bgOpacity, every Polestar window).
+-- The window ground's opacity (ui.bgOpacity, every AzerothRoute window).
 function Theme.GroundAlpha()
 	local a = get("ui.bgOpacity")
 	if type(a) ~= "number" then a = 0.94 end
@@ -1295,11 +1295,11 @@ do
 	end
 end
 
--- A texture the skin in use brings in place of Polestar's (its media, or
+-- A texture the skin in use brings in place of AzerothRoute's (its media, or
 -- its variant's: "band", "bandStars", "medallion", the arrow's and the
--- pins' parts), or nil for Polestar's own. The game's looks bring their
--- arrow and map pins from the client's own art (Polestar_Looks/Parts.lua;
--- their "dartArt": the dart in its own colours, without Polestar's edge).
+-- pins' parts), or nil for AzerothRoute's own. The game's looks bring their
+-- arrow and map pins from the client's own art (AzerothRoute_Looks/Parts.lua;
+-- their "dartArt": the dart in its own colours, without AzerothRoute's edge).
 function Theme.SkinMedia(name)
 	local s = SKINS[Theme.SkinId()]
 	if not s then return nil end
@@ -1318,7 +1318,7 @@ function Theme.SetArt(t, art)
 end
 
 -- A colour token the skin in use gives itself (its tokens, its variant's or
--- its resolver's), or nil when it leaves it to Polestar (a module's own
+-- its resolver's), or nil when it leaves it to AzerothRoute (a module's own
 -- default, e.g. the pins' rim: pinRing, pinFill; the arrow's glow). The
 -- colour is the palette's, as resolved. -> r, g, b, a | nil
 function Theme.SkinToken(name)
@@ -1452,7 +1452,7 @@ end
 
 -- The font a skin starts with (ui.font "skin", the default): the house
 -- style and the others use the game's, Halo uses Fira Sans.
-local SKIN_FONT = { polestar = "game", halo = "fira", hearth = "game", forever = "game", blizzard = "game", classic = "game" }
+local SKIN_FONT = { azeroth = "game", halo = "fira", hearth = "game", forever = "game", blizzard = "game", classic = "game" }
 
 -- A skin's own sizes, where they differ from the ladder above (the handoff's
 -- typography: DIRECTION_B_HALO.md §2, the same in DIRECTION_A_BLIZZARD.md §2).
@@ -1493,7 +1493,7 @@ local METRICS = {
 	},
 }
 -- The game's looks bring their own sizes and type ladder with their part
--- (Polestar_Looks/Parts.lua), which loads before Theme.SkinKey names one.
+-- (AzerothRoute_Looks/Parts.lua), which loads before Theme.SkinKey names one.
 Theme.METRICS = METRICS
 
 function Theme.Metric(key, house)
@@ -1559,7 +1559,7 @@ end
 
 -- The size setting a string follows: its scoped window's, else nil. Found
 -- from the scoped windows down (their own child frames), never by walking up
--- from the string: Polestar's strings on the world map would read the map's
+-- from the string: AzerothRoute's strings on the world map would read the map's
 -- frames (Nav/MapCanvas reads only what it must there). A parent seen
 -- outside every scope stays outside: the guide window reparents nothing.
 do
@@ -1599,7 +1599,7 @@ local function nudge(key)
 	return math.max(0.7, math.min(1.6, v))
 end
 
--- The outline every Polestar string is drawn with (ui.fontOutline: "none",
+-- The outline every AzerothRoute string is drawn with (ui.fontOutline: "none",
 -- "outline", "thick") as font flags: "" | "OUTLINE" | "THICKOUTLINE".
 local OUTLINE_FLAGS = { outline = "OUTLINE", thick = "THICKOUTLINE" }
 function Theme.OutlineFlags()
@@ -1666,7 +1666,7 @@ function Theme.FontSpec(role, scale)
 	return facePath(face, spec[1]), size, outline
 end
 
--- Polestar's faces, and a Latin or Cyrillic client's own font, have no
+-- AzerothRoute's faces, and a Latin or Cyrillic client's own font, have no
 -- Hangul, kana or Chinese characters, and a font set by its file keeps none
 -- of the game's per-script fallback, so a Chinese name came out as boxes
 -- (#353). Text with them takes the client's font for that script, as the
@@ -1692,7 +1692,7 @@ end
 -- The sign for "about" before a time or count (#1906): "≈" where the face
 -- has it, else "~". The game font draws "~" level with the digits' tops
 -- ("Stormwind ~0:38"); its "≈" sits mid-height. Precomputed from each file's
--- cmap: Polestar's faces and the bundled skins' (tests/approx-sign.test.js
+-- cmap: AzerothRoute's faces and the bundled skins' (tests/approx-sign.test.js
 -- checks them), and the client fonts that have it. The ruRU, zhTW and koKR
 -- client fonts have no "≈", nor does a face another addon brings: "~".
 local APPROX_FACES = {}
@@ -1706,7 +1706,7 @@ for _, file in ipairs({
 }) do APPROX_FACES[file] = true end
 Theme.APPROX_FACES = APPROX_FACES
 
--- -> "≈" | "~" for the font file `face` (a path; nil: the face Polestar's text
+-- -> "≈" | "~" for the font file `face` (a path; nil: the face AzerothRoute's text
 -- is drawn in now).
 function Theme.Approx(face)
 	if face == nil then face = Theme.FontSpec("body") end
@@ -1716,7 +1716,7 @@ end
 
 -- An edit box made without a template draws with a font object it shares
 -- (the chat box's, as #1896's report has it), and its font calls can write
--- through to that object: Polestar's text size then sized the text being
+-- through to that object: AzerothRoute's text size then sized the text being
 -- typed in chat. Each box first gets a font object of its own, a copy of
 -- the one it draws with, so its face, size, colour and shadow stay its own.
 -- Theme.SetFace and W.Color do it before their first call on a box; a box's
@@ -1786,7 +1786,7 @@ local function memoNow()
 end
 
 -- ui.textShadow: "skin" (the default: the skin's own), "soft", "hard" or
--- "none" for every Polestar string. -> mode, r, g, b (the shade), own
+-- "none" for every AzerothRoute string. -> mode, r, g, b (the shade), own
 -- ({ x, y, alpha } or nil: the soft one in the shade)
 local function shadowSpec()
 	local m = memoNow()
@@ -2349,7 +2349,7 @@ local function clearSkin(f)
 	-- The house look's window edges (Theme/House.lua).
 	if d.edge then hideAll(d.edge) end
 	if d.hover then d.hover:SetVertexColor(1, 1, 1, 0) end
-	-- The game's looks (Polestar_Looks/GameSkins.lua) keep their pieces here.
+	-- The game's looks (AzerothRoute_Looks/GameSkins.lua) keep their pieces here.
 	if d.kit then hideAll(d.kit) end
 end
 
@@ -2376,11 +2376,11 @@ local function veilAlpha(f, token)
 end
 
 -- The game's looks (WoW Forever, Blizzard, Classic: their kits and painters)
--- and Hearth's painters live in their own part, Polestar_Looks (load on
+-- and Hearth's painters live in their own part, AzerothRoute_Looks (load on
 -- demand), loaded the first time one of them is painted: a player on the
 -- house look never pays for them at login. Until then Theme.Kit is nil and
 -- the Theme.Kit* calls draw nothing; the part replaces them as it loads
--- (Polestar_Looks/GameSkins.lua, Hearth.lua).
+-- (AzerothRoute_Looks/GameSkins.lua, Hearth.lua).
 local loadLooks
 do
 	local LOOKS, BASES = "AzerothRoute_Looks", { hearth = true, forever = true, blizzard = true, classic = true }
@@ -2473,7 +2473,7 @@ local SKIN_PAINT = {
 	},
 }
 Theme.SKIN_PAINT = SKIN_PAINT
--- The paint helpers the game's looks and Hearth build from (Polestar_Looks).
+-- The paint helpers the game's looks and Hearth build from (AzerothRoute_Looks).
 Theme.Paint = { fill = fill, hoverWash = hoverWash, bare = bare, hideBorder = hideBorder, redButton = redButton, house = HOUSE_PAINT }
 
 -- What a registered skin's painters and hooks may build with
@@ -2683,7 +2683,7 @@ local function kitCrossfade(tex, file, seconds)
 	end)
 end
 
--- kit.tintArt: the game art a base look drew on the frame (Polestar_Looks/GameSkins.lua:
+-- kit.tintArt: the game art a base look drew on the frame (AzerothRoute_Looks/GameSkins.lua:
 -- its nine-slices, plates and the red buttons), desaturated (0-1), brighter
 -- or darker (brightness -1..1) and tinted. What the base sets again on its
 -- next paint is tinted again from there; another skin puts it all back.
@@ -2789,7 +2789,7 @@ end
 -- A piece of the base look's art in colour r, g, b, a (white when nil), with
 -- the skin in use's artTint over it (spec.artTint: tinted, brighter or
 -- darker, desaturated); without one, as given and fully saturated. The game
--- looks draw every piece of their art through this (Polestar_Looks/GameSkins.lua), so
+-- looks draw every piece of their art through this (AzerothRoute_Looks/GameSkins.lua), so
 -- the tint reaches it all and goes when the skin does.
 function Theme.TintArt(t, r, g, b, a)
 	r, g, b, a = r or 1, g or 1, b or 1, a or 1
@@ -2831,7 +2831,7 @@ local function paint(frame, kind)
 	frame.psSkin = frame.psSkin or {}
 	local id = Theme.SkinId()
 	local s = SKINS[id]
-	local base = s and baseOf(s) or "polestar"
+	local base = s and baseOf(s) or "azeroth"
 	-- A skin, and the look it is drawn from (a variant may change it).
 	local look = id == base and id or (id .. "/" .. base)
 	if frame.psSkin.skin ~= look then
@@ -3241,7 +3241,7 @@ if ns.RegisterDefaults then
 	local colors = {}
 	for _, name in ipairs(Theme.SUBJECTS) do colors[name] = false end
 	ns.RegisterDefaults("ui", {
-		fontOutline = "none", -- "none" | "outline" | "thick": every Polestar string (Theme.OutlineFlags)
+		fontOutline = "none", -- "none" | "outline" | "thick": every AzerothRoute string (Theme.OutlineFlags)
 		textShadow = "skin", -- "skin" (the skin's own) | "soft" | "hard" | "none"
 		headingFont = "body", -- "body" (the body's face) | "skin" | "opensans" | "game" | "inter" | "fira": hero, display, title, heading
 		headingSize = 1, -- 0.7..1.6 on top of textSize: the heading roles
@@ -3254,7 +3254,7 @@ if ns.RegisterDefaults then
 		starAlpha = 1, -- 0..1: the starlit band's stars
 		haze = true, -- the blue haze under a night header
 		rim = true, -- the accent rim and its light on the top edge of windows (Theme.ShowsRim)
-		animSpeed = 1, -- 0.5..2: every Polestar.Anim tween runs this much faster
+		animSpeed = 1, -- 0.5..2: every AzerothRoute.Anim tween runs this much faster
 		skinVariants = {}, -- skin id -> the variant picked (Theme.SkinVariants); none: the skin's default
 	})
 end
@@ -3324,7 +3324,7 @@ if ns.RegisterEvent then
 	ns.RegisterEvent("ZONE_CHANGED_NEW_AREA", moved)
 end
 
--- Settings from before colour schemes: a stored accent equal to Polestar
+-- Settings from before colour schemes: a stored accent equal to AzerothRoute
 -- gold was the old default written back, not a choice; any other stored
 -- accent is the user's own and stays.
 local function migrate()
@@ -3362,7 +3362,7 @@ if ns.OnLogin then ns.OnLogin(function() if get("ui.classAccent") then Theme.Ref
 
 ---------------------------------------------------------------------------
 -- EllesmereUI. Registering is free: when the user turned third-party
--- skinning off for us, the callback never runs and Polestar's own accent
+-- skinning off for us, the callback never runs and AzerothRoute's own accent
 -- and font stay.
 ---------------------------------------------------------------------------
 

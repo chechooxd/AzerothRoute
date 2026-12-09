@@ -4,7 +4,7 @@
 --     continent (Nav.TomTomArrowGuides). While TomTom's arrow guides and a
 --     route is followed, the waypoint is the current leg's stop (a flight
 --     master, a dock, a portal: Travel.Stop), moved on as the legs change, so
---     TomTom's arrow leads the way Polestar's would: to Booty Bay's flight
+--     TomTom's arrow leads the way AzerothRoute's would: to Booty Bay's flight
 --     master for a flight to Grom'gol, not up the coast (#1834).
 --   Blizzard's user waypoint (nav.blizzardWaypoint, off by default):
 --     C_Map.SetUserWaypoint plus C_SuperTrack, cleared only while it is still
@@ -16,12 +16,12 @@
 --     at one spot, whose quest is in the log tracks the quest itself, so
 --     Waypoint UI shows its own quest marker (an objective over an area, a kill
 --     or collect among spawns, is not: the game points nowhere while you are in
---     it, where Polestar's target is a spot); any other target is a pin named
---     after the target, set through Waypoint UI (flag "Polestar"), which sets
+--     it, where AzerothRoute's target is a spot); any other target is a pin named
+--     after the target, set through Waypoint UI (flag "AzerothRoute"), which sets
 --     the game's pin and tracking itself. While a route is followed, the pin
 --     is the current leg's stop instead (a flight master, a dock, a portal,
 --     a crossing: Travel.Stop), moved on as the legs change, so Waypoint UI's
---     beacon leads the way the arrow does (#1741). Only what Polestar set is
+--     beacon leads the way the arrow does (#1741). Only what AzerothRoute set is
 --     cleared: a pin flagged as ours, the quest we tracked while still tracked.
 -- Both take live-frame map percent, so Era-frame targets are converted first.
 -- Neither mirrors while the target is handed to Shortest Path Forever
@@ -62,10 +62,10 @@ end
 -- another addon's stand-in for it. Nav/Journey.lua's answers other addons'
 -- calls by setting our target, so mirroring into it would loop. Shortest Path
 -- Forever's would loop too: our waypoint starts a journey of its own,
--- Polestar steps aside for it, the mirror goes, the journey ends and Polestar
+-- AzerothRoute steps aside for it, the mirror goes, the journey ends and AzerothRoute
 -- takes it back, every frame (#306). A waypoint addon's makes our waypoint its
 -- own arrow's when it has none, whatever `crazy` says: a second arrow on
--- Polestar's target, and its pins over Polestar's.
+-- AzerothRoute's target, and its pins over AzerothRoute's.
 local function tomtom()
 	local T = TomTom
 	if T == Nav.tomtomShim then return nil end
@@ -81,7 +81,7 @@ end
 -- TomTom's arrow measures nothing to a waypoint on another continent and
 -- hides itself there (#1325: Durotar to Loch Modan showed no arrow at all).
 -- So it guides only while the player stands on the target's continent;
--- elsewhere Polestar's own arrow and its route (a zeppelin, a boat) do. An
+-- elsewhere AzerothRoute's own arrow and its route (a zeppelin, a boat) do. An
 -- unknown position or target stays TomTom's. Allocation-free (the arrow asks
 -- every sample).
 function Nav.TomTomArrowGuides()
@@ -113,7 +113,7 @@ local function syncTomTom(target, onRoute)
 		if T then T:RemoveWaypoint(tomtomUid) end
 		tomtomUid, tomtomAt = nil, nil
 	end
-	-- A mirror is the arrow's: none while hiding Polestar takes the arrow (ns.ArrowHidden).
+	-- A mirror is the arrow's: none while hiding AzerothRoute takes the arrow (ns.ArrowHidden).
 	if not (T and target and ns.Get("nav.tomtom")) or Nav.HandedOff() or ns.ArrowHidden() then return end
 	-- A waypoint followed from TomTom's arrow (Nav/Journey.lua) is in TomTom already.
 	local J = Nav.journey
@@ -125,7 +125,7 @@ local function syncTomTom(target, onRoute)
 		from = "AzerothRoute",
 		persistent = false,
 		silent = true,
-		-- TomTom draws its own pins only where Polestar's are switched off.
+		-- TomTom draws its own pins only where AzerothRoute's are switched off.
 		minimap = not ns.Get("nav.minimapPins"),
 		world = not ns.Get("nav.worldPins"),
 		crazy = ns.Get("nav.useTomTomArrow") and true or false,
@@ -141,7 +141,7 @@ local function makePoint(map, x, y)
 	if CreateVector2D then return { uiMapID = map, position = CreateVector2D(x, y) } end
 end
 
--- Clears what Polestar set through Waypoint UI or as a tracked quest, never the player's own.
+-- Clears what AzerothRoute set through Waypoint UI or as a tracked quest, never the player's own.
 local function clearWaypointUI(W)
 	wuiLast = nil
 	if wuiSet then
@@ -250,12 +250,12 @@ local function ourPin()
 end
 
 local function syncBlizzard(target)
-	-- An addon following Polestar that sets the game's pin itself (Nav.API.Follow
+	-- An addon following AzerothRoute that sets the game's pin itself (Nav.API.Follow
 	-- with `pin`, as Naowh Forever's Waypoint Pin does) has it: ours steps aside.
 	local on = ns.Get("nav.blizzardWaypoint") and target and not Nav.HandedOff() and not ns.ArrowHidden()
 		and not (Nav.FollowerPins and Nav.FollowerPins())
 	local W = waypointUI()
-	-- Waypoint UI loads after Polestar and fills its API late: look again once
+	-- Waypoint UI loads after AzerothRoute and fills its API late: look again once
 	-- (the first target after login is set before it is ready).
 	local C = ns.Compat
 	local present = type(WaypointUIAPI) == "table" or (C and C.AddOnPresent and C.AddOnPresent("WaypointUI"))
@@ -298,7 +298,7 @@ local function syncBlizzard(target)
 		-- it. Stepping aside for Shortest Path Forever (Nav.HandedOff) it stays:
 		-- its guide keeps the pin it found, to put back when its journey ends,
 		-- and reads that pin cleared under it as the player taking over: it
-		-- stopped guiding the moment Polestar handed it the target.
+		-- stopped guiding the moment AzerothRoute handed it the target.
 		if not Nav.HandedOff() and ourPin() and C_Map and C_Map.ClearUserWaypoint then C_Map.ClearUserWaypoint() end
 	end
 end

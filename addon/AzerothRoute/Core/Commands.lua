@@ -1,4 +1,4 @@
--- Slash commands and key binding labels. Init.lua owns the /polestar
+-- Slash commands and key binding labels. Init.lua owns the /ar
 -- dispatcher; every command registers here or in its module, after the
 -- locale file, so its help line is read in the client's language.
 -- Bindings.xml (addon root) calls into the functions below.
@@ -8,14 +8,14 @@ local ADDON, ns = ...
 local L = ns.L
 local Engine = ns.Engine
 
--- Options > Keybindings lists them in a "Polestar" section of their own
+-- Options > Keybindings lists them in a "AzerothRoute" section of their own
 -- (Bindings.xml's category, the Recorder's too), whose rows are only ~22
 -- characters wide: short names. None has searchTags: after login the game
 -- builds the Options search's list of bindings and reads each tag's global
 -- outside securecallfunction (Blizzard_SettingsDefinitions_Frame/
 -- Keybindings.lua, CreateSearchableSettings), so a tag global of ours
 -- tainted every search, and the game blocked the Discord sign-in row's
--- C_Discord.IsUserOAuthed() in its results, blaming Polestar or the
+-- C_Discord.IsUserOAuthed() in its results, blaming AzerothRoute or the
 -- Recorder (#1996, #2207). The search finds a binding by its name.
 BINDING_NAME_AZEROTHROUTE_TOGGLE = L["Toggle guide window"]
 BINDING_NAME_AZEROTHROUTE_HIDE = L["Hide/show AzerothRoute"]
@@ -43,8 +43,8 @@ _G["BINDING_NAME_CLICK AzerothRouteStepButton:LeftButton"] = L["Use the step but
 _G["BINDING_NAME_CLICK AzerothRouteTravelButton:LeftButton"] = L["Use the travel button"]
 _G["BINDING_NAME_CLICK AzerothRouteBagButton:LeftButton"] = L["Delete cheapest junk"]
 
--- Entry points for Bindings.xml (and Polestar's gamepad chords, UI/Gamepad.lua).
--- A key that opens a window brings a hidden Polestar back first (the toggle
+-- Entry points for Bindings.xml (and AzerothRoute's gamepad chords, UI/Gamepad.lua).
+-- A key that opens a window brings a hidden AzerothRoute back first (the toggle
 -- of the guide window does it in UI/UI.lua's TOGGLE_FRAME). -> true when it did
 local function unhide()
 	if not ns.Hidden() then return false end
@@ -57,7 +57,7 @@ ns.Bindings = {
 	Next = function() Engine.Next() end,
 	Prev = function() Engine.Prev() end,
 	Focus = function() unhide(); ns.Fire("TOGGLE_FOCUS") end,
-	-- A window open out of sight comes back with Polestar: shown, not toggled shut.
+	-- A window open out of sight comes back with AzerothRoute: shown, not toggled shut.
 	Menu = function() ns.Fire(unhide() and "SHOW_PICKER" or "TOGGLE_PICKER") end,
 	Options = function() ns.Fire(unhide() and "SHOW_OPTIONS" or "TOGGLE_OPTIONS") end,
 	Report = function() unhide(); ns.Fire("SHOW_REPORT") end,
@@ -79,7 +79,7 @@ local function needGuide()
 end
 
 ns.RegisterCommand("show", function() ns.Fire("SHOW_FRAME") end, L["Show the guide window"])
--- Quiet: it toggles the hidden state itself (Polestar.SetHidden).
+-- Quiet: it toggles the hidden state itself (AzerothRoute.SetHidden).
 ns.RegisterCommand("hide", function(rest)
 	if (rest or ""):lower() == "arrow" then
 		ns.SetHideKeepsArrow(not ns.HideKeepsArrow())
@@ -231,7 +231,7 @@ ns.RegisterCommand("questlog", function() ns.Fire("SHOW_QUEST_ROOM") end, L["Lis
 
 ns.RegisterCommand("report", function() ns.Fire("SHOW_REPORT") end, L["Report a problem with the step on screen"])
 
--- What Polestar's addons hold in memory, as the client counts it, before and
+-- What AzerothRoute's addons hold in memory, as the client counts it, before and
 -- after a full garbage collection: a debug aid for reports. The client's
 -- figure carries the garbage an addon made that the collector has not freed
 -- yet; what is left after the collection is what the addon keeps.

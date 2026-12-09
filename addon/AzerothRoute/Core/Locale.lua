@@ -1,5 +1,5 @@
 -- The interface strings in the client's language: Interface.lua in the
--- language folder Polestar_<locale> (load on demand), which fills L. Loaded
+-- language folder AzerothRoute_<locale> (load on demand), which fills L. Loaded
 -- here, before the first file that reads L at load, and after Names.lua and
 -- GuideTexts.lua, which the folder's Names.lua and Texts.lua fill as it
 -- loads. Contract: docs/ARCHITECTURE.md, "Localisation".
@@ -27,7 +27,7 @@ if pack and load then
 	end
 end
 
--- The languages Polestar ships a folder for; a client in another language
+-- The languages AzerothRoute ships a folder for; a client in another language
 -- (itIT) has none to miss and plays in English without a word.
 local LANGUAGE = {
 	deDE = "German", esES = "Spanish (Spain)", esMX = "Spanish (Latin America)", frFR = "French", koKR = "Korean",

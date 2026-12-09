@@ -1,9 +1,9 @@
-Polestar names (zhCN): third-party notices
-==========================================
+Names (zhCN): third-party notices
+=================================
 
 The names in this folder (quests, NPCs, objects, items, instances, dungeon
 encounters, factions, flight points and some quest objectives) are the game's
-texts in Chinese (simplified), for Polestar. Names and texts of the game belong to
+texts in Chinese (simplified). Names and texts of the game belong to
 Blizzard Entertainment. They come from the sources below, in this order, the
 first one with a name for an id winning.
 

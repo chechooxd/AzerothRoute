@@ -6,7 +6,7 @@
 -- needs the settings window's own addon. Rows are the settings window's
 -- compact halves (W.CompactRow), one column, 32 px; help in their tooltips.
 -- Escape, a click outside it or the menu button again closes it; with the
--- gamepad it takes the focus like any Polestar window (B closes).
+-- gamepad it takes the focus like any AzerothRoute window (B closes).
 
 local ADDON, ns = ...
 local UI, Theme, W, Anim = ns.UI, ns.Theme, ns.Widgets, ns.Anim

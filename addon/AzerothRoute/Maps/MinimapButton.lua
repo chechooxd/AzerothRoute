@@ -1,8 +1,8 @@
--- A Polestar button on the edge of the minimap (setting maps.minimapButton,
--- on by default): click hides or shows everything Polestar shows
--- (Polestar.ToggleHidden; docs/ARCHITECTURE.md, "Hiding Polestar"), and
--- while Polestar is hidden the button stays, its logo greyed and dimmed, as
--- the way back; right-click opens Polestar's menu (the guide window, the
+-- A AzerothRoute button on the edge of the minimap (setting maps.minimapButton,
+-- on by default): click hides or shows everything AzerothRoute shows
+-- (AzerothRoute.ToggleHidden; docs/ARCHITECTURE.md, "Hiding AzerothRoute"), and
+-- while AzerothRoute is hidden the button stays, its logo greyed and dimmed, as
+-- the way back; right-click opens AzerothRoute's menu (the guide window, the
 -- arrow, hiding, the guides, Lookup, the settings, a report), drag moves it
 -- around the edge. Where it sits is
 -- maps.minimapButtonAngle, in degrees (0 = east, counter-clockwise); on a
@@ -11,7 +11,7 @@
 --
 -- Minimap button collectors (a flyout or a row of buttons gathered from
 -- the minimap's named children) take it as they take any addon's button:
--- it is a Button named PolestarMinimapButton, a child of Minimap, with its
+-- it is a Button named AzerothRouteMinimapButton, a child of Minimap, with its
 -- icon at button.Icon. Once one has moved it (into its own panel, or onto
 -- its own row), the button is theirs to place: a drag or a resized
 -- minimap no longer pulls it back to the edge, and click and right-click
@@ -19,7 +19,7 @@
 --
 -- The game's addon compartment (the minimap's addon list, on clients that
 -- have one: AddonCompartmentFrame) does the same through the globals the
--- .toc names: Polestar_OnAddonCompartmentClick / OnEnter / OnLeave.
+-- .toc names: AzerothRoute_OnAddonCompartmentClick / OnEnter / OnLeave.
 --
 -- Its size and mark (the logo, or the emblem in the accent or white) are
 -- maps.minimapButtonSize and maps.minimapButtonIcon, on the Buttons page;
@@ -99,7 +99,7 @@ local function showTip(self)
 	Maps.ButtonTip(self, self == button and L["Drag: move it around the minimap"] or nil)
 end
 
--- The look of a way back (this button, the floating one) while Polestar is
+-- The look of a way back (this button, the floating one) while AzerothRoute is
 -- hidden: its logo greyed and dimmed.
 function Maps.PaintHidden(b)
 	local icon = b and b.Icon
@@ -109,10 +109,10 @@ function Maps.PaintHidden(b)
 	icon:SetAlpha(hidden and 0.4 or 1)
 end
 
--- Polestar's menu from the minimap button, the floating button or the
+-- AzerothRoute's menu from the minimap button, the floating button or the
 -- compartment, opening beside `anchor`: the guide window, the arrow
--- (nav.arrow), hiding Polestar and whether that keeps the arrow, Pause,
--- then the windows, which bring a hidden Polestar back first.
+-- (nav.arrow), hiding AzerothRoute and whether that keeps the arrow, Pause,
+-- then the windows, which bring a hidden AzerothRoute back first.
 function Maps.ShowMenu(anchor)
 	local W = ns.Widgets
 	if not (W and W.ShowMenu and anchor) then return end
@@ -148,7 +148,7 @@ function Maps.ShowMenu(anchor)
 	W.ShowMenu(anchor, items, { point = "TOPRIGHT", relPoint = "BOTTOMLEFT", x = 4, y = 4 })
 end
 
--- The addon compartment's entry (Polestar.toc). The client passes the
+-- The addon compartment's entry (AzerothRoute.toc). The client passes the
 -- addon's name, the mouse button and the compartment's row.
 function AzerothRoute_OnAddonCompartmentClick(_, which, row)
 	if which == "RightButton" then
@@ -225,10 +225,10 @@ local function build()
 	button:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 8)
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	button:RegisterForDrag("LeftButton")
-	-- Named PolestarMinimapButtonIcon: minimap tidiers that stand a proxy in
+	-- Named AzerothRouteMinimapButtonIcon: minimap tidiers that stand a proxy in
 	-- for the button (Leatrix Plus's Enhance minimap) take its icon from
 	-- _G[name .. "Icon"]; without it they took the last small region, the
-	-- hover's plain circle, and showed that as Polestar's icon.
+	-- hover's plain circle, and showed that as AzerothRoute's icon.
 	Maps.MinimapButtonFace(button, "AzerothRouteMinimapButtonIcon")
 	button:SetScript("OnClick", function(self, which)
 		if which == "RightButton" then

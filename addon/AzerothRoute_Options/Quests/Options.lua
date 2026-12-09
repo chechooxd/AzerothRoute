@@ -129,7 +129,7 @@ if ns.Party then
 				help = L["Opens by itself when someone in your party runs AzerothRoute too: each member's level, step and what they still need of yours; click a name to point the arrow at them. Closed, it stays closed; /ar party opens it again."] },
 		},
 	})
-	-- What Polestar says in party chat for you, and what it shows of the others'.
+	-- What AzerothRoute says in party chat for you, and what it shows of the others'.
 	ns.RegisterOptions({
 		page = L["Questing"], tab = L["Quests"], section = L["Party chat"],
 		controls = {

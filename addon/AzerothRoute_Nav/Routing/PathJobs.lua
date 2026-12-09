@@ -1,4 +1,4 @@
--- Polestar's walking router. Started from Shortest Path Forever v1.16.0 (b1ad5bd) by Cillian Berragan (GPL-3.0-or-later); modified for Polestar since 2026-10-16.
+-- Started from Shortest Path Forever v1.16.0 (b1ad5bd) by Cillian Berragan (GPL-3.0-or-later); modified by Polestar since 2026-10-16 and by AzerothRoute since 2026-11-20.
 -- Routing/PathJobs.lua: Copyright (C) 2026 Cillian Berragan (https://github.com/cjber/shortest-path-forever); Polestar's
 -- changes Copyright (c) 2026 The Polestar authors. This program is free software: you can redistribute it and/or modify
 -- it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3
@@ -50,7 +50,7 @@ local function foreground(job)
 end
 
 -- The queue index of the next job to slice: an answer's callback first (it searches nothing), then an urgent job
--- (job.urgent, set by the caller on a handle: the walk the arrow is on, Polestar's Nav/Walk.lua) with the whole
+-- (job.urgent, set by the caller on a handle: the walk the arrow is on, AzerothRoute's Nav/Walk.lua) with the whole
 -- budget, then the first foreground one, else the first; and whether another job of the same class stays queued (it
 -- then gets half the budget, the rest left for the others). An urgent search waits for nobody: while the player
 -- walks on, every frame it shares is yards it lands behind them.

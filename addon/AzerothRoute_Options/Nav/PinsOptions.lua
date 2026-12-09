@@ -1,5 +1,5 @@
 -- The settings window's Map pins page (look group, key "mappins"): every
--- mark Polestar draws on the world map and the minimap, on two tabs. Pins:
+-- mark AzerothRoute draws on the world map and the minimap, on two tabs. Pins:
 -- the target (its size, glow, where it shows, its spawn areas and the trail
 -- toward it), then the numbered pins of the steps ahead (a player asked for
 -- bigger ones: their size, colour, numbers, fade, count and minimap size).
@@ -354,7 +354,7 @@ end
 
 local function packChoices()
 	local list = {
-		{ value = "skin", label = L["The skin's icons"] }, { value = "polestar", label = L["AzerothRoute"] },
+		{ value = "skin", label = L["The skin's icons"] }, { value = "azeroth", label = L["AzerothRoute"] },
 		{ value = "halo", label = L["Halo"] }, { value = "hearth", label = L["Hearth"] }, { value = "bare", label = L["Glyphs only"] },
 	}
 	for _, c in ipairs(list) do c.draw = drawPackCard end
@@ -588,7 +588,7 @@ if O and O.PresetCards and O.Ref then
 		Pins.ReadLook()
 	end
 	local PRESETS = {
-		{ value = "polestar", label = L["AzerothRoute"], set = {}, draw = drawPreset },
+		{ value = "azeroth", label = L["AzerothRoute"], set = {}, draw = drawPreset },
 		{ value = "large", label = L["Large"], draw = drawPreset,
 			help = L["Bigger pins and marks, easier to read and to click."],
 			set = { ["nav.stepPinSize"] = 1.5, ["nav.stepNumberSize"] = 1.2, ["nav.targetPinSize"] = 1.3, ["nav.worldIconSize"] = 1.3,

@@ -4,7 +4,7 @@
 -- is renamed), then a row per scale with Use, Rename, Export, Delete and
 -- Details: its weights, each a box to change, a menu to add a stat and a
 -- remove button, a Reset to the string as imported, and the Pawn stats it left
--- out. "Copy a built-in spec" starts a scale from Polestar's own weights.
+-- out. "Copy a built-in spec" starts a scale from AzerothRoute's own weights.
 -- Export is UI.ShowCopy (UI/Copy.lua).
 --
 --   UI.ShowScales()        open the window
@@ -12,7 +12,7 @@
 --   UI.ScalesView          what it shows, for the tests: { frame, rows }
 --
 -- Drag the grip in the bottom-right corner to resize it (never smaller than
--- MIN_W x MIN_H); the size is kept in PolestarDB.gearScalesWindow.
+-- MIN_W x MIN_H); the size is kept in AzerothRouteDB.gearScalesWindow.
 --
 -- Built on first use; colours are Theme tokens only.
 

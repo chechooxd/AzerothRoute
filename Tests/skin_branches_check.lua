@@ -1,7 +1,7 @@
 -- Skins change the look, never which code a module runs: a module never compares the active
 -- skin with a skin's name. Each skin declares its look in its own file (Theme.RegisterChrome's
 -- `look`, read with Theme.ChromeLook) and the modules read it. The skin files themselves and
--- Polestar's own checks for its house skin ("polestar") are not module branches.
+-- the addon's own checks for its house skin ("azeroth") are not module branches.
 -- Run: luajit Tests/skin_branches_check.lua
 
 local NAMES = { "classicwow", "marble", "terminal" }

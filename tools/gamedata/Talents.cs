@@ -3,8 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace GameData;
 
-// The class talent trees of the installed build -> addon/AzerothRoute/Talents/GameTree.lua (and its fork copy,
-// tools/fork/files/Talents/GameTree.lua). Each class's tree is the one Builds.lua names (`class = "X", tree = N`);
+// The class talent trees of the installed build -> addon/AzerothRoute/Talents/GameTree.lua. Each class's tree is the one Builds.lua names (`class = "X", tree = N`);
 // a node's spec column is the column group it belongs to (TraitNodeGroupDisplayInfo, left to right by
 // OrderIndex), its tier and column the talent frame's position grid, its tier gates the "spent N in group G"
 // conditions on the groups it is in. The addon applies it over the snapshot (T.UseGameTree, Sources.lua).
@@ -118,13 +117,9 @@ static class Talents
         }
 
         var text = lua.ToString().Replace("\n", "\r\n");
-        foreach (var path in new[] {
-            Path.Combine(repo, "addon", "AzerothRoute", "Talents", "GameTree.lua"),
-            Path.Combine(repo, "tools", "fork", "files", "Talents", "GameTree.lua") })
-        {
-            File.WriteAllText(path, text, new UTF8Encoding(false));
-            Console.WriteLine("wrote " + Path.GetRelativePath(repo, path));
-        }
+        var path = Path.Combine(repo, "addon", "AzerothRoute", "Talents", "GameTree.lua");
+        File.WriteAllText(path, text, new UTF8Encoding(false));
+        Console.WriteLine("wrote " + Path.GetRelativePath(repo, path));
         return 0;
     }
 

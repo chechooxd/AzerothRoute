@@ -1,4 +1,4 @@
--- Polestar.Dungeons, handing in a dungeon's quests after the run: the page's
+-- AzerothRoute.Dungeons, handing in a dungeon's quests after the run: the page's
 -- quests in the log, each routed to where it is turned in once its
 -- objectives are done, and the follow-ups those turn-ins open, taken from the
 -- same NPC or one close by. The guide is a Lookup planner kind ("handin",
@@ -95,7 +95,7 @@ end
 -- Where the route starts: where the player stands, else (inside the dungeon,
 -- where the client gives no position) its entrance, this character's side's,
 -- where the player comes out after the run. Without it the stops kept the
--- page's quest order (Fitz, 2026-11-15: the givers nearest the way out first).
+-- page's quest order (2026-11-15: the givers nearest the way out first).
 local function startPoint(key)
 	local here = ns.PlayerPoint()
 	if here then return here end

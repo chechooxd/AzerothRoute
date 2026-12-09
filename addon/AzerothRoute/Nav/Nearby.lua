@@ -3,12 +3,12 @@
 --
 -- Adapted from Shortest Path Forever by Cillian Berragan (GPL-3.0-or-later,
 -- used with permission): UI/Nearby.lua (the services, the tracking-menu
--- entry and the command), here on Polestar's own data.
+-- entry and the command), here on AzerothRoute's own data.
 -- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
 --
---   /polestar near <kind> [profession]   kinds: trainer, class, repair, reagents, vendor,
+--   /azerothroute near <kind> [profession]   kinds: trainer, class, repair, reagents, vendor,
 --                                        innkeeper, bank, mailbox, auction, flight, stable, transmog;
---                                        `/polestar near mining` = trainer mining
+--                                        `/azerothroute near mining` = trainer mining
 --   Nearby.Find(kind, line) -> place, seconds | nil, reason
 --       reason "kind" | "combat" | "none" | a Codex failure: "missing" (not installed, or no
 --       Codex module), "disabled" (off in the AddOns list), "empty" (loaded, but its NPC roles
@@ -23,7 +23,7 @@
 --   place = { id, name, map, x, y, f, z? }   z: the class trainer's height (Core/ClassTrainers.lua);
 --           the Codex's places carry none
 --
--- Data: the Codex's NPC roles (Polestar_Codex, loaded on demand, never in
+-- Data: the Codex's NPC roles (AzerothRoute_Codex, loaded on demand, never in
 -- combat), faction-filtered, outside instances; profession trainers by skill
 -- line ("trainer:<line>"); reagent vendors from QoL.data.reagentVendors (qol
 -- build); the class trainer from Engine.NearestClassTrainer, which ranks the
@@ -557,7 +557,7 @@ function Nearby.Go(key, line)
 	return true
 end
 
--- "/polestar near <kind> [profession]"; a profession alone means its trainer.
+-- "/azerothroute near <kind> [profession]"; a profession alone means its trainer.
 function Nearby.Command(rest)
 	local text = lower((rest or ""):match("^%s*(.-)%s*$"))
 	local word, more = text:match("^(%S+)%s*(.-)$")
@@ -590,7 +590,7 @@ end
 -- Menus
 ---------------------------------------------------------------------------
 
--- Not while Polestar is hidden: no entry of Polestar's in the game's menus.
+-- Not while AzerothRoute is hidden: no entry of AzerothRoute's in the game's menus.
 local function addMenu(_, root)
 	if ns.Hidden() or not ns.Get("nav.nearbyMenu") then return end
 	local sub = root:CreateButton(L["Nearby services"])
@@ -666,7 +666,7 @@ function Nearby.MenuItems()
 end
 
 -- Not with the gamepad interface (ns.GamepadUI): the game's menus join its
--- focus as they open, and an entry of Polestar's runs in that flow.
+-- focus as they open, and an entry of AzerothRoute's runs in that flow.
 ns.OnLogin(function()
 	if ns.GamepadUI() or not (Menu and Menu.ModifyMenu) then return end
 	Menu.ModifyMenu("MENU_WORLD_MAP_TRACKING", addMenu)

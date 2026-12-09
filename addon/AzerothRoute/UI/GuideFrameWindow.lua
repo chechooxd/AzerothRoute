@@ -56,7 +56,7 @@ ns.UI.GuideFrame.Part(function(GF)
 		F:SetShown(show and true or false)
 	end
 
-	-- The toggle (/polestar, the key binding, the minimap button) inside, with
+	-- The toggle (/azerothroute, the key binding, the minimap button) inside, with
 	-- ui.instance "hide" and the window on, now and on the way in: opens or
 	-- closes it for this visit, ui.shown untouched. -> true when it did. A
 	-- window that was off on the way in toggles ui.shown as anywhere else, so
@@ -128,7 +128,7 @@ ns.UI.GuideFrame.Part(function(GF)
 
 	-- Scale about the pinned corner, so the window stays where the user put
 	-- it, then repaint so 1px lines land on the new pixel grid. From the scale
-	-- Polestar set last (GF.scale), not the window's own: another addon may hold
+	-- AzerothRoute set last (GF.scale), not the window's own: another addon may hold
 	-- the window out of sight at a scale far below a pixel (ns.OutOfSight), and a
 	-- place worked out from that would land in the corner of the screen.
 	function GF.ApplyScale()
@@ -148,10 +148,10 @@ ns.UI.GuideFrame.Part(function(GF)
 	end
 
 	local APPLY = {
-		-- Shown inside (a guide picked, /polestar show, the switch): open for the visit.
+		-- Shown inside (a guide picked, /azerothroute show, the switch): open for the visit.
 		["ui.shown"] = function()
 			-- Turned on while paused (a guide picked, a toast's button, the
-			-- gamepad's focus): the player asked for it, so Polestar resumes (with
+			-- gamepad's focus): the player asked for it, so AzerothRoute resumes (with
 			-- its chat line). Only an explicit ns.Set lands here (the load applies
 			-- everything through applyAll), so a /reload stays paused.
 			if ns.Get("ui.shown") and ns.IsLoggedIn() and ns.PauseHides("window") then ns.SetPaused(false, "window") end
@@ -346,9 +346,9 @@ ns.UI.GuideFrame.Part(function(GF)
 	end
 
 	-- How to bring the window back inside: the minimap button's menu (when the
-	-- button is on: its click hides or shows all of Polestar), the toggle's key
+	-- button is on: its click hides or shows all of AzerothRoute), the toggle's key
 	-- binding (when bound, named as the client names it: "Ctrl-P"), else
-	-- /polestar (never with the gamepad interface, which has no slash commands).
+	-- /azerothroute (never with the gamepad interface, which has no slash commands).
 	function GF.HowToShow()
 		local button = ns.Get("maps.minimapButton")
 		local key = GetBindingKey and GetBindingKey("AZEROTHROUTE_TOGGLE")
@@ -369,8 +369,8 @@ ns.UI.GuideFrame.Part(function(GF)
 	-- notice at the top of the screen (Nav/Alerts.lua) says how to bring it
 	-- back for 12 seconds, and one chat line says where the setting is.
 	-- Accounts told before by the chat line alone (instanceHideTold) see the
-	-- notice once too. Not while Polestar is hidden: the player hid it all, and
-	-- the hint waits for an entry Polestar is shown on; nor while paused,
+	-- notice once too. Not while AzerothRoute is hidden: the player hid it all, and
+	-- the hint waits for an entry AzerothRoute is shown on; nor while paused,
 	-- which put the window away itself and said how to resume.
 	local function hintHiddenOnce()
 		local db = ns.DB()

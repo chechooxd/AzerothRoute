@@ -703,26 +703,6 @@ do
 		end
 	end
 	GetLocale = origGetLocale
-
-	-- 5. Byte-for-byte fork mirror parity
-	local function readAll(path)
-		local f = assert(io.open(path, "rb"))
-		local s = f:read("*a")
-		f:close()
-		return s
-	end
-	for _, pair in ipairs({
-		{ "addon/AzerothRoute/UI/CombatCore.lua", "tools/fork/files/UI/CombatCore.lua" },
-		{ "addon/AzerothRoute/UI/UnitFrameSkin.lua", "tools/fork/files/UI/UnitFrameSkin.lua" },
-		{ "addon/AzerothRoute/UI/UnitFrames.lua", "tools/fork/files/UI/UnitFrames.lua" },
-		{ "addon/AzerothRoute/UI/UnitFramesDebug.lua", "tools/fork/files/UI/UnitFramesDebug.lua" },
-		{ "addon/AzerothRoute/UI/UnitFrameTile.lua", "tools/fork/files/UI/UnitFrameTile.lua" },
-		{ "addon/AzerothRoute/UI/BossFrames.lua", "tools/fork/files/UI/BossFrames.lua" },
-		{ "addon/AzerothRoute/UI/RaidFrames.lua", "tools/fork/files/UI/RaidFrames.lua" },
-		{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
-	}) do
-		assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
-	end
 end
 
 print("unit_frames_phase1_check (T1.1 + T1.2 + T1.3): full Phase 1 suite passed")

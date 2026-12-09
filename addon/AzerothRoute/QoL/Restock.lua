@@ -4,7 +4,7 @@
 -- button under the merchant window. Nothing is bought without that press.
 --
 -- The amounts: Drinks, Food and Ammunition on the options page (Quality of
--- Life > Vendors > Restock), and any item with `/polestar restock <item>
+-- Life > Vendors > Restock), and any item with `/azerothroute restock <item>
 -- <amount>` (0 forgets it). Drinks, food and ammunition go by kind, so they
 -- keep up with your level: everything of that kind in the bags counts
 -- towards the amount, and the merchant's best one you can use now is bought
@@ -235,7 +235,7 @@ local function makeButton()
 end
 
 -- Shown while the merchant sells something short of its amount, not while
--- Polestar is hidden.
+-- AzerothRoute is hidden.
 function Restock.Update()
 	if not open or ns.Hidden() then
 		if button then button:Hide() end
@@ -274,7 +274,7 @@ end)
 ns.On("AZEROTHROUTE_HIDDEN", function() if open then updateSoon() end end)
 
 ---------------------------------------------------------------------------
--- /polestar restock [drink|food|ammo|<item>] [amount]
+-- /azerothroute restock [drink|food|ammo|<item>] [amount]
 ---------------------------------------------------------------------------
 
 local WORDS = { drink = "drink", drinks = "drink", water = "drink", food = "food", ammo = "ammo", ammunition = "ammo", arrows = "ammo", shot = "ammo" }

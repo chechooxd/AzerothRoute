@@ -1,4 +1,4 @@
--- The guide menu, in the Polestar shell, read in three panes on the shell's
+-- The guide menu, in the AzerothRoute shell, read in three panes on the shell's
 -- grid: the zone art and the tab row end on the one 152 line; text in the
 -- middle pane starts at x=32 (a finished guide's check sits in the gutter
 -- left of it); the sidebar and the details keep the shell's 24 inset.
@@ -122,7 +122,7 @@ local categoryOf = UI.Category
 local PACK = "pack:"
 
 -- The community pack a guide (header) comes from; nil for ours (`guides`),
--- Polestar's internal packs and its extra packs (Guides.OWN_EXTRA: the
+-- AzerothRoute's internal packs and its extra packs (Guides.OWN_EXTRA: the
 -- experimental guides, listed with ours under Leveling).
 local function packOf(g)
 	local id = g and g.pack
@@ -135,7 +135,7 @@ local function packOf(g)
 end
 P.PackOf = packOf
 
--- One of Polestar's experimental guides (its "Experimental" chip).
+-- One of AzerothRoute's experimental guides (its "Experimental" chip).
 local function isExperimental(g)
 	local G = ns.Guides
 	return G and G.IsExperimental and G.IsExperimental(g) or false
@@ -701,7 +701,7 @@ end
 -- first (Guides.Suggestions), open ones included (their row says "Tab N"),
 -- so the list always answers "what fits me now"; then where the open tabs
 -- lead (`next` and route choices) once the player is one level below them
--- (Fitz, 2026-11-10: suggestions come one level early, not several; a level
+-- (2026-11-10: suggestions come one level early, not several; a level
 -- 10 player in a 1-12 guide is not sent on to a 12-19 one).
 -- Finished guides are left out.
 local FOLLOW_REACH = 1 -- levels below a follow-up's minimum at which it shows
@@ -1392,7 +1392,7 @@ local function setPrimary(b, on)
 	W.RepaintButton(b)
 end
 
--- A guide's credits: "By <author>" for ours ("By Polestar · Experimental"
+-- A guide's credits: "By <author>" for ours ("By AzerothRoute · Experimental"
 -- for one of its experimental guides); for a pack's guide "By <author> ·
 -- <pack title> <version> · <licence>" (an imported guide: "By <author> ·
 -- Imported · <its own licence>"). The author is the guide's own, else its
@@ -2227,7 +2227,7 @@ function P.Render()
 	else
 		win.Empty:Hide()
 	end
-	-- Polestar Guides unticked in the AddOns list: one click turns it on.
+	-- AzerothRoute Guides unticked in the AddOns list: one click turns it on.
 	if turnOn then
 		W.SetButtonText(win.TurnOn, L["Turn on AzerothRoute Guides and reload"])
 		win.TurnOn:ClearAllPoints()

@@ -215,7 +215,7 @@ do
 	local r, g, b = pf.view.PortraitRing:GetVertexColor()
 	assert(math.abs(r - b) < 0.1 and math.abs(r - g) < 0.1 and r < 0.8, "Classic unit frame rim is neutral metal, got " .. r .. "," .. g .. "," .. b)
 end
-ns.Set("ui.skin", "polestar")
+ns.Set("ui.skin", "azeroth")
 UnitHealthPercent, CurveConstants = origPct, origCurves
 -- Restore readable target values.
 unitState.target.hp, unitState.target.hpMax = 750, 1000
@@ -260,7 +260,7 @@ mock:Fire("PLAYER_REGEN_ENABLED")
 assert(pf.view.style == "flare", "deferred style change must apply on PLAYER_REGEN_ENABLED")
 ns.Set("unitFrames.style", "forever")
 
-for _, skin in ipairs({ "classicwow", "marble", "terminal", "polestar" }) do
+for _, skin in ipairs({ "classicwow", "marble", "terminal", "azeroth" }) do
 	ns.Set("ui.skin", skin)
 	assert(ns.Theme.SkinId() == skin)
 end
@@ -1401,23 +1401,5 @@ end
 GetLocale = origGetLocale
 
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
-
--- 11. Mirror consistency check with tools/fork/files.
-local function readAll(path)
-	local f = assert(io.open(path, "rb"))
-	local s = f:read("*a")
-	f:close()
-	return s
-end
-for _, pair in ipairs({
-	{ "addon/AzerothRoute/UI/CombatCore.lua", "tools/fork/files/UI/CombatCore.lua" },
-	{ "addon/AzerothRoute/UI/UnitFrames.lua", "tools/fork/files/UI/UnitFrames.lua" },
-	{ "addon/AzerothRoute/UI/UnitFramesDebug.lua", "tools/fork/files/UI/UnitFramesDebug.lua" },
-	{ "addon/AzerothRoute/UI/UnitFrameSkin.lua", "tools/fork/files/UI/UnitFrameSkin.lua" },
-	{ "addon/AzerothRoute_Options/UI/Looks/UnitFrames.lua", "tools/fork/files/UI/UnitFrameOptions.lua" },
-	{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
-}) do
-	assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
-end
 
 print("unit frames: custom secure frames, 3 styles, 4 skins, target/focus auras & castbars, indicators, combat/secret safety, movers, colours, and 10 locales checked")

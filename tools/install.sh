@@ -10,7 +10,7 @@ if [ ! -d "$dest" ]; then
 	echo "Pass it as the first argument." >&2
 	exit 1
 fi
-# Folders an older AzerothRoute shipped and this one does not (Polestar's looks and skins) go.
+# Folders an older AzerothRoute shipped and this one does not (the retired looks and skins) go.
 for old in "$dest"/AzerothRoute_Looks/ "$dest"/AzerothRoute_SkinAPI/ "$dest"/AzerothRoute_Skin_*/; do
 	[ -d "$old" ] || continue
 	name="$(basename "$old")"

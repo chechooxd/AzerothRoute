@@ -1,5 +1,5 @@
 -- The reward pick under a turn-in goal in the guide window: which of the
--- quest's reward choices to take, from Polestar.Gear.
+-- quest's reward choices to take, from AzerothRoute.Gear.
 --
 --   ^ Thornroot Club  +12%        an upgrade: the chevron and gain in success
 --   Take Thornroot Club           no choice is an upgrade: the best of them, muted

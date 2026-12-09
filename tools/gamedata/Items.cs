@@ -3,8 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace GameData;
 
-// The addon's item stats against the installed build -> addon/AzerothRoute_ItemDB/Game.lua (and its fork copy,
-// tools/fork/files/ItemDB/Game.lua), which the data addon registers over Items.lua (Classic Era) and Forever.lua
+// The addon's item stats against the installed build -> addon/AzerothRoute_ItemDB/Game.lua, which the data addon registers over Items.lua (Classic Era) and Forever.lua
 // (ForeverLevelingBiS).
 //
 // The client keeps an item's level, required level, quality, slot, class, subclass and weapon speed as values
@@ -195,12 +194,10 @@ static class Items
         Console.WriteLine($"addon items {addon.Count}, game items {items.Count}: {output.Count} entries written");
         Console.WriteLine($"  level/quality/slot {header}, primary stats {stats}, armor {armor}, weapon damage {weapons}");
         var data = lua.ToString().Replace("\n", "\r\n");
-        foreach (var path in new[] { Path.Combine(dir, "Game.lua"), Path.Combine(repo, "tools", "fork", "files", "ItemDB", "Game.lua") })
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, data, new UTF8Encoding(false));
-            Console.WriteLine("wrote " + Path.GetRelativePath(repo, path));
-        }
+        var path = Path.Combine(dir, "Game.lua");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, data, new UTF8Encoding(false));
+        Console.WriteLine("wrote " + Path.GetRelativePath(repo, path));
         return 0;
     }
 

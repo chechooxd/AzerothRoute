@@ -2,7 +2,7 @@
 --
 -- The gamepad on the guide window and in the options (docs/ARCHITECTURE.md,
 -- "Gamepad"):
--- * Focus mode ("Browse the guide with the gamepad", POLESTAR_FOCUS): the
+-- * Focus mode ("Browse the guide with the gamepad", AZEROTHROUTE_FOCUS): the
 --   guide window never takes a button from the game while it is merely
 --   shown; this binding gives it the gamepad until B. The D-pad picks a line
 --   (up from the goals: the navigator's buttons and the tabs), A points the
@@ -12,8 +12,8 @@
 --   ends it. A window that showed on its own (a route choice, the welcome)
 --   waits for the same binding before it takes the gamepad.
 -- * The Gamepad options page (its rows: the settings' addon,
---   Polestar_Options/UI/GuideOptions.lua): button names, window navigation,
---   hints, and a binding row per Polestar action (a key, a button, or a
+--   AzerothRoute_Options/UI/GuideOptions.lua): button names, window navigation,
+--   hints, and a binding row per AzerothRoute action (a key, a button, or a
 --   chord), drawn here (G.BindingRow). No action gets a button or a chord
 --   unasked: every combination of LB or RB is the game's own with its
 --   gamepad interface on, and the minimap button opens the options there.
@@ -42,7 +42,7 @@ end
 
 -- A goal line the quest item button serves: A uses the item there (the
 -- button's secure click, through an override binding: never from
--- Polestar's code). Not with the gamepad interface, which keeps its
+-- AzerothRoute's code). Not with the gamepad interface, which keeps its
 -- buttons' bindings (G.Redirect): A clicks that line as on any other.
 local function itemRow(w)
 	if ns.GamepadUI() then return false end

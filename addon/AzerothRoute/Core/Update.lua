@@ -1,15 +1,15 @@
--- Update notices (docs/ARCHITECTURE.md, "Update notices"): what Polestar
+-- Update notices (docs/ARCHITECTURE.md, "Update notices"): what AzerothRoute
 -- knows of a newer release, and when to say so. Many reports come from
 -- players a release or two behind, so it says so at every login until they
 -- update; the card and the guide window's line are UI/UpdateCard.lua.
 --
 -- Where the newest release comes from, most trusted first:
---   1. Polestar Client: it writes PolestarClientInfo into the Polestar
+--   1. AzerothRoute Client: it writes AzerothRouteClientInfo into the AzerothRoute
 --      folder's ClientInfo.lua (docs/RECORDING.md, "Client info") from the
 --      release list it checks for its own addon updates: { latest, released,
 --      checked, releases = { newest first } }. The release zip ships the file
 --      empty. A check newer than a peer's sighting overrules that peer.
---   2. Other players: a release version a party member's Polestar sends
+--   2. Other players: a release version a party member's AzerothRoute sends
 --      (Quests/Party.lua: the hello, "1P|"), a guild member's (the guild
 --      hello below) or a stranger's (the version probe below: one hidden
 --      addon whisper to a player of your faction you target, mouse over or
@@ -27,7 +27,7 @@
 --
 -- The guild hello: once a login (at most every HELLO_GAP), "1H|<version>"
 -- on the guild's hidden addon channel, Party's message on Party's prefix
--- (Party reads only the party channel, so older Polestars ignore it). A
+-- (Party reads only the party channel, so older versions ignore it). A
 -- guild member on a newer release answers "1Y|<version>" after a random
 -- moment, unless someone else answered with that version or newer first,
 -- and at most once per REPLY_GAP. Only the version goes out, and only while
@@ -35,13 +35,13 @@
 -- nothing here either, probes included. Addon messages are listened to in a
 -- guild or while sharing; solo with sharing off, not at all.
 --
---   Polestar.Update.Parse(v), .Compare(a, b), .Release(v)
---   Polestar.Update.Latest()      -> version, behind, source ("client" | "peer") | nil
---   Polestar.Update.Notice()      -> { kind = "behind", latest, behind, mine } | { kind = "old", weeks } | nil
---   Polestar.Update.NotePeer(v)   a peer's version (true when it counts)
---   Polestar.Update.Probe(unit), .ProbeTarget(unit), .Listen(), .Probing()  the version probe
---   Polestar.Update.Covers(v)     the card says it, so a peer's chat line need not
---   Polestar.Update.ReportNote(), .Outdated()  for the report window
+--   AzerothRoute.Update.Parse(v), .Compare(a, b), .Release(v)
+--   AzerothRoute.Update.Latest()      -> version, behind, source ("client" | "peer") | nil
+--   AzerothRoute.Update.Notice()      -> { kind = "behind", latest, behind, mine } | { kind = "old", weeks } | nil
+--   AzerothRoute.Update.NotePeer(v)   a peer's version (true when it counts)
+--   AzerothRoute.Update.Probe(unit), .ProbeTarget(unit), .Listen(), .Probing()  the version probe
+--   AzerothRoute.Update.Covers(v)     the card says it, so a peer's chat line need not
+--   AzerothRoute.Update.ReportNote(), .Outdated()  for the report window
 
 local ADDON, ns = ...
 local floor, max, type, tonumber, tostring, ipairs = math.floor, math.max, type, tonumber, tostring, ipairs
@@ -130,7 +130,7 @@ end
 
 local function now() return time and time() or 0 end
 
--- Per account: PolestarDB.update = { firstRun, since = { version, at },
+-- Per account: AzerothRouteDB.update = { firstRun, since = { version, at },
 -- peer, peerAt, snooze, shown, shownAt, helloAt, replyAt }.
 function U.State()
 	local db = ns.DB()
@@ -151,7 +151,7 @@ local function since()
 	return s.since
 end
 
--- PolestarClientInfo (ClientInfo.lua, written by Polestar Client), checked:
+-- AzerothRouteClientInfo (ClientInfo.lua, written by AzerothRoute Client), checked:
 -- { latest, released, checked, releases } with release versions only; nil
 -- without the Client.
 function U.ClientInfo()
@@ -206,7 +206,7 @@ function U.Confirmed()
 		and not newer(c.latest, m)
 end
 
--- Whether Polestar Client is installed (it wrote ClientInfo.lua).
+-- Whether AzerothRoute Client is installed (it wrote ClientInfo.lua).
 function U.HasClient()
 	return U.ClientInfo() ~= nil
 end
@@ -225,7 +225,7 @@ function U.Notice()
 	return nil
 end
 
--- A peer's Polestar version. -> true when it counts (UPDATE_KNOWN fires
+-- A peer's AzerothRoute version. -> true when it counts (UPDATE_KNOWN fires
 -- when it is newer than what was known).
 function U.NotePeer(v)
 	local m = mine()
@@ -287,7 +287,7 @@ function U.SinceShown()
 	return at and now() - at or math.huge
 end
 
--- Seconds since this account first ran Polestar (huge for an account from
+-- Seconds since this account first ran AzerothRoute (huge for an account from
 -- before this was kept).
 function U.SinceFirstRun()
 	return now() - (tonumber(state().firstRun) or 0)
@@ -389,8 +389,8 @@ local function answer(theirs)
 	end)
 end
 
--- The version probe: Polestar can't tell that a player it sees runs
--- Polestar without asking, so it asks a few: a player of your faction you
+-- The version probe: AzerothRoute can't tell that a player it sees runs
+-- AzerothRoute without asking, so it asks a few: a player of your faction you
 -- target or mouse over (never from nameplates, which flood in crowds), not
 -- in your group or guild (those hear the party sync and the guild hello),
 -- while you are out of combat, outside instances, outside cities, inns and
@@ -400,25 +400,25 @@ end
 -- client's surname separator). The client's whisper check
 -- (RequestCanLocalWhisperTarget) answers first where it exists: only a
 -- player it says can be whispered gets it, so no "not found" line shows.
--- Their Polestar answers "PSV1=<version>" over a whisper, after a moment,
+-- Their AzerothRoute answers "PSV1=<version>" over a whisper, after a moment,
 -- once per sender per ANSWER_GAP and ANSWER_SESSION a session, never to its
 -- own echo; a "=" is never answered. An answer counts only over a whisper
 -- from a player probed in the last ASK_WAIT seconds (by Compat.SenderName),
--- once: one answer per probe. Older Polestars don't answer whispers, so
+-- once: one answer per probe. Older versions don't answer whispers, so
 -- silence means nothing.
 -- Messages are read only as ^PSV1([?=])x.y.z$, at most PROBE_BYTES bytes,
 -- major <= 99, minor and patch <= 999; anything else is dropped. A newer
 -- release heard only this way needs two different players' answers before
 -- it counts (Update.NoteWhisper; at most HEARD_KEEP players kept): the
 -- second-highest of their versions is the one passed on (NotePeer).
--- Limits: one probe per player per PROBE_AGAIN (PolestarDB.update.probed,
+-- Limits: one probe per player per PROBE_AGAIN (AzerothRouteDB.update.probed,
 -- at most PROBE_KEEP players), one per PROBE_GAP seconds, PROBE_SESSION a
 -- session. Once the session's probes are spent or a newer release is known,
 -- the unit events are unregistered (until the next login); while they are
 -- registered, a mouseover inside PROBE_GAP returns at the first comparison.
 -- Off, no probes and no answers: party sharing off, update.probe off, or
--- the kill switch PolestarClientInfo.probe = false (Polestar Client writes
--- it when the newest release's notes carry "<!-- polestar: probe off -->").
+-- the kill switch AzerothRouteClientInfo.probe = false (AzerothRoute Client writes
+-- it when the newest release's notes carry "<!-- azerothroute: probe off -->").
 U.PROBE_GAP = 30
 U.PROBE_SESSION = 10
 U.PROBE_AGAIN = 7 * DAY
@@ -433,7 +433,7 @@ local TAG = "PSV1"
 local probe = { sent = 0, at = -math.huge, waiting = {}, asked = {}, answered = {}, answers = 0 }
 
 -- Probes and their answers may go out: sharing on, from a release build,
--- update.probe on, and no kill switch from Polestar Client.
+-- update.probe on, and no kill switch from AzerothRoute Client.
 local function probeOn()
 	local c = AzerothRouteClientInfo
 	return sendingOn() and ns.Get("update.probe") and not (type(c) == "table" and c.probe == false) and true or false
@@ -516,7 +516,7 @@ local function remember(name)
 end
 
 -- A newer release a player answered a probe with: kept per player
--- (PolestarDB.update.heard, HEARD_KEEP at most, PEER_DAYS long); once two
+-- (AzerothRouteDB.update.heard, HEARD_KEEP at most, PEER_DAYS long); once two
 -- players have answered with newer releases, the lower of the two highest is
 -- told as a peer's version. -> true when it counts
 function U.NoteWhisper(name, v)
@@ -626,7 +626,7 @@ end
 local function probeTarget() U.Probe("target") end
 local function probeMouseover() U.Probe("mouseover") end
 
--- What Polestar listens to, checked at login, at the hello, when the guild,
+-- What AzerothRoute listens to, checked at login, at the hello, when the guild,
 -- party sharing, update.probe or what is known changes, and as the
 -- session's probes run out: the guild channel in a guild; whispers while
 -- probing is on (probes and their answers); our prefix with either; the
@@ -666,7 +666,7 @@ function U.Probing() return probing end
 ns.OnInit(function()
 	local s = state()
 	-- A fresh install starts its two quiet minutes now; an account from
-	-- before this was kept has had Polestar long enough.
+	-- before this was kept has had AzerothRoute long enough.
 	if s.firstRun == nil then s.firstRun = ns.IsNewAccount() and now() or 0 end
 	since()
 end)

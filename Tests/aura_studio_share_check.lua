@@ -1,5 +1,5 @@
 -- Exercise Aura Studio Phase C (S3/S4): safe pure-Lua !AR1: export/import codec
--- (no loadstring), Studio Share panel UI, 10 locales, and tools/fork parity.
+-- (no loadstring), Studio Share panel UI and 10 locales.
 -- Run with luajit Tests/aura_studio_share_check.lua [generated addon directory].
 local root = arg[1] or "addon"
 local mock = require("Tests.mock_wow")
@@ -303,18 +303,5 @@ for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "
 end
 _G.GetLocale = origGetLocale
 
--- 7. Fork parity for T4 files
-local mirrors = {
-	{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
-	{ "addon/AzerothRoute/UI/AuraStrings.lua", "tools/fork/files/UI/AuraStrings.lua" },
-	{ "addon/AzerothRoute_Options/UI/Looks/AuraStudio.lua", "tools/fork/files/UI/AuraStudioOptions.lua" },
-}
-for _, pair in ipairs(mirrors) do
-	assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
-end
-local patchesSrc = readAll("tools/fork/patches.lua")
-assert(patchesSrc:find("AuraStrings.lua", 1, true), "tools/fork/patches.lua must include AuraStrings.lua in UI.xml")
-assert(loadfile("tools/fork/patches.lua"), "tools/fork/patches.lua failed to compile")
-
 assert(#mock.errors == 0, "unexpected errors: " .. table.concat(mock.errors, " | "))
-print("aura_studio_share_check (Fase C T4): !AR1 codec, Studio Share UI, 10 locales, and fork parity passed")
+print("aura_studio_share_check (Fase C T4): !AR1 codec, Studio Share UI, and 10 locales passed")

@@ -1,10 +1,10 @@
--- The settings window's own widgets, loaded with it (Polestar_Options),
+-- The settings window's own widgets, loaded with it (AzerothRoute_Options),
 -- never at login: colour rows (W.Swatch, with the hex, the opacity and the
 -- recent colours), picture cards (W.Cards), a row's inline extras and cog
 -- (W.InlineSwatch, W.InlineToggle, W.Cog), section cards and their header
 -- switch (W.SectionCard, W.HeaderSwitch), action rows and tiles
--- (W.ActionRow, W.ActionTile) and Polestar's memory for About
--- (W.AddonMemory). They join core's kit (Polestar/Theme/Widgets.lua) under
+-- (W.ActionRow, W.ActionTile) and AzerothRoute's memory for About
+-- (W.AddonMemory). They join core's kit (AzerothRoute/Theme/Widgets.lua) under
 -- the same names and build on its rows (W.RowParts).
 
 local ns = AzerothRoute
@@ -24,8 +24,8 @@ local textWidth = W.TextWidth
 -- Colour swatch: opens the game's colour picker; right-click restores the
 -- default. Always editable. Beside the chip: the colour as hex, which takes
 -- a typed one (Enter applies it), and the colours picked last (any colour
--- row's, PolestarDB.recentColors), a click applying one; a right-click on
--- one keeps it as a favourite (PolestarDB.pinnedColors, shown first, out of
+-- row's, AzerothRouteDB.recentColors), a click applying one; a right-click on
+-- one keeps it as a favourite (AzerothRouteDB.pinnedColors, shown first, out of
 -- the recents' turnover; right-click again lets it go). Nearest the chip,
 -- after a change, the colour the row held before it: a click goes back.
 -- opts:
@@ -981,7 +981,7 @@ function W.Callout(owner, opts)
 	return c
 end
 
--- Polestar's memory in KB (nil when the client hides it), for About.
+-- AzerothRoute's memory in KB (nil when the client hides it), for About.
 function W.AddonMemory()
 	if not (UpdateAddOnMemoryUsage and GetAddOnMemoryUsage) then return nil end
 	local ok = pcall(UpdateAddOnMemoryUsage)

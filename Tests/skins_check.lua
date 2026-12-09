@@ -1,4 +1,4 @@
--- Full-UI skin check for AzerothRoute: exercises Classic, Marble, Terminal, and Polestar round-trip
+-- Full-UI skin check for AzerothRoute: exercises Classic, Marble, Terminal, and Azeroth round-trip
 -- across all widget families plus every skin contract from load_check.lua section 30.
 -- Run with: luajit Tests/skins_check.lua [generated addon directory]
 package.path = "./?.lua;" .. package.path
@@ -457,7 +457,7 @@ check(guideArt and guideArt.style == "file-tab" and guideArt.state == "active" a
 	"Classic: the active guide tab wears the game's own active tab")
 check(railTab.psClassicTab and railTab.psClassicTab.style == "file-tab" and railTab.psClassicTab[2]:IsShown() and not railTab.Under:IsShown(),
 	"Classic: hub tab wears the game's own tab")
-check(not copy.parts.band:IsShown(), "Classic: Polestar contour band must be hidden on GuideFrame")
+check(not copy.parts.band:IsShown(), "Classic: Azeroth contour band must be hidden on GuideFrame")
 check(copy.parts.foot.Status and copy.parts.foot.Status:IsShown() and not copy.parts.foot.Line:IsShown(),
 	"Classic: GuideFrame must show classic framed UI-StatusBar progress bar")
 check(not hub.Rail.Band:IsShown(), "Classic: modern hub band hidden")
@@ -644,7 +644,7 @@ check(chrome(ddRow, "dropdown").next:IsShown(), "Marble: stepped dropdown shown"
 check(chrome(sb, "scrollbar").up:IsShown(), "Marble: scrollbar arrows shown")
 copy.ApplySkin(); copy.ApplyStyle(); copy.RenderTabs()
 check(guideTab.Bar:IsShown() and not guideArt[2]:IsShown(), "Marble: guide tab bar restored")
-check(not copy.parts.band:IsShown(), "Marble: Polestar contour band must stay hidden")
+check(not copy.parts.band:IsShown(), "Marble: Azeroth contour band must stay hidden")
 check(railTab.Under:IsShown() and hub.Rail.Band:IsShown(), "Marble: hub tab underline and band shown")
 local mr, mg, mb = Theme.PrimaryText()
 local or_, og, ob = Theme.Color("onAccent")
@@ -680,42 +680,42 @@ check(chrome(hub.navButtons[2], "navRow").rail:IsShown(), "Terminal: magenta nav
 check(not Theme.SkinInfo("terminal").failed, "Terminal skin had runtime failure")
 
 -- =========================================================================
--- 8. POLESTAR ROUND-TRIP RESTORATION
+-- 8. AZEROTH ROUND-TRIP RESTORATION
 -- =========================================================================
-ns.Set("ui.skin", "polestar")
-check(Theme.SkinId() == "polestar", "Polestar must be active")
-check(win.psSkin.bg:GetTexture() == round, "Polestar: rounded window restored")
-check(not own(win).scan or not win.psSkin.kit.api.terminal.scan:IsShown(), "Polestar: terminal scanlines hidden")
-check(not win.psSkin.kit.api.terminal.brackets[1]:IsShown(), "Polestar: terminal brackets hidden")
-check(not win.psSkin.kit.api.marble.stone:IsShown(), "Polestar: marble stone hidden")
-check(not termTog.box:IsShown(), "Polestar: terminal toggle hidden")
-check(toggleRow.Track.Fill:IsShown() and toggleRow.Knob:IsShown(), "Polestar: capsule toggle restored")
-check(tostring(sliderRow.Thumb:GetTexture()):find("disc", 1, true), "Polestar: disc slider thumb restored")
-check(sliderRow.psStepBack == 0 and sliderRow.psStepForward == 0, "Polestar: slider stepper insets cleared")
-check(sliderRow.psChromeFill == nil, "Polestar: slider custom fill hook cleared")
-check(sliderRow.ValueHit.psSkin.bg:IsShown(), "Polestar: slider value box restored")
-check(ddRow.Button.Arrow:IsShown() and ddRow.Button:GetWidth() == 168, "Polestar: standard dropdown width & arrow restored")
-check(not dChrome.next:IsShown() and not chrome(ddRow, "dropdown", "terminal").next:IsShown(), "Polestar: dropdown steppers hidden")
-check(not sb.psCustomThumb and sb:GetWidth() == 6 and not sbChrome.up:IsShown(), "Polestar: slim 6px scrollbar restored")
-check(chip.Bg:IsShown(), "Polestar: capsule chip restored")
+ns.Set("ui.skin", "azeroth")
+check(Theme.SkinId() == "azeroth", "Azeroth must be active")
+check(win.psSkin.bg:GetTexture() == round, "Azeroth: rounded window restored")
+check(not own(win).scan or not win.psSkin.kit.api.terminal.scan:IsShown(), "Azeroth: terminal scanlines hidden")
+check(not win.psSkin.kit.api.terminal.brackets[1]:IsShown(), "Azeroth: terminal brackets hidden")
+check(not win.psSkin.kit.api.marble.stone:IsShown(), "Azeroth: marble stone hidden")
+check(not termTog.box:IsShown(), "Azeroth: terminal toggle hidden")
+check(toggleRow.Track.Fill:IsShown() and toggleRow.Knob:IsShown(), "Azeroth: capsule toggle restored")
+check(tostring(sliderRow.Thumb:GetTexture()):find("disc", 1, true), "Azeroth: disc slider thumb restored")
+check(sliderRow.psStepBack == 0 and sliderRow.psStepForward == 0, "Azeroth: slider stepper insets cleared")
+check(sliderRow.psChromeFill == nil, "Azeroth: slider custom fill hook cleared")
+check(sliderRow.ValueHit.psSkin.bg:IsShown(), "Azeroth: slider value box restored")
+check(ddRow.Button.Arrow:IsShown() and ddRow.Button:GetWidth() == 168, "Azeroth: standard dropdown width & arrow restored")
+check(not dChrome.next:IsShown() and not chrome(ddRow, "dropdown", "terminal").next:IsShown(), "Azeroth: dropdown steppers hidden")
+check(not sb.psCustomThumb and sb:GetWidth() == 6 and not sbChrome.up:IsShown(), "Azeroth: slim 6px scrollbar restored")
+check(chip.Bg:IsShown(), "Azeroth: capsule chip restored")
 copy.ApplySkin(); copy.ApplyStyle(); copy.RenderTabs()
-check(copy.parts.band:IsShown(), "Polestar: GuideFrame contour band restored")
-check(not copy.parts.foot.Status:IsShown() and copy.parts.foot.Line:IsShown(), "Polestar: GuideFrame thin progress line restored")
+check(copy.parts.band:IsShown(), "Azeroth: GuideFrame contour band restored")
+check(not copy.parts.foot.Status:IsShown() and copy.parts.foot.Line:IsShown(), "Azeroth: GuideFrame thin progress line restored")
 copy.parts.strip:Show()
 if copy.parts.strip._scripts and copy.parts.strip._scripts.OnShow then
 	copy.parts.strip._scripts.OnShow(copy.parts.strip)
 end
 check(nav.Menu.psClassicIconStyle == nil and not (chrome(nav.Menu, "iconButton", "classicwow").tbBg and chrome(nav.Menu, "iconButton", "classicwow").tbBg:IsShown()),
-	"Polestar: Classic nav toolbar icon chrome cleaned")
+	"Azeroth: Classic nav toolbar icon chrome cleaned")
 check(add.psClassicIconStyle == nil and not (chrome(add, "iconButton", "classicwow").tbBg and chrome(add, "iconButton", "classicwow").tbBg:IsShown()),
-	"Polestar: Classic strip add icon chrome cleaned on strip OnShow")
+	"Azeroth: Classic strip add icon chrome cleaned on strip OnShow")
 
 ns.Set("qol.targetPortraits", savedPortraits)
 ns.Set("ui.skin", savedSkin)
 check(#mock.errors == 0, "unexpected mock errors: " .. table.concat(mock.errors, "\n"))
 
 if failures == 0 then
-	print("skins_check: all Classic, Marble, Terminal, and Polestar full-UI skin checks passed")
+	print("skins_check: all Classic, Marble, Terminal, and Azeroth full-UI skin checks passed")
 	os.exit(0)
 else
 	print(failures .. " failure(s)")

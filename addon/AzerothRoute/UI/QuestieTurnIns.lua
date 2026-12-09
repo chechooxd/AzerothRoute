@@ -1,6 +1,6 @@
 -- Optional Questie tracker captions (Options > Integrations, off by default).
 -- Post-hooks only (hooksecurefunc on Questie's tracker pool and its rows,
--- never on a Blizzard secure function). Polestar reads Questie's rows,
+-- never on a Blizzard secure function). AzerothRoute reads Questie's rows,
 -- appends its own caption to a completed quest's title, sizes a captioned
 -- row to fit and asks Questie's tracker to lay out again, out of combat.
 -- Questie still owns its pooled rows, clicks, sorting and layout; no Questie
@@ -16,7 +16,7 @@ local function combat() return InCombatLockdown and InCombatLockdown() end
 
 local function readyQuest(id, completed)
 	if completed and completed[id] ~= nil then return completed[id] end
-	-- Use Polestar's existing client adapter, not another UI's snapshot or
+	-- Use AzerothRoute's existing client adapter, not another UI's snapshot or
 	-- Questie's cached completion flag. Removed/turned-in quests stay unmarked.
 	local ok, ready = pcall(ns.Compat.IsQuestReadyForTurnIn, id)
 	ready = ok and ready == true
@@ -24,7 +24,7 @@ local function readyQuest(id, completed)
 	return ready
 end
 
--- No caption while Polestar is hidden (POLESTAR_HIDDEN rebuilds the tracker's rows).
+-- No caption while AzerothRoute is hidden (AZEROTHROUTE_HIDDEN rebuilds the tracker's rows).
 local function captionFor(line, completed)
 	if ns.Get("routePlan.questie") ~= true or ns.Hidden() or line.mode ~= "quest" or type(line.Quest) ~= "table"
 		or not ns.Engine.GetGuide() then return nil end
@@ -112,7 +112,7 @@ function Integration.Connect()
 	return true
 end
 
--- True when a Questie row's text is not the caption Polestar expects.
+-- True when a Questie row's text is not the caption AzerothRoute expects.
 local function stale()
 	local completed, changed = {}, false
 	pool.UpdateQuestTitleLines(function(line)

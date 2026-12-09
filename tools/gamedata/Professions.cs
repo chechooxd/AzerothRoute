@@ -3,8 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace GameData;
 
-// The addon's profession data against the installed build -> addon/AzerothRoute/Core/GameCrafts.lua (and its fork
-// copy, tools/fork/files/Core/GameCrafts.lua). Lists every difference it finds:
+// The addon's profession data against the installed build -> addon/AzerothRoute/Core/GameCrafts.lua. Lists every
+// difference it finds:
 //   a guide craft goal (AzerothRoute_Guides/Guides.lua) whose reagents, yellow or grey rank differ from the
 //   game's (SpellReagents, SkillLineAbility's TrivialSkillLineRankLow/High);
 //   a Codex recipe (AzerothRoute_Codex/Recipes*.lua) whose required skill or rank differs from the game's
@@ -108,13 +108,9 @@ static class Professions
         Console.WriteLine($"guide crafts {crafts}: {fixReagents.Count} reagent lists fixed, {ranks} yellow/grey ranks to decide");
         Console.WriteLine($"codex recipes {recipes}: {fixRecipes.Count} skill ranks fixed, {absent} not in the client's item table");
         var text = lua.ToString().Replace("\n", "\r\n");
-        foreach (var path in new[] {
-            Path.Combine(repo, "addon", "AzerothRoute", "Core", "GameCrafts.lua"),
-            Path.Combine(repo, "tools", "fork", "files", "Core", "GameCrafts.lua") })
-        {
-            File.WriteAllText(path, text, new UTF8Encoding(false));
-            Console.WriteLine("wrote " + Path.GetRelativePath(repo, path));
-        }
+        var path = Path.Combine(repo, "addon", "AzerothRoute", "Core", "GameCrafts.lua");
+        File.WriteAllText(path, text, new UTF8Encoding(false));
+        Console.WriteLine("wrote " + Path.GetRelativePath(repo, path));
         return 0;
     }
 

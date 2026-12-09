@@ -1,7 +1,7 @@
 -- Profile strings: a profile as one line of text to share, and a pasted one
 -- read back as a preview before anything changes (P.Export, P.Import,
 -- P.Changes, P.Apply, P.Undo and their helpers; the string's format is in
--- the header of Polestar/Core/Profiles.lua), each by categories a player
+-- the header of AzerothRoute/Core/Profiles.lua), each by categories a player
 -- names ("just the skin": P.CATEGORIES, below). Part of the settings'
 -- addon, loaded with the settings window or the first time a string is
 -- asked for (core's P.Export and the others load it, then this takes their
@@ -10,7 +10,7 @@
 local ns = AzerothRoute
 local L = ns.L
 local P = ns.Profiles
--- Without core's profiles (a part of Polestar loaded alone) there is no
+-- Without core's profiles (a part of AzerothRoute loaded alone) there is no
 -- string to make or read.
 if not (P and P.Parts) then return end
 
@@ -154,7 +154,7 @@ local PAGES = {
 	questing = { "quests", tabs = { [L["Rewards & gear"]] = "gear", [L["Talents"]] = "gear", [L["Buttons"]] = "hud" } },
 	discovery = { "dungeons", tabs = { [L["Rares"]] = "hud" } },
 	qualityoflife = { "quests", tabs = { [L["Travel"]] = "routes", [L["Vendors"]] = "gear", [L["Experience & instances"]] = "hud" } },
-	-- A section per addon Polestar works with.
+	-- A section per addon AzerothRoute works with.
 	integrations = { "quests", sections = { EllesmereUI = "skin", TomTom = "arrow", ["Shortest Path Forever"] = "routes" } },
 	gamepad = "window",
 }
@@ -193,7 +193,7 @@ end
 
 -- The controls on the Options pages: key -> its control (its home), and
 -- key -> its home's category. The pages are the settings window's addon
--- (Polestar_Options), loaded here when they are not yet (not in combat:
+-- (AzerothRoute_Options), loaded here when they are not yet (not in combat:
 -- then the registrations as they came). Kept until a page registers more
 -- (a module's page, a dungeon's rows at login).
 local built
@@ -235,8 +235,8 @@ if ns.Widgets and ns.Widgets.OnOptionsRegistered then ns.Widgets.OnOptionsRegist
 
 -- -> the category's id and how it was found: "position", "own", "page",
 -- "hidden" (no page shows it), or "fallback": no rule names it (none of
--- Polestar's own, profiles.rs holds them to that), so it goes with what
--- Polestar does rather than out of the string.
+-- AzerothRoute's own, profiles.rs holds them to that), so it goes with what
+-- AzerothRoute does rather than out of the string.
 local function categoryOf(path, ix)
 	if positions[path] then return "positions", "position" end
 	local id = nearest(OWN, path)

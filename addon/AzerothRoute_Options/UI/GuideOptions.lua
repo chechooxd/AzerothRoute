@@ -56,7 +56,7 @@ if G and G.BindingRow then
 end
 
 -- The journey's steps in the guide window (Guide > Arrow & routes > Routes),
--- with Polestar's own Nav loaded (its Nav.HandoffOption; a stand-in Nav
+-- with AzerothRoute's own Nav loaded (its Nav.HandoffOption; a stand-in Nav
 -- table has no rows to offer).
 local Nav, UI = ns.Nav, ns.UI
 if Nav and Nav.HandoffOption and UI and UI.JourneyPanel then

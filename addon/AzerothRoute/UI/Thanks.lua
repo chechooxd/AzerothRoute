@@ -1,4 +1,4 @@
--- Guiding Stars: the people behind Polestar. An options page (Options.lua
+-- Guiding Stars: the people behind AzerothRoute. An options page (Options.lua
 -- adds it, key "thanks") with the top supporter, the top contributor and the
 -- top bug reporter on podiums, then the three lists, then the translators and
 -- the ideas side by side; and the "Special thanks to: <name>" line in the
@@ -81,7 +81,7 @@ end
 -- close button's line: left of it while it stands in the header, else on the
 -- main column's pad. Clicking it opens Guiding Stars.
 function T.HeaderLink(f)
-	do return end -- AzerothRoute: no special-thanks line (Polestar's supporters)
+	do return end -- switched off: no special-thanks line in the header
 	local b = CreateFrame("Button", nil, f.Header)
 	b:SetHeight(20)
 	b.Lead = W.Text(b, "small", "textMuted")
@@ -351,7 +351,7 @@ function T.Build(view)
 	local supPanel = panel(view, L["Supporters"], "")
 	local conPanel = panel(view, L["Contributors"], L["Pull requests on GitHub"])
 	local repPanel = panel(view, L["Bug reporters"], L["Confirmed reports"])
-	-- Under the three columns, two halves: who translated Polestar (their
+	-- Under the three columns, two halves: who translated AzerothRoute (their
 	-- language beside each) and whose idea shipped (its pull request or issue).
 	local traPanel = panel(view, L["Translators"], L["Language"], true, "small")
 	local ideaPanel = panel(view, L["Ideas"], L["Pull request or issue"], true)
@@ -373,7 +373,7 @@ function T.Build(view)
 		lead:SetWidth(width)
 		y = y + lead:GetStringHeight() + 8
 
-		-- "Polestar is open source: contribute on GitHub", centred as one line.
+		-- "AzerothRoute is open source: contribute on GitHub", centred as one line.
 		-- No call to donate: Blizzard's add-on policy (rule 5) keeps donation
 		-- requests out of the game, so supporters are thanked by name only.
 		-- The link re-measures (W.SetLinkText) in case the font changed.

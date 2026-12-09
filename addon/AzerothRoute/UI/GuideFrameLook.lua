@@ -179,7 +179,7 @@ ns.UI.GuideFrame.Part(function(GF)
 	end
 
 	-- This window's own ground (guideWindow.bgColor, bgOpacity) painted again;
-	-- unset, it follows every Polestar window's. GF.ApplyStyle's first part,
+	-- unset, it follows every AzerothRoute window's. GF.ApplyStyle's first part,
 	-- alone for a live change (a slider dragged): no layout.
 	function GF.ApplyGround()
 		if not F then return end
@@ -199,7 +199,7 @@ ns.UI.GuideFrame.Part(function(GF)
 		F.psNoBorder = not GF.On("border") or nil
 		GF.ApplyGround()
 		local skin = Theme.SkinKey()
-		band:SetShown(not clear and Theme.SkinId() == "polestar")
+		band:SetShown(not clear and Theme.SkinId() == "azeroth")
 		local backing = GF.Backing() and true or false
 		GF.veil:SetShown(backing)
 		band.Veil:SetShown(backing)
@@ -287,7 +287,7 @@ ns.UI.GuideFrame.Part(function(GF)
 		if ns.IsLoggedIn() then GF.Render() end
 	end
 	---------------------------------------------------------------------------
-	-- Skins (Polestar.Theme, "Skins"): Halo and Blizzard take the handoff's
+	-- Skins (AzerothRoute.Theme, "Skins"): Halo and Blizzard take the handoff's
 	-- sizes (DIRECTION_B_HALO.md §3) and their own parts: Halo's gold rule under
 	-- the navigator, Blizzard's title bar, framed tabs and the game's status bar.
 	---------------------------------------------------------------------------

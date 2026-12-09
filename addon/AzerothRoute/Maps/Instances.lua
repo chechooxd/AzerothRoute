@@ -10,7 +10,7 @@
 -- a creature GUID inside reveals a different instance copy than the run
 -- remembered (another group's instance), the run is split and counted.
 --
--- Account-wide entries: PolestarDB.instances.entries = { { t, name, char }, ... }
+-- Account-wide entries: AzerothRouteDB.instances.entries = { { t, name, char }, ... }
 -- (pruned to 24 hours). Per character: CharState().instanceRuns = { run, ... }
 -- (last RUNS_KEPT), run = { id, name, kind, entered, since, left, time, xp,
 -- level, zone, reset }. Times are server epoch seconds, so runs survive
@@ -373,7 +373,7 @@ local function paint()
 	return fill(frame, Maps.GetInstanceStatus())
 end
 
--- Not while Polestar is hidden: the frame goes with it and its ticker stops.
+-- Not while AzerothRoute is hidden: the frame goes with it and its ticker stops.
 local function wanted()
 	if not (ns.Get("maps.instances") and ns.Get("maps.instanceDisplay")) or ns.Hidden() then return false end
 	-- In a fight or inside an instance, as the player asked (Options > Trackers).

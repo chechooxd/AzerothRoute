@@ -1,4 +1,4 @@
--- Polestar's walking router. Started from Shortest Path Forever v1.16.0 (b1ad5bd) by Cillian Berragan (GPL-3.0-or-later); modified for Polestar since 2026-10-16.
+-- Started from Shortest Path Forever v1.16.0 (b1ad5bd) by Cillian Berragan (GPL-3.0-or-later); modified by Polestar since 2026-10-16 and by AzerothRoute since 2026-11-20.
 -- Routing/PathGrid.lua: Copyright (C) 2026 Cillian Berragan (https://github.com/cjber/shortest-path-forever); Polestar's
 -- changes Copyright (c) 2026 The Polestar authors. This program is free software: you can redistribute it and/or modify
 -- it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3
@@ -24,7 +24,7 @@ ns.Path = Path
 
 Path.budget = 3 -- milliseconds of path work a frame, whatever the frame rate (PathJobs.lua)
 Path.clusters = 64 -- secondary count ceiling per map (at least 4)
-Path.graphKB = 4096 -- decoded entrances/edges across all maps while a search runs (API.lua sets Polestar's)
+Path.graphKB = 4096 -- decoded entrances/edges across all maps while a search runs (API.lua sets AzerothRoute's)
 Path.graphRestKB = 4096 -- the same with no search queued (Idle trims to it)
 Path.cacheKB = 8192 -- decoded grids across all maps; active coroutine locals are additional
 Path.endsMax = 256  -- max cached endpoint-connection entries; raise offline to avoid repeated connect() searches
@@ -111,8 +111,8 @@ local function Expansions(count)
 end
 
 -- Compressed terrain is bundled with the main addon; decoded clusters stay lazy. A map of Leffe's (maps format 5)
--- keeps only its metadata here: its parts ship in a load-on-demand addon (D.part, Polestar_Nav_EK or
--- Polestar_Nav_Kalimdor) that State loads the first time a search needs the map.
+-- keeps only its metadata here: its parts ship in a load-on-demand addon (D.part, AzerothRoute_Nav_EK or
+-- AzerothRoute_Nav_Kalimdor) that State loads the first time a search needs the map.
 local function Data(map)
 	return AzerothRoutePathData and AzerothRoutePathData[map]
 end
@@ -135,7 +135,7 @@ local function Whole(D)
 end
 
 -- A map's part addon, loaded once, never in combat (loading builds tens of MB of packed strings: Nav/Walk.lua's
--- rule for Polestar_Nav itself). -> whether the map's data is whole now; false in combat (asked again later),
+-- rule for AzerothRoute_Nav itself). -> whether the map's data is whole now; false in combat (asked again later),
 -- and for good when the part fails to load (the map is dropped: the arrow points straight there).
 local function EnsurePart(map, D)
 	if not D.part or D.partReady then
@@ -983,7 +983,7 @@ local function grid(st, k)
 	return c
 end
 
--- The cluster Path.SurfacesAt reads (the player's, for Polestar's walking floor): never decoded by the read itself,
+-- The cluster Path.SurfacesAt reads (the player's, for AzerothRoute's walking floor): never decoded by the read itself,
 -- only by Path.Prefetch's job under the frame budget (prefetch, run from PathJobs as a search is). The reader keeps
 -- at most one cluster: the one the player stands in, read last. A read of another decoded cluster makes it the
 -- reader's at once and evicts the old one unless a search has used it since (its use stamp moved: the search's now,
@@ -1547,7 +1547,7 @@ end
 
 local INDOOR_CLASS, CITY_CLASS = Costs.CLASS.INDOOR, Costs.CLASS.CITY
 
--- Polestar's arrow beside its path (Nav/Follow.lua `sight`): can a player standing at the world point (x1, y1) at
+-- AzerothRoute's arrow beside its path (Nav/Follow.lua `sight`): can a player standing at the world point (x1, y1) at
 -- height z1 on map walk straight to (x2, y2)? Walks every cell the segment between the two cells crosses, following
 -- the surface from the node under the start (the one nearest z1, within ZTOL), as the drawn line's straightening does
 -- (sight): never through a closed step (a wall, a cliff edge, a building's side), from one floor to another or into
@@ -1774,8 +1774,8 @@ function Path.HasData(map)
 	return Data(map) ~= nil
 end
 
--- Is map's walking data in memory: Polestar_Nav's own maps, or a map whose part addon (maps format 5) has loaded? A
--- search on a map that is not loads its part first (State, EnsurePart): Polestar asks for walks only on its player's
+-- Is map's walking data in memory: AzerothRoute_Nav's own maps, or a map whose part addon (maps format 5) has loaded? A
+-- search on a map that is not loads its part first (State, EnsurePart): AzerothRoute asks for walks only on its player's
 -- continent and on resident ones, so the other continent's part loads when the player gets there.
 ---@param map number
 ---@return boolean

@@ -23,7 +23,7 @@
 -- (CharState().dungeonToastSeen: key -> true, told for good, or "later",
 -- back once at best-at), whose
 -- pickup plan by the offer rule (Dungeons.PickupPlan(key, true): a quest is
--- offered from one level below its quest level, Fitz 2026-11-10, not 3-5
+-- offered from one level below its quest level, not 3-5
 -- levels early as the game allows) has a quest to take now and either none
 -- left for later levels or at least MIN_OPEN to take, and whose quests to
 -- take now are worth MIN_WORTH of a level or more to the character
@@ -47,7 +47,7 @@
 --       mode "levelup" | "login" | "turnin" (questId handed in) | "any"
 --   UI.DungeonToast.Check(level, mode, questId)  show the first candidate
 --   UI.DungeonToast.Show(candidate), .Model(candidate), .PickUp(key, all), .SeePage(key)
---   /polestar dungeontoast [dungeon]         show it again
+--   /azerothroute dungeontoast [dungeon]         show it again
 --
 -- Under the same settings, the guide window's dungeon line under a step that
 -- grinds to a level ("Or run Wailing Caverns (17–24) with a group: 4 quests
@@ -153,7 +153,7 @@ function DT.Candidates(level, mode, questId)
 	local told, out = seen(), {}
 	for _, d in ipairs(list) do
 		-- From the dungeon's floor (Dungeons.List), as the hub's "For your level": never the card for a
-		-- dungeon the route would still hold back (Fitz, 2026-11-13), nor for a city dungeon of the other
+		-- dungeon the route would still hold back (2026-11-13), nor for a city dungeon of the other
 		-- faction (Dungeons.EnemyCapital: the Ruins of Lordaeron has Alliance quests, but it is the Undercity's).
 		local min, max, from = d.minLevel, d.maxLevel, d.floor or d.minLevel
 		local best = d.kind == "dungeon" and (mode == "any" or told[d.key] ~= true) and from and level >= from and (not max or level <= max)
@@ -333,7 +333,7 @@ end
 -- A step that grinds to a level (a `level N` goal in a leveling guide, a
 -- `when level<N` top-up included) gets one line under that goal naming a
 -- dungeon to run instead, with its quests when it has some to take now
--- (Fitz, 0.4.0: "maybe do a dungeon WITH DUNGEON QUESTS, people are usually
+-- (0.4.0: "maybe do a dungeon WITH DUNGEON QUESTS, people are usually
 -- happy to do it"): "Or run Wailing Caverns (17–24) with a group: 4 quests
 -- to pick up first.", else "... with a group for a faster climb."; a click
 -- opens the dungeon's page in the hub on its Quests tab (Dungeons.Open). A

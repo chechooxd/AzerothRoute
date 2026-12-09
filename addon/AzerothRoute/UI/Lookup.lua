@@ -31,7 +31,7 @@
 -- Without the Codex pack (Search.Status) it says what is missing and still
 -- searches the guides.
 --
--- Opened by SHOW_LOOKUP(query, kind, id) (Polestar.Lookup.Show) or
+-- Opened by SHOW_LOOKUP(query, kind, id) (AzerothRoute.Lookup.Show) or
 -- UI.ShowLookup({ query, kind, id }): the hub at this section.
 --
 -- The hub's guide search lists entity matches under its guide results
@@ -1668,7 +1668,7 @@ function LK.Build(parent, hub)
 	root.CodexLine:SetWidth(MID_W - SH.pad * 2)
 	-- It belongs to this section: other sections' tab rows stay theirs.
 	root:SetScript("OnShow", function() root.CodexLine:Show() end)
-	-- Leaving the section, not Polestar hiding (its layer hides the hub with
+	-- Leaving the section, not AzerothRoute hiding (its layer hides the hub with
 	-- the section still open: a search running goes on). The hub leaves a
 	-- section by hiding the section's frame, `parent`, not this one: with
 	-- only its own state read, the line stayed over the guide list's tabs

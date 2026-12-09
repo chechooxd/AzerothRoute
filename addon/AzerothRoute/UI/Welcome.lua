@@ -1,7 +1,7 @@
--- Install: a Polestar window, 600 wide and centred, that sets Polestar up
+-- Install: an AzerothRoute window, 600 wide and centred, that sets AzerothRoute up
 -- for a character it has not seen before, a page at a time. It grew out of
 -- the welcome, whose names the code and the saved flags keep (this file,
--- UI.Welcome, the frame PolestarWelcome, SHOW_WELCOME, welcomeSeen). Each
+-- UI.Welcome, the frame AzerothRouteWelcome, SHOW_WELCOME, welcomeSeen). Each
 -- page opens under its own hero (the night sky: a gradient, the faint haze,
 -- the starlit band); the page below on the 32 edge; a footer with Skip
 -- install (Back on the last page) on the left, "Step 2 of 6" over the step
@@ -15,7 +15,7 @@
 --   1. welcome: a 208px hero with the start zone's painting engraved faintly
 --      into the night, the Little Dipper leading to the emblem in its glow
 --      and beam, the wordmark and tagline centred under it; Hello, <name>,
---      one line on what Polestar does, then three cards, each a miniature
+--      one line on what AzerothRoute does, then three cards, each a miniature
 --      of the real thing: a goal row of the suggested guide with its accent
 --      bar and progress line (the guide window), the gold dart with the
 --      guide's first walk (the arrow), the library's Leveling, Professions
@@ -28,7 +28,7 @@
 --      (gear.spec.<CLASS>: Automatic or one of the class's specs) as option
 --      cards, while Gear knows the class;
 --   3. targeting (with QoL loaded): a stage with the real target list
---      centred in it (Buttons.NewListFaces with faces: the Polestar mark, a
+--      centred in it (Buttons.NewListFaces with faces: the AzerothRoute mark, a
 --      row per name with its face, count and drop) or, with Simple target
 --      button, the single button's face with its key and name plate
 --      (Buttons.NewFace), the skull beside the name while it marks, and one
@@ -46,8 +46,8 @@
 --      held back (ns.dungeonRoute) and the character's guides have
 --      dungeons) and group quests (behavior.groupQuests: Ask me at each, Do
 --      them with a group, Skip them) as option rows;
---   5. route: the polestar.guide front page's route demo (Elwynn Forest,
---      Northshire Abbey to the Westfall bridge): the chosen style's walk in
+--   5. route: a route demo (Elwynn Forest, Northshire Abbey to the
+--      Westfall bridge): the chosen style's walk in
 --      the route line's look and colour, redrawn when either changes, the
 --      last style's left as a faint dashed ghost; then the route style
 --      (nav.routeStyle, the setting Options' Route style dropdown writes) as
@@ -58,7 +58,7 @@
 --      gamepad's focus, else the one in use, with its name and what it is
 --      beside it, over the looks (ui.skin, Theme.SkinChoices) as picture
 --      cards, the built-in ones and the concept looks apart, each drawn by
---      the settings' skin picker (Theme.DrawSkinCard: Polestar_Options, and
+--      the settings' skin picker (Theme.DrawSkinCard: AzerothRoute_Options, and
 --      the skin addons, load when the page first shows; without them the
 --      window itself is the preview); the colour scheme (ui.scheme) as
 --      preview cards in each scheme's own colours while the house look is
@@ -67,15 +67,15 @@
 --   7. finish: the guide on its painting (its level range, who it is for),
 --      its pitch; You're all set; what Start guide does, or that the guide
 --      is open; where to change it all later (Settings and its search,
---      /polestar install); the beta note while ns.routesBeta is true; the
+--      /azerothroute install); the beta note while ns.routesBeta is true; the
 --      Recorder, pointed to and never switched on; the Discord community
 --      (its invite as a link to the copy window); community guides (Browse
 --      guides opens the guide menu). Finish closes it; Start guide (Choose a
 --      guide without one), shown while that guide is not the one open, opens
 --      it and closes the window.
 --
--- Per character: PolestarCharDB.welcomeSeen, Install's version (SEEN).
--- A new character (ns.IsNewCharacter: no saved PolestarCharDB when Polestar
+-- Per character: AzerothRouteCharData.welcomeSeen, Install's version (SEEN).
+-- A new character (ns.IsNewCharacter: no saved AzerothRouteCharData when AzerothRoute
 -- loaded) gets 0, so Install is due; a character with saved data and no
 -- flag gets SEEN without seeing it, so nobody who already plays gets it
 -- unasked. At login it opens while the character's flag is below SEEN, and
@@ -83,7 +83,7 @@
 -- not bring it back; a due Install that never opened (a logout in combat or
 -- under the route choice) stays due for the next login.
 --
--- Per account: PolestarDB.welcomeSeen, the account has had its Install. The
+-- Per account: AzerothRouteDB.welcomeSeen, the account has had its Install. The
 -- settings are the account's (the profile in use), so a later character
 -- shown it at login gets the welcome, the choices that are its own (the
 -- stat weights, kept per class) and the last page. The page set is fixed
@@ -99,8 +99,8 @@
 -- the page it left. A new character's first login plays the intro
 -- cinematic, whose start closes every special window (CloseAllWindows) and
 -- hides the UI: an Install closed that way is not marked seen and comes
--- back on the page it left once the cinematic stops. /polestar install (and
--- /polestar welcome), About's Install, the settings window's Install button
+-- back on the page it left once the cinematic stops. /azerothroute install (and
+-- /azerothroute welcome), About's Install, the settings window's Install button
 -- and its search (SHOW_WELCOME) open it with every page.
 --
 -- Keys: Enter takes the footer's main button (Next, Finish on the last
@@ -182,7 +182,7 @@ end
 
 -- The house style draws the night's extras; the other skins keep the band.
 local function house()
-	return Theme.SkinKey() == "polestar"
+	return Theme.SkinKey() == "azeroth"
 end
 
 local function colored(name, text)
@@ -405,14 +405,14 @@ end
 -- What the pages show of the suggested guide
 ---------------------------------------------------------------------------
 
--- The player as Polestar reads them; a field is nil when the client cannot say.
+-- The player as AzerothRoute reads them; a field is nil when the client cannot say.
 local function playerInfo()
 	local C = ns.Compat
 	local ok, info = pcall(C.GetPlayerInfo)
 	return ok and type(info) == "table" and info or {}
 end
 
--- The guide Polestar suggests, or nil.
+-- The guide AzerothRoute suggests, or nil.
 local function suggested()
 	local G = ns.Guides
 	local id = G and G.Suggest and G.Suggest()
@@ -486,7 +486,7 @@ local function sampleGoal(g)
 		if si > SCAN then break end
 		for _, goal in ipairs(step.goals or {}) do
 			if (goal.t == "collect" or goal.t == "kill") and not goal.only then
-				-- In the client's language where Polestar.Names has it.
+				-- In the client's language where AzerothRoute.Names has it.
 				local N = ns.Names
 				local name = nameOf(N and N.Item(goal.item), goal.itemName, N and N.Npc(goal.npc), goal.target, goal.subject)
 				local n = tonumber(goal.count) or (type(goal.progress) == "table" and tonumber(goal.progress.max))
@@ -1548,7 +1548,7 @@ do
 	-- The stage: the real target button and its list as the game shows them,
 	-- drawn by their own code on plain frames (Buttons.NewFace and
 	-- Buttons.NewListFaces: no secure template, no clicks), centred in the
-	-- stage with its caption under it. The list: the small Polestar mark in
+	-- stage with its caption under it. The list: the small AzerothRoute mark in
 	-- the button's slot (the button itself hidden, its key still working) and
 	-- a row per name with the creature's face, its count and the item it
 	-- drops. Simple target button: the one square button with its key and the
@@ -1986,13 +1986,10 @@ end
 -- What the route page and the setting changes need of the map.
 local routeMap, paintMap, redrawRoute, restyleRoute
 do
-	-- The map: the polestar.guide front page's route demo, as the site draws it
-	-- (polestar-site: components/landing/Demo.tsx, lib/route-demo.json and the
-	-- route card's styles), one example for everyone: on the Elwynn Forest
+	-- The map: a route demo, one example for everyone: on the Elwynn Forest
 	-- painting, Northshire Abbey's front steps to the Westfall border bridge,
-	-- each route style's walk (the site's illustrations traced over the painted
-	-- map, its yards), corners rounded by 4 of the painting's 1002 px as the
-	-- site's roadPath rounds them. The chosen style's walk shows in the route
+	-- each route style's walk (illustrations traced over the painted map, its
+	-- yards), corners rounded by 4 of the painting's 1002 px. The chosen style's walk shows in the route
 	-- line's own look and colour (Line, Dots or Sparkles: nav.lineStyle); a
 	-- switch leaves the last style's walk as a faint dashed ghost and replays
 	-- the trail from the abbey; under reduced motion all of it at once.
@@ -2420,7 +2417,7 @@ do
 	-- addons (which it loads), as picture cards in two groups (Built in, then
 	-- the concept looks the skin addons bring), six to a row: each the look's
 	-- own guide window in miniature, drawn by the settings' skin picker
-	-- (Theme.DrawSkinCard, Polestar_Options, as the Theme page draws its
+	-- (Theme.DrawSkinCard, AzerothRoute_Options, as the Theme page draws its
 	-- cards), its name under it; the one in use in the accent outline with an
 	-- accent edge along its foot. Over them, the live preview: the look under
 	-- the pointer or the gamepad's focus, else the one in use, large (the
@@ -2428,7 +2425,7 @@ do
 	-- its name and what it is beside it. Without that addon the window itself
 	-- shows the look once picked. None of it loads before the page first
 	-- shows: the grid keeps room for three rows, so the window's height does
-	-- not wait for it. A click puts the look on, and every Polestar window,
+	-- not wait for it. A click puts the look on, and every AzerothRoute window,
 	-- this one with it, wears it at once; right-click (or the gamepad's Y)
 	-- puts the house look back.
 	local PREVIEW_W, PREVIEW_ART_H = 256, 144
@@ -2439,7 +2436,7 @@ do
 
 	-- What each built-in look is; a skin addon says it itself (its desc).
 	local LOOK_LINES = {
-		polestar = L["AzerothRoute's own: a night sky, gold accents."],
+		azeroth = L["AzerothRoute's own: a night sky, gold accents."],
 		halo = L["No frame, a soft dark veil."],
 		hearth = L["An inn by the fire: warm wood, ember light, parchment text."],
 		forever = L["Forever's own art: bronze metal frames."],
@@ -2626,7 +2623,7 @@ do
 			-- Beside the preview under the name: the colour scheme, the house
 			-- look's alone (a skin that brings its own ground colours leaves a
 			-- scheme nothing to change); else how the cards work.
-			local house = Theme.SkinKey() == "polestar" and not (Theme.SkinScheme and Theme.SkinScheme()) and not Theme.SkinToken("bg")
+			local house = Theme.SkinKey() == "azeroth" and not (Theme.SkinScheme and Theme.SkinScheme()) and not Theme.SkinToken("bg")
 			p.PreviewHint:SetShown(not house)
 			place(p.PreviewHint, SIDE_X, sy)
 			sy = house and laySchemes(p, SIDE_X, sy, CW - SIDE_X, true, 3) or laySchemes(p, SIDE_X, sy, CW - SIDE_X, false, 3) + p.PreviewHint:GetStringHeight()
@@ -2976,7 +2973,7 @@ PAGES[#PAGES + 1] = {
 		y = layNote(p, p.Beta, y, beta)
 		if beta then W.SetChip(p.Beta.Chip, ns.Upper(L["Beta"]), "warning") else p.Beta.Chip:Hide() end
 		p.Recorder.Text:SetText(L["The AzerothRoute Recorder, an optional addon of its own, records your play without names so the routes get better. Its page in Settings says how it works."])
-		y = layNote(p, p.Recorder, y, false) -- AzerothRoute: no Polestar Recorder
+		y = layNote(p, p.Recorder, y, false) -- never shown: no Recorder addon
 		p.Discord.Text:SetText(L["Feedback, bug reports and news."])
 		y = layNote(p, p.Discord, y, false) -- AzerothRoute: no Discord
 		p.Packs.Text:SetText(L["Guides by other players, installed like any addon. They show under Community guides in the guide list."])
@@ -3168,7 +3165,7 @@ local function build()
 	end)
 	-- Any close marks it seen, for the character and the account; stepping
 	-- aside for the route choice does not, nor does a cinematic closing it
-	-- (it comes back after the cinematic, on the same page), nor Polestar
+	-- (it comes back after the cinematic, on the same page), nor AzerothRoute
 	-- hiding (its layer hides the window still open: it comes back as it
 	-- was). A close tells the windows waiting for it (UI/WhatsNew.lua).
 	F:SetScript("OnHide", function(self)
@@ -3369,7 +3366,7 @@ end
 
 local try -- forward; defined below
 
--- Wait for the route choice to close (not for Polestar hiding it with the
+-- Wait for the route choice to close (not for AzerothRoute hiding it with the
 -- rest: it stays open then), then try again.
 local function afterRouteChoice()
 	local RC = UI.RouteChoice
@@ -3410,7 +3407,7 @@ end
 -- Open Install at `page` (a page key: "welcome", "questing", "groups",
 -- "route", "look", "finish"; or its number among the pages shown), the first
 -- by default, with every page. Opens even when already seen (About, the
--- settings window, /polestar install, the preview).
+-- settings window, /azerothroute install, the preview).
 function WEL.Show(page)
 	full = true
 	local list = pageList()
@@ -3495,7 +3492,7 @@ do
 end
 
 -- The character's flag, set as the addon loads: due (0) for a new character,
--- seen for one Polestar already knew, so only new characters get it unasked.
+-- seen for one AzerothRoute already knew, so only new characters get it unasked.
 ns.OnInit(function()
 	local s = ns.CharState()
 	if s.welcomeSeen == nil then s.welcomeSeen = ns.IsNewCharacter() and 0 or SEEN end

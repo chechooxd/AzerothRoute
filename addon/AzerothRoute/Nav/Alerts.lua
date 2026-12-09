@@ -6,7 +6,7 @@
 -- AT_DOCK seconds before a timed arrival; riding, ON_BOARD seconds before the
 -- next dock), the once-per-visit rule, no alerts for lifts or in combat, and
 -- the sound each transport makes in the game itself, on the Master channel so
--- it is heard with the game in the background. Polestar shows its own banner
+-- it is heard with the game in the background. AzerothRoute shows its own banner
 -- in place of the raid-warning text.
 -- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
 --
@@ -78,7 +78,7 @@ end
 -- in a ring, what is coming in Title and a live countdown in Small textDim,
 -- a 2px accent line draining to the arrival. A click dismisses it.
 --
--- Alerts.ShowNotice puts one of Polestar's own heads-ups in the same banner
+-- Alerts.ShowNotice puts one of AzerothRoute's own heads-ups in the same banner
 -- (UI/GuideFrame.lua: the window hiding in an instance): the emblem in an
 -- accent ring, a title, a fixed line in Small textDim that wraps to three
 -- lines (the banner grows with it), the line draining over its time.
@@ -99,7 +99,7 @@ local function paintRing(f)
 	local color = f.psNotice and "accent" or "place"
 	f.Glyph:SetTexture(Theme.Media(f.psNotice and "logo" or "icon-boat"))
 	f.Glyph:SetSize(f.psNotice and 20 or 16, f.psNotice and 20 or 16)
-	if skin == "polestar" then
+	if skin == "azeroth" then
 		f.Ring:SetTexture(Theme.Media("qol-ring"))
 		f.Ring:SetSize(RING, RING)
 		W.Color(f.Ring, color)
@@ -114,7 +114,7 @@ local function paintRing(f)
 		W.Uncolor(f.Glyph)
 		f.Glyph:SetVertexColor(1, 1, 1, 1)
 	else
-		W.Color(f.Glyph, skin == "polestar" and "place" or "accent")
+		W.Color(f.Glyph, skin == "azeroth" and "place" or "accent")
 	end
 end
 
@@ -212,7 +212,7 @@ local function newBanner(parent, name, sandbox)
 end
 
 -- A sandbox banner for the options' preview, and its paint: a transport's
--- countdown (notice false) or one of Polestar's notices, `frac` of its line
+-- countdown (notice false) or one of AzerothRoute's notices, `frac` of its line
 -- left.
 function Alerts.NewBanner(parent) return newBanner(parent, nil, true) end
 function Alerts.FillBanner(f, notice, title, line, frac)
@@ -251,7 +251,7 @@ local function build()
 	Alerts.banner = f
 end
 
--- Nothing shows while Polestar is hidden, and nothing waits for it to come back.
+-- Nothing shows while AzerothRoute is hidden, and nothing waits for it to come back.
 local function present(notice, seconds)
 	if ns.Hidden() then return end
 	banner.psNotice = notice
@@ -293,7 +293,7 @@ local function showBanner(title, whenFormat, seconds)
 end
 Alerts.ShowBanner = showBanner
 
--- One of Polestar's own heads-ups: title, a fixed line (wrapping), gone
+-- One of AzerothRoute's own heads-ups: title, a fixed line (wrapping), gone
 -- after `seconds` or a click.
 function Alerts.ShowNotice(title, line, seconds)
 	if not (ns.Theme and ns.Widgets and ns.Anim) then return end
@@ -311,7 +311,7 @@ function Alerts.HideNotice()
 	if banner and banner.psNotice and banner:IsShown() then banner:Hide() end
 end
 
--- Hiding Polestar takes the banner down, countdown or notice: news while
+-- Hiding AzerothRoute takes the banner down, countdown or notice: news while
 -- hidden is not kept for after (Alerts.Check stays quiet until it is back).
 ns.On("AZEROTHROUTE_HIDDEN", function(hidden)
 	if hidden and banner and banner:IsShown() then banner:Hide() end

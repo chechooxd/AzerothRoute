@@ -16,14 +16,14 @@
 -- other quests again (#360). With behavior.closeSkipped (on by default),
 -- that window is closed when it shows only quests the guide is not taking
 -- now: only the first quest window the game opens at the same NPC within
--- FOLLOW seconds of Polestar's own accept or turn-in, never one the player
+-- FOLLOW seconds of AzerothRoute's own accept or turn-in, never one the player
 -- opened, never with Shift held or in combat, and never a gossip window that
 -- also offers the NPC's other services.
 --
 -- With Spoken Quests installed and behavior.spokenDelay on (its default), each
--- window waits SPOKEN_DELAY before automation acts on it. Spoken Quests (it loads after Polestar) records a quest
+-- window waits SPOKEN_DELAY before automation acts on it. Spoken Quests (it loads after AzerothRoute) records a quest
 -- page in its own handler of the event that opened it, and an accept made in
--- Polestar's handler, which runs first, leaves it nothing to record, so it never
+-- AzerothRoute's handler, which runs first, leaves it nothing to record, so it never
 -- reads the page. Everything is decided when the wait ends, so Shift held then
 -- skips the action, and it is dropped if the window closed or changed meanwhile.
 --
@@ -59,7 +59,7 @@ function Automation.Delay()
 end
 
 -- Paused with "No quest automation while paused" on (pause.automation,
--- Core/Init.lua): no accept, turn-in or close until Polestar resumes.
+-- Core/Init.lua): no accept, turn-in or close until AzerothRoute resumes.
 local function automationPaused()
 	return ns.PauseHides("automation")
 end
@@ -93,7 +93,7 @@ local function wantsTurnIn(q)
 end
 
 -- The debug log's lines for the quests a window offers that auto-accept
--- leaves (ns.Debug: chat only with /polestar debug on; a report carries the
+-- leaves (ns.Debug: chat only with /ar debug on; a report carries the
 -- last lines, so one short line per quest), each with why
 -- (Engine.AcceptRefusal): the setting off, Shift held, or the guide's
 -- reason. `list`: quest ids; nothing logged for none.
@@ -120,22 +120,22 @@ local function questID()
 end
 
 ---------------------------------------------------------------------------
--- The window the game opens after Polestar's accept or turn-in (#360)
+-- The window the game opens after AzerothRoute's accept or turn-in (#360)
 ---------------------------------------------------------------------------
 
 -- The game opens its next window at the NPC as soon as the server answers;
 -- a window later than this is one the player opened.
 local FOLLOW = 2
-local acted -- { npc, at }: the NPC of Polestar's last accept or turn-in, and when
+local acted -- { npc, at }: the NPC of AzerothRoute's last accept or turn-in, and when
 
--- Called just before Polestar's own accept or turn-in, while the NPC is open.
+-- Called just before AzerothRoute's own accept or turn-in, while the NPC is open.
 local function noteActed()
 	local npc = ns.Compat.GetNpcID("npc")
 	acted = npc and { npc = npc, at = GetTime() } or nil
 end
 
 -- Whether the quest window just opened is the one the game opened by itself
--- after Polestar's accept or turn-in at this NPC. Only the first window after
+-- after AzerothRoute's accept or turn-in at this NPC. Only the first window after
 -- it counts: whatever opens next, the player opened.
 local function gameFollowUp()
 	local a = acted
@@ -168,7 +168,7 @@ local function mayClose()
 end
 
 -- The quest window ("detail" or "greeting") or gossip window the game opened
--- after Polestar's accept or turn-in: closed when it shows nothing the guide
+-- after AzerothRoute's accept or turn-in: closed when it shows nothing the guide
 -- takes. An unknown quest (id 0) is left open.
 local function closeSkipped(kind)
 	if not mayClose() then return end
@@ -362,7 +362,7 @@ Automation.OnGossipShow = onGossip
 -- the order. Automation needs the Engine's current step, which is fresh as
 -- of the last evaluation.
 --
--- A window the game opens after Polestar's accept or turn-in that automation
+-- A window the game opens after AzerothRoute's accept or turn-in that automation
 -- does not act on is closed when it shows nothing the guide takes. The close
 -- waits for the next frame, so the Engine reads the window first (it notes
 -- the quests an NPC offers), and is dropped if the window has changed since.

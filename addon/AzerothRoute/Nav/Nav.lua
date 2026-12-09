@@ -1,14 +1,14 @@
--- Polestar navigation core: which point we are guiding to, and where it is
+-- AzerothRoute navigation core: which point we are guiding to, and where it is
 -- relative to the player. The arrow, the map pins and the TomTom/Blizzard
 -- bridges all read from here. Contract: docs/ARCHITECTURE.md, "Nav".
 --
--- All geometry is done in world yards from Polestar.Compat: wx grows north,
+-- All geometry is done in world yards from AzerothRoute.Compat: wx grows north,
 -- wy grows west, facing 0 is north and grows counter-clockwise. A target is
 -- converted to world space once (honouring its map frame, so Era-frame guide
 -- coordinates land in the right place on reworked Forever maps) and every
 -- distance and bearing after that is plain vector maths.
 --
--- Colours: Nav.RGB(name) and Nav.Wash(role) read Polestar.Theme's tokens
+-- Colours: Nav.RGB(name) and Nav.Wash(role) read AzerothRoute.Theme's tokens
 -- (accent, success, the arrow's arrow/arrowNear and their legible *Text
 -- forms, text, textDim, place, ink, shade; the ink washes), with a
 -- fallback palette only for when Theme is not loaded; on a light palette
@@ -46,7 +46,7 @@ ns.RegisterDefaults("nav", {
 	tomtom = true,
 	useTomTomArrow = false,
 	blizzardWaypoint = false,
-	-- Hide the arrow while an addon following Polestar shows the target itself (Nav.API.Follow, `shows`).
+	-- Hide the arrow while an addon following AzerothRoute shows the target itself (Nav.API.Follow, `shows`).
 	arrowToFollower = false,
 	arrivalSound = true,
 	-- How distances read: "yards" (the game's unit) or "metres" (ns.FormatDistance).
@@ -67,7 +67,7 @@ end
 Nav.WrapAngle = wrap
 
 ---------------------------------------------------------------------------
--- Colours and fonts, from Polestar.Theme when it offers them. FALLBACK is
+-- Colours and fonts, from AzerothRoute.Theme when it offers them. FALLBACK is
 -- only read when Theme is absent (Nav loaded on its own, as in the nav
 -- tests) or its call fails; with Theme, every name below comes from the
 -- active scheme and refreshes on Theme.OnChanged.
@@ -514,7 +514,7 @@ end
 
 local function playArrival()
 	if not ns.Get("nav.arrivalSound") or (Nav.HandedOff and Nav.HandedOff()) then return end
-	-- The arrow's own sound: it plays while hiding Polestar keeps the arrow.
+	-- The arrow's own sound: it plays while hiding AzerothRoute keeps the arrow.
 	ns.PlaySound((SOUNDKIT and SOUNDKIT.MAP_PING) or 3175, "SFX", true)
 end
 
@@ -764,7 +764,7 @@ end)
 ---------------------------------------------------------------------------
 
 -- While Shortest Path Forever guides (Nav/Handoff.lua: handed off, or a
--- journey of its own runs), a command that would show Polestar's own arrow
+-- journey of its own runs), a command that would show AzerothRoute's own arrow
 -- or route says so in one line instead. True if it did.
 function Nav.SayHandedOff()
 	if not (Nav.HandedOff and Nav.HandedOff()) then return false end
@@ -794,7 +794,7 @@ end
 -- nav.hideArrowWithGuide on, and never while the arrow is held (Nav.Hold: the
 -- way back to your corpse or a Spirit Healer). The travel button goes with
 -- the window either way (Nav/Prompts.lua). The window's own on/off: hiding
--- Polestar takes the arrow by ns.ArrowHidden, not by this.
+-- AzerothRoute takes the arrow by ns.ArrowHidden, not by this.
 function Nav.HiddenWithGuide()
 	if ns.GuideWindowOn() or not ns.Get("nav.hideArrowWithGuide") then return false end
 	return hold == nil
@@ -818,7 +818,7 @@ function Nav.SayGuideHidden()
 	end
 end
 
--- The arrow on or off (nav.arrow): /polestar arrow, the minimap button's menu.
+-- The arrow on or off (nav.arrow): /azerothroute arrow, the minimap button's menu.
 -- One that is on but kept out of sight stays on: the toggle says why it is
 -- not seen, as the window's does.
 function Nav.ToggleArrow()
@@ -832,7 +832,7 @@ function Nav.ToggleArrow()
 end
 
 -- Quiet (Init.lua's RegisterCommand): the arrow's commands set the arrow and
--- say why it does not show while Polestar is hidden.
+-- say why it does not show while AzerothRoute is hidden.
 ns.RegisterCommand("arrow", function(rest)
 	local arg = (rest or ""):lower()
 	if arg == "reset" then

@@ -1,6 +1,6 @@
--- Trackers: the options page for how Polestar's small always-there panels
+-- Trackers: the options page for how AzerothRoute's small always-there panels
 -- look and when they show (Options > Look > Trackers, key `trackers`), and
--- its pinned previews. The trackers' look itself is core (Polestar/UI/Trackers.lua,
+-- its pinned previews. The trackers' look itself is core (AzerothRoute/UI/Trackers.lua,
 -- UI.Trackers); this file is part of the settings window's addon.
 --
 --   UI.Trackers.Preview(view, tab)   the options' pinned preview, a band (UI.Preview.Band):
@@ -616,7 +616,7 @@ if O and O.PresetCards and O.Ref then
 		large["trackers." .. p .. ".scale"], large["trackers." .. p .. ".titleSize"], large["trackers." .. p .. ".bodySize"] = 1.25, 1.2, 1.15
 	end
 	local PRESETS = {
-		{ value = "polestar", label = L["AzerothRoute"], set = {}, draw = drawTrackerCard },
+		{ value = "azeroth", label = L["AzerothRoute"], set = {}, draw = drawTrackerCard },
 		{ value = "compact", label = L["Compact"], set = compact, draw = drawTrackerCard,
 			help = L["Every tracker smaller, the flight timer without its bar."] },
 		{ value = "large", label = L["Large"], set = large, draw = drawTrackerCard,

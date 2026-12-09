@@ -1,4 +1,4 @@
--- Polestar.Data: load-on-demand data packs (Polestar_Codex and friends).
+-- AzerothRoute.Data: load-on-demand data packs (AzerothRoute_Codex and friends).
 -- Contract: docs/ARCHITECTURE.md, "Core services: Data, Hooks, Search".
 --
 --   Data.Pack(name) -> loaded, reason|nil
@@ -12,15 +12,15 @@
 --     memoryKB from UpdateAddOnMemoryUsage/GetAddOnMemoryUsage (nil when the
 --     client hides it).
 --   Data.CheckInstall() -> missing, stale, retired
---     The release zip's folders beside Polestar: names of the required ones
---     (Polestar_Guides, Polestar_Codex, the player's faction part) that are
---     not installed, and "name version" for every Polestar_* folder in the
---     AddOns list, loaded or not, whose TOC version differs from Polestar's
---     (Polestar_Recorder, released on its own, left out; a folder or a
---     Polestar without a version is unknown, never a mismatch).
---     retired: the locale codes whose old folders, Polestar_Guides_<locale>
---     or Polestar_Names_<locale> (before 0.3.0; the language folder
---     Polestar_<locale> replaced both), are still installed. Polestar never
+--     The release zip's folders beside AzerothRoute: names of the required ones
+--     (AzerothRoute_Guides, AzerothRoute_Codex, the player's faction part) that are
+--     not installed, and "name version" for every AzerothRoute_* folder in the
+--     AddOns list, loaded or not, whose TOC version differs from AzerothRoute's
+--     (AzerothRoute_Recorder, released on its own, left out; a folder or a
+--     AzerothRoute without a version is unknown, never a mismatch).
+--     retired: the locale codes whose old folders, AzerothRoute_Guides_<locale>
+--     or AzerothRoute_Names_<locale> (before 0.3.0; the language folder
+--     AzerothRoute_<locale> replaced both), are still installed. AzerothRoute never
 --     loads them.
 --     At login a non-empty result prints one line saying to reinstall: a
 --     player who copied only some folders, or an old zip over a new one,
@@ -102,12 +102,9 @@ function Data.Info(name)
 	return info
 end
 
--- Folders the release zip puts beside Polestar. The first four must be
--- there (the settings window, Polestar_Options, and the game's looks with
--- Hearth, Polestar_Looks, load on demand but are part of every release); the
--- walking routes (Polestar_Nav), the Skin API's checks (Polestar_SkinAPI:
--- only another addon's skin needs them, and says so when they are missing),
--- Freedoom Arcade (Polestar_Arcade: without it there is no game to offer),
+-- Folders the release zip puts beside AzerothRoute. The first three must be
+-- there (the settings window, AzerothRoute_Options, loads on demand but is
+-- part of every release); the walking routes (AzerothRoute_Nav), the
 -- quest and item packs and the language folder of the client's language
 -- (Names.PackName(), none in English) are optional (the arrow falls back to
 -- straight lines, the interface, names and guide texts to English; a source
@@ -137,14 +134,14 @@ local function versionOf(name)
 	return type(v) == "string" and v ~= "" and v or nil
 end
 
--- A version Polestar can compare: a TOC without one, or a source checkout's
+-- A version AzerothRoute can compare: a TOC without one, or a source checkout's
 -- "dev", is unknown.
 local function known(v)
 	return type(v) == "string" and v ~= "" and v ~= "dev"
 end
 
 -- One folder of ours: not installed (and required) goes to missing; a known
--- version other than Polestar's to stale as "name version". Each folder once.
+-- version other than AzerothRoute's to stale as "name version". Each folder once.
 local function check(name, s)
 	if s.seen[name] then return end
 	s.seen[name] = true
@@ -157,7 +154,7 @@ local function check(name, s)
 end
 
 -- Every client language's folder before 0.3.0 had two: its guide texts and
--- its names. Polestar_<locale> holds both now.
+-- its names. AzerothRoute_<locale> holds both now.
 local LOCALES = { "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
 
 local function retiredLocales()
@@ -170,14 +167,14 @@ local function retiredLocales()
 end
 
 -- Not ours to compare: the Recorder ships in a zip of its own and is updated
--- on its own, and so does a skin addon (Polestar_Skin_*, docs/SKINS-API.md:
+-- on its own, and so does a skin addon (AzerothRoute_Skin_*, docs/SKINS-API.md:
 -- the repository's example and any skin named after it).
 local SEPARATE = { AzerothRoute_Recorder = true }
 
--- Every other Polestar_* folder in the AddOns list, loaded or not: the parts
+-- Every other AzerothRoute_* folder in the AddOns list, loaded or not: the parts
 -- for the other races and faction, the other languages, the walking maps'
--- continents, the experimental guides (Polestar_Experimental, loaded at
--- login unless switched off). Community addons are never named Polestar_* (pack.json
+-- continents, the experimental guides (AzerothRoute_Experimental, loaded at
+-- login unless switched off). Community addons are never named AzerothRoute_* (pack.json
 -- refuses the prefix) but a skin may be; the old language folders have a
 -- line of their own.
 local function listed()
@@ -230,8 +227,8 @@ function Data.CheckInstall()
 end
 
 -- A mixed install in one English line for the report (UI/Report.lua), or nil
--- when every folder is Polestar's version: "mixed: Polestar 0.3.5,
--- Polestar_Guides 0.3.4".
+-- when every folder is AzerothRoute's version: "mixed: AzerothRoute 0.3.5,
+-- AzerothRoute_Guides 0.3.4".
 function Data.InstallLine()
 	local _, stale = Data.CheckInstall()
 	if #stale == 0 then return nil end

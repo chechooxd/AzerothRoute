@@ -8,13 +8,13 @@
 -- tick at that share of the bar ("Guide: 40% of this level"); one inside a
 -- later level stays at the end ("Guide: 14 (40%)").
 --
---   Polestar.QoL.XPMark.Label(level, target[, frac]) -> text | nil   -- pure; nil: no mark
---   Polestar.QoL.XPMark.Refresh()                            -- show, move or hide the mark now
---   Polestar.QoL.XPMark.frame                                -- the mark, once made
+--   AzerothRoute.QoL.XPMark.Label(level, target[, frac]) -> text | nil   -- pure; nil: no mark
+--   AzerothRoute.QoL.XPMark.Refresh()                            -- show, move or hide the mark now
+--   AzerothRoute.QoL.XPMark.frame                                -- the mark, once made
 --
 -- The game's XP bar (Blizzard_StatusTrackingBar: the experience bar of
 -- StatusTrackingBarManager's containers) is only read, never changed: the
--- mark is a frame of Polestar's made under the bar shown (CreateFrameUnder,
+-- mark is a frame of AzerothRoute's made under the bar shown (CreateFrameUnder,
 -- docs/ARCHITECTURE.md, "Frames under the game's UI"), so it fades, hides and
 -- resizes with it, and takes no mouse (the bar's own tooltip stays). No XP
 -- bar shown (another addon replaced or hid it, the maximum level), no guide
@@ -246,6 +246,6 @@ ns.On("SETTING_CHANGED", function(path)
 	if path == "qol.xpTargetMark" or path == "qol" or path == "" then schedule() end
 	if (path == "" or path == "trackers" or path:sub(1, 12) == "trackers.xp.") and frame then paint() end
 end)
--- Hidden: no mark (Polestar.Hidden); back with Polestar.
+-- Hidden: no mark (AzerothRoute.Hidden); back with AzerothRoute.
 ns.On("AZEROTHROUTE_HIDDEN", schedule)
 if ns.Theme and ns.Theme.OnChanged then ns.Theme.OnChanged(function() paint() end) end

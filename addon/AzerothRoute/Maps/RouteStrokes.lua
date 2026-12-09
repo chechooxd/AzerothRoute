@@ -8,7 +8,7 @@
 -- (2026-10-15): the stroke buffer, segment clipping, breadcrumbs spaced evenly
 -- across a walk's bends, the gap they leave at each stop's mark, later legs
 -- receding, the corner cutting that rounds a flight's track and the bound on
--- every painter's pool. Adapted to Polestar's route legs ({ c, wx, wy } world
+-- every painter's pool. Adapted to AzerothRoute's route legs ({ c, wx, wy } world
 -- points), its map projection and its pins.
 -- Portions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever, GPL-3.0-or-later); adapted for Polestar, 2026-10-15.
 --

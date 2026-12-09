@@ -25,7 +25,7 @@
 ## Group: AzerothRoute
 ## LoadOnDemand: 1
 ## Dependencies: AzerothRoute
-## X-AzerothRoute-Pack: polestar-experimental
+## X-AzerothRoute-Pack: azerothroute-experimental
 ## X-AzerothRoute-Format: 5
 ## X-AzerothRoute-Needs: 0.3.0
 ## X-License: GPL-3.0-only

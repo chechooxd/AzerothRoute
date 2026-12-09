@@ -1,5 +1,5 @@
 -- The Community guides page of the options window (Options.lua registers it at
--- order 70; `/polestar packs` opens it): one row per pack the core found
+-- order 70; `/azerothroute packs` opens it): one row per pack the core found
 -- (Guides.Packs: ours first, then by title) with its credits, its website
 -- (a link opening the copy window), its source and its state: a switch while
 -- it can be shown or hidden, otherwise why it is not running, and its
@@ -55,7 +55,7 @@ function P.AnySwitchedOff()
 	return false
 end
 
--- Is our own pack (Polestar Guides) switched off on this page? The empty
+-- Is our own pack (AzerothRoute Guides) switched off on this page? The empty
 -- states then say so and offer to turn it back on, not blame the community
 -- addons.
 function P.OursSwitchedOff()
@@ -65,22 +65,22 @@ function P.OursSwitchedOff()
 	return false
 end
 
--- Polestar Guides installed but turned off in the game's AddOns list. The
--- list nests it under Polestar (the client groups addons by name and
--- dependency), and ticking Polestar there does not tick it: after "Disable
--- All" and ticking Polestar again, or one untick, Polestar opens with no
+-- AzerothRoute Guides installed but turned off in the game's AddOns list. The
+-- list nests it under AzerothRoute (the client groups addons by name and
+-- dependency), and ticking AzerothRoute there does not tick it: after "Disable
+-- All" and ticking AzerothRoute again, or one untick, AzerothRoute opens with no
 -- guides. The empty states and a question at login turn it back on.
 local OWN = "AzerothRoute_Guides"
 
 -- The parts every release needs beside the guides: the settings window and
 -- its looks (load on demand). An update can leave them unticked (#2594, on
--- GeForce NOW): Options then cannot open. Polestar asks before it turns them
+-- GeForce NOW): Options then cannot open. AzerothRoute asks before it turns them
 -- back on, never on its own.
 local NEEDED = { AzerothRoute_Options = true }
 
 -- Ours to turn on with it: its race and faction parts, the walking packs
--- (Polestar_Nav*) and the needed parts, never the 0.2.x language folders a
--- hand install may have left (Polestar_Guides_deDE), nor the Recorder or
+-- (AzerothRoute_Nav*) and the needed parts, never a guides folder named for a
+-- language (AzerothRoute_Guides_deDE), nor the Recorder or
 -- community addons.
 local function ownPart(name)
 	if name == OWN or NEEDED[name] or name:find("^AzerothRoute_Nav") then return true end
@@ -110,7 +110,7 @@ local function offAddOns(want)
 	return out
 end
 
--- Is Polestar Guides installed and turned off in the AddOns list?
+-- Is AzerothRoute Guides installed and turned off in the AddOns list?
 function P.OwnGuidesOff()
 	return #offAddOns(function(name) return name == OWN end) > 0
 end
@@ -120,7 +120,7 @@ function P.NeededOff()
 	return offAddOns(function(name) return NEEDED[name] == true end)
 end
 
--- Turn Polestar Guides and its parts back on for every character (no
+-- Turn AzerothRoute Guides and its parts back on for every character (no
 -- character given: all of them, as the AddOns list's "All"), then reload.
 -- Returns the addons it turned on.
 function P.TurnOnOwnGuides()
@@ -141,7 +141,7 @@ end
 local POPUP = "AZEROTHROUTE_GUIDES_OFF"
 local askPending = false
 
--- The addons' titles as the AddOns list shows them ("Polestar Settings").
+-- The addons' titles as the AddOns list shows them ("AzerothRoute Settings").
 local function titles(names)
 	local A = C_AddOns
 	local out = {}
@@ -244,7 +244,7 @@ end
 local function switchable(r) return r.status == "on" or r.status == "off" end
 
 -- The report a player copies for the pack's author: the pack, its version,
--- Polestar's, the client build, then every problem, one per line. A refused
+-- AzerothRoute's, the client build, then every problem, one per line. A refused
 -- pack's id and addon are kept as given, so they are escaped here.
 function P.Report(r)
 	local version, build = "?", "?"
@@ -268,7 +268,7 @@ function P.Report(r)
 	return table.concat(lines, "\n")
 end
 
--- Polestar, then every pack suggestions can come from (Guides.SuggestSources:
+-- AzerothRoute, then every pack suggestions can come from (Guides.SuggestSources:
 -- on, with leveling guides).
 function P.SourceChoices()
 	local G = registry()

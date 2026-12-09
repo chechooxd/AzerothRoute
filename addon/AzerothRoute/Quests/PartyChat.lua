@@ -1,11 +1,11 @@
 -- Party chat: in a party, plain chat lines about your quests that everyone in
--- the party sees, Polestar or not, each starting with a star marker:
---   "{rt1} Polestar: [Plagued Lands] Plagued Hide 5/5, Rabid Wolves 8/8"
---   "{rt1} Polestar: [Plagued Lands] is ready to turn in"
---   "{rt1} Polestar: looted [Mysterious Letter], which starts [The Dark Iron War]"
+-- the party sees, AzerothRoute or not, each starting with a star marker:
+--   "{rt1} AzerothRoute: [Plagued Lands] Plagued Hide 5/5, Rabid Wolves 8/8"
+--   "{rt1} AzerothRoute: [Plagued Lands] is ready to turn in"
+--   "{rt1} AzerothRoute: looted [Mysterious Letter], which starts [The Dark Iron War]"
 -- with the client's quest and item links. `{rt1}` is the chat token every
 -- client draws as the Star raid icon (ruRU sends its own star name,
--- `{звезда}`); the marker is L["{rt1} Polestar: "]. Square brackets go out
+-- `{звезда}`); the marker is L["{rt1} AzerothRoute: "]. Square brackets go out
 -- only inside real links: the server rewrites plain ones. Group play's hidden
 -- addon messages (Quests/Party.lua) are separate and never reach chat.
 --
@@ -24,11 +24,11 @@
 -- never a link); while the client locks chat (InChatMessagingLockdown: boss
 -- encounters and the like) they wait, and one held over MAX_AGE is dropped.
 -- With party.chatOnlyNeeded on, nothing goes out while every member online
--- runs Polestar (Party.AllRunPolestar). The first line sent says once per
+-- runs AzerothRoute (Party.AllRunAzerothRoute). The first line sent says once per
 -- account where to turn it off.
 --
--- A chat filter on the party and instance channels draws Polestar's star
--- (the addon's logo) in place of the marker's token for Polestar users, drops
+-- A chat filter on the party and instance channels draws AzerothRoute's star
+-- (the addon's logo) in place of the marker's token for AzerothRoute users, drops
 -- your own lines unless party.chatEcho is on, and drops other players' lines
 -- with party.chatHideOthers on.
 
@@ -121,7 +121,7 @@ local function tellOnce()
 	ns.Print(L["AzerothRoute told your party about your quest progress in chat (Options > Questing > Quests > Group to change this)."])
 end
 
--- Every member online runs Polestar, and the player asked to stay quiet then.
+-- Every member online runs AzerothRoute, and the player asked to stay quiet then.
 local function allHaveAzerothRoute()
 	local P = ns.Party
 	return ns.Get("party.chatOnlyNeeded") and P and P.AllRunAzerothRoute and P.AllRunAzerothRoute() or false
@@ -356,16 +356,16 @@ local function apply()
 end
 
 ---------------------------------------------------------------------------
--- The chat filter: Polestar's star for Polestar users
+-- The chat filter: AzerothRoute's star for AzerothRoute users
 ---------------------------------------------------------------------------
 
 -- The tokens the marker starts with in every language (the locales'
--- L["{rt1} Polestar: "]: "{rt1} Polestar: ", frFR "{rt1} Polestar : ",
--- ruRU "{звезда} Polestar: ").
+-- L["{rt1} AzerothRoute: "]: "{rt1} AzerothRoute: ", frFR "{rt1} AzerothRoute : ",
+-- ruRU "{звезда} AzerothRoute: ").
 local TOKENS = { "{rt1}", "{звезда}" }
 PartyChat.ICON = "|TInterface\\AddOns\\" .. ADDON .. "\\Media\\UI\\logo:0|t"
 
--- A line's marker token length, nil when it is no Polestar line.
+-- A line's marker token length, nil when it is no AzerothRoute line.
 function PartyChat.MarkerToken(msg)
 	if type(msg) ~= "string" or ns.Compat.IsSecret(msg) then return nil end
 	for _, t in ipairs(TOKENS) do

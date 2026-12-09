@@ -1,10 +1,10 @@
 -- The Skin API's checks (docs/skins/reference.md): what a colour scheme or a
 -- skin from another addon goes through as it registers (its fields, colours
 -- and fonts, its text's legibility, its variants, shadow, art tint and
--- preset). Polestar loads this part (Polestar_SkinAPI, load on demand) with
+-- preset). AzerothRoute loads this part (AzerothRoute_SkinAPI, load on demand) with
 -- the first scheme or skin another addon registers (Theme/SkinApi.lua), so a
--- player who uses none never loads it. Polestar's own internals come through
--- Polestar.ThemeInternal; the checks go back to it as I.register, and the
+-- player who uses none never loads it. AzerothRoute's own internals come through
+-- AzerothRoute.ThemeInternal; the checks go back to it as I.register, and the
 -- resolver (Theme.lua) reads a resolver's tokens and font with readTokens and
 -- readFont below.
 
@@ -22,7 +22,7 @@ local pairs, shifted, type, report = I.pairs, I.shifted, I.type, I.report
 local PAINT_KINDS, HOOKS = I.PAINT_KINDS, I.HOOKS
 local SKIN_MEDIA = { band = true, bandStars = true, medallion = true, dart = true, dartEdge = true, pinFill = true, pinRim = true }
 local ARROW_STYLES = { ["3d"] = true, flat = true, halo = true, hearth = true }
-local MAP_ICONS = { polestar = true, halo = true, hearth = true }
+local MAP_ICONS = { azeroth = true, halo = true, hearth = true }
 local FONT_KEYS = { game = true, inter = true, fira = true, opensans = true }
 -- The scheme tokens a scheme must give (the grounds and the text ladder),
 -- and those it may (Dusk's stand in).
@@ -126,7 +126,7 @@ end
 -- least that makes it so: darkened under light text, lifted under dark text
 -- (a light palette, Theme.IsLightPalette); nil when even the darkest (or
 -- lightest) grounds would not carry the text. `given`: a scheme's own tokens
--- (a subject colour it left to Polestar is not its to change: the message
+-- (a subject colour it left to AzerothRoute is not its to change: the message
 -- names the ground). -> grounds | nil, why, corrected
 local function legibleGrounds(pal, strict, given)
 	local worst, role, ground, ratio, need = weakest(seen(pal))
@@ -197,7 +197,7 @@ local SKIN_FIELDS = { api = true, name = true, addon = true, author = true, vers
 local VARIANT_FIELDS = { id = true, name = true, desc = true, base = true, scheme = true, tokens = true, media = true,
 	arrow = true, preset = true, artTint = true, shadow = true }
 
--- A preset may hold the look's settings, never what Polestar does: these
+-- A preset may hold the look's settings, never what AzerothRoute does: these
 -- sections are behaviour (automation, gear, talents...), and ui.skin is the
 -- choice the preset belongs to.
 local PRESET_DENIED_SECTIONS = { behavior = true, gear = true, talents = true, alts = true, party = true, lookup = true,
@@ -433,15 +433,16 @@ local function readVariants(spec)
 		if type(v.name) ~= "string" or v.name == "" or #v.name > 40 then return false, what .. ".name must be a string of 40 characters at most" end
 		if v.desc ~= nil and (type(v.desc) ~= "string" or #v.desc > 200) then return false, what .. ".desc must be a string of 200 characters at most" end
 		local rec = { id = v.id, name = v.name, desc = v.desc }
-		if v.base ~= nil then
-			if not (SKINS[v.base] and SKINS[v.base].builtin) then
-				return false, what .. ".base must be one of AzerothRoute's skins: azerothroute, halo, hearth, forever, blizzard, classic"
+		local vb = ns.Ids.Skin(v.base) -- an old id names its skin (Core/Ids.lua)
+		if vb ~= nil then
+			if not (SKINS[vb] and SKINS[vb].builtin) then
+				return false, what .. ".base must be one of AzerothRoute's skins: azeroth, halo, hearth, forever, blizzard, classic"
 			end
-			rec.base = v.base
+			rec.base = vb
 		end
-		local base = rec.base or spec.base or "polestar"
+		local base = rec.base or ns.Ids.Skin(spec.base) or "azeroth"
 		if v.scheme ~= nil then
-			if base ~= "polestar" then return false, what .. ".scheme goes with base \"polestar\"" end
+			if base ~= "azeroth" then return false, what .. ".scheme goes with base \"azeroth\"" end
 			if not (type(v.scheme) == "string" and SCHEMES[v.scheme] and SCHEME_INFO[v.scheme]) then
 				return false, format("%s.scheme %q is not registered (register it first)", what, tostring(v.scheme))
 			end
@@ -491,12 +492,12 @@ local function registerSkin(id, spec)
 	if ok then ok, why = idCheck(id, SKINS[id] and (SKINS[id].addon or "AzerothRoute")) end
 	if ok then ok, why = metaCheck(spec) end
 	if not ok then return false, why end
-	local base = spec.base or "polestar"
+	local base = ns.Ids.Skin(spec.base) or "azeroth"
 	if not (SKINS[base] and SKINS[base].builtin) then
-		return false, "base must be one of AzerothRoute's skins: azerothroute, halo, hearth, forever, blizzard, classic"
+		return false, "base must be one of AzerothRoute's skins: azeroth, halo, hearth, forever, blizzard, classic"
 	end
 	if spec.scheme ~= nil then
-		if base ~= "polestar" then return false, "scheme goes with base \"polestar\" (the other looks bring their own grounds)" end
+		if base ~= "azeroth" then return false, "scheme goes with base \"azeroth\" (the other looks bring their own grounds)" end
 		if not (type(spec.scheme) == "string" and SCHEMES[spec.scheme] and SCHEME_INFO[spec.scheme]) then
 			return false, format("scheme %q is not registered (register it first)", tostring(spec.scheme))
 		end
@@ -526,7 +527,7 @@ local function registerSkin(id, spec)
 		end
 	end
 	if spec.arrow ~= nil and not ARROW_STYLES[spec.arrow] then return false, "arrow must be \"3d\", \"flat\", \"halo\" or \"hearth\"" end
-	if spec.mapIcons ~= nil and not MAP_ICONS[spec.mapIcons] then return false, "mapIcons must be \"polestar\", \"halo\" or \"hearth\"" end
+	if spec.mapIcons ~= nil and not MAP_ICONS[ns.Ids.Skin(spec.mapIcons)] then return false, "mapIcons must be \"azeroth\", \"halo\" or \"hearth\"" end
 	local preset
 	ok, preset = readPreset(spec.preset)
 	if not ok then return false, preset end
@@ -544,7 +545,7 @@ local function registerSkin(id, spec)
 	-- colours (a skin on the house style: its scheme, else Dusk).
 	local pal = {}
 	for k, c in pairs(SHARED) do pal[k] = c end
-	local under = base == "polestar" and SCHEMES[spec.scheme or "dusk"] or SKIN_PALETTES[base]
+	local under = base == "azeroth" and SCHEMES[spec.scheme or "dusk"] or SKIN_PALETTES[base]
 	for k, c in pairs(under) do pal[k] = c end
 	for k, c in pairs(tokens) do pal[k] = c end
 	local fixed, note, corrected = legibleGrounds(pal, spec.strict)
@@ -560,7 +561,7 @@ local function registerSkin(id, spec)
 			local vbase = v.base or base
 			local vpal = {}
 			for k, c in pairs(SHARED) do vpal[k] = c end
-			for k, c in pairs(vbase == "polestar" and SCHEMES[v.scheme or spec.scheme or "dusk"] or SKIN_PALETTES[vbase]) do vpal[k] = c end
+			for k, c in pairs(vbase == "azeroth" and SCHEMES[v.scheme or spec.scheme or "dusk"] or SKIN_PALETTES[vbase]) do vpal[k] = c end
 			for k, c in pairs(tokens) do vpal[k] = c end
 			for k, c in pairs(v.tokens or {}) do vpal[k] = c end
 			local vfixed, vnote, vcorrected = legibleGrounds(vpal, spec.strict)
@@ -577,7 +578,7 @@ local function registerSkin(id, spec)
 	s.name, s.addon, s.author, s.version, s.desc = spec.name, spec.addon, spec.author, spec.version, spec.desc
 	-- The version it was written for (none said: the first).
 	s.api = spec.api or 1
-	s.scheme, s.tokens, s.arrow, s.mapIcons = spec.scheme, tokens, spec.arrow, spec.mapIcons
+	s.scheme, s.tokens, s.arrow, s.mapIcons = spec.scheme, tokens, spec.arrow, ns.Ids.Skin(spec.mapIcons)
 	s.paint, s.hooks, s.onApply, s.onLeave, s.preset = spec.paint, spec.hooks, spec.onApply, spec.onLeave, preset
 	s.resolve, s.shadow, s.artTint = spec.resolve, shadow, artTint
 	s.variants, s.variantBy, s.defaultVariant = variantIds, variantBy, defaultVariant

@@ -54,7 +54,7 @@ local function build()
 	return frame
 end
 
--- Off while Polestar is hidden: the frame hides, which stops the tick.
+-- Off while AzerothRoute is hidden: the frame hides, which stops the tick.
 function Maps.RefreshMinimapCoords()
 	if ns.Get("maps.minimapCoords") and not ns.Hidden() then
 		if not build() then return end

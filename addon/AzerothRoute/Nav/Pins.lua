@@ -1,4 +1,4 @@
--- Polestar.Pins: map and minimap icons for every module (quests, maps, QoL,
+-- AzerothRoute.Pins: map and minimap icons for every module (quests, maps, QoL,
 -- Nav's own target). Contract: docs/ARCHITECTURE.md, "Pins".
 --
 --   Pins.SetLayer(layer, pins, opts)   replace a layer; opts = { world = true, minimap = true, edge = false, scale = 1,
@@ -19,7 +19,7 @@
 --   Theme "scrim" disc), ring ({ r, g, b, a }: a thin circle around the pin), minimapSize
 --   (size on the minimap instead of size), pulse (with glow: the glow breathes),
 --   grow (a size the player set: the pin's cap on screen grows with it), rimColor
---   ({ r, g, b }: the Polestar pin's rim), textScale and textColor (its text).
+--   ({ r, g, b }: the AzerothRoute pin's rim), textScale and textColor (its text).
 --   Map marks (icon "map:<name>", Media/Map/icon-<name>, tools/media/map.js): the glyph
 --   sits in the skin's medallion (medal = false: bare, for the target's other spots and
 --   dots); ring2 ({ r, g, b, a }: a dashed circle further out), badge (a number or text in
@@ -104,7 +104,7 @@ local AREA_ALPHA = 0.32 -- area disc opacity, times the pin colour's alpha
 local HULL_FILL, HULL_RIM, HULL_RIM_WIDTH = 0.2, 0.7, 1.5
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local WORLD_SIZE, MINIMAP_SIZE = 16, 14
--- Zoom (Fitz, 0.3.0: the marks were far larger than the game's): on each
+-- Zoom (0.3.0: the marks were far larger than the game's): on each
 -- surface a pin is drawn at `wide` of its size at the widest zoom (the
 -- default) up to `close` at the closest; no medallion grows past `max` (on
 -- screen), and a pin takes the mouse over at least its medallion and `hit`
@@ -117,7 +117,7 @@ local PIN_ZOOM = {
 	minimap = { wide = 0.7, close = 1, max = 24, hit = 14 },
 }
 -- The game draws the player's arrow as part of the Minimap itself, under
--- every frame parented to it, so no mark can go under the arrow (Fitz, 0.3.2:
+-- every frame parented to it, so no mark can go under the arrow (0.3.2:
 -- the marks around the centre hid it). A minimap mark fades instead, the more
 -- of the arrow (a disc of ARROW_R px at the centre) its footprint covers: in
 -- full while clear of it, ARROW_FADE once one of the two lies inside the other.
@@ -158,7 +158,7 @@ local TRAIL = {
 --   nav.badgeSize         a map mark's count capsule and its text (1: BADGE_H)
 --   nav.pulseSeconds      one breath of a pulsing glow (0.9 s; the target's, nav.targetPulse)
 -- The skin's pin look rides here too (Pins.ReadSkin): skinRim, skinFill
--- ({ r, g, b } | nil) and the Polestar pin's disc and rim art (fillTex, rimTex).
+-- ({ r, g, b } | nil) and the AzerothRoute pin's disc and rim art (fillTex, rimTex).
 local look = { worldSize = 1, worldAlpha = 1, mmAlpha = 1, arrowFade = true, areaAlpha = AREA_ALPHA, areaK = 1, dotSize = 1, dotAlpha = TRAIL.ALPHA,
 	badge = 1, pulse = 0.9, fillTex = MEDIA .. "pin-fill", rimTex = MEDIA .. "pin" }
 Pins.look = look
@@ -353,7 +353,7 @@ end
 
 -- The skin in use's own pin look (Skin API 2): its pinRing and pinFill
 -- tokens (the rim and the fill where neither the pin nor the player gives a
--- colour) and its pinFill / pinRim masks (the Polestar pin's disc and rim
+-- colour) and its pinFill / pinRim masks (the AzerothRoute pin's disc and rim
 -- art), read on each restyle (Pins.Restyle: every theme change).
 function Pins.ReadSkin()
 	local T = ns.Theme
@@ -384,7 +384,7 @@ end
 Pins.PinColor = pinColor
 
 -- Hands pin f to the skin in use (kind "mark": a map mark on its medallion;
--- "pin": the Polestar pin, an icon pin, a numbered step pin) with its parts
+-- "pin": the AzerothRoute pin, an icon pin, a numbered step pin) with its parts
 -- (Skin API 2, "pin.parts": names of the API's own, made the first time a
 -- skin hooks the pin).
 function Pins.SkinHook(f, kind)
@@ -399,7 +399,7 @@ function Pins.SkinHook(f, kind)
 	T.SkinHook("pin", f, p, kind)
 end
 
--- Textures of a pin frame: either the Polestar pin (fill tinted + ring) or
+-- Textures of a pin frame: either the AzerothRoute pin (fill tinted + ring) or
 -- one tinted icon, optionally on a dark disc (`backdrop`, Theme scrim) and
 -- circled (`ring` colour); an optional glow; an edge pointer for clamped
 -- minimap pins.
@@ -527,20 +527,21 @@ end
 
 -- The icon pack (nav.mapIcons): the medallion under every map mark
 -- (Media/Map/medallion-<pack>), or "bare" for the glyphs alone. "skin", the
--- default, takes the skin's: Polestar's, Halo's, or Hearth's for Hearth and
+-- default, takes the skin's: AzerothRoute's, Halo's, or Hearth's for Hearth and
 -- the game's own looks.
 ns.RegisterDefaults("nav", { mapIcons = "skin", minimapIconSize = 1 })
 local MEDALS = {
-	polestar = MAP_MEDIA .. "medallion-polestar", halo = MAP_MEDIA .. "medallion-halo", hearth = MAP_MEDIA .. "medallion-hearth",
+	azeroth = MAP_MEDIA .. "medallion-azeroth", halo = MAP_MEDIA .. "medallion-halo", hearth = MAP_MEDIA .. "medallion-hearth",
 }
 function Pins.IconPack(v)
 	if v == nil then v = ns.Get and ns.Get("nav.mapIcons") end
+	if ns.Ids then v = ns.Ids.Skin(v) end -- an old id names its pack (Core/Ids.lua)
 	if MEDALS[v] or v == "bare" then return v end
 	local T = ns.Theme
-	-- A registered skin's own pick first (Theme.SkinMapIcons: "polestar" | "halo" | "hearth" | nil).
+	-- A registered skin's own pick first (Theme.SkinMapIcons: "azeroth" | "halo" | "hearth" | nil).
 	local own = type(T) == "table" and T.SkinMapIcons and T.SkinMapIcons()
 	if own and MEDALS[own] then return own end
-	local key = type(T) == "table" and type(T.SkinKey) == "function" and T.SkinKey() or "polestar"
+	local key = type(T) == "table" and type(T.SkinKey) == "function" and T.SkinKey() or "azeroth"
 	return MEDALS[key] and key or "hearth"
 end
 -- The medallion texture of an icon pack (the options' picture cards); nil
@@ -548,6 +549,7 @@ end
 -- its medallionScale times the medallion (a game look's, in the client's
 -- own margin). -> path, scale
 function Pins.MedalPath(pack)
+	if ns.Ids then pack = ns.Ids.Skin(pack) end
 	local resolved = Pins.IconPack(pack)
 	if resolved == "bare" then return nil end
 	local T = ns.Theme
@@ -606,7 +608,7 @@ end
 -- (DIRECTION_B_HALO.md, "Carte": a dark disc, the glyph in its subject's colour).
 local function skinDisc()
 	local T = ns.Theme
-	return type(T) == "table" and type(T.SkinKey) == "function" and T.SkinKey() ~= "polestar"
+	return type(T) == "table" and type(T.SkinKey) == "function" and T.SkinKey() ~= "azeroth"
 end
 
 -- Shows the parts of a pin's look for its current state (clamped minimap
@@ -663,7 +665,7 @@ local function applyMark(f, p, size, path)
 	-- medallionScale times the medallion (the client's art in its own margin).
 	local T = ns.Theme
 	local skinArt = not MEDALS[ns.Get("nav.mapIcons")] and T and T.SkinMedia and T.SkinMedia("medallion") or nil
-	local art = type(skinArt) == "string" and skinArt or MEDALS[pack] or MEDALS.polestar
+	local art = type(skinArt) == "string" and skinArt or MEDALS[pack] or MEDALS.azeroth
 	if T and T.SetArt then T.SetArt(f.medal, art) else f.medal:SetTexture(art) end
 	local k = art == skinArt and tonumber(T.SkinMedia("medallionScale")) or 1
 	f.medal:SetSize(medal * k, medal * k)
@@ -701,7 +703,7 @@ local function applyMark(f, p, size, path)
 end
 
 -- Pin fields for its own look (Nav/Upcoming.lua's numbered pins): grow (its
--- size setting: the cap on screen grows with it), rimColor (the Polestar pin's
+-- size setting: the cap on screen grows with it), rimColor (the AzerothRoute pin's
 -- rim, else nav.medalColor, else white), textScale and textColor (its number).
 local function applyLook(f, p, size)
 	f.grow = tonumber(p.grow) or 1
@@ -725,7 +727,7 @@ local function applyLook(f, p, size)
 	f:SetSize(size, size)
 	f.sizePx, f.footPx = size, size
 	local r, g, b, a = pinColor(p)
-	-- The disc and rim art: the skin's masks (media.pinFill, media.pinRim) or Polestar's.
+	-- The disc and rim art: the skin's masks (media.pinFill, media.pinRim) or AzerothRoute's.
 	local fillTex, rimTex = look.fillTex, look.rimTex
 	if f.psFillTex ~= fillTex then
 		f.psFillTex = fillTex
@@ -1152,10 +1154,10 @@ function Pins.GetTrail()
 end
 
 ---------------------------------------------------------------------------
--- World map: frames of Polestar's own on the map's canvas, driven by the
+-- World map: frames of AzerothRoute's own on the map's canvas, driven by the
 -- world map's view (Core/MapCanvas.lua). The map is only read: no data
 -- provider, no pin pool of the map's, no AcquirePin, so the gamepad
--- interface's secure code never meets a value of Polestar's (see the
+-- interface's secure code never meets a value of AzerothRoute's (see the
 -- header of Core/MapCanvas.lua). Each kind sits at the frame level the map
 -- gives Blizzard's own pins of that sort:
 --   pins        PIN_FRAME_LEVEL_SUPER_TRACKED_QUEST, counter-scaled as a
@@ -1290,7 +1292,7 @@ do
 	-- focuses the map, Blizzard_GamepadSmartNavigation scans every frame
 	-- under it for buttons (Utility.lua, SmartNavigation_CanFocusFrame) and
 	-- takes a frame with an OnMouseDown or OnMouseUp script for one, reading
-	-- that script back with GetScript: Polestar's function in its secure
+	-- that script back with GetScript: AzerothRoute's function in its secure
 	-- code. Seen in game: the map's FocusGamepad then registered its
 	-- SmartNavigation callbacks tainted, and the next close blocked the
 	-- interface's actions. So a pin only takes the mouse (a left click stays
@@ -1658,7 +1660,7 @@ do
 	-- SoftCursor, moved by the stick while the map has the gamepad's focus)
 	-- is no mouse: the map hovers its own pins near it
 	-- (MapCanvasMixin:UpdateGamepadCursor, within 12 units) and clicks them
-	-- on A (WorldMapMixin:GamepadMapClick). Polestar's pins do the same on
+	-- on A (WorldMapMixin:GamepadMapClick). AzerothRoute's pins do the same on
 	-- the view's frames, reading the cursor: the nearest pin with a tooltip
 	-- or a click within CURSOR_REACH shows its tooltip, and a press of A
 	-- clicks it. A is polled with IsKeyDown, as Blizzard_GamepadActionBars'
@@ -1748,7 +1750,7 @@ do
 		local M = ns.MapCanvas
 		wView = map and M and M.Watch(map, onWorldView) or nil
 		world.view = wView
-		world.openMap() -- OpenMap's menu switch, when it is loaded (an optional dependency: before Polestar)
+		world.openMap() -- OpenMap's menu switch, when it is loaded (an optional dependency: before AzerothRoute)
 		return wView ~= nil
 	end
 
@@ -1771,7 +1773,7 @@ do
 	-- drawn wherever it shows on screen, through OpenMap's own placement of
 	-- every map on the stitched world, so the dots carry on into the
 	-- neighbouring zones and across the world view. Only OpenMap's table is
-	-- called (read-only, plus a switch of Polestar's in its menu); the map
+	-- called (read-only, plus a switch of AzerothRoute's in its menu); the map
 	-- frame is read as everywhere else.
 	--   nav.openmapDots   the trail on OpenMap's stitched map (on; its menu's switch)
 	---------------------------------------------------------------------------
@@ -2049,7 +2051,7 @@ local function isSquare()
 	return GetMinimapShape ~= nil and GetMinimapShape() == "SQUARE"
 end
 
--- Anything to draw on the minimap: nothing while Polestar is hidden.
+-- Anything to draw on the minimap: nothing while AzerothRoute is hidden.
 local function hasMinimapPins()
 	if ns.Hidden() then return false end
 	if trail and trail.minimap then return true end
@@ -2615,7 +2617,7 @@ local function wake()
 	end
 end
 
--- The drivers hang off Polestar's layer (Core/Init.lua): hidden, they stop.
+-- The drivers hang off AzerothRoute's layer (Core/Init.lua): hidden, they stop.
 local function ensureMinimap()
 	if driver or not Minimap then return end
 	driver = CreateFrame("Frame", nil, ns.UIParent)
@@ -2703,7 +2705,7 @@ end
 
 -- The pin a world map frame of Pins shows: { pin, layer, x, y } (x, y in
 -- percent of the viewed map), or nil for any other frame (Nav/Journey.lua
--- tells Polestar's pins under the mouse by it).
+-- tells AzerothRoute's pins under the mouse by it).
 function Pins.WorldPinOf(frame)
 	for k = 1, #worlds do
 		local list = worlds[k].pins
@@ -2768,7 +2770,7 @@ function Pins.GetMinimapHulls(name)
 end
 
 -- What the areas draw now, per surface: hulls and the textures they are cut
--- from, and discs (in game: /dump Polestar.Pins.AreaStats()).
+-- from, and discs (in game: /dump AzerothRoute.Pins.AreaStats()).
 function Pins.AreaStats()
 	flushQueued()
 	local out = { world = { hulls = 0, pieces = 0, discs = 0 }, minimap = { hulls = 0, pieces = 0, discs = mmAreaCount } }

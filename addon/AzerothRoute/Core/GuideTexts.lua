@@ -9,11 +9,11 @@
 -- here before escaping it, and each text is then shown as:
 --   1. the guide pack's translation into the client's language, when its
 --      texts addon (<pack addon>_<locale>, load on demand, compiled from the
---      pack's locales/<locale>/ files; for our own pack, Polestar_Guides, the
---      language folder Polestar_<locale> it shares with Polestar.Names) has
+--      pack's locales/<locale>/ files; for our own pack, AzerothRoute_Guides, the
+--      language folder AzerothRoute_<locale> it shares with AzerothRoute.Names) has
 --      one; else the English;
 --   2. with every token filled by the game's name in that language
---      (Polestar.Names for quests, NPCs, objects, items, spells, factions
+--      (AzerothRoute.Names for quests, NPCs, objects, items, spells, factions
 --      and areas; the client's map name for a zone; L for a profession),
 --      else by its English.
 -- An English client reads a text the guide's `written` holds (one that
@@ -33,10 +33,10 @@
 --     in combat, GuideTexts.Pending() lists it until it is tried again;
 --     nil: none (not installed, or an English client)
 --   GuideTexts.TextsAddon(addon) -> "<addon>_<locale>" (our pack's:
---     "Polestar_<locale>") | nil (English)
+--     "AzerothRoute_<locale>") | nil (English)
 --   GuideTexts.PackText(packId, text) -> translation or text
 --   GuideTexts.GUIDE_FIELDS   -- the guide-level fields it rewrites
---   Polestar.RegisterGuideTexts(locale, packId, { pack = {...}, guides = {
+--   AzerothRoute.RegisterGuideTexts(locale, packId, { pack = {...}, guides = {
 --     [guideId] = {...} } })   -- a texts addon's one call; each table maps
 --     the English (with its tokens) to the translation
 

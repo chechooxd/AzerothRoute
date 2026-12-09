@@ -8,7 +8,7 @@
 
 - **S1:** "ya funciona mejor !!, ahora trabaja en el chat y medidor de dps, heal, etc" — Build an opt-in Cleaner Chat module (`UI/Chat.lua`) inspired by FlareUI: dark framed window, flat tabs, mousewheel scroll, hidden Blizzard button clutter, timestamps, short channel tags, class icons/colours, hover link tooltips, whisper markers, and copy-chat dialog.
 - **S2:** Build an opt-in Native Combat & Threat Meter (`UI/Meters.lua`) powered by WoW Forever's native `C_DamageMeter` API (`DamageDone`, `Dps`, `HealingDone`, `Hps`, `Absorbs`, `Interrupts`, `Dispels`, `DamageTaken`, `Deaths`) plus `UnitDetailedThreatSituation` for `Threat` mode, sharing custom class colours from `ns.UnitFrameSkin.Color` and registering with `ns.Movers`.
-- **S3:** Adapt both modules automatically to all 4 active AzerothRoute skins (`polestar`, `classicwow`, `marble`, `terminal`).
+- **S3:** Adapt both modules automatically to all 4 active AzerothRoute skins (`azeroth`, `classicwow`, `marble`, `terminal`).
 - **S4:** Options pages under Look (`key = "chat"` and `key = "meters"`) with `previewBeside = true` showing live previews beside controls, plus `Mover marcos` integration for the meter.
 - **S5:** Full 10-locale translations (`enUS`/`enGB` + `esES`, `esMX`, `deDE`, `frFR`, `ptBR`, `ruRU`, `koKR`, `zhCN`, `zhTW`) in `Core/Identity.lua` with zero hardcoded untranslated UI strings.
 - **S6:** Strict Midnight / Forever safety: zero `COMBAT_LOG_EVENT_UNFILTERED`, zero `ChatFrame_OpenChat`/`ChatEdit_ActivateChat`, `ns.Compat.Readable` checks and pure display-passthrough (`StatusBar:SetMinMaxValues`/`SetValue`, `SetFormattedText`) for secret values, plus sync of `tools/fork/`, `addon/`, `README.md`, `Tests/`, and install to WoW Forever.

@@ -32,7 +32,7 @@ local SIZE = 16
 local BORDER = "Interface\\Buttons\\UI-ActionButton-Border"
 local BORDER_SCALE = 1.9
 
--- Bag visuals only (none while Polestar is hidden); guards still ask Q.IsItemNeeded.
+-- Bag visuals only (none while AzerothRoute is hidden); guards still ask Q.IsItemNeeded.
 local function isOn()
 	return Q.IsRunning() and ns.Get("qol.questBagMarks") and not ns.Hidden() and true or false
 end
@@ -104,8 +104,8 @@ local function needed(link)
 end
 
 -- Baganator and BagSmith place the quest icon and leftover border as corner widgets.
-local WIDGET = "polestar_quest_needed"
-local RED_WIDGET = "polestar_quest_leftover"
+local WIDGET = "azerothroute_quest_needed"
+local RED_WIDGET = "azerothroute_quest_leftover"
 local widgetBorders = setmetatable({}, { __mode = "k" })
 
 local function showNeeded(details)

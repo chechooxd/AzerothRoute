@@ -52,7 +52,7 @@
 -- host's provider of the whole interface (copy.content).
 --
 -- Styles (ui.style): "standard" draws the night ground (Theme.GroundAlpha,
--- ui.bgOpacity, like every Polestar window), hairline border and the
+-- ui.bgOpacity, like every AzerothRoute window), hairline border and the
 -- night-sky band behind the tabs and navigator. "transparent" draws no fills
 -- or borders; every string is outlined and (ui.backing) sits on a light
 -- feathered shade of its own ("soft", GF.PaintShades) or on a dark scrim with
@@ -75,7 +75,7 @@
 --
 -- Rows are pooled and filled in place, so STEP_UPDATED (a kill, a loot)
 -- repaints existing rows instead of rebuilding anything. Nothing runs per
--- frame except a short tween (Polestar.Anim), a goal folding away (one
+-- frame except a short tween (AzerothRoute.Anim), a goal folding away (one
 -- driver for every fold, stopped when none is left), an active drag-resize,
 -- the name-target hitbox position watch, or the hover watch while the cursor
 -- is on a transparent window or one that fades when it leaves
@@ -625,7 +625,7 @@ GF.Part(function(GF)
 		W.Painter(r.Hover, function(t) t:SetVertexColor(Theme.Wash("hover")) end)
 		r.Hover:Hide()
 		-- The arrow's current target: a 2px accent rule at the row's edge (the
-		-- selection bar used across Polestar).
+		-- selection bar used across AzerothRoute).
 		r.Mark = r:CreateTexture(nil, "ARTWORK")
 		r.Mark:SetTexture(Theme.Media("white"))
 		r.Mark:SetWidth(2)
@@ -1697,7 +1697,7 @@ GF.Part(function(GF)
 			empty.Secondary.psAction = function() UI.ShowOptions("guidepacks") end
 			empty.Secondary:Show()
 		elseif kind == "noguides" and UI.Packs and UI.Packs.OwnGuidesOff() then
-			-- Polestar Guides installed but unticked in the AddOns list: one
+			-- AzerothRoute Guides installed but unticked in the AddOns list: one
 			-- click turns it on (with its parts) and reloads.
 			empty.Title:SetText(L["AzerothRoute Guides is turned off"])
 			empty.Text:SetText(L["It is installed but unticked in the game's AddOns list, so AzerothRoute has no guides to show."])
@@ -1759,7 +1759,7 @@ GF.Part(function(GF)
 			empty.Primary:Show()
 		elseif kind == "away" then
 			-- Another race's starting zone the player has not reached
-			-- (Engine.AwayStart): Polestar does not lead them there; the guide
+			-- (Engine.AwayStart): AzerothRoute does not lead them there; the guide
 			-- picks up when they arrive. Its class steps are the guide race's
 			-- classes', so the trainer may be elsewhere.
 			glyph = "icon-goto"
@@ -2278,7 +2278,7 @@ GF.Part(function(GF)
 		person.Why:SetShown(why ~= nil)
 		-- Work on the step for a quest 3 or more levels above the character
 		-- (the window's StepHint line, Levels.StepHint; never an accept): "Level
-		-- 25 quest: you're 19.7", in a calm colour (Fitz, 0.3.6: players read red
+		-- 25 quest: you're 19.7", in a calm colour (0.3.6: players read red
 		-- as being behind).
 		local E, d = Engine(), Derived()
 		local hint = d.StepHint and d.StepHint(view.index)
@@ -2886,7 +2886,7 @@ GF.Part(function(GF)
 		end
 		F:SetSize(ns.Get("ui.width") or 340, 200)
 		-- The guide window's own frame in the game's looks from its first paint
-		-- (Polestar_Looks/GameSkins.lua GUIDE): painted before the flag, it took
+		-- (AzerothRoute_Looks/GameSkins.lua GUIDE): painted before the flag, it took
 		-- the big windows' title bar and drag strip, which lay over the card above
 		-- it (#1802). psGuideWindow: this window itself, live or a copy, not a
 		-- card painted as it (a skin may dress the two apart).

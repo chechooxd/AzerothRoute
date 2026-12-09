@@ -1,6 +1,6 @@
--- Polestar.Dungeons, the dungeon mark: the Dungeons window's glyph after a
+-- AzerothRoute.Dungeons, the dungeon mark: the Dungeons window's glyph after a
 -- quest's name when the quest is one of a dungeon's quests, or one of the
--- three nearest prerequisites before one in its chain (Fitz, 0.3.8: so a
+-- three nearest prerequisites before one in its chain (0.3.8: so a
 -- player knows what a long chain is for, A Recipe For Death before the Ruins
 -- of Lordaeron's The New Plague). The guide window's goal rows and While
 -- you're here rows carry it after the name, beside the "New in Forever"

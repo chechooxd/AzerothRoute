@@ -1,9 +1,9 @@
 -- The settings window's Theme page (look group, key "theme"): the looks
--- every Polestar surface shares, organised per element. The skin (picture
+-- every AzerothRoute surface shares, organised per element. The skin (picture
 -- cards), the accent, the grounds, the text ladder and the colours names are
--- drawn in; the font faces, sizes, outline and shadow of all Polestar text;
+-- drawn in; the font faces, sizes, outline and shadow of all AzerothRoute text;
 -- the windows' border, hairlines, shadow, band, haze and rim; motion and
--- sound. Every setting resolves in Polestar.Theme (Theme/Theme.lua: the
+-- sound. Every setting resolves in AzerothRoute.Theme (Theme/Theme.lua: the
 -- palette, Theme.FontSpec) and repaints live through Theme.Refresh, the
 -- page's preview with it.
 --
@@ -31,7 +31,7 @@ local function px(v) return string.format(L["%d px"], floor(v + 0.5)) end
 
 -- Settings of the house style alone: every other skin brings its own grounds,
 -- no starlit band, haze or rim and no drop shadow (Theme.lua, "Skins").
-local function houseOnly() return Theme.SkinKey() ~= "polestar" end
+local function houseOnly() return Theme.SkinKey() ~= "azeroth" end
 local function borderOff() return not ns.Get("ui.border") end
 local function bandOff() return houseOnly() or not ns.Get("ui.band") end
 local function shadowOff() return houseOnly() or not ns.Get("ui.shadow") end
@@ -46,7 +46,7 @@ local function schemeLabel() return labelIn(Theme.SchemeChoices(), Theme.SchemeK
 -- Where a colour comes from while it is not your own: the skin's, or in the
 -- house style its scheme's.
 local function fromSkin()
-	if Theme.SkinKey() == "polestar" then return schemeLabel() end
+	if Theme.SkinKey() == "azeroth" then return schemeLabel() end
 	return skinLabel()
 end
 
@@ -485,7 +485,7 @@ local schemeCards = Theme.DrawSchemeCard and true or false
 -- The cards' picture: a miniature of the look's guide window (Theme/SkinPicker.lua),
 -- at least this size, the cards sharing the row (W.Cards' grid).
 local CARD_ART = { 200, 116 }
--- The skin cards' groups: Polestar's own looks, the game's, the skins from addons.
+-- The skin cards' groups: AzerothRoute's own looks, the game's, the skins from addons.
 local function skinGroup(c)
 	if c.addon then return L["More looks"] end
 	if Theme.GameSkin(c.value) then return L["Game looks"] end
@@ -499,7 +499,7 @@ end
 -- knobs sit behind the row's cog (more).
 local SPECS = {
 	-- Colour
-	-- general: the settings of every Polestar window, before a module's of the same label in a search.
+	-- general: the settings of every AzerothRoute window, before a module's of the same label in a search.
 	{ page = PAGE, key = "theme", icon = "palette", order = 20, group = "look", general = true, tab = L["Colour"], section = L["Skin & accent"],
 		preview = buildPreview, previewBeside = true,
 		subtitle = L["The look every AzerothRoute window shares: skin, colours, type, frames and motion."],
@@ -507,7 +507,7 @@ local SPECS = {
 		{ kind = skinCards and "cards" or "dropdown", key = "ui.skin", label = L["Skin"], wide = true, art = CARD_ART, grid = true,
 			search = "theme, look, style, frame, skin, halo, hearth, blizzard, classic, forever, inn, wood, ember, parchment",
 			help = L["AzerothRoute's own look (the default), Halo (no frame, a soft dark veil, Fira Sans), Hearth (an inn by the fire: warm wood, ember light, parchment text), or the game's own art: WoW Forever, Blizzard and Classic. Style, compact mode and the colours you pick work in each."],
-			-- The skin drawn (a saved skin whose addon is gone draws Polestar;
+			-- The skin drawn (a saved skin whose addon is gone draws AzerothRoute;
 			-- the saved choice is kept for when it returns).
 			get = Theme.SkinId and function() return Theme.SkinId() end or nil,
 			-- A card shows the skin's name alone; a skin addon's folder is in its tooltip.

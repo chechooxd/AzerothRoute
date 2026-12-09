@@ -231,7 +231,7 @@ function Maps.ServiceMapShown()
 	refresh()
 end
 
--- Not while Polestar is hidden: no entry of Polestar's in the game's menus.
+-- Not while AzerothRoute is hidden: no entry of AzerothRoute's in the game's menus.
 local function addMenu(_, root)
 	if ns.Hidden() then return end
 	local menu = root:CreateButton(L["AzerothRoute: NPC services"])

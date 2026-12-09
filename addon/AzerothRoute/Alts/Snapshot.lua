@@ -1,6 +1,6 @@
 -- The Characters page's data: one small snapshot per character on the
 -- account, written as each one plays and read back by the others. Stored in
--- PolestarDB.alts.chars["Name-Realm"], the same key Maps/Instances.lua files
+-- AzerothRouteDB.alts.chars["Name-Realm"], the same key Maps/Instances.lua files
 -- its instance entries under.
 --
 --   Alts.Key() -> "Name-Realm" of the current character

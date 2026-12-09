@@ -2,9 +2,9 @@
 
 AzerothRoute follows [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 The current version lives in the `VERSION` file; every addon folder and the in-game
-"What's new" card take it from there when `tools/fork_polestar.lua` generates `addon/`.
+"What's new" card carry it.
 
-To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.Y.Z`.
+To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 
 - PATCH (0.1.x): fixes only.
 - MINOR (0.x.0): new features or guides.
@@ -40,7 +40,7 @@ To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.
   games of AzerothRoute's own, Rune Fall (a falling runestones puzzle) and Sky Patrol (a gryphon rider shooting
   bats and harpies), once per flight, then a row to play. 10 seconds before landing, on landing and in a fight the
   game is paused and closed; it goes on where it was. Best scores are kept. Esc closes, P pauses; /ar arcade and the
-  guide window's menu open them any time; off in Options > Integrations > Flight games. Polestar's Doom stays out.
+  guide window's menu open them any time; off in Options > Integrations > Flight games. Doom is not included.
   The games have sound (the game's own effects: turns, landings, cleared rows, level ups, throws, hits, waves,
   game over and a new best), on the effects volume; the speaker in the window's bar mutes them. The window keeps a wide column (the tabs, sound and close in its
   bar, the score on a line of its own under it, the keys under the game) and Rune Fall has larger stones (22 px).
@@ -68,14 +68,14 @@ To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.
   launcher, the update card and the AddOns list. The same emblem in colour replaces the gold glyph wherever the brand
   stands: the guide center and options header (and the Battle.net bar), setup, What's new, the guide end, the route
   choice, milestones, the talents preview and the empty guide window.
-- The guide step icons and the map icons are AzerothRoute's own drawings in place of Polestar's; flight is a
+- The guide step icons and the map icons are AzerothRoute's own drawings in place of the old ones; flight is a
   winged boot, the inn a tankard, mail a sealed envelope, a corpse a ghost, a rare a gem, selling a price tag
   and using an item a potion. The map medallion is a rounded square badge, sapphire with a gold rim; the guide's places on the map
   are a compass needle (in a ring for the arrow's target), stops and spots a diamond, and the marker of a point
-  on the map and minimap is a ring with a compass needle instead of Polestar's star.
+  on the map and minimap is a ring with a compass needle instead of a star.
 
 ### Removed
-- Polestar's looks, skin checks and skin folders (AzerothRoute_Looks, AzerothRoute_SkinAPI, AzerothRoute_Skin_*)
+- The old looks, skin checks and skin folders (AzerothRoute_Looks, AzerothRoute_SkinAPI, AzerothRoute_Skin_*)
   are no longer shipped: only AzerothRoute's own look is offered. install.sh deletes old copies.
 
 ### Fixed
@@ -113,7 +113,7 @@ To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.
   (guides, items, mounts, NPCs, quests, places); the Lookup tab left the bar.
 - The target button and its list draw common mobs in the accent gold instead of red; elites, rares and
   bosses stay Forever blue, NPCs green, and an item out of range still turns red.
-- Only AzerothRoute's own design is offered and drawn: Polestar's other looks (Halo, Hearth, the game looks
+- Only AzerothRoute's own design is offered and drawn: the other looks (Halo, Hearth, the game looks
   and skin addons) are hidden; a saved choice is kept.
 
 ### Added
@@ -124,7 +124,7 @@ To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.
 - Gathering routes page in the menu: for Herbalism and Mining, the three zones with most spots of the
   herbs or ores that still teach your skill (up to 100 points below it, zones up to 5 levels above
   yours), each as one closed loop through every spot (nearest neighbour, then 2-opt). Start holds the
-  arrow on the nearest spot and moves on within 25 yards; Skip spot and Stop. Built from Polestar's
+  arrow on the nearest spot and moves on within 25 yards; Skip spot and Stop. Built from the
   node spawn data, so a spot is where a node can spawn, not a promise one is up.
 - Race your best character: every character's level times are kept for the account, and the Leveling
   pace page compares each fully measured level with your fastest other character's (a mark on the bar,
@@ -161,7 +161,7 @@ To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.
 - Leveling pace page in the menu: XP per hour, time to the next level and to level 60 at your pace,
   and every level played with the XP tracker on as a bar of its play time with its kills and quests.
   The time to 60 adds this level's XP left to every later level's at the tracker's rate, or at the
-  rate of the levels already played before there is one. Uses Polestar's XP tracker (`/ar xp`); with
+  rate of the levels already played before there is one. Uses the XP tracker (`/ar xp`); with
   the tracker off the page offers to turn it on.
 
 ## [0.4.0] - 2026-11-21
@@ -194,11 +194,11 @@ To release: bump `VERSION`, add its entry here, regenerate, commit, and tag `vX.
   so plans, Apply talents and the tree view find them in the game.
 
 ### Removed
-- Polestar's talent plans and their notes.
+- The previous talent plans and their notes.
 
 ## [0.1.0] - 2026-11-20
 
-First release built on Polestar 0.4.1.1 (GPL-3.0-only).
+First release of AzerothRoute 2, on the new base code (GPL-3.0-only).
 
 ### Added
 - Leveling 1 to 60 for every race, class quests, professions, reputations, dungeons and rares.
@@ -210,4 +210,4 @@ First release built on Polestar 0.4.1.1 (GPL-3.0-only).
   sapphire #13285A, pearl white #ECE6DC and ember orange #FF5A12.
 
 ### Removed
-- Polestar branding, community links, thanks page, release history and the Arcade mini-game.
+- The previous branding, community links, thanks page, release history and the Arcade mini-game.

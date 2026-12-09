@@ -307,7 +307,7 @@ function PV.Export()
 end
 
 -- Every category, ticked when ids is nil or names it (none where core's
--- profiles are not loaded: a part of Polestar on its own).
+-- profiles are not loaded: a part of AzerothRoute on its own).
 local function picked(ids)
 	local t, P = {}, Profiles()
 	for _, c in ipairs(P and P.CATEGORIES or {}) do t[c.id] = ids == nil or ids[c.id] == true end
@@ -549,7 +549,7 @@ local function paintWindow(art, values, w, h)
 	local pal
 	with(values, function()
 		local skin = ns.Get("ui.skin")
-		if not (type(skin) == "string" and Theme.PaletteFor and Theme.PaletteFor(skin)) then skin = "polestar" end
+		if not (type(skin) == "string" and Theme.PaletteFor and Theme.PaletteFor(skin)) then skin = "azeroth" end
 		pal = Theme.PaletteFor and Theme.PaletteFor(skin)
 		if UI.SkinWindow then UI.SkinWindow(win, skin) end
 	end)

@@ -414,7 +414,7 @@ ns.UI.GuideFrame.Part(function(GF)
 
 		local y = 0
 		-- With no guide open, only the tab just closed (its Reopen) and a newer
-		-- Polestar show.
+		-- AzerothRoute show.
 		local kind, notice = bannerNotice()
 		if kind and ((state ~= "noguide" and state ~= "noguides") or kind == "closedTab" or kind == "update") then
 			banner:Show()

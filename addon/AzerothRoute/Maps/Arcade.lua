@@ -1,6 +1,6 @@
 -- AzerothRoute: games on flights. AzerothRoute's own light games (Games/Host.lua and the games it holds)
--- to play while the flight timer counts down, in place of the game Polestar offered there
--- (Integrations > Flight games, maps.flightArcade). Built on Polestar's flight offer (GPL-3.0-only):
+-- to play while the flight timer counts down
+-- (Integrations > Flight games, maps.flightArcade).
 --
 -- On a flight with the timer's ETA (Maps.GetFlight) at MIN_LEFT seconds or more, out of combat and
 -- outside instances, with the game window closed: once per flight a card under the flight timer asks

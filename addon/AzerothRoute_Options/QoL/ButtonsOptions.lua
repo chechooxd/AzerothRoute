@@ -214,7 +214,7 @@ local function lineUp(items)
 	end, #labels > 0 and labels or nil
 end
 
--- The travel button (Nav/Prompts.lua's PolestarTravelButton, the
+-- The travel button (Nav/Prompts.lua's AzerothRouteTravelButton, the
 -- Hearthstone's other button), alone: a plain frame in its look (the panel,
 -- the icon, the hairline; never the secure button), holding your
 -- Hearthstone, faint while it is turned off. nil without the prompts.
@@ -720,7 +720,7 @@ if O and O.PresetCards and O.Ref then
 		end)
 	end
 	local PRESETS = {
-		{ value = "polestar", label = L["AzerothRoute"], set = {}, draw = drawSetCard },
+		{ value = "azeroth", label = L["AzerothRoute"], set = {}, draw = drawSetCard },
 		{ value = "large", label = L["Large"], draw = drawSetCard,
 			help = L["Bigger buttons with bigger names and key bindings."],
 			set = { ["qol.buttonScale"] = 1.3, ["buttons.labelScale"] = 1.2, ["buttons.hotkeyScale"] = 1.2 } },

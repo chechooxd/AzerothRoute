@@ -9,7 +9,7 @@
 -- guide): how long the chain is, escorts, and its objectives' mobs. A chain
 -- whose objectives are elites is offered only from 2 levels below the
 -- highest of them (the elites' `group.lvl`). Every chain waits for one level
--- below its first quest's level (Fitz, 2026-11-10): the game often offers a
+-- below its first quest's level (2026-11-10): the game often offers a
 -- class quest 3-5 levels before its level (The Eye of Bhossca, level 35, at
 -- 30), and cards stacked up there. The guide still opens early from the
 -- guide list, as soon as Engine.StartGate allows.

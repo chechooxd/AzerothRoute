@@ -50,10 +50,10 @@ Gear.Bags = Bags
 local BADGE = 20 -- the arrow texture's size, as on the reward panel
 local LAYER = 3 -- OVERLAY sublevel: over IconOverlay2, under searchOverlay
 local REDRAW = 0.2 -- seconds: GEAR_UPDATED repaints at most this often
-local WIDGET = "polestar_upgrade" -- bag addon corner widget id
+local WIDGET = "azerothroute_upgrade" -- bag addon corner widget id
 
 -- Pawn draws its own arrows on bag items: gear.hideForPawn leaves the bags to
--- it while Pawn is installed and enabled. None while Polestar is hidden.
+-- it while Pawn is installed and enabled. None while AzerothRoute is hidden.
 function Bags.IsOn()
 	if ns.Hidden() or not (Gear.IsEnabled() and ns.Get("gear.bagArrows")) then return false end
 	if ns.Get("gear.hideForPawn") and ns.Compat.AddOnPresent("Pawn") then return false end

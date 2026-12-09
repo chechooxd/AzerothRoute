@@ -2,15 +2,16 @@
 -- blocks), 600 wide and centred, that tells a player who updated what the
 -- release changed for them. One page: a compact night hero (the band, the
 -- haze, the Dipper and the emblem on the right) with "What's new in
--- Polestar <version>" in Hero; the release's notes under hairlines, each a
+-- AzerothRoute <version>" in Hero; the release's notes under hairlines, each a
 -- glyph, a heading and its line, in a list that scrolls once it would make
--- the window taller than MAX_H; a footer with "Full notes: polestar.guide"
--- (text only) on the left, "Open the guide list" and "Got it" on the right.
+-- the window taller than MAX_H; a footer with "Full notes: <site>" (text
+-- only, and only with a SITE set) on the left, "Open the guide list" and
+-- "Got it" on the right.
 --
 -- NOTES holds the releases' notes, newest first: a release with something to
 -- tell adds an entry, and the window shows the newest.
 --
--- Per account: PolestarDB.whatsNewSeen, the version of the notes last shown.
+-- Per account: AzerothRouteDB.whatsNewSeen, the version of the notes last shown.
 -- The notes are about the addon, not one character, so a player with alts
 -- reads them once. A fresh install (ns.IsNewAccount) gets Install, and
 -- the newest notes are marked seen without showing; an account from before
@@ -22,7 +23,7 @@
 -- in an instance or battleground, over the route choice, or while the
 -- welcome is up or due: it waits for each to end (WELCOME_CLOSED,
 -- PLAYER_REGEN_ENABLED, CINEMATIC_STOP, PLAYER_ENTERING_WORLD, the route
--- choice's close). /polestar whatsnew (SHOW_WHATSNEW) and About open it
+-- choice's close). /azerothroute whatsnew (SHOW_WHATSNEW) and About open it
 -- again at any time out of combat.
 
 local ADDON, ns = ...
@@ -38,7 +39,7 @@ local function cmd(text)
 end
 
 -- A zone by its map ID in the client's language (Forever's new zones have
--- no name of Polestar's own to translate).
+-- no name of AzerothRoute's own to translate).
 local function zone(id, english)
 	return ns.Compat.GetMapName(id) or english
 end
@@ -47,7 +48,7 @@ end
 -- heading and its line (a function, so the commands it names take the
 -- theme's colours when shown), and the setting it is about when it has one
 -- (`setting`, a settings key: the note opens the settings on it).
--- AzerothRoute: its own release notes (Polestar's history is not AzerothRoute's).
+-- AzerothRoute's own release notes.
 -- The newest release says 0.8.0 (from VERSION); older ones keep their number.
 local NOTES = {
 	{
@@ -175,7 +176,7 @@ WN.LATEST = NOTES[1].version
 
 local DELAY = 3 -- seconds after login: after the welcome's own delay, so a due welcome goes first
 local MAX_H = 440 -- the window's height at most (its size with five notes); more notes scroll
-local SITE = nil -- AzerothRoute: no Polestar website
+local SITE = nil -- no website: the footer's "Full notes" line stays hidden
 
 local F
 local pending -- nil | "login" | "asked": waiting for the moment it may open
@@ -384,7 +385,7 @@ end
 
 local try -- forward
 
--- Wait for the route choice to close (not for Polestar hiding it with the
+-- Wait for the route choice to close (not for AzerothRoute hiding it with the
 -- rest: it stays open then), then try again.
 local function afterRouteChoice()
 	local RC = UI.RouteChoice

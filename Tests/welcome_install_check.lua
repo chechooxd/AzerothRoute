@@ -161,13 +161,13 @@ local visibleSkins = {}
 for _, r in ipairs(F.Skins or {}) do
 	if r:IsShown() and r.psLook then visibleSkins[r.psLook] = r end
 end
-for _, id in ipairs({ "polestar", "classicwow", "marble", "terminal" }) do
+for _, id in ipairs({ "azeroth", "classicwow", "marble", "terminal" }) do
 	assert(visibleSkins[id], "skin card missing for " .. id)
 end
 visibleSkins.terminal:Click("LeftButton")
 assert(ns.Get("ui.skin") == "terminal", "clicking terminal card should set ui.skin to terminal")
-visibleSkins.polestar:Click("LeftButton")
-assert(ns.Get("ui.skin") == "polestar", "clicking polestar card should set ui.skin to polestar")
+visibleSkins.azeroth:Click("LeftButton")
+assert(ns.Get("ui.skin") == "azeroth", "clicking azeroth card should set ui.skin to azeroth")
 
 -- 5. Interface page: Unit frames, style cards, Cleaner Chat, Damage Meter skin.
 WEL.Show("interface")
@@ -224,18 +224,7 @@ for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "
 end
 _G.GetLocale = origGetLocale
 
--- 8. Fork mirror & patches consistency check.
-local function readAll(path)
-	local f = assert(io.open(path, "rb"))
-	local s = f:read("*a")
-	f:close()
-	return s
-end
-assert(readAll("addon/AzerothRoute/Core/Identity.lua") == readAll("tools/fork/files/Core/Identity.lua"),
-	"addon/AzerothRoute/Core/Identity.lua and tools/fork/files/Core/Identity.lua must match byte-for-byte")
-assert(loadfile("tools/fork/patches.lua"), "tools/fork/patches.lua failed to compile")
-
--- 9. No Polestar website or Discord URL in UI/WhatsNew or Core/Init.
+-- 8. No website or Discord URL in What's new.
 assert(ns.DiscordURL == "", "ns.DiscordURL should be empty, got " .. tostring(ns.DiscordURL))
 local WN = assert(UI.WhatsNew, "UI.WhatsNew missing")
 WN.Show()
@@ -243,14 +232,5 @@ local wf = assert(WN.frame, "WhatsNew frame missing")
 assert(not wf.Site:IsShown(), "WhatsNew Site footer should be hidden")
 assert((wf.Site:GetText() or "") == "", "WhatsNew Site text should be empty")
 WN.Hide()
-for _, rel in ipairs({ "AzerothRoute/UI/WhatsNew.lua", "AzerothRoute/Core/Init.lua" }) do
-	local code = {}
-	for line in (readAll(root .. "/" .. rel) .. "\n"):gmatch("([^\r\n]*)\r?\n") do
-		code[#code + 1] = line:gsub("%-%-.*$", "")
-	end
-	local src = table.concat(code, "\n"):lower()
-	assert(not src:find("polestar.guide", 1, true), rel .. " must not reference polestar.guide")
-	assert(not src:find("discord.gg/polestar", 1, true), rel .. " must not reference discord.gg/polestar")
-end
 
-print("welcome_install: all pages, live toggles, skins, alt flow, locales, no-Polestar URLs, and fork patches checked")
+print("welcome_install: all pages, live toggles, skins, alt flow, locales and no site URLs checked")

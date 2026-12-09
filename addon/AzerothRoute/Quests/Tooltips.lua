@@ -2,7 +2,7 @@
 -- nameplates of objective mobs. Both read the per-entity indexes Tracker.lua
 -- keeps for quests in the log, so a hover costs one table lookup.
 --
--- Tooltips go through Polestar.Hooks (Core/Hooks.lua, the one owner of the
+-- Tooltips go through AzerothRoute.Hooks (Core/Hooks.lua, the one owner of the
 -- client's tooltip post-calls): UnitLines, ItemLines and ObjectLines, owner
 -- "quests". The suite's quest line (agreed with Lookup): Hooks.AddLine(tt,
 -- "<Quest>:", "<what> 3/8", quest colour, textDim or success once done), so
@@ -197,13 +197,13 @@ end
 
 -- The client's own quest rows. On a mob or object of a quest in the log the
 -- client names the quest itself: a title row, then its objectives. With
--- Polestar's lines under them every objective reads twice. With
--- qol.questTooltipsReplace the client's rows for a quest Polestar's lines name
+-- AzerothRoute's lines under them every objective reads twice. With
+-- qol.questTooltipsReplace the client's rows for a quest AzerothRoute's lines name
 -- there are left out (Hooks.QuestRows), by the title row's quest id (Forever's
--- title rows carry it). The rows of a quest Polestar does not name stay, and
+-- title rows carry it). The rows of a quest AzerothRoute does not name stay, and
 -- in a group all of them: they carry the party's progress.
 --
--- Polestar's own line follows in the post-call for the same unit or object,
+-- AzerothRoute's own line follows in the post-call for the same unit or object,
 -- found the same way (Hooks gives both the unit UnitLines gets), from the
 -- same index, so a row is never left out without its line.
 local hidingRows = false -- the rows under the title last seen are left out too
@@ -558,8 +558,8 @@ local function release(unit)
 	pool[#pool + 1] = f
 end
 
--- While Polestar is hidden the plates are still tracked but carry no icon:
--- POLESTAR_HIDDEN puts the icons back on the plates shown then.
+-- While AzerothRoute is hidden the plates are still tracked but carry no icon:
+-- AZEROTHROUTE_HIDDEN puts the icons back on the plates shown then.
 local function updatePlate(unit)
 	local npc = plateUnits[unit]
 	local need, o = false, nil

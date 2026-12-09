@@ -9,13 +9,13 @@
 --   prices are known. Mix (the default; the window opens to change any of it), Gather, Buy; Later or the close
 --   button keep the default and the guide asks no more (Materials.Dismiss). START_DELAY seconds after the guide
 --   opens; while another heads-up is up it waits (HEADS_UP_HIDDEN).
--- * The window (PolestarMaterials): Gather all, Buy all or Mix; every material of the sections still ahead (or of
+-- * The window (AzerothRouteMaterials): Gather all, Buy all or Mix; every material of the sections still ahead (or of
 --   this one) with what the section still needs, what the character holds toward it and its way, Gather or Buy,
 --   and why (the player's pick, or Mix's reason). A pick sets the guide to Mix with it (Materials.SetWay); a
 --   right-click on a row takes the material back to its automatic way. Under it, what buying costs (prices from
 --   the player's searches, else Auctionator's; they decide nothing) and the list for Auctionator (its shopping
 --   list, while it is installed) or the copy window. Opened from the card's Mix, the guide window's menu and
---   /polestar materials.
+--   /azerothroute materials.
 -- * The guide window's menu (UI/GuideFrameMenu.lua): "Gather materials", "Buy materials" and "Mix: choose per
 --   material" (the window), the guide's way checked, for a guide with a material to choose for.
 --

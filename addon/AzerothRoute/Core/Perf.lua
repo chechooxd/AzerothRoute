@@ -1,39 +1,39 @@
--- The perf probe, /polestar perf: which of Polestar's own handlers make the
+-- The perf probe, /ar perf: which of AzerothRoute's own handlers make the
 -- game stutter, measured on the player's machine, for a report they paste.
 -- Off by default and off again after a reload; while off none of it runs
 -- (Core/Init.lua, ns.SetProbe: the plain dispatchers stay in place), but for
 -- the dozen QoL.Coalesce refreshes noting where they were made as they load.
 --
--- On, every handler Polestar runs through its event frame, its message bus,
+-- On, every handler AzerothRoute runs through its event frame, its message bus,
 -- ns.Safe (OnUpdate scripts, ns.After/NewTicker/NewTimer) and ns.SafeCall
 -- (QoL.Coalesce's refreshes among them), and the walking router's search
--- slices (Polestar_Nav's Path.after), is timed with debugprofilestop, and
+-- slices (AzerothRoute_Nav's Path.after), is timed with debugprofilestop, and
 -- kept:
 --   - per handler: calls, total and own milliseconds (own: without the
 --     handlers it ran inside it), the slowest call;
 --   - spikes, the last RING of them: a call of SPIKE_MS or more, with the
 --     handler, its event or message, and the guide step, the number of
---     quests in the log, combat and the map then; a frame where Polestar's
---     handlers together, or the game's profiler's figure for Polestar and
---     Polestar_Nav, came to FRAME_MS or more, with its three slowest calls
+--     quests in the log, combat and the map then; a frame where AzerothRoute's
+--     handlers together, or the game's profiler's figure for AzerothRoute and
+--     AzerothRoute_Nav, came to FRAME_MS or more, with its three slowest calls
 --     (many small handlers on one event stutter as much as one slow one);
 --   - the game frames of HITCH_MS or more, and how many of them were
---     Polestar's;
+--     AzerothRoute's;
 --   - every SAMPLE_EVERY seconds the game's own addon profiler
---     (C_AddOnProfiler): each of Polestar's addons' recent average and peak
+--     (C_AddOnProfiler): each of AzerothRoute's addons' recent average and peak
 --     and the frames it took over 5, 10, 50 and 100 ms since the probe
 --     started, all addons together, the whole game, and the TOP_K addons
---     by peak and by frames over 10 ms, by name, to set Polestar's against.
+--     by peak and by frames over 10 ms, by name, to set AzerothRoute's against.
 -- A handler is named by where it was made when that happened while the probe
 -- was on ("Nav/Nav.lua:259") or it was noted then (ns.NoteMadeAt: each
--- QoL.Coalesce's "QoL/Buttons.lua:3580"), else by its name in Polestar's
+-- QoL.Coalesce's "QoL/Buttons.lua:3580"), else by its name in AzerothRoute's
 -- tables ("Nav.Refresh"), else by its place among its event's handlers
--- ("#3/14"). The game's profiler's figures count every Polestar frame's
+-- ("#3/14"). The game's profiler's figures count every AzerothRoute frame's
 -- scripts, so far above what the handlers add up to, the time is in code the
 -- probe does not wrap (a bare OnUpdate or C_Timer: UI/NameTargets.lua's
 -- watcher, Alts/Snapshot.lua's write, Nav/Journey.lua's tell).
 --
--- /polestar perf report shows it all to copy; /polestar report carries a
+-- /ar perf report shows it all to copy; /ar report carries a
 -- compact section (Perf.ReportLines). Nothing personal: no names, realms or
 -- positions, only the map's number.
 
@@ -196,7 +196,7 @@ local function onFrame()
 	clearFrame()
 end
 
--- Polestar's addons that are loaded.
+-- AzerothRoute's addons that are loaded.
 local function ownAddons()
 	local A = C_AddOns or {}
 	local count, info, loaded = A.GetNumAddOns or GetNumAddOns, A.GetAddOnInfo or GetAddOnInfo, A.IsAddOnLoaded or IsAddOnLoaded
@@ -279,7 +279,7 @@ local function wrapMaking()
 		return plain.Safe(fn)
 	end
 	-- The walking router's searches: a slice every frame while one runs
-	-- (Polestar_Nav's PathJobs, scheduled with Path.after, bare C_Timer).
+	-- (AzerothRoute_Nav's PathJobs, scheduled with Path.after, bare C_Timer).
 	local Path = AzerothRoute_NavEngine
 	if type(Path) == "table" and type(Path.after) == "function" then
 		plain.navPath, plain.navAfter = Path, Path.after
@@ -377,7 +377,7 @@ end
 -- The report
 ---------------------------------------------------------------------------
 
--- Polestar's functions by their names in its tables ("Nav.Refresh"), two
+-- AzerothRoute's functions by their names in its tables ("Nav.Refresh"), two
 -- tables deep; built for each report.
 local function nameMap()
 	local names = {}
@@ -509,7 +509,7 @@ end
 -- Whether the probe ran this session (its figures stay after it is off).
 function Perf.Ran() return ran end
 
--- The compact section for /polestar report: nil when the probe has not run
+-- The compact section for /ar report: nil when the probe has not run
 -- this session.
 function Perf.ReportLines()
 	if not ran then return nil end
@@ -535,7 +535,7 @@ function Perf.ReportLines()
 	return out
 end
 
--- Everything, for /polestar perf report.
+-- Everything, for /ar perf report.
 function Perf.ReportText()
 	if not ran then return nil end
 	if on then call(sample) end

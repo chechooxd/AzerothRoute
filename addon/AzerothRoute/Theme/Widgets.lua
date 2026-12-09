@@ -1,11 +1,11 @@
--- Polestar.Widgets: the widget kit the guide window, picker and options are
--- built from. Every piece paints itself from Polestar.Theme.
+-- AzerothRoute.Widgets: the widget kit the guide window, picker and options are
+-- built from. Every piece paints itself from AzerothRoute.Theme.
 --
 -- Setting controls (Toggle, Slider, Dropdown, Swatch) are rows, 40px high
 -- at least, label left and control right; their description is the row's
 -- tooltip. The settings window makes them compact halves (W.CompactRow).
--- Each is bound to a settings path: it reads Polestar.Get, writes
--- Polestar.Set, and refreshes on SETTING_CHANGED, so a change made anywhere
+-- Each is bound to a settings path: it reads AzerothRoute.Get, writes
+-- AzerothRoute.Set, and refreshes on SETTING_CHANGED, so a change made anywhere
 -- (slash command, another control, a reset) shows up everywhere.
 --
 -- W.Shell is the window both the options and the guide picker live in: a
@@ -514,7 +514,7 @@ end
 local function hideTip(self) self.psHover = nil; W.HideTooltip(self); W.TipHide(self) end
 W.SimpleTip, W.HideTip = simpleTip, hideTip
 
--- The game's own item and spell tooltips on Polestar's buttons (reward
+-- The game's own item and spell tooltips on AzerothRoute's buttons (reward
 -- tiles, loot tiles, gear picks, rare drops), and their modified clicks.
 --   W.ItemTip(owner, itemID, extra?, place?)   -- extra(tooltip): lines after the game's
 --   W.SpellTip(owner, spellID, extra?, place?) -- place(tooltip): anchors it (default: right of owner)
@@ -577,7 +577,7 @@ function W.PrefetchSpell(spellID) if ns.Compat.RequestSpell then ns.Compat.Reque
 
 -- A modified click on an item button, as on a bag item: the client's
 -- HandleModifiedItemClick (Shift: chat link, Ctrl: dressing room), whose
--- post-hook (Core/Hooks.lua) runs Polestar's Alt-click guide. An item not
+-- post-hook (Core/Hooks.lua) runs AzerothRoute's Alt-click guide. An item not
 -- cached yet has no link: it is requested, and the Alt-click still guides.
 function W.ItemClick(itemID)
 	if type(itemID) ~= "number" or not (IsModifiedClick and IsModifiedClick()) then return false end
@@ -719,7 +719,7 @@ function W.SetIconState(b, active, enabled)
 end
 
 -- A big window's own close button. The game's looks draw a close of their
--- own on the window frame's corner (Polestar_Looks/GameSkins.lua), which
+-- own on the window frame's corner (AzerothRoute_Looks/GameSkins.lua), which
 -- stands for it, so it shows in the other looks only. The window is painted
 -- again now that its close exists: the corner close is then there from the
 -- first paint, where only a repaint drew it, beside or over this one.
@@ -780,7 +780,7 @@ function W.Button(parent, text, onClick, opts)
 			if Theme.PrimaryText then self.Label:SetTextColor(Theme.PrimaryText()) else self.Label:SetTextColor(Theme.Color("onAccent")) end
 			if icon then if Theme.PrimaryText then icon:SetVertexColor(Theme.PrimaryText()) else icon:SetVertexColor(Theme.Color("onAccent")) end end
 			-- The house primary: one lit line inside its top edge (not on the Battle.net look's rounded button).
-			if Theme.SkinKey() == "polestar" and not self.psGhost and not Theme.Battlenet then
+			if Theme.SkinKey() == "azeroth" and not self.psGhost and not Theme.Battlenet then
 				if not hi then
 					hi = self:CreateTexture(nil, "ARTWORK", nil, 7)
 					hi:SetTexture(WHITE)
@@ -798,7 +798,7 @@ function W.Button(parent, text, onClick, opts)
 			if hi then hi:Hide() end
 			-- The house danger button: red text over a red hairline and the
 			-- faintest red ground.
-			if self.psDanger and not self.psGhost and Theme.SkinKey() == "polestar" then
+			if self.psDanger and not self.psGhost and Theme.SkinKey() == "azeroth" then
 				local r, g, bb = Theme.Color("danger")
 				if d and d.bg then d.bg:SetVertexColor(r, g, bb, 0.07) end
 				if self.psBorder then for i = 1, 4 do self.psBorder[i]:SetVertexColor(r, g, bb, 0.45) end end
@@ -1043,7 +1043,7 @@ W.Capsule, W.Pill = capsule, capsule
 
 -- A small labelled capsule: level ranges, races, states. kind: "neutral" |
 -- "accent" | "success" | "warning" (the release stage) | "dungeon" (group
--- content) | "experimental" (one of Polestar's experimental guides: its own
+-- content) | "experimental" (one of AzerothRoute's experimental guides: its own
 -- purple, the `experimental` token of every look).
 W.CHIP_H = 20
 function W.Chip(parent)
@@ -1510,7 +1510,7 @@ W.RowEnter = rowEnter
 -- crossfades with it in one 150 ms ease-out; with reduced motion it lands at
 -- once. Under the cursor the track lightens a touch; held down, the knob
 -- widens by 4 toward where it will go; with the gamepad's focus a ring
--- stands 2px outside the track. All of it is Polestar's own art; the game's
+-- stands 2px outside the track. All of it is AzerothRoute's own art; the game's
 -- looks draw their kit's check box instead (gameCheck).
 ---------------------------------------------------------------------------
 
@@ -2516,8 +2516,8 @@ function W.MenuShown(owner)
 	return menu and menu:IsShown() and (not owner or menu.psOwner == owner) or false
 end
 
--- The menu is on UIParent, not Polestar's layer (Core/Init.lua): the minimap
--- button's menu works while Polestar is hidden. One open as Polestar hides
+-- The menu is on UIParent, not AzerothRoute's layer (Core/Init.lua): the minimap
+-- button's menu works while AzerothRoute is hidden. One open as AzerothRoute hides
 -- (a window's dropdown, a key pressed) closes.
 ns.On("AZEROTHROUTE_HIDDEN", function(hidden)
 	if hidden then W.HideMenu() end
@@ -2895,7 +2895,7 @@ end
 
 -- The parts the settings window's own widgets build on: its colour rows,
 -- picture cards, inline extras, cogs, section cards, action rows and tiles
--- are Polestar_Options/UI/Controls.lua's, loaded with the window, never at
+-- are AzerothRoute_Options/UI/Controls.lua's, loaded with the window, never at
 -- login.
 W.RowParts = {
 	settingRow = settingRow, fitLabel = fitLabel, dimRow = dimRow, rowEnter = rowEnter,
@@ -2903,7 +2903,7 @@ W.RowParts = {
 	choicesOf = choicesOf, valueOf = valueOf, HALF_PAD = HALF_PAD, COMPACT_CHIP = COMPACT_CHIP,
 }
 
--- A section card's header (W.SectionCard, Polestar_Options/UI/Controls.lua).
+-- A section card's header (W.SectionCard, AzerothRoute_Options/UI/Controls.lua).
 W.CARD_HEADER = 36
 
 ---------------------------------------------------------------------------
@@ -3101,7 +3101,7 @@ local function scrollUpdate(sf)
 	end
 	bar:Show()
 	-- A game look's scroll bar keeps its arrow buttons at the ends
-	-- (bar.psInset, Polestar_Looks/GameSkins.lua): the thumb runs between them.
+	-- (bar.psInset, AzerothRoute_Looks/GameSkins.lua): the thumb runs between them.
 	local inset = bar.psInset or 0
 	local track = max(1, view - 2 * inset)
 	local h = max(24, track * view / content)
@@ -3197,7 +3197,7 @@ end
 
 -- The strip a scroll area's bar takes at the area's right edge: its margin,
 -- its width and what a game look's arrow buttons reach past it on the left
--- (bar.psReach, Polestar_Looks/GameSkins.lua). Rows that take the mouse end
+-- (bar.psReach, AzerothRoute_Looks/GameSkins.lua). Rows that take the mouse end
 -- short of it while the bar shows (W.ShellNav).
 function W.ScrollBarRoom(sf)
 	local bar = sf.Bar
@@ -3238,14 +3238,14 @@ function W.ScrollTo(sf, offset)
 end
 
 ---------------------------------------------------------------------------
--- The gold rim: a line of light along the top edge of a Polestar window,
+-- The gold rim: a line of light along the top edge of an AzerothRoute window,
 -- clear at the corners, accent at 22 % and 78 % of the way, bright at the
 -- centre, with a soft light thrown down from it. The house style alone: the
 -- other skins draw their own frames.
 ---------------------------------------------------------------------------
 
 -- The accent lifted toward white: the rim's bright centre (#f5d898 on
--- Polestar gold). -> r, g, b
+-- AzerothRoute gold). -> r, g, b
 function W.AccentHi()
 	local r, g, b = Theme.Accent()
 	return r + (1 - r) * 0.4, g + (1 - g) * 0.4, b + (1 - b) * 0.4
@@ -3280,7 +3280,7 @@ local function layoutRim(rim)
 end
 
 local function paintRim(rim)
-	local on = Theme.SkinKey() == "polestar" and not rim.psOwner.psBare and (not Theme.ShowsRim or Theme.ShowsRim())
+	local on = Theme.SkinKey() == "azeroth" and not rim.psOwner.psBare and (not Theme.ShowsRim or Theme.ShowsRim())
 	rim:SetShown(on)
 	if not on then return end
 	local px = Theme.Pixel(rim)
@@ -3362,7 +3362,7 @@ function W.Haze(parent, opts)
 		w = w or (parent:GetWidth() or 0) * 0.8
 		tex:SetSize(math.max(1, w), opts.height or 120)
 		tex:SetVertexColor(Theme.Color("haze"))
-		tex:SetShown(Theme.SkinKey() == "polestar" and Theme.ShowsBand())
+		tex:SetShown(Theme.SkinKey() == "azeroth" and Theme.ShowsBand())
 	end)
 	return t
 end
@@ -3371,14 +3371,14 @@ end
 -- `head` (a frame over its top): the scheme's scrim fading down into the
 -- ground, the haze hung from its top (W.Haze, `haze` its opts) and the
 -- starlit band. The scrim shows in the house style (Theme.SkinKey()
--- "polestar"); with `own` the caller shows and hides `head` instead.
+-- "azeroth"); with `own` the caller shows and hides `head` instead.
 -- -> night, haze, band
 function W.Night(head, haze, own)
 	local night = head:CreateTexture(nil, "BACKGROUND", nil, -8)
 	night:SetTexture(WHITE)
 	night:SetAllPoints(head)
 	W.Painter(night, function(t)
-		if not own then t:SetShown(Theme.SkinKey() == "polestar") end
+		if not own then t:SetShown(Theme.SkinKey() == "azeroth") end
 		local tr, tg, tb = Theme.Color("scrim")
 		local br, bg, bb = Theme.Color("bg")
 		if t.SetGradient and CreateColor then
@@ -3669,7 +3669,7 @@ local function navButton(f, i)
 		t:ClearAllPoints()
 		t:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 		t:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
-		if Theme.SkinKey() == "polestar" then
+		if Theme.SkinKey() == "azeroth" then
 			local r, g, bb = Theme.Accent()
 			t:SetWidth(((f.psSidebar or SHELL.sidebar) - 1) * 0.85)
 			gradient(t, r, g, bb, 0.12, r, g, bb, 0)
@@ -4795,7 +4795,7 @@ end
 --
 -- The rows are only the settings window's, so none of them is built at
 -- login: every page, the modules' rows included, registers from the
--- window's own addon (Polestar_Options, load on demand: <Module>/Options.lua
+-- window's own addon (AzerothRoute_Options, load on demand: <Module>/Options.lua
 -- there). Reading W.OptionsRegistry loads that addon (out of combat), so it
 -- holds every row.
 ---------------------------------------------------------------------------
@@ -4812,7 +4812,7 @@ setmetatable(W, { __index = function(_, k)
 	end
 end })
 
--- binding: a key binding row (UI/GamepadGuide.lua): { kind = "binding", action = "POLESTAR_NEXT", label, help }.
+-- binding: a key binding row (UI/GamepadGuide.lua): { kind = "binding", action = "AZEROTHROUTE_NEXT", label, help }.
 -- cards: picture cards, choices = { { value, label, draw = function(card, value) end } }.
 -- font: a font face list, each name drawn in its face (choices as a dropdown's, each with `font` = the file path).
 local CONTROL_KINDS = { toggle = true, slider = true, dropdown = true, color = true, button = true, binding = true, cards = true, font = true }

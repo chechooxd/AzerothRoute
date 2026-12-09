@@ -1,8 +1,8 @@
--- Polestar's settings window, in the Polestar shell (Polestar.Widgets.Shell):
+-- AzerothRoute's settings window, in the AzerothRoute shell (AzerothRoute.Widgets.Shell):
 -- big (1300 x 946 screen pixels at the default scale), resizable by its
 -- corner grip (ui.optionsSize) and scaled by the Menu scale in its header.
 -- The sidebar is a tree of groups (Guiding, Look, Setup, About), each
--- folding away (PolestarDB.optionsNav), with its pages; tabs under the
+-- folding away (AzerothRouteDB.optionsNav), with its pages; tabs under the
 -- header band; a page tab's live preview pinned between the tabs and the
 -- rows, which scroll under it; sections of setting rows in one or two
 -- columns (each row with its description, each section in a panel, a
@@ -13,14 +13,14 @@
 -- actions ask in the shared dialog (W.Modal).
 --
 -- Built-in pages come first; other modules add theirs with
--- Polestar.RegisterOptions (docs/ARCHITECTURE.md, UI -> "Options
+-- AzerothRoute.RegisterOptions (docs/ARCHITECTURE.md, UI -> "Options
 -- registry"), which may run before this file loads: the registry replays
 -- every registration to us. A control whose settings key has no registered
 -- default is left out rather than shown dead. Nothing is built before the
 -- window first opens, a page tab only when first shown.
 --
--- This file is the settings window's own addon, Polestar_Options (load on
--- demand): Polestar/UI/OptionsLoader.lua loads it on the first
+-- This file is the settings window's own addon, AzerothRoute_Options (load on
+-- demand): AzerothRoute/UI/OptionsLoader.lua loads it on the first
 -- UI.ShowOptions (and holds ui.optionsSize's default and the Blizzard
 -- Settings category), so none of this is in memory before the window opens.
 
@@ -86,7 +86,7 @@ local pageOf
 do
 	local TAIL = { [L["Recorder"]] = 1, [L["About"]] = 2 }
 
-	-- key: the page's stable key (`/polestar options <key>`, O.Select), the
+	-- key: the page's stable key (`/ar options <key>`, O.Select), the
 	-- spec's own or else made from the name. Built-in pages give theirs, so a
 	-- translated title does not move them.
 	function pageOf(name, icon, order, builtin, key)
@@ -340,7 +340,7 @@ end
 -- setting: follow the guide (Guide), choose what the maps show (Map), quest
 -- (Questing), find things (Discovery: Lookup, the dungeon journal, rares,
 -- your characters), small conveniences (Quality of Life), other addons
--- Polestar works with (Integrations); the author's Recorder and About close
+-- AzerothRoute works with (Integrations); the author's Recorder and About close
 -- the list. How everything looks has a page per surface in the Look group
 -- (Theme, Guide window, Arrow, Map pins, ...), registered by the modules
 -- that draw them. Modules still register their own controls; the pages they
@@ -483,9 +483,9 @@ local BUILTIN = {
 			disabled = function() return not ns.Get("behavior.whileHere") end },
 	} },
 	-- When the window shows (in combat, in dungeons), and the ways to show and
-	-- hide Polestar without typing: UI/Launcher.lua's floating button and the
+	-- hide AzerothRoute without typing: UI/Launcher.lua's floating button and the
 	-- minimap button (Maps/MinimapButton.lua; also on Map and Quality of Life),
-	-- which hides everything Polestar shows (0.3.7: the arrow may stay).
+	-- which hides everything AzerothRoute shows (0.3.7: the arrow may stay).
 	{ page = GUIDE, tab = L["Window"], section = L["Show and hide"], controls = {
 		{ kind = "dropdown", key = "ui.combat", label = L["In combat"], help = L["What the window does while you fight."], search = "hide in combat, fade in combat, fighting",
 			choices = { { value = "show", label = L["Keep visible"] }, { value = "fade", label = L["Fade out"] }, { value = "hide", label = L["Hide"] } } },
@@ -617,7 +617,7 @@ local BUILTIN = {
 			choices = { { value = "ask", label = L["Ask me"] }, { value = "continue", label = L["Continue automatically"] } } },
 		{ kind = "dropdown", key = "behavior.routeChoice", label = L["Where to level next"], help = L["Where a guide offers more than one zone to continue in (/ar path)."],
 			choices = { { value = "ask", label = L["Let me choose"] }, { value = "recommended", label = L["Take the recommended zone"] } } },
-		-- Polestar's experimental guides (Polestar_Experimental; Core/Guides.lua, Guides.OWN_EXTRA): on until switched off.
+		-- AzerothRoute's experimental guides (AzerothRoute_Experimental; Core/Guides.lua, Guides.OWN_EXTRA): on until switched off.
 		-- Mount Hyjal is the one left there: the Riverglades and Shen'dralas are in the leveling route since 0.4.0.
 		{ kind = "toggle", key = "behavior.experimentalGuides", label = L["Show experimental guides"], new = "0.4.0",
 			help = L["AzerothRoute's guides for Forever's new zones, still being tested: listed in the guide menu under Leveling with an Experimental chip. They are never picked for you; a route choice offers their zone where it fits either way."],
@@ -659,7 +659,7 @@ local BUILTIN = {
 			needs = function() return ns.UI and ns.UI.Materials end },
 	} },
 
-	-- Everything Polestar draws on the world map and the minimap, in one
+	-- Everything AzerothRoute draws on the world map and the minimap, in one
 	-- place. The sections are declared here, in this order; the Quests,
 	-- Rares and Maps modules register their controls into them by name. The
 	-- second tab holds the rest of the map: rares, travel, services and zones.
@@ -701,13 +701,13 @@ for _, list in ipairs({
 		{ L["Rares"], { L["When a rare shows up"], L["How rares are noticed"] } },
 	}),
 	declare(QOL, "qualityoflife", "qol-toggles", 60, L["Small conveniences: travel, invitations, merchants, bags, experience and instances."], {
-		-- Conveniences that also live on their home pages (Questing, Guide, Map): players look for them here (Fitz, 2026-11-05).
+		-- Conveniences that also live on their home pages (Questing, Guide, Map): players look for them here (2026-11-05).
 		{ L["Quests"], { L["Faster questing"], L["Rewards, buttons and tracker"] } },
 		{ L["Travel"], { L["Flights"], L["Hearth and travel"], L["Death"] } },
 		{ L["Social"], { L["Requests"], L["Blocking"] } },
 		{ L["Vendors"], { L["Merchants"], L["Restock"], L["Bags"], L["Trainers"] } },
 		{ L["Trackers & map"], { L["Experience"], L["Instances"], L["Minimap and coordinates"] } },
-		-- The game's own options (QoL/Options.lua): image quality, no Polestar setting behind it, and second homes.
+		-- The game's own options (QoL/Options.lua): image quality, no AzerothRoute setting behind it, and second homes.
 		{ L["Game"], { L["Game options"] } },
 	}),
 }) do
@@ -903,7 +903,7 @@ local function buildAbout(view)
 	aiNote:SetJustifyH("LEFT")
 	aiNote:SetText(L["This translation was made with AI."])
 	local aiLink = W.Link(view, (ns.DiscordURL:gsub("^%a+://", "")), function() UI.ShowDiscord() end)
-	for _, w in ipairs({ aiLink }) do w:Hide() w.Show = w.Hide w.SetShown = w.Hide end -- AzerothRoute: no Polestar channel
+	for _, w in ipairs({ aiLink }) do w:Hide() w.Show = w.Hide w.SetShown = w.Hide end -- AzerothRoute has no Discord server to link
 	view.AINote, view.AILink = aiNote, aiLink
 	local function block(title, text)
 		local h = W.SectionHeader(view)
@@ -953,7 +953,6 @@ local function buildAbout(view)
 	view.WhatsNew = whatsNew
 	local credH, credText = block(L["Credits"], L["Inter typeface by The Inter Project Authors, SIL Open Font License 1.1."] .. "\n"
 		.. L["Quest and map data includes pfQuest by shagu (MIT License)."] .. "\n"
-		.. L["Based on Polestar by The Polestar authors"] .. " (GPL-3.0-only)." .. "\n"
 		.. L["With EllesmereUI installed, AzerothRoute can follow its accent, font and panel colour through its public skinning API."] .. "\n"
 		.. L["Gear scores from Forever Leveling BiS by Timearc when it is installed, through its public API."])
 	local maintH = W.SectionHeader(view)
@@ -1051,7 +1050,7 @@ local ALIASES = {
 	lookup = { "discovery", L["Lookup"] }, dungeons = { "discovery", L["Dungeons"] }, rares = { "discovery", L["Rares"] },
 	characters = { "discovery", L["Lookup"] }, alts = { "discovery", L["Lookup"] },
 	appearance = { "theme" }, look = { "theme" }, qol = { "qualityoflife" },
-	-- The target list's Polestar mark (QoL/Buttons.lua): Questing > Buttons, where Targeting is.
+	-- The target list's AzerothRoute mark (QoL/Buttons.lua): Questing > Buttons, where Targeting is.
 	targeting = { "questing", L["Buttons"] },
 }
 
@@ -1205,7 +1204,7 @@ end)
 ---------------------------------------------------------------------------
 -- New settings. A control's `new` (the release it came in: "0.3.8") puts a
 -- New badge on its row, and its page's row in the sidebar counts them until
--- the page is opened. PolestarDB.optionsSeen[page key] holds the newest
+-- the page is opened. AzerothRouteDB.optionsSeen[page key] holds the newest
 -- release whose settings the player has seen on that page (account-wide,
 -- not a setting). The rows keep their badges through the session a page is
 -- first opened in: they read the seen state as it was when the window
@@ -2155,7 +2154,7 @@ end
 
 -- The first open's one line under the header: how the rows work (hover,
 -- right-click), until its close button dismisses it for good
--- (PolestarDB.optionsIntro). -> the room it takes at the view's top
+-- (AzerothRouteDB.optionsIntro). -> the room it takes at the view's top
 local function introRoom(view, width)
 	local INTRO_H = 28
 	if ns.DB().optionsIntro then
@@ -2340,7 +2339,7 @@ local PHRASES = { { "\194[\161\171\183\187\191]", " " }, { "\226\128[\147\148\15
 	{ "\227\128[\129\130]", " " }, { "\239\188[\129\136\137\140\154\155\159]", " " },
 	{ "see%W*through", "seethrough" }, { "step%W*numbers?", "numbered" },
 	{ "%f[%w]get%W+rid%W+of%f[%W]", "hide" }, { "%f[%w]show%W+me%f[%W]", "me" }, { "%f[%w]turn%W*in(s?)%f[%W]", "turnin%1" } }
--- The question and request words of each client language Polestar is
+-- The question and request words of each client language AzerothRoute is
 -- translated into, folded as the matcher folds (lower case, Latin accents
 -- off: "où" is "ou", "können" "konnen"), filler on that client. Chinese
 -- writes no spaces: its question words (`split`) are taken out of the query
@@ -2665,7 +2664,7 @@ end
 
 -- The best match of the words asked about first (psCore: the score less its
 -- filler words' part, and half a point for a setting of a page for all of
--- Polestar that a module's of the same label ties: collect), then the filler
+-- AzerothRoute that a module's of the same label ties: collect), then the filler
 -- words; one its section's on/off stops after an equal one that works.
 local function byScore(a, b)
 	if a.psCore ~= b.psCore then return a.psCore > b.psCore end
@@ -2882,7 +2881,7 @@ local function collect(nw, only)
 			end end
 		end
 	end end
-	-- A setting of a page for all of Polestar (`general`: Theme's Text size) whose label a module's setting found
+	-- A setting of a page for all of AzerothRoute (`general`: Theme's Text size) whose label a module's setting found
 	-- too wears (a toast's Text size) comes before it when the words asked about match both alike: half a point.
 	local shared = {}
 	for _, g in ipairs(groups) do
@@ -3223,7 +3222,7 @@ O.GroupOf = function(key)
 	return p and groupOf(p)
 end
 
--- The groups folded away, per account (PolestarDB.optionsNav.folded).
+-- The groups folded away, per account (AzerothRouteDB.optionsNav.folded).
 local function navState()
 	local db = ns.DB()
 	if type(db.optionsNav) ~= "table" then db.optionsNav = {} end
@@ -3630,7 +3629,7 @@ function O.ResetPage(p)
 	Undo.offer(held)
 end
 
--- The tab last opened on each page (PolestarDB.optionsTab, account-wide,
+-- The tab last opened on each page (AzerothRouteDB.optionsTab, account-wide,
 -- not a setting): the page opens there again. -> name | nil
 local function tabMemory()
 	local db = ns.DB()
@@ -3697,7 +3696,7 @@ end
 
 ---------------------------------------------------------------------------
 -- The first-use cue of a row's cog: the first change ever (on the account,
--- PolestarDB.optionsCogHint) of a setting whose row has a cog pulses the
+-- AzerothRouteDB.optionsCogHint) of a setting whose row has a cog pulses the
 -- cog's dot and says in a callout by it that more of that setting's
 -- settings are behind it; once, and never after a cog has been opened.
 ---------------------------------------------------------------------------
@@ -4451,7 +4450,7 @@ local function build()
 end
 
 -- Open the settings window (the hub, open or not, stays where it is), with
--- a question asked (`ask`, /polestar ask) in its search box.
+-- a question asked (`ask`, /ar ask) in its search box.
 function UI.ShowOptions(section, ask)
 	if not win then build() end
 	applySize()
@@ -4548,7 +4547,7 @@ end
 -- Every module's registrations, now and later.
 W.OnOptionsRegistered(function(spec) add(spec, false) end)
 
--- Polestar resumes by itself on the way out (Core/Pause.lua), maybe
+-- AzerothRoute resumes by itself on the way out (Core/Pause.lua), maybe
 -- with a page open: the toggles of state that is no setting repaint, as
 -- O.ResetPage repaints them.
 ns.On("AZEROTHROUTE_PAUSED", function()

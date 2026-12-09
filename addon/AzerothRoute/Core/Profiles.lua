@@ -1,24 +1,24 @@
--- Profiles: named sets of Polestar's settings, a migration registry for
+-- Profiles: named sets of AzerothRoute's settings, a migration registry for
 -- settings keys, and profile strings to share a profile as one line of text.
--- The Profiles page (Polestar_Options/UI/Profiles.lua) and `/polestar profile` use it.
+-- The Profiles page (AzerothRoute_Options/UI/Profiles.lua) and `/ar profile` use it.
 -- Contract: docs/ARCHITECTURE.md, "Core" -> "Profiles".
 --
 -- The profile in use lives where the settings always have:
--- PolestarDB.settings, so ns.Get / ns.Set and every module stay as they were.
--- The others wait in PolestarDB.profiles[name], each its own table (one
+-- AzerothRouteDB.settings, so ns.Get / ns.Set and every module stay as they were.
+-- The others wait in AzerothRouteDB.profiles[name], each its own table (one
 -- table under two saved keys would be written twice). A switch moves the
 -- tables round and fires SETTING_CHANGED("") as ns.ResetSettings does, so
 -- everything paints itself again.
 --
---   PolestarDB.profileActive   the name of the profile in PolestarDB.settings
---   PolestarDB.profile         the account's profile: every character with no choice of its own or its class's
---   PolestarDB.classProfiles   class token -> profile: every character of that class (unless it has its own)
---   PolestarDB.profileRenamed  old name -> new name, so another character's own choice follows a rename
---   PolestarDB.migrations      migration id -> true once it has run
---   PolestarCharDB.profile     this character's own profile, nil while it follows its class's or the account's
+--   AzerothRouteDB.profileActive   the name of the profile in AzerothRouteDB.settings
+--   AzerothRouteDB.profile         the account's profile: every character with no choice of its own or its class's
+--   AzerothRouteDB.classProfiles   class token -> profile: every character of that class (unless it has its own)
+--   AzerothRouteDB.profileRenamed  old name -> new name, so another character's own choice follows a rename
+--   AzerothRouteDB.migrations      migration id -> true once it has run
+--   AzerothRouteCharData.profile     this character's own profile, nil while it follows its class's or the account's
 --
 -- At ADDON_LOADED, before any OnInit handler (Init.lua calls P.Load), the
--- character's profile is swapped into PolestarDB.settings and the registered
+-- character's profile is swapped into AzerothRouteDB.settings and the registered
 -- migrations run. Settings saved before profiles become the profile "Default"
 -- just where they are, so nothing moves and nothing is lost.
 --
@@ -34,7 +34,7 @@
 --   P.UseForCharacter(on), P.UseForClass(on)
 --   P.Key(name) -> key | nil, P.SetKey(name, key | nil) -> true | nil, why
 --                                   a key (or gamepad button) that switches to the profile
---                                   (PolestarDB.profileKeys, the account's; out of combat)
+--                                   (AzerothRouteDB.profileKeys, the account's; out of combat)
 --   P.CATEGORIES                    -- { { id, label, help }, ... }: the parts a string carries one by one
 --   P.Export(name?, opts) -> string, count | nil, why   -- opts.categories = { id = true, ... } (all when nil)
 --   P.Import(text) -> preview | nil, why   -- nothing changes yet
@@ -45,7 +45,7 @@
 --   ns.RegisterMigration(id, fn(settings))
 -- The string functions (Export, Import, Changes, Apply, Undo, Portable,
 -- FreeName, Pack, CategoryOf, LabelOf, ValueText, Same) are the settings'
--- addon's (Polestar_Options/Core/ProfileStrings.lua): the first call loads
+-- addon's (AzerothRoute_Options/Core/ProfileStrings.lua): the first call loads
 -- it, and P.CATEGORIES is there once it has.
 --
 -- A profile string is data, never code:
@@ -214,7 +214,7 @@ local function missing(name)
 	return (L["There is no profile called %s."]):format(P.Label(tostring(name)))
 end
 
--- Make `name` the profile in PolestarDB.settings. -> true when it moved
+-- Make `name` the profile in AzerothRouteDB.settings. -> true when it moved
 local function swapTo(name)
 	local db = ns.DB()
 	local cur = P.Active()
@@ -418,8 +418,8 @@ end
 ---------------------------------------------------------------------------
 -- A profile's key: pressed, it switches to that profile, out of combat (a
 -- word in chat says which, or why not). The keys are the account's
--- (PolestarDB.profileKeys[name] = "CTRL-F5"), one profile a key; each is an
--- override binding of Polestar's own on a button no one sees, set at login
+-- (AzerothRouteDB.profileKeys[name] = "CTRL-F5"), one profile a key; each is an
+-- override binding of AzerothRoute's own on a button no one sees, set at login
 -- and when the keys change, never in a fight (it waits for the fight's end).
 ---------------------------------------------------------------------------
 
@@ -575,7 +575,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Profile strings (export, import, apply) are the settings' addon's
--- (Polestar_Options/Core/ProfileStrings.lua), never in memory at login:
+-- (AzerothRoute_Options/Core/ProfileStrings.lua), never in memory at login:
 -- the functions below load it first and it takes their place. In a fight
 -- nothing loads: they answer nil, "combat".
 ---------------------------------------------------------------------------
@@ -603,7 +603,7 @@ for _, name in ipairs({ "Same", "CategoryOf", "LabelOf", "ValueText", "Pack", "P
 end
 
 ---------------------------------------------------------------------------
--- /polestar profile [name]
+-- /ar profile [name]
 ---------------------------------------------------------------------------
 
 ns.RegisterCommand("profile", function(rest)

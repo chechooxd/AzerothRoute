@@ -1,7 +1,7 @@
 -- AzerothRoute: shared widget chrome registry and builders for full-UI skins.
 -- Skins register per-widget painters (`toggle`, `slider`, `headerScale`, `dropdown`, `iconButton`,
 -- `tab`, `navRow`, `shell`, `sectionCard`, `card`, `chip`, `progress`, `swatch`, `rowLabelToken`).
--- When the active skin changes (including back to `polestar`), stale chrome from any previous skin
+-- When the active skin changes (including back to `azeroth`), stale chrome from any previous skin
 -- on `(frame, key)` is hidden automatically. Original AzerothRoute code (GPL-3.0-only).
 
 local ADDON, ns = ...

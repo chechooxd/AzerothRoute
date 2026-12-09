@@ -1,4 +1,4 @@
--- Polestar.UI: the guide window, the guide picker and the options window.
+-- AzerothRoute.UI: the guide window, the guide picker and the options window.
 -- This file holds what they share: the ui.* defaults, the goal text
 -- formatting, and the routing of commands (TOGGLE_FRAME, SHOW_PICKER, ...).
 --
@@ -27,23 +27,23 @@ ns.RegisterDefaults("ui", {
 	barShown = false, -- transparent: the tabs and the step bar stay shown instead of only under the cursor
 	scale = 1,
 	opacity = 1,
-	bgOpacity = 0.94, -- the ground of every Polestar window
+	bgOpacity = 0.94, -- the ground of every AzerothRoute window
 	width = 340,
 	maxHeight = 0.5, -- the guide window's tallest, as a share of the screen's height; a longer step scrolls (#843)
 	wholeStep = false, -- the card lists every goal of the step, finished ones kept, instead of one person at a time (#843)
 	upcoming = 0, -- Up next is off by default (the reading flow names the next person instead)
 	upcomingOpen = false, -- when on, upcoming steps start listed instead of collapsed
 	showNotes = true,
-	notesOpen = false, -- a step's tip starts on one line until clicked; on, it starts in full (Fitz, 2026-11-07: the full tip was a wall of text)
+	notesOpen = false, -- a step's tip starts on one line until clicked; on, it starts in full (2026-11-07: the full tip was a wall of text)
 	combat = "show", -- "show" | "fade" | "hide"; steady by default, a fade on every pull distracts
 	instance = "hide", -- "show" | "hide": in dungeons, raids, battlegrounds and arenas, until the player opens it there; hidden by default, a healer asked for it out of the way
 	reduceMotion = false,
 	classCardSound = true, -- the class-quest card's and the class quest heads-up's chime (UI/ClassCard.lua, UI/ClassToast.lua)
-	skin = "polestar", -- "polestar" (the house style, the default) | "halo" | "hearth" | "forever" | "blizzard" | "classic" (Polestar.Theme, "Skins")
-	font = "skin", -- "skin" (the game's in Polestar) | "opensans" | "game" | "inter" | "fira"
+	skin = "azeroth", -- "azeroth" (the house style, the default) | "halo" | "hearth" | "forever" | "blizzard" | "classic" (AzerothRoute.Theme, "Skins")
+	font = "skin", -- "skin" (the game's in AzerothRoute) | "opensans" | "game" | "inter" | "fira"
 	textSize = 1, -- 0.8..1.4: every text role's size against its own (Theme.FontSpec), apart from the window scale; the guide window has its own (guideTextSize)
 	guideTextSize = 1, -- 0.8..1.4: the same, for the guide window's text only (Theme.TextScope)
-	scheme = "dusk", -- "dusk" | "night" | "graphite" | "ellesmere" (Polestar.Theme.SCHEMES)
+	scheme = "dusk", -- "dusk" | "night" | "graphite" | "ellesmere" (AzerothRoute.Theme.SCHEMES)
 	accent = false, -- false: the scheme's (or EllesmereUI's) accent; { r, g, b }: your own
 	bgColor = false, -- false: the scheme's ground; { r, g, b }: your own
 	brightness = 0, -- -1..1: lifts or lowers every ground together
@@ -968,15 +968,15 @@ end
 -- Routing
 ---------------------------------------------------------------------------
 
--- The window's toggle (its key, /polestar, the menu's Guide window) asks to
--- see the guide: from hidden it brings Polestar back, turning the window on
+-- The window's toggle (its key, /azerothroute, the menu's Guide window) asks to
+-- see the guide: from hidden it brings AzerothRoute back, turning the window on
 -- when it was off. A window that is on but that another addon keeps out of
 -- sight (ns.OutOfSight) stays on: turning it off would take away only the
 -- action buttons, the one part still seen. The toggle says why the window is
--- not seen instead, as it and /polestar show do after showing one that stays
--- out of sight. Paused, Polestar resumes (Core/Init.lua) and shows the
+-- not seen instead, as it and /azerothroute show do after showing one that stays
+-- out of sight. Paused, AzerothRoute resumes (Core/Init.lua) and shows the
 -- window: inside, a ui.shown set again opens it for the visit (GuideFrame.lua's
--- APPLY), as /polestar show does.
+-- APPLY), as /azerothroute show does.
 local function windowOutOfSight()
 	local GF = UI.GuideFrame
 	return GF ~= nil and ns.OutOfSight(GF.frame)

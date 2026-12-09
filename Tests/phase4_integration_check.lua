@@ -1,6 +1,6 @@
 -- Exercise Phase 4 (S5/S6): UnitFrames & Combat & Auras Options pages, Presets,
 -- Mover unlock/lock live previews & settings jump links, Welcome.lua toggles,
--- 10-locale translations, and tools/fork parity.
+-- and 10-locale translations.
 -- Run with luajit Tests/phase4_integration_check.lua [generated addon directory].
 local root = arg[1] or "addon"
 local mock = require("Tests.mock_wow")
@@ -352,37 +352,6 @@ for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "
 end
 _G.GetLocale = origGetLocale
 
--- 7. Fork mirror parity & patches.lua compilation
-local function readAll(path)
-	local f = assert(io.open(path, "rb"))
-	local s = f:read("*a")
-	f:close()
-	return s
-end
-local mirrors = {
-	{ "addon/AzerothRoute/Core/Identity.lua", "tools/fork/files/Core/Identity.lua" },
-	{ "addon/AzerothRoute/UI/CombatCore.lua", "tools/fork/files/UI/CombatCore.lua" },
-	{ "addon/AzerothRoute/UI/UnitFrameSkin.lua", "tools/fork/files/UI/UnitFrameSkin.lua" },
-	{ "addon/AzerothRoute/UI/UnitFrames.lua", "tools/fork/files/UI/UnitFrames.lua" },
-	{ "addon/AzerothRoute/UI/UnitFramesDebug.lua", "tools/fork/files/UI/UnitFramesDebug.lua" },
-	{ "addon/AzerothRoute/UI/UnitFrameTile.lua", "tools/fork/files/UI/UnitFrameTile.lua" },
-	{ "addon/AzerothRoute/UI/BossFrames.lua", "tools/fork/files/UI/BossFrames.lua" },
-	{ "addon/AzerothRoute/UI/RaidFrames.lua", "tools/fork/files/UI/RaidFrames.lua" },
-	{ "addon/AzerothRoute/UI/PlayerAuras.lua", "tools/fork/files/UI/PlayerAuras.lua" },
-	{ "addon/AzerothRoute/UI/AuraSpellIndex.lua", "tools/fork/files/UI/AuraSpellIndex.lua" },
-	{ "addon/AzerothRoute/UI/AuraEngine.lua", "tools/fork/files/UI/AuraEngine.lua" },
-	{ "addon/AzerothRoute/UI/AuraStrings.lua", "tools/fork/files/UI/AuraStrings.lua" },
-	{ "addon/AzerothRoute/UI/CooldownManagerSkin.lua", "tools/fork/files/UI/CooldownManagerSkin.lua" },
-	{ "addon/AzerothRoute/UI/ClassResources.lua", "tools/fork/files/UI/ClassResources.lua" },
-	{ "addon/AzerothRoute_Options/UI/Looks/UnitFrames.lua", "tools/fork/files/UI/UnitFrameOptions.lua" },
-	{ "addon/AzerothRoute_Options/UI/Looks/Combat.lua", "tools/fork/files/UI/CombatOptions.lua" },
-	{ "addon/AzerothRoute_Options/UI/Looks/AuraStudio.lua", "tools/fork/files/UI/AuraStudioOptions.lua" },
-}
-for _, pair in ipairs(mirrors) do
-	assert(readAll(pair[1]) == readAll(pair[2]), pair[1] .. " must match " .. pair[2] .. " byte-for-byte")
-end
-assert(loadfile("tools/fork/patches.lua"), "tools/fork/patches.lua failed to compile")
-
 -- 8. Theme.lua secret-boolean guard for IsVisible / IsShown (WoW Forever 16001)
 do
 	local origIsSecret = _G.issecretvalue
@@ -480,4 +449,4 @@ do
 end
 
 assert(#mock.errors == 0, "unexpected errors logged: " .. table.concat(mock.errors, " | "))
-print("phase4_integration_check: options, presets, mover previews, Welcome, 10 locales, secret Theme guards, and fork parity passed")
+print("phase4_integration_check: options, presets, mover previews, Welcome, 10 locales and secret Theme guards passed")

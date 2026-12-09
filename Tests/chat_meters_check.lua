@@ -746,16 +746,6 @@ do
 	assert(AzerothRouteChatCopyFrame.Box:GetText() == "First readable line\nSecond readable line", "copy still uses SELECTED_CHAT_FRAME without the dock API")
 	AzerothRouteChatCopyFrame:Hide()
 end
-do
-	local function readAll(path)
-		local f = assert(io.open(path, "rb"))
-		local s = f:read("*a")
-		f:close()
-		return s
-	end
-	assert(readAll("addon/AzerothRoute/UI/Chat.lua") == readAll("tools/fork/files/UI/Chat.lua"),
-		"addon/AzerothRoute/UI/Chat.lua and tools/fork/files/UI/Chat.lua must match byte-for-byte")
-end
 
 ns.Set("chat.enabled", false)
 assert(not CH._backdrop():IsShown() and not utilDock:IsShown() and not resizeGrip:IsShown() and not sTrack:IsShown() and not sThumb:IsShown() and ChatFrame1Tab.Left.alpha == 1, "disabling Chat restores Blizzard tabs and hides utility dock, scrollbar indicator, and resize grip")
@@ -981,14 +971,14 @@ assert(win2State.minimized == false and win2State.rule:IsShown(), "headerless wi
 
 -- 4 active skins across Chat and DamageMeter.
 ns.Set("chat.enabled", true)
-for _, skin in ipairs({ "classicwow", "marble", "terminal", "polestar" }) do
+for _, skin in ipairs({ "classicwow", "marble", "terminal", "azeroth" }) do
 	ns.Set("ui.skin", skin)
 	assert(ns.Theme.SkinId() == skin)
 	local chatBd = CH._backdrop()
 	local chatDock = CH._utilityDock()
 	assert(chatBd.TextWell:IsShown() == (skin == "marble"), "Marble shows readable dark TextWell for bright chat colors, dark skins keep native ground")
-	assert(chatDock and chatDock.psSkin and chatDock.psSkin.skin == (skin == "polestar" and "polestar" or (skin .. "/polestar")), "Chat utility dock repaints for skin " .. skin)
-	assert(winState.bd.psSkin and winState.bd.psSkin.skin == (skin == "polestar" and "polestar" or (skin .. "/polestar")), "DamageMeter backdrop repaints for skin " .. skin)
+	assert(chatDock and chatDock.psSkin and chatDock.psSkin.skin == (skin == "azeroth" and "azeroth" or (skin .. "/azeroth")), "Chat utility dock repaints for skin " .. skin)
+	assert(winState.bd.psSkin and winState.bd.psSkin.skin == (skin == "azeroth" and "azeroth" or (skin .. "/azeroth")), "DamageMeter backdrop repaints for skin " .. skin)
 	-- Clean header is the player's option and works the same in every skin.
 	assert(win.SettingsDropdown._bg:GetAlpha() == 0, "Clean header dims Blizzard header buttons in skin " .. skin)
 	ns.Set("meters.cleanHeader", false)
