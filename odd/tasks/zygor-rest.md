@@ -132,7 +132,7 @@ the source, edited directly (odd/tasks/standalone.md). The parent installs to th
 - S9. (L14) The full scan follows Zygor's method: rows are read only with their full data; missing rows break the
   pass and the scan resumes on the game's list update; under 200 missing rows, 2 s later the scan closes with what it
   has; no reading of incomplete rows. The summary, chat line and /ar scan stay.
-- T9 (S9) worker, worktree zr-scan2: the full scan on Zygor's method. Commit: -
+- T9 (S9) worker, worktree zr-scan2: the full scan on Zygor's method. Commit: 6c489ec
 - L15 (T9, S9, S5): Core/AuctionScan.lua on Zygor's method (its Scan.lua 63-79, 242-282, 445-530, 598-900): a row is
   read only with its full data and an item id (the read-at-once path and RequestLoadItemDataByID removed); the game's
   list update starts the reading; a pass stops after 10000 (first) / 2000 missing rows and the scan resumes on the
