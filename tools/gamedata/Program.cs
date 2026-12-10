@@ -8,6 +8,8 @@ using GameData;
 //                                                                       game has them, over the Era table and its overlay
 //   dotnet run --project tools/gamedata -- professions                 lists where the addon's profession data and the game
 //                                                                       differ; Core/GameCrafts.lua fixes the safe ones
+//   dotnet run --project tools/gamedata -- auras                       UI/AuraGameData.lua: class/spec spells, ranks,
+//                                                                       cooldowns, durations, and proc auras
 // Options: --wow <install folder> (default C:\Program Files (x86)\World of Warcraft), --product <tact product> (wowf),
 // --hotfix <DBCache.bin> | none (default: the product's own, <install>/_<flavor>_/Cache/ADB/enUS/DBCache.bin).
 
@@ -19,7 +21,7 @@ for (int i = 0; i < args.Length; i++)
     else rest.Add(args[i]);
 }
 var repo = Repo.Root();
-if (rest.Count == 0) { Console.WriteLine("usage: dump <Table> [file.csv] | talents | professions | items"); return 1; }
+if (rest.Count == 0) { Console.WriteLine("usage: dump <Table> [file.csv] | talents | professions | items | auras"); return 1; }
 
 var hotfix = opts.GetValueOrDefault("hotfix") is { } h ? (h == "none" ? null : h) : Game.FindHotfix(opts["wow"], opts["product"]);
 var game = new Game(opts["wow"], opts["product"], Path.Combine(repo, "tools", "gamedata", "cache"), hotfix);
@@ -40,6 +42,8 @@ switch (rest[0])
         return Professions.Write(game, repo);
     case "items":
         return Items.Write(game, repo);
+    case "auras":
+        return Auras.Write(game, repo);
     default:
         Console.WriteLine("unknown command " + rest[0]);
         return 1;

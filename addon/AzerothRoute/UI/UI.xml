@@ -12,6 +12,7 @@
 	<Script file="BossFrames.lua"/>
 	<Script file="RaidFrames.lua"/>
 	<Script file="PlayerAuras.lua"/>
+	<Script file="AuraGameData.lua"/>
 	<Script file="AuraSpellIndex.lua"/>
 	<Script file="AuraEngine.lua"/>
 	<Script file="AuraStrings.lua"/>
