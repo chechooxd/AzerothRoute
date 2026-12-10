@@ -24,6 +24,7 @@
 	<Script file="AuctionScanText.lua"/>
 	<Script file="Gather.lua"/>
 	<Script file="GatherData.lua"/>
+	<Script file="RoutesText.lua"/>
 	<Script file="Routes.lua"/>
 	<Script file="GoldGuide.lua"/>
 	<Script file="RoutePlan.lua"/>

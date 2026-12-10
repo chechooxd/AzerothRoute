@@ -323,10 +323,11 @@ ns.GoldGuide = GG
 GG.CUT = 0.05 -- the Auction House's cut of a sale
 GG.MIN_SECONDS = 600 -- a route's gold per hour is shown once this long was measured
 GG.CAST_WINDOW = 5 -- seconds from a gathering cast to its loot (clients without the loot's source)
--- Herb Gathering and Mining, every rank the clients have used.
+-- Herb Gathering, Mining and Fishing, every rank the clients have used.
 local GATHER_SPELLS = {
 	[2366] = true, [2368] = true, [3570] = true, [11993] = true, [28695] = true, [50300] = true, [74519] = true,
 	[2575] = true, [2576] = true, [3564] = true, [10248] = true, [29354] = true, [50310] = true, [74517] = true,
+	[7620] = true, [7731] = true, [7732] = true, [18248] = true, [33095] = true, [131474] = true, [131476] = true,
 }
 
 function GG.Locales() return LOCALES end

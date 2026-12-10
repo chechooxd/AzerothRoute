@@ -161,6 +161,14 @@ function Gear.TooltipLines(link)
 			out[#out + 1] = { left, right, lr, lg, lb, r, g, b }
 			scored, scoreLine = fromWeights, fromWeights
 		end
+		if Gear.OffSpecLine then
+			local ol, oright, or_, og, ob = Gear.OffSpecLine(link)
+			if ol then
+				local lr, lg, lb = color("textDim", 0.69, 0.72, 0.8)
+				out[#out + 1] = { ol, oright, lr, lg, lb, or_, og, ob }
+				scored = true
+			end
+		end
 	end
 	if ns.Get("gear.pickTooltip") then
 		local id = Gear.ItemID(link)

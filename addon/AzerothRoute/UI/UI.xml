@@ -41,6 +41,7 @@
 	<Script file="DungeonToast.lua"/>
 	<Script file="SpellCards.lua"/>
 	<Script file="TrainerPanel.lua"/>
+	<Script file="BankPanel.lua"/>
 	<Script file="UpdateCard.lua"/>
 	<Script file="AuctionBuys.lua"/>
 	<Script file="SellAdvice.lua"/>
@@ -80,4 +81,5 @@
 	<Script file="QuestieTurnIns.lua"/>
 	<Script file="Movers.lua"/>
 	<Script file="EditMode.lua"/>
+	<Script file="Notices.lua"/>
 </Ui>

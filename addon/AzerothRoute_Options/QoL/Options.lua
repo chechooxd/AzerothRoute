@@ -82,6 +82,12 @@ function C.rewardEquip()
 		help = L["Puts on what a turn-in gives when it is an upgrade for your spec (with Gear advice on), once it reaches your bags and you are out of combat. Hold Shift at the turn-in to skip."],
 		search = "auto equip, equip upgrades, wear gear, put on" }
 end
+-- QoL/Reequip.lua: the gear a quest item took the place of goes back on (odd/tasks/zygor-more.md S3).
+function C.reequip()
+	return { kind = "toggle", key = "qol.reequip", label = L["Put your gear back on"],
+		help = L["When a quest has you wield a quest item in place of your weapon or other gear, puts what you wore back on once the quest no longer needs it. Never in combat, and not if you have put something else on in that slot yourself."],
+		search = "re-equip, reequip, quest item, quest weapon, swap back, put back on, weapon, tool" }
+end
 function C.hideQuestTracker()
 	return { kind = "toggle", key = "qol.hideQuestTracker", label = L["Hide the game's quest tracker"],
 		help = L["Hides the game's tracker on the right of the screen, with its quests, achievements and professions, as Questie can. Not with the gamepad interface."],
@@ -259,6 +265,7 @@ register(QUESTING, L["Rewards & gear"], L["Quest rewards"], {
 	{ kind = "toggle", key = "qol.wearOffer", label = L["Offer gear upgrades"],
 		help = L["When gear from a kill, a chest or a merchant is an upgrade for your spec (with Gear advice on), the guide window offers to put it on. Nothing goes on until you press Wear it; Not this one stops it asking about that item."],
 		search = "equip upgrades, loot upgrade, wear gear" },
+	C.reequip(),
 })
 
 register(QUESTING, L["Quests"], L["Faster questing"], {
@@ -295,6 +302,16 @@ register(QOL, L["Quests"], L["Faster questing"], { C.autoAccept(), C.autoTurnin(
 register(QOL, L["Quests"], L["Rewards, buttons and tracker"], {
 	C.rewardAutoPick(), C.rewardEquip(), C.itemButton(), C.questLoot(), C.stepInteract(), C.hideQuestTracker(), C.instanceTrack(),
 })
+-- UI/Notices.lua: the notice history, read again from the guide window's menu or /ar notices (odd/tasks/zygor-more.md
+-- S2, S7). Its switch in the section's header, the window's button under it.
+register(QOL, L["Notices"], L["Notice history"], {
+	{ kind = "button", icon = "info", button = L["Notices"], label = L["Open the notice history"],
+		search = "notification, notifications, notices, history, log, read again",
+		needs = function() return ns.UI and ns.UI.Notices ~= nil end,
+		onClick = function() ns.UI.Notices.Show() end },
+}, { kind = "toggle", key = "qol.noticeHistory", label = L["Notice history"],
+	help = L["Keeps the notices AzerothRoute shows you (toasts, cards on the guide window, rare alerts, level-up spell cards and its chat notices) in a list per character, the last 100. Open it from the guide window's menu or with /ar notices."],
+	search = "notification, notifications, notices, history, log, alerts, toasts, messages, notification center, read again" })
 
 -- Flight masters, after the flight timer (Maps/Options.lua).
 register(QOL, L["Travel"], L["Flights"], {
@@ -394,6 +411,10 @@ register(QOL, L["Vendors"], L["Bags"], {
 	{ kind = "toggle", key = "qol.itemMarksClick", label = L["Ctrl+Alt-click cycles"], disabled = function() return not QoL.On("itemMarks") end,
 		help = L["Ctrl+Alt-click an item to mark it as junk, again to keep it, and again to clear it. Turn it off to mark items only with the Mark as junk and Mark to keep keys."],
 		search = "bags, junk, mark junk, keep item, ctrl alt click, modifier click" },
+	-- QoL/Bank.lua + UI/BankPanel.lua: take guide-needed items from the bank on click (odd/tasks/zygor-more.md S4).
+	{ kind = "toggle", key = "qol.bankPanel", label = L["Bank items for the guide"],
+		help = L["At the bank, lists the items your guide still needs that are stored in your bank, with Take and Take all buttons. Nothing moves until you click, and never in combat."],
+		search = "bank, withdraw, take, materials, guide items, bags, storage" },
 })
 
 -- After the trainer reminders (UI/Options.lua). The level-up card and the old

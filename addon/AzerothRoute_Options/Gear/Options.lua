@@ -16,13 +16,16 @@ local L = ns.L
 if not (Gear and ns.RegisterOptions) then return end
 
 local specChoices = { { value = "auto", label = L["Automatic (talents)"] } }
+local offSpecChoices = { { value = "none", label = L["None"] } }
 
 local function fillChoices(class)
 	local meta = class and Gear.CLASSES[class]
 	if not meta then return false end
 	for i = #specChoices, 2, -1 do specChoices[i] = nil end
+	for i = #offSpecChoices, 2, -1 do offSpecChoices[i] = nil end
 	for _, spec in ipairs(meta.specs) do
 		specChoices[#specChoices + 1] = { value = spec.key, label = L[spec.label] }
+		offSpecChoices[#offSpecChoices + 1] = { value = spec.key, label = L[spec.label] }
 	end
 	return true
 end
@@ -71,6 +74,9 @@ local function register()
 		controls = {
 			{ kind = "dropdown", key = "gear.spec." .. class, label = L["Stat weights"], choices = choices, disabled = disabled,
 				help = L["Which levelling weights score your items. Automatic follows the talent tree with the most points."] },
+			{ kind = "dropdown", key = "gear.offSpec." .. class, label = L["Off-spec"], choices = offSpecChoices, disabled = disabled,
+				search = "offspec, off-spec, off spec, secondary spec, second spec, dual spec, stat weights, tooltip",
+				help = L["A second specialization to compare on item tooltips alongside your main spec. Does not add bag arrows."] },
 			{ kind = "toggle", key = "gear.useFlbis", label = L["Use Forever Leveling BiS when installed"], disabled = disabled,
 				needs = function() return ns.Compat.AddOnPresent("ForeverLevelingBiS") end,
 				search = "forever leveling bis, flbis, bis, upgrades, stat weights",
