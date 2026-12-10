@@ -40,6 +40,14 @@ minimap button settings carry over on the first login.
 - **Settings > Look > Meters:** opt-in non-destructive skinning for Blizzard's built-in
   `DamageMeterSessionWindow` frames (dark backdrop, clean header, satin bars, bar borders, and
   active skin accents) with live preview (`/ar options meters`).
+- **Settings > Game interface > Aura Studio:** opt-in Forever `16001` secret-safe aura tracker
+  (`/ar auras`) with 10 triggers (`buff`, `debuff`, `missing`, `cooldown`, `proc`, `usable`,
+  `available`, `item_cd`, `power`, `health`), 5 displays (Icons, Progress Bars, Dynamic Text,
+  Progress Textures, and floating Proc Overlays with stack pips), Pandemic ColorCurves with tenths
+  breakpoints, `AddAuraGroup` native missing-buff clipping, `castSignal` stack tracking,
+  resource/health/range gates, 4 animated glow styles, load conditions, dynamic collapse/`GRID`
+  groups, `!AR1:` sharing, 8 non-English locales, and a Forever Template Browser covering all 9
+  classes across general, procs, and all 27 specializations.
 - **Settings > Theme > Colour:** edit colors beside the live preview. In a narrow window, the
   preview stays above the settings.
 - **Settings > Questing > Buttons > Targeting > Target list style > Target cards:** show larger
@@ -109,7 +117,7 @@ shown the creature, or the existing action icon otherwise.
 - `tools/art/` draws AzerothRoute's own art: `luajit tools/art/make_art.lua` (emblem, logo, wordmark,
   watermark, header band), `make_icons.lua` (guide step and map icons), `make_skin_art.lua` (the skins'
   marble and scanlines) and `make_arcade_art.lua` (Sky Patrol's sprites) write into
-  `tools/art/assets/`, laid out like `addon/`; copy a regenerated file into `addon/` by the same path.
+  `tools/art/assets/`, laid out like `addon/`; copy a regenerated file into `addon/` by the same path. (`make_proc_art.lua` writes 20 procedural Proc Overlay and Stack Pip textures directly into `addon/AzerothRoute/Media/Procs/`.)
   `Tests/load_check.lua` fails when a shipped texture differs from the drawn one. AzerothRoute's look is
   WoW Forever's blue and gold: night blue #0A1A33 grounds, gold #F2C14E accent, Forever blue #4DB4FF for
   quests and the route, warm white #F5EFE0 text, jade for what is done (the "Azeroth" scheme, the default).
@@ -132,6 +140,7 @@ shown the creature, or the existing action icon otherwise.
 
   ```bash
   dotnet run --project tools/gamedata -- talents
+  dotnet run --project tools/gamedata -- auras
   dotnet run --project tools/gamedata -- professions
   dotnet run --project tools/gamedata -- items
   dotnet run --project tools/gamedata -- dump TraitNode trait_nodes.csv   # any table, to look at
@@ -157,6 +166,10 @@ shown the creature, or the existing action icon otherwise.
   the tool fits which slot group and damage table each kind of item uses on the items both sides
   agree on, and leaves a kind whose fit is unclear (trinkets, caster weapons) as it was, along with
   ratings, spell power and resistances.
+
+  `auras` extracts Forever's class, specialization, rune/talent, cooldown, duration, stack, dispel,
+  and proc-triggered spell tables into `addon/AzerothRoute/UI/AuraGameData.lua` (2,714 entries across
+  all 9 classes on `wowf 1.60.1.71346`), hydrating `AuraSpellIndex` multi-rank lookup and class search.
 
   Flights (`Nav/TravelData.lua`) already match the client's taxi tables. Class spells
   (`QoL/ClassSpells.lua`) come from the server's trainer lists; `QoL/Spells.lua` leaves out, in the
