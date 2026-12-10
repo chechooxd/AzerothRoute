@@ -7,6 +7,7 @@
 	<Script file="Adjust.lua"/>
 	<Script file="FLB.lua"/>
 	<Script file="Gear.lua"/>
+	<Script file="OffSpec.lua"/>
 	<Script file="Tooltip.lua"/>
 	<Script file="Bags.lua"/>
 	<Script file="Rewards.lua"/>
