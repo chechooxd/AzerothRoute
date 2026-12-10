@@ -72,7 +72,8 @@ _G.C_CurveUtil = {
 	end,
 }
 _G.C_StringUtil = {
-	CreateNumericRuleFormatter = function()
+	CreateNumericRuleFormatter = function(...)
+		assert(select("#", ...) == 0, "Forever 16001 CreateNumericRuleFormatter expects 0 arguments")
 		local f = {}
 		function f:SetBreakpoints(bp) self._breakpoints = bp end
 		createdFormatters[#createdFormatters + 1] = f
@@ -116,8 +117,14 @@ _G.CreateFrame = function(kind, name, parent, template)
 	f.GetSize = function(s) return s._w or 100, s._h or 20 end
 	f.SetFrameLevel = function(s, lvl) s._lvl = lvl end
 	f.GetFrameLevel = function(s) return s._lvl or 1 end
-	f.ClearAllPoints = function(s) s._pts = {} end
+	f.ClearAllPoints = function(s) s._pts = {}; s._allPointsTarget = nil end
 	f.SetPoint = function(s, ...) s._pts = s._pts or {}; s._pts[#s._pts + 1] = { ... } end
+	f.SetAllPoints = function(s, tgt)
+		s._allPointsTarget = tgt or s:GetParent()
+		s._pts = s._pts or {}
+		s._pts[#s._pts + 1] = { "TOPLEFT", s._allPointsTarget, "TOPLEFT", 0, 0 }
+		s._pts[#s._pts + 1] = { "BOTTOMRIGHT", s._allPointsTarget, "BOTTOMRIGHT", 0, 0 }
+	end
 	f.EnableMouseMotion = function(s, v) s._mouseMotion = v end
 	local origCreateFS = f.CreateFontString
 	f.CreateFontString = function(s, fsName, layer, inheritsFrom)
@@ -150,6 +157,8 @@ _G.CreateFrame = function(kind, name, parent, template)
 		f.GetMinMaxValues = function(s) return s._min or 0, s._max or 1 end
 		f.SetValue = function(s, v) s._val = v end
 		f.GetValue = function(s) return s._val or 0 end
+		f.SetReverseFill = function(s, rev) s._reverseFill = rev end
+		f.SetOrientation = function(s, ori) s._orientation = ori end
 		f.GetStatusBarTexture = function(s)
 			s._fillTex = s._fillTex or origCreateFrame("Frame", nil, s)
 			return s._fillTex
@@ -160,11 +169,16 @@ _G.CreateFrame = function(kind, name, parent, template)
 		f.SetFlowLayoutAxis = function(s, a) s._axis = a end
 		f.AddAuraSlot = function(s, key, filter, opts)
 			local btn = origCreateFrame("Frame", nil, s)
+			btn.SetAllPoints = function(b, tgt) b._allPointsTarget = tgt or s; b._pts = { { "ALLPOINTS", b._allPointsTarget } } end
+			btn.ClearAllPoints = function(b) b._pts = {}; b._allPointsTarget = nil end
+			btn.SetPoint = function(b, ...) b._pts = b._pts or {}; b._pts[#b._pts + 1] = { ... } end
+			btn.SetFrameLevel = function(b, lvl) b._lvl = lvl end
+			btn.GetFrameLevel = function(b) return b._lvl or s:GetFrameLevel() or 1 end
 			btn.SetIcon = function(b, tex) b._boundIcon = tex end
 			btn.SetDurationCooldown = function(b, cd) b._boundCD = cd end
 			btn.SetDurationBar = function(b, bar, bo) b._boundBar = bar; b._boundBarOpts = bo end
 			btn.SetDurationText = function(b, fs, po) b._boundDurFS = fs; b._boundPan = po end
-			btn.SetApplicationCount = function(b, fs) b._boundAppFS = fs end
+			btn.SetApplicationCount = function(b, fs, ao) b._boundAppFS = fs; b._boundAppOpts = ao end
 			btn.SetApplicationBar = function(b, sb, bo) b._boundAppBar = sb; b._boundAppBarOpts = bo end
 			btn.SetSpellName = function(b, fs) b._boundNameFS = fs end
 			btn.SetMouseClickEnabled = function() end
@@ -272,7 +286,15 @@ ns.Set("auraStudio.items", {
 
 assert(#clipTemplatesUsed >= 1, "missing trigger must wrap AddAuraGroup in DisableUntrustedLayoutScriptsTemplate")
 assert(groupSlots["miss_v2_miss"] and groupSlots["miss_v2_miss"].isGroup, "AddAuraGroup must bind missing slot")
-assert(groupSlots["studio_v2_bar"] and groupSlots["studio_v2_bar"].btn._boundBarOpts.reverseFill == true, "barReverse must propagate")
+assert(groupSlots["studio_v2_bar"] and groupSlots["studio_v2_bar"].btn._boundBarOpts
+	and groupSlots["studio_v2_bar"].btn._boundBarOpts.direction == Enum.StatusBarTimerDirection.RemainingTime
+	and groupSlots["studio_v2_bar"].btn._boundBarOpts.reverseFill == nil
+	and groupSlots["studio_v2_bar"].btn._boundBar._reverseFill == true,
+	"barReverse must drive StatusBar:SetReverseFill while SetDurationBar receives RemainingTime direction")
+assert(not (groupSlots["studio_v2_bar"].btn._boundPan and groupSlots["studio_v2_bar"].btn._boundPan.pandemicCurve ~= nil),
+	"SetDurationText options must not include internal pandemicCurve field")
+assert(groupSlots["studio_v2_buff"].btn._boundAppOpts == nil,
+	"SetApplicationCount must receive nil options on Forever 16001")
 assert(groupSlots["studio_v2_bar"].opts.candidateFilters.isBossAura and groupSlots["studio_v2_bar"].opts.candidateFilters.isStealable, "bossOnly/stealable candidateFilters must pass")
 assert(AE._itemFrame("v2_ov_ab") and AE._itemFrame("v2_text") and AE._itemFrame("v2_ptex"), "all 5 display nodes must build")
 
@@ -339,12 +361,26 @@ ns.Set("auraStudio.items", {
 		group = "grp_s7_static",
 	},
 	{
+		id = "s7_echo3", query = "1311701", exactID = true, trigger = "buff", unit = "player", onlyMine = true,
+		display = "bar", width = 59, height = 7, minStacks = 3, maxStacks = 3,
+		missingQuery = "1459", missingExactID = true,
+		glow = true, glowStyle = "pixel", glowBorder = true, glowLines = 19, glowThickness = 2,
+		offsetX = 62, offsetY = -15, group = "grp_s7_static",
+	},
+	{
 		id = "s7_rect", query = "1459", trigger = "buff", unit = "player",
-		display = "icon", size = 36, iconHeight = 17, customIcon = 132325,
+		display = "icon", size = 36, iconHeight = 17, customIcon = 132325, iconZoom = 0.2,
 		showSwipe = false, showTimer = false, showStacks = false,
 		layerOffset = 8, innerBorderColor = { 1, 0, 0.11, 1 }, borderColor = { 0, 0, 0, 1 },
 		offsetX = 0, offsetY = -32, selfPoint = "CENTER", anchorPoint = "CENTER",
 		group = "grp_s7_static",
+	},
+	{
+		id = "s7_gcd", query = "29515", exactID = true, trigger = "cooldown", unit = "player",
+		display = "bar", width = 36, height = 18, barVertical = true, showOnCooldown = true,
+		showIcon = false, showName = false, showTimer = false,
+		color = { 0, 0, 0, 0.5 }, bgColor = { 0, 0, 0, 0 }, layerOffset = 32,
+		offsetX = 0, offsetY = -32, group = "grp_s7_static",
 	},
 	{
 		id = "s7_wing", query = "1459", trigger = "buff", unit = "player",
@@ -385,10 +421,25 @@ assert(cf.includeDispelTypes and cf.includeDispelTypes.Magic == true and cf.disp
 assert(cf.minApplications == nil, "invalid candidateFilters.minApplications must not be passed")
 
 local stackSlot = assert(groupSlots["stack_s7_echo2"], "minStacks > 1 must create companion stack_<id> slot")
+assert(stackSlot.container == echoSlot.container, "stack gate slot must share the same AuraContainer as the main slot")
+assert(echoSlot.container._pts and #echoSlot.container._pts == 1 and echoSlot.container._pts[1][1] == "TOPLEFT"
+	and not echoSlot.container._allPointsTarget,
+	"AuraContainer must anchor TOPLEFT ONLY (never SetAllPoints) so Blizzard manages secret sizing")
+assert(echoSlot.btn._allPointsTarget ~= nil, "AddAuraSlot initializeFrame must anchor button via SetAllPoints(host)")
 assert(stackSlot.btn._boundAppBar and stackSlot.btn._boundAppBarOpts
 	and stackSlot.btn._boundAppBarOpts.minApplications == 0
 	and stackSlot.btn._boundAppBarOpts.maxApplications == 2,
 	"stack gate must bind SetApplicationBar with minApplications=0, maxApplications=minStacks")
+
+local echo3Slot = assert(groupSlots["studio_s7_echo3"], "composite minStacks+maxStacks+missingQuery slot must build")
+local stack3GE = assert(groupSlots["stack_s7_echo3"], "exact stacks == 3 must create ge stack slot")
+local stack3LE = assert(groupSlots["stack_le_s7_echo3"], "exact stacks == 3 must create le stack slot")
+assert(stack3LE.btn._boundAppBarOpts.maxApplications == 4 and stack3GE.container == echo3Slot.container
+	and stack3LE.container == echo3Slot.container,
+	"le stack gate must use maxApplications = maxStacks + 1 on same AuraContainer")
+local compMiss = assert(groupSlots["miss_s7_echo3"], "composite missingQuery must add companion AddAuraGroup clip")
+assert(compMiss.container._w == nil and compMiss.container:IsShown(),
+	"missing-clip AuraContainer must omit SetSize and be explicitly :Show()n")
 
 -- Blocker 1 regression checks: every AuraContainer must be explicitly :Show()n after CreateAuraContainer
 assert(echoSlot.container:IsShown(), "native buff/debuff AuraContainer must be explicitly :Show()n")
@@ -396,10 +447,15 @@ assert(stackSlot.container:IsShown(), "minStacks companion stack_<id> AuraContai
 assert(groupSlots["miss_s7_lit"] and groupSlots["miss_s7_lit"].container and groupSlots["miss_s7_lit"].container:IsShown(),
 	"AddAuraGroup missing-buff AuraContainer must be explicitly :Show()n")
 
--- Double border, layerOffset, and glowLines propagation
+-- Double border above StatusBar/Cooldown, layerOffset, and glowLines propagation
 local rectVis = assert(groupSlots["studio_s7_rect"].btn._arVisual)
 assert(rectVis._arInnerBorder and rectVis._arInnerBorder[1]:IsShown() and rectVis._arOuterBorder and rectVis._arOuterBorder[1]:IsShown(),
 	"double border (innerBorderColor + borderColor) must paint inner and outer edge textures")
+assert(rectVis._borderFrame and rectVis._borderFrame:GetFrameLevel() > rectVis._cd:GetFrameLevel(),
+	"icon double borders must render on _borderFrame ABOVE Cooldown swipe")
+local wingVis = assert(groupSlots["studio_s7_wing"].btn._arVisual)
+assert(wingVis._borderFrame and wingVis._borderFrame:GetFrameLevel() > wingVis._bar:GetFrameLevel(),
+	"bar borders must render on _borderFrame ABOVE StatusBar")
 assert(AE._itemFrame("s7_rect"):GetFrameLevel() > AE._itemFrame("s7_wing"):GetFrameLevel(),
 	"layerOffset=8 must elevate frame level above default overlays")
 assert(not groupSlots["studio_s7_rect"].btn._boundIcon, "customIcon must not be overwritten by SetIcon")
@@ -409,9 +465,13 @@ assert(not groupSlots["studio_s7_echo2"].btn._boundNameFS and not groupSlots["st
 
 local wingFrame = AE._itemFrame("s7_wing")
 local rectFrame = AE._itemFrame("s7_rect")
+local gcdFrame = AE._itemFrame("s7_gcd")
 local unresFrame = AE._itemFrame("s7_unres_buff")
 local litFrame = AE._itemFrame("s7_unres_miss")
 local swingFrame = AE._itemFrame("s7_swing")
+local statGrpFrame = AE._groupFrame("grp_s7_static")
+assert(statGrpFrame and statGrpFrame._w == 1 and statGrpFrame._h == 1, "STATIC group frame must use 1x1 origin size")
+assert(gcdFrame and not gcdFrame:IsShown(), "showOnCooldown GCD bar must start hidden when duration == 0")
 assert(wingFrame and wingFrame._w == 75 and wingFrame._h == 5.5, "relaxed bar dimensions (75x5.5) must persist")
 assert(wingFrame._pts and wingFrame._pts[1] and wingFrame._pts[1][1] == "RIGHT" and wingFrame._pts[1][4] == -55.5 and wingFrame._pts[1][5] == -32.5,
 	"STATIC layout must position child using selfPoint, gf, anchorPoint, offsetX, offsetY")
@@ -419,6 +479,23 @@ assert(rectFrame and rectFrame._w == 36 and rectFrame._h == 17, "rectangular ico
 assert(unresFrame and not unresFrame:IsShown(), "unresolved buff must remain hidden outside preview")
 assert(litFrame and not litFrame:IsShown(), "unresolved missing trigger must remain hidden outside preview")
 assert(swingFrame and not swingFrame:IsShown(), "swing bar must start hidden before PLAYER_SWING")
+
+-- showOnCooldown live GCD bar activation & auto-hide on expiration
+local origGetSpellCooldown = _G.C_Spell.GetSpellCooldown
+local mockCD = { startTime = 0, duration = 0, isActive = false }
+_G.C_Spell.GetSpellCooldown = function(sid)
+	if sid == 29515 then return mockCD end
+	return origGetSpellCooldown(sid)
+end
+mockCD = { startTime = mock.now, duration = 1.5, isActive = true }
+mock:Fire("SPELL_UPDATE_COOLDOWN")
+assert(gcdFrame:IsShown(), "showOnCooldown GCD bar must reveal during active GCD")
+mock.now = mock.now + 1.6
+for _, f in ipairs(mock.frames) do
+	if f:GetScript("OnUpdate") and f:IsShown() then f:GetScript("OnUpdate")(f, 0.05) end
+end
+assert(not gcdFrame:IsShown(), "showOnCooldown GCD bar must auto-hide once GCD expires")
+_G.C_Spell.GetSpellCooldown = origGetSpellCooldown
 
 -- Native Forever PLAYER_SWING live updates & auto-hide on expiration
 mock:Fire("PLAYER_SWING", 3.0, 0)
@@ -444,11 +521,11 @@ AE.SetPreview(false)
 assert(not unresFrame:IsShown() and not swingFrame:IsShown(), "exiting preview must re-hide unresolved auras & inactive swing bars")
 
 local s7Str, s7Cnt = AStr.ExportGroup("grp_s7_static")
-assert(s7Str and s7Cnt == 7)
+assert(s7Str and s7Cnt == 9)
 ns.Set("auraStudio.items", {})
 AE.DeleteGroup("grp_s7_static")
 local okS7Imp, resS7Imp = AStr.Import(s7Str)
-assert(okS7Imp and resS7Imp.count == 7, "!AR1: S7 static group must re-import")
+assert(okS7Imp and resS7Imp.count == 9, "!AR1: S7 static group must re-import")
 local s7Map = {}
 for _, id in ipairs(resS7Imp.itemIDs) do
 	local it = AE.GetItem(id)
@@ -457,8 +534,14 @@ end
 local rtRect = assert(s7Map["icon:0:-32"])
 assert(rtRect.size == 36 and rtRect.iconHeight == 17 and rtRect.customIcon == 132325 and rtRect.showSwipe == false
 	and rtRect.showTimer == false and rtRect.showStacks == false and rtRect.offsetY == -32
-	and rtRect.layerOffset == 8 and rtRect.innerBorderColor and rtRect.borderColor,
-	"!AR1: S7 optional fields incl. layerOffset & innerBorderColor must round-trip cleanly")
+	and rtRect.layerOffset == 8 and rtRect.innerBorderColor and rtRect.borderColor and math.abs(rtRect.iconZoom - 0.2) < 0.001,
+	"!AR1: S7 optional fields incl. layerOffset, iconZoom & innerBorderColor must round-trip cleanly")
+local rtEcho3 = assert(s7Map["bar:3:-15"])
+assert(rtEcho3.maxStacks == 3 and rtEcho3.missingQuery == "1459" and rtEcho3.missingExactID == true and rtEcho3.glowBorder == true,
+	"!AR1: S7 maxStacks, missingQuery, missingExactID & glowBorder must round-trip cleanly")
+local rtGCD = assert(s7Map["bar:0:-32"])
+assert(rtGCD.barVertical == true and rtGCD.showOnCooldown == true,
+	"!AR1: S7 barVertical & showOnCooldown must round-trip cleanly")
 local rtWing = assert(s7Map["bar:0:-32.5"])
 assert(rtWing.width == 75 and rtWing.height == 5.5 and rtWing.selfPoint == "RIGHT" and rtWing.showName == false and rtWing.barReverse == true,
 	"!AR1: S7 bar dimensions, selfPoint & showName=false must round-trip cleanly")

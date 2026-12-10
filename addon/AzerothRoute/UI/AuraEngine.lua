@@ -331,6 +331,7 @@ if ns.RegisterDefaults then
 end
 
 local groupFrames = {}
+local registeredMovers = {}
 local nodes = {}
 local nodeOrder = {}
 local activeProcs = {}
@@ -542,6 +543,14 @@ function AE.NormalizeItem(raw)
 		textFormat = type(raw.textFormat) == "string" and raw.textFormat ~= "" and raw.textFormat or "%p",
 		fontSize = clamp(raw.fontSize or 14, 9, 36),
 		barReverse = raw.barReverse == true,
+		barElapsed = raw.barElapsed == true,
+		barVertical = raw.barVertical == true,
+		showOnCooldown = raw.showOnCooldown == true,
+		iconZoom = clamp(raw.iconZoom or 0, 0, 0.5),
+		glowBorder = raw.glowBorder == true,
+		maxStacks = floor(clamp(raw.maxStacks or 0, 0, 20)),
+		missingQuery = type(raw.missingQuery) == "string" and raw.missingQuery or "",
+		missingExactID = raw.missingExactID == true,
 		overlayArt = type(raw.overlayArt) == "string" and raw.overlayArt ~= "" and raw.overlayArt or defaultOverlay,
 		overlayPos = oPos,
 		overlayScale = clamp(raw.overlayScale or 1.0, 0.4, 2.0),
@@ -914,38 +923,70 @@ local function posForItem(id)
 	return "CENTER", "CENTER", 0, 0
 end
 
+local function registerAuraMover(spec)
+	if registeredMovers[spec.key] or not (ns.Movers and ns.Movers.Register) then return end
+	registeredMovers[spec.key] = true
+	ns.Movers.Register(spec)
+end
+
 local function ensureGroupFrame(g)
-	local f = groupFrames[g.id]
-	if f then return f end
+	local gid = g.id
+	local f = groupFrames[gid]
+	if f then
+		if not inCombat() and f.ClearAllPoints and f.SetPoint then
+			local pt, rel, x, y = posForGroup(g)
+			f:ClearAllPoints()
+			f:SetPoint(pt, UIParent, rel, x, y)
+		end
+		return f
+	end
 	f = CreateFrame("Frame", nil, UIParent)
 	if f.SetClampedToScreen then f:SetClampedToScreen(true) end
 	if f.SetFrameStrata then f:SetFrameStrata("MEDIUM") end
 	local pt, rel, x, y = posForGroup(g)
 	if f.SetPoint then f:SetPoint(pt, UIParent, rel, x, y) end
 	if f.SetSize then f:SetSize(40, 40) end
-	groupFrames[g.id] = f
+	groupFrames[gid] = f
 
-	if ns.Movers and ns.Movers.Register then
-		ns.Movers.Register(f, {
-			name = g.name,
-			group = L["Auras"] or "Auras",
-			onSave = function(point, _, relPoint, ox, oy)
-				if ns.Set then
-					ns.Set("auraStudio.pos." .. g.id, {
-						point = point, relPoint = relPoint, x = floor(ox + 0.5), y = floor(oy + 0.5),
-					})
-				end
-			end,
-			onReset = function()
-				if ns.Set then ns.Set("auraStudio.pos." .. g.id, nil) end
-				local p, rp, px, py = posForGroup(g)
-				if not inCombat() then
-					f:ClearAllPoints()
-					f:SetPoint(p, UIParent, rp, px, py)
-				end
-			end,
-		})
-	end
+	registerAuraMover({
+		key = "aura_grp_" .. gid,
+		label = g.name or gid,
+		frame = function() return groupFrames[gid] end,
+		size = function()
+			local gf = groupFrames[gid]
+			return (gf and gf.GetWidth and gf:GetWidth()) or 40, (gf and gf.GetHeight and gf:GetHeight()) or 40
+		end,
+		get = function()
+			local cg = AE.GetGroup(gid)
+			if cg then return posForGroup(cg) end
+			return "CENTER", "CENTER", 0, 0
+		end,
+		set = function(point, relPoint, ox, oy)
+			if ns.Set then
+				ns.Set("auraStudio.pos." .. gid, {
+					point = point, relPoint = relPoint, x = floor(ox + 0.5), y = floor(oy + 0.5),
+				})
+			end
+			local gf = groupFrames[gid]
+			if gf and not inCombat() and gf.ClearAllPoints and gf.SetPoint then
+				gf:ClearAllPoints()
+				gf:SetPoint(point, UIParent, relPoint, ox, oy)
+			end
+		end,
+		reset = function()
+			if ns.Set then ns.Set("auraStudio.pos." .. gid, nil) end
+			local cg = AE.GetGroup(gid)
+			local gf = groupFrames[gid]
+			if cg and gf and not inCombat() and gf.ClearAllPoints and gf.SetPoint then
+				local p, rp, px, py = posForGroup(cg)
+				gf:ClearAllPoints()
+				gf:SetPoint(p, UIParent, rp, px, py)
+			end
+		end,
+		enabled = function() return isEnabled() and AE.GetGroup(gid) ~= nil end,
+		keys = { "auraStudio.pos." .. gid },
+		settings = "aurastudio",
+	})
 	return f
 end
 
@@ -1017,20 +1058,24 @@ function AE._updatePipState(node, activeCount)
 	end
 end
 
-local function applyIconTexCoord(tex, w, h)
+local function applyIconTexCoord(tex, w, h, zoom)
 	if not (tex and tex.SetTexCoord) then return end
+	local z = tonumber(zoom) or 0
+	local margin = (z > 0) and min(0.45, z * 0.5) or 0.08
+	local lo, hi = margin, 1 - margin
+	local halfSpan = 0.5 - margin
 	if w and h and w > 0 and h > 0 then
 		if w > h then
-			local hs = 0.42 * (h / w)
-			tex:SetTexCoord(0.08, 0.92, 0.5 - hs, 0.5 + hs)
+			local hs = halfSpan * (h / w)
+			tex:SetTexCoord(lo, hi, 0.5 - hs, 0.5 + hs)
 			return
 		elseif h > w then
-			local hs = 0.42 * (w / h)
-			tex:SetTexCoord(0.5 - hs, 0.5 + hs, 0.08, 0.92)
+			local hs = halfSpan * (w / h)
+			tex:SetTexCoord(0.5 - hs, 0.5 + hs, lo, hi)
 			return
 		end
 	end
-	tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	tex:SetTexCoord(lo, hi, lo, hi)
 end
 
 local function isLiteralTextFormat(fmt)
@@ -1086,16 +1131,35 @@ local function styleDisplayVisual(visual, it)
 	local cc = CC()
 	local th = Theme()
 	local w, h = itemDimensions(it)
-	if visual.SetSize then visual:SetSize(w, h) end
+	if visual.SetSize then pcall(visual.SetSize, visual, w, h) end
 
 	if it.display == "icon" then
 		if visual._bg and visual._bg.SetColorTexture then
 			local bg = it.bgColor or { 0.05, 0.06, 0.08, 0.92 }
 			visual._bg:SetColorTexture(bg[1], bg[2], bg[3], bg[4] or 0.92)
 		end
-		applyIconTexCoord(visual._icon, w, h)
+		applyIconTexCoord(visual._icon, w, h, it.iconZoom)
 		if visual._icon and it.customIcon and visual._icon.SetTexture then
 			visual._icon:SetTexture(it.customIcon)
+		end
+		if visual._icon and visual._icon.SetVertexColor then
+			local c = it.color
+			if c then
+				visual._icon:SetVertexColor(c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1)
+			else
+				visual._icon:SetVertexColor(1, 1, 1, 1)
+			end
+		end
+		if visual._icon and visual._icon.ClearAllPoints and visual._icon.SetPoint then
+			pcall(function()
+				visual._icon:ClearAllPoints()
+				if it.borderColor or it.innerBorderColor then
+					if visual._icon.SetAllPoints then visual._icon:SetAllPoints(visual) end
+				else
+					visual._icon:SetPoint("TOPLEFT", 1, -1)
+					visual._icon:SetPoint("BOTTOMRIGHT", -1, 1)
+				end
+			end)
 		end
 		if visual._cd and visual._cd.SetShown then visual._cd:SetShown(it.showSwipe ~= false) end
 		if cc and cc.ApplyFont then
@@ -1126,18 +1190,23 @@ local function styleDisplayVisual(visual, it)
 				visual._bar:SetStatusBarTexture(cc.Media("white"))
 			end
 			if visual._bar.SetStatusBarColor then visual._bar:SetStatusBarColor(r, g, b, a) end
+			if visual._bar.SetOrientation then
+				pcall(visual._bar.SetOrientation, visual._bar, it.barVertical and "VERTICAL" or "HORIZONTAL")
+			end
 			if visual._bar.SetReverseFill then pcall(visual._bar.SetReverseFill, visual._bar, it.barReverse == true) end
 			if visual._bar.ClearAllPoints and visual._bar.SetPoint then
-				visual._bar:ClearAllPoints()
-				local inset = (it.borderColor or it.innerBorderColor or h > 8) and 1 or 0
-				local leftOff = it.showIcon and (h + 2) or inset
-				visual._bar:SetPoint("TOPLEFT", leftOff, -inset)
-				visual._bar:SetPoint("BOTTOMRIGHT", -inset, inset)
+				pcall(function()
+					visual._bar:ClearAllPoints()
+					local inset = (it.borderColor or it.innerBorderColor) and 0 or (h > 8 and 1 or 0)
+					local leftOff = it.showIcon and (h + 2) or inset
+					visual._bar:SetPoint("TOPLEFT", leftOff, -inset)
+					visual._bar:SetPoint("BOTTOMRIGHT", -inset, inset)
+				end)
 			end
 		end
 		if visual._iconFrame and visual._iconFrame.SetShown then
 			visual._iconFrame:SetShown(it.showIcon)
-			if visual._iconFrame.SetSize then visual._iconFrame:SetSize(h, h) end
+			if visual._iconFrame.SetSize then pcall(visual._iconFrame.SetSize, visual._iconFrame, h, h) end
 		end
 		if cc and cc.ApplyFont then
 			local scale = max(0.68, h / 22)
@@ -1155,12 +1224,14 @@ local function styleDisplayVisual(visual, it)
 		end
 		if visual._count then
 			if visual._count.ClearAllPoints and visual._count.SetPoint then
-				visual._count:ClearAllPoints()
-				if it.showIcon and visual._iconFrame then
-					visual._count:SetPoint("BOTTOMRIGHT", visual._iconFrame, "BOTTOMRIGHT", -1, 1)
-				elseif visual._bar then
-					visual._count:SetPoint("BOTTOMRIGHT", visual._bar, "BOTTOMRIGHT", -1, 1)
-				end
+				pcall(function()
+					visual._count:ClearAllPoints()
+					if it.showIcon and visual._iconFrame then
+						visual._count:SetPoint("BOTTOMRIGHT", visual._iconFrame, "BOTTOMRIGHT", -1, 1)
+					elseif visual._bar then
+						visual._count:SetPoint("BOTTOMRIGHT", visual._bar, "BOTTOMRIGHT", -1, 1)
+					end
+				end)
 			end
 			if visual._count.SetShown then visual._count:SetShown(it.showStacks ~= false) end
 			if it.showStacks == false and visual._count.SetText then visual._count:SetText("") end
@@ -1232,29 +1303,35 @@ local function styleDisplayVisual(visual, it)
 		layoutOverlayPips(visual, it)
 	end
 
+	local bTarget = visual._borderFrame or visual
 	if it.innerBorderColor and it.borderColor then
-		if visual.psBorder then
-			for i = 1, 4 do if visual.psBorder[i] and visual.psBorder[i].Hide then visual.psBorder[i]:Hide() end end
+		if bTarget.psBorder then
+			for i = 1, 4 do if bTarget.psBorder[i] and bTarget.psBorder[i].Hide then bTarget.psBorder[i]:Hide() end end
 			visual._hasCustomBorder = false
 		end
-		paintRectBorder(visual, "_arInnerBorder", it.innerBorderColor, 0, 6)
-		paintRectBorder(visual, "_arOuterBorder", it.borderColor, 1, 7)
+		paintRectBorder(bTarget, "_arInnerBorder", it.innerBorderColor, 0, 6)
+		paintRectBorder(bTarget, "_arOuterBorder", it.borderColor, 1, 7)
 	else
-		paintRectBorder(visual, "_arInnerBorder", nil)
-		paintRectBorder(visual, "_arOuterBorder", nil)
+		paintRectBorder(bTarget, "_arInnerBorder", nil)
+		paintRectBorder(bTarget, "_arOuterBorder", nil)
 		if cc and cc.Border then
 			if it.borderColor then
 				local bc = it.borderColor
-				cc.Border(visual, bc[1] or 0, bc[2] or 0, bc[3] or 0, bc[4] or 1, 1)
+				cc.Border(bTarget, bc[1] or 0, bc[2] or 0, bc[3] or 0, bc[4] or 1, 1, "OVERLAY")
 				visual._hasCustomBorder = true
 			elseif visual._hasCustomBorder then
-				cc.Border(visual, 0, 0, 0, 0, 1)
-				if visual.psBorder then
-					for i = 1, 4 do if visual.psBorder[i] and visual.psBorder[i].Hide then visual.psBorder[i]:Hide() end end
+				cc.Border(bTarget, 0, 0, 0, 0, 1, "OVERLAY")
+				if bTarget.psBorder then
+					for i = 1, 4 do if bTarget.psBorder[i] and bTarget.psBorder[i].Hide then bTarget.psBorder[i]:Hide() end end
 				end
 				visual._hasCustomBorder = false
 			end
 		end
+	end
+	if bTarget ~= visual then
+		visual._arInnerBorder = bTarget._arInnerBorder
+		visual._arOuterBorder = bTarget._arOuterBorder
+		visual.psBorder = bTarget.psBorder
 	end
 end
 
@@ -1280,12 +1357,22 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 
 		local bar = CreateFrame("StatusBar", nil, f)
 		if bar.SetMinMaxValues then bar:SetMinMaxValues(0, 1) end
-		if bar.SetValue then bar:SetValue(1) end
+		if bar.SetValue then bar:SetValue((it.trigger == "cooldown" and it.showOnCooldown) and 0 or 1) end
+		if bar.SetFrameLevel and f.GetFrameLevel then bar:SetFrameLevel((f:GetFrameLevel() or 1) + 1) end
 		f._bar = bar
+
+		local borderFrame = CreateFrame("Frame", nil, f)
+		if borderFrame.SetAllPoints then borderFrame:SetAllPoints(f) end
+		if borderFrame.SetFrameLevel and bar.GetFrameLevel then
+			borderFrame:SetFrameLevel((bar:GetFrameLevel() or 2) + 1)
+		end
+		f._borderFrame = borderFrame
 
 		local ov = CreateFrame("Frame", nil, bar)
 		if ov.SetAllPoints then ov:SetAllPoints() end
-		if ov.SetFrameLevel and bar.GetFrameLevel then ov:SetFrameLevel((bar:GetFrameLevel() or 1) + 2) end
+		if ov.SetFrameLevel and borderFrame.GetFrameLevel then
+			ov:SetFrameLevel((borderFrame:GetFrameLevel() or 3) + 1)
+		end
 		local nameFS = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if nameFS.SetPoint then nameFS:SetPoint("LEFT", 4, 0) end
 		if nameFS.SetJustifyH then nameFS:SetJustifyH("LEFT") end
@@ -1352,9 +1439,18 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		cd.noCooldownCount = true
 		f._cd = cd
 
+		local borderFrame = CreateFrame("Frame", nil, f)
+		if borderFrame.SetAllPoints then borderFrame:SetAllPoints(f) end
+		if borderFrame.SetFrameLevel and cd.GetFrameLevel then
+			borderFrame:SetFrameLevel(max((f:GetFrameLevel() or 1) + 2, (cd:GetFrameLevel() or 1) + 1))
+		end
+		f._borderFrame = borderFrame
+
 		local ov = CreateFrame("Frame", nil, f)
 		if ov.SetAllPoints then ov:SetAllPoints() end
-		if ov.SetFrameLevel and f.GetFrameLevel then ov:SetFrameLevel((f:GetFrameLevel() or 1) + 4) end
+		if ov.SetFrameLevel and borderFrame.GetFrameLevel then
+			ov:SetFrameLevel((borderFrame:GetFrameLevel() or 3) + 1)
+		end
 
 		local durFS = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if durFS.SetPoint then durFS:SetPoint("CENTER", 0, 0) end
@@ -1414,9 +1510,18 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 	cd.noCooldownCount = true
 	f._cd = cd
 
+	local borderFrame = CreateFrame("Frame", nil, f)
+	if borderFrame.SetAllPoints then borderFrame:SetAllPoints(f) end
+	if borderFrame.SetFrameLevel and cd.GetFrameLevel then
+		borderFrame:SetFrameLevel(max((f:GetFrameLevel() or 1) + 2, (cd:GetFrameLevel() or 1) + 1))
+	end
+	f._borderFrame = borderFrame
+
 	local ov = CreateFrame("Frame", nil, f)
 	if ov.SetAllPoints then ov:SetAllPoints() end
-	if ov.SetFrameLevel and cd.GetFrameLevel then ov:SetFrameLevel((cd:GetFrameLevel() or 1) + 4) end
+	if ov.SetFrameLevel and borderFrame.GetFrameLevel then
+		ov:SetFrameLevel((borderFrame:GetFrameLevel() or 3) + 1)
+	end
 
 	local durFS = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	if durFS.SetPoint then durFS:SetPoint("CENTER", 0, 0) end
@@ -1430,9 +1535,17 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 	return f
 end
 
-local function bindSlotVisual(button, node, w, h)
+local function bindSlotVisual(button, node, w, h, cont, host)
 	local it = node.item
-	if button.SetSize then button:SetSize(w, h) end
+	if button.ClearAllPoints then button:ClearAllPoints() end
+	if button.SetAllPoints and host then
+		button:SetAllPoints(host)
+	elseif button.SetSize then
+		button:SetSize(w, h)
+	end
+	if button.SetFrameLevel and cont and cont.GetFrameLevel then
+		button:SetFrameLevel(cont:GetFrameLevel())
+	end
 	if button.SetMouseClickEnabled then pcall(button.SetMouseClickEnabled, button, false) end
 	if button.EnableMouseMotion then pcall(button.EnableMouseMotion, button, false) end
 	if button.SetHideTooltipInCombat then pcall(button.SetHideTooltipInCombat, button, true) end
@@ -1449,22 +1562,32 @@ local function bindSlotVisual(button, node, w, h)
 	if vis._icon and not it.customIcon and button.SetIcon then pcall(button.SetIcon, button, vis._icon) end
 	if vis._cd and it.showSwipe ~= false and button.SetDurationCooldown then pcall(button.SetDurationCooldown, button, vis._cd) end
 	if vis._bar and button.SetDurationBar then
-		local opt = { reverseFill = it.barReverse == true }
-		pcall(button.SetDurationBar, button, vis._bar, opt)
+		local en = rawget(_G, "Enum")
+		local td = en and en.StatusBarTimerDirection
+		local dir = it.barElapsed and (td and td.ElapsedTime or 0) or (td and td.RemainingTime or 1)
+		pcall(button.SetDurationBar, button, vis._bar, { direction = dir })
 	end
-	if vis._count and it.showStacks ~= false and button.SetApplicationCount then pcall(button.SetApplicationCount, button, vis._count, {}) end
+	if vis._count and it.showStacks ~= false and button.SetApplicationCount then pcall(button.SetApplicationCount, button, vis._count, nil) end
 	if vis._name and it.showName ~= false and button.SetSpellName then pcall(button.SetSpellName, button, vis._name) end
 	if vis._dur and it.showTimer ~= false and not (it.display == "text" and isLiteralTextFormat(it.textFormat)) and button.SetDurationText then
 		local cc = CC()
 		local panOpts = cc and cc.CreatePandemicDurationOptions
 			and cc.CreatePandemicDurationOptions(it.color, it.pandemic, it.pandemicColor, it.tenthsThreshold)
-			or (cc and cc.CreateCountdownFormatter(0) or nil)
-		pcall(button.SetDurationText, button, vis._dur, panOpts)
+			or nil
+		local durOpts
+		if type(panOpts) == "table" and (panOpts.textFormatter or panOpts.textColor) then
+			durOpts = { textFormatter = panOpts.textFormatter, textColor = panOpts.textColor }
+		else
+			local fmt = cc and cc.CreateCountdownFormatter and cc.CreateCountdownFormatter(0) or nil
+			if fmt then durOpts = { textFormatter = fmt } end
+		end
+		pcall(button.SetDurationText, button, vis._dur, durOpts)
 	end
 	if it.glow and CC() and CC().Glow then
 		CC().Glow.Show(button, {
 			color = it.glowColor or it.color,
 			style = it.glowStyle,
+			glowBorder = it.glowBorder,
 			lines = it.glowLines > 0 and it.glowLines or nil,
 			thickness = it.glowThickness > 0 and it.glowThickness or nil,
 			width = w,
@@ -1476,39 +1599,45 @@ local function bindSlotVisual(button, node, w, h)
 end
 
 -- Build Forever-safe missing-buff clipper using AddAuraGroup + DisableUntrustedLayoutScriptsTemplate (zero SetParent)
-local function buildMissingGroupClip(node, w, h)
+local function buildMissingGroupClip(node, host, w, h, resolvedOverride, marginOverride)
 	local it = node.item
-	local host = node.frame
+	host = host or node.frame
 	local cc = CC()
 	local container = cc and cc.CreateAuraContainer and cc.CreateAuraContainer(host, it.unit or "player")
 	if not (container and type(container.AddAuraGroup) == "function") then
 		return nil
 	end
 
+	-- TOPLEFT only: Blizzard sets AuraContainer dimensions secretly
 	if container.ClearAllPoints and container.SetPoint then
 		container:ClearAllPoints()
 		container:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
 	end
-	if container.SetSize then container:SetSize(1, h) end
+	if container.SetFrameLevel and host.GetFrameLevel then
+		container:SetFrameLevel(host:GetFrameLevel())
+	end
 	if container.SetFlowLayoutAxis then pcall(container.SetFlowLayoutAxis, container, 1) end
 	if container.SetUnit then pcall(container.SetUnit, container, it.unit or "player") end
 
+	local m = marginOverride or ((it.display == "text" and 48) or (it.glow and 16 or 0))
 	local okClip, clip = pcall(CreateFrame, "Frame", nil, host, "DisableUntrustedLayoutScriptsTemplate")
 	if not okClip or not clip then clip = CreateFrame("Frame", nil, host) end
-	if clip.SetClipsChildren then pcall(clip.SetClipsChildren, clip, true) end
+	if clip.SetClipsChildren then pcall(clip.SetClipsChildren, clip, not previewing) end
+	if clip.SetFrameLevel and host.GetFrameLevel then clip:SetFrameLevel(host:GetFrameLevel()) end
 	if clip.ClearAllPoints and clip.SetPoint then
 		clip:ClearAllPoints()
-		clip:SetPoint("TOPLEFT", container, "TOPRIGHT", 0, 0)
-		clip:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0)
+		clip:SetPoint("TOPLEFT", container, "TOPRIGHT", -1 - m, m)
+		clip:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", m, -m)
 	end
 
 	-- Occupied slot shifts container's right edge across host, collapsing clip to 0px width without touching secrets
+	local elemW = w + 1 + 2 * m
 	pcall(container.AddAuraGroup, container, "miss_" .. it.id, filterForItem(it), {
-		candidateFilters = buildCandidateFilters(it, node.resolved),
+		candidateFilters = buildCandidateFilters(it, resolvedOverride or node.resolved),
 		maxFrameCount = 1,
-		layout = { elementWidth = w + 4, elementHeight = h },
+		layout = { elementWidth = elemW, elementHeight = h },
 		initializeFrame = function(btn)
-			if btn.SetSize then btn:SetSize(w + 4, h) end
+			if btn.SetSize then btn:SetSize(elemW, h) end
 			if btn.SetMouseClickEnabled then pcall(btn.SetMouseClickEnabled, btn, false) end
 		end,
 	})
@@ -1525,23 +1654,56 @@ local function buildAuraNode(node)
 	local w, h = itemDimensions(it)
 	if node.frame.SetSize then node.frame:SetSize(w, h) end
 
+	local okHost, host = pcall(CreateFrame, "Frame", nil, node.frame, "DisableUntrustedLayoutScriptsTemplate")
+	if not okHost or not host then host = CreateFrame("Frame", nil, node.frame) end
+	if host.SetAllPoints then host:SetAllPoints(node.frame) end
+	if host.SetFrameLevel and node.frame.GetFrameLevel then
+		host:SetFrameLevel(node.frame:GetFrameLevel() or 1)
+	end
+	node._host = host
+
 	-- Native aura container path for Buff & Debuff (preserves exact AddAuraSlot contract)
 	if (it.trigger == "buff" or it.trigger == "debuff")
 		and cc and cc.CreateAuraContainer and (#node.resolved.ids > 0 or it.dispelType ~= "" or it.stealable or it.bossOnly) then
-		local contParent = node.frame
-		local stackGate
+		local contParent = host
+		if it.missingQuery and it.missingQuery ~= "" and SI() then
+			local missRes = SI().Resolve(it.missingQuery, it.missingExactID)
+			if missRes and #(missRes.ids or {}) > 0 then
+				local mClip = buildMissingGroupClip(node, host, w, h, missRes, it.glow and 16 or 4)
+				if mClip then contParent = mClip end
+			end
+		end
+
+		local stackGate, stackGateLE
 		if it.minStacks and it.minStacks > 1 then
-			local okGate, gate = pcall(CreateFrame, "Frame", nil, node.frame, "DisableUntrustedLayoutScriptsTemplate")
-			if not okGate or not gate then gate = CreateFrame("Frame", nil, node.frame) end
+			local okGate, gate = pcall(CreateFrame, "Frame", nil, contParent, "DisableUntrustedLayoutScriptsTemplate")
+			if not okGate or not gate then gate = CreateFrame("Frame", nil, contParent) end
 			if gate.SetClipsChildren then pcall(gate.SetClipsChildren, gate, not previewing) end
-			if gate.SetAllPoints then gate:SetAllPoints(node.frame) end
+			if gate.SetAllPoints then gate:SetAllPoints(host) end
+			if gate.SetFrameLevel and host.GetFrameLevel then gate:SetFrameLevel(host:GetFrameLevel()) end
 			stackGate = gate
 			contParent = gate
+		end
+		if it.maxStacks and it.maxStacks > 0 then
+			local okLE, gateLE = pcall(CreateFrame, "Frame", nil, contParent, "DisableUntrustedLayoutScriptsTemplate")
+			if not okLE or not gateLE then gateLE = CreateFrame("Frame", nil, contParent) end
+			if gateLE.SetClipsChildren then pcall(gateLE.SetClipsChildren, gateLE, not previewing) end
+			if gateLE.SetAllPoints then gateLE:SetAllPoints(host) end
+			if gateLE.SetFrameLevel and host.GetFrameLevel then gateLE:SetFrameLevel(host:GetFrameLevel()) end
+			stackGateLE = gateLE
+			contParent = gateLE
 		end
 
 		local cont = cc.CreateAuraContainer(contParent, it.unit or "player")
 		if cont and cont.AddAuraSlot then
-			if cont.SetAllPoints then cont:SetAllPoints(node.frame) end
+			-- TOPLEFT only: container size is secretly managed by Forever's engine
+			if cont.ClearAllPoints and cont.SetPoint then
+				cont:ClearAllPoints()
+				cont:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+			end
+			if cont.SetFrameLevel and host.GetFrameLevel then
+				cont:SetFrameLevel(host:GetFrameLevel())
+			end
 			local en = rawget(_G, "Enum")
 			local axis = en and en.CustomAuraContainerLayoutAxis and en.CustomAuraContainerLayoutAxis.Horizontal or 1
 			if cont.SetFlowLayoutAxis then pcall(cont.SetFlowLayoutAxis, cont, axis) end
@@ -1550,61 +1712,71 @@ local function buildAuraNode(node)
 			local ok = pcall(cont.AddAuraSlot, cont, "studio_" .. it.id, filterForItem(it), {
 				candidateFilters = buildCandidateFilters(it, node.resolved),
 				initializeFrame = function(btn)
-					bindSlotVisual(btn, node, w, h)
+					bindSlotVisual(btn, node, w, h, cont, host)
 				end,
 			})
 			if ok then
-				if cont.Show then cont:Show() end
-				node._container = cont
-				if stackGate then
-					node._stackGate = stackGate
-					local stackCont = cc.CreateAuraContainer(node.frame, it.unit or "player")
-					if stackCont and stackCont.AddAuraSlot then
-						if stackCont.ClearAllPoints and stackCont.SetPoint then
-							stackCont:ClearAllPoints()
-							stackCont:SetPoint("TOPLEFT", node.frame, "TOPLEFT", 0, 0)
-						end
-						if stackCont.SetSize then stackCont:SetSize(1, 1) end
-						if stackCont.SetFlowLayoutAxis then pcall(stackCont.SetFlowLayoutAxis, stackCont, axis) end
-						if stackCont.SetUnit then pcall(stackCont.SetUnit, stackCont, it.unit or "player") end
-						pcall(stackCont.AddAuraSlot, stackCont, "stack_" .. it.id, filterForItem(it), {
-							candidateFilters = buildCandidateFilters(it, node.resolved),
-							initializeFrame = function(btn)
-								if btn.SetSize then btn:SetSize(1, 1) end
-								if btn.SetMouseClickEnabled then pcall(btn.SetMouseClickEnabled, btn, false) end
-								if btn.EnableMouseMotion then pcall(btn.EnableMouseMotion, btn, false) end
-								if btn.SetHideTooltipInCombat then pcall(btn.SetHideTooltipInCombat, btn, true) end
-								if type(btn.SetApplicationBar) == "function" then
-									local sb = CreateFrame("StatusBar", nil, btn)
-									if sb.SetPoint then
-										sb:SetPoint("TOPRIGHT", node.frame, "TOPRIGHT", 300, 300)
-										sb:SetPoint("BOTTOMRIGHT", node.frame, "BOTTOMRIGHT", 300, -300)
-									end
-									if sb.SetWidth then sb:SetWidth(100000) end
-									if sb.SetStatusBarTexture and cc.Media then
-										sb:SetStatusBarTexture(cc.Media("white"))
-									end
-									if sb.SetStatusBarColor then sb:SetStatusBarColor(0, 0, 0, 0) end
-									if sb.SetAlpha then sb:SetAlpha(0) end
-									local interp = en and en.StatusBarInterpolation and en.StatusBarInterpolation.Immediate or 0
-									pcall(btn.SetApplicationBar, btn, sb, {
-										minApplications = 0,
-										maxApplications = it.minStacks,
-										interpolation = interp,
-									})
-									local fill = sb.GetStatusBarTexture and sb:GetStatusBarTexture()
-									if fill and stackGate.ClearAllPoints and stackGate.SetPoint then
-										stackGate:ClearAllPoints()
-										stackGate:SetPoint("TOPLEFT", sb, "TOPLEFT")
-										stackGate:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+				local function addStackGateSlot(slotKey, gateFrame, kind, threshold)
+					local sbMax = (kind == "ge") and threshold or (threshold + 1)
+					pcall(cont.AddAuraSlot, cont, slotKey, filterForItem(it), {
+						candidateFilters = buildCandidateFilters(it, node.resolved),
+						initializeFrame = function(btn)
+							if btn.ClearAllPoints then btn:ClearAllPoints() end
+							if btn.SetAllPoints and host then
+								btn:SetAllPoints(host)
+							elseif btn.SetSize then
+								btn:SetSize(1, 1)
+							end
+							if btn.SetFrameLevel and cont.GetFrameLevel then btn:SetFrameLevel(cont:GetFrameLevel()) end
+							if btn.SetMouseClickEnabled then pcall(btn.SetMouseClickEnabled, btn, false) end
+							if btn.EnableMouseMotion then pcall(btn.EnableMouseMotion, btn, false) end
+							if btn.SetHideTooltipInCombat then pcall(btn.SetHideTooltipInCombat, btn, true) end
+							if type(btn.SetApplicationBar) == "function" then
+								local sb = CreateFrame("StatusBar", nil, btn)
+								if sb.SetPoint then
+									sb:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 300, 300)
+									sb:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 300, -300)
+								end
+								if sb.SetWidth then sb:SetWidth(100000) end
+								if sb.SetStatusBarTexture and cc.Media then
+									sb:SetStatusBarTexture(cc.Media("white"))
+								end
+								if sb.SetStatusBarColor then sb:SetStatusBarColor(0, 0, 0, 0) end
+								if sb.SetAlpha then sb:SetAlpha(0) end
+								local interp = en and en.StatusBarInterpolation and en.StatusBarInterpolation.Immediate or 0
+								pcall(btn.SetApplicationBar, btn, sb, {
+									minApplications = 0,
+									maxApplications = sbMax,
+									interpolation = interp,
+								})
+								local fill = sb.GetStatusBarTexture and sb:GetStatusBarTexture()
+								if fill and gateFrame.ClearAllPoints and gateFrame.SetPoint then
+									gateFrame:ClearAllPoints()
+									if kind == "ge" then
+										gateFrame:SetPoint("TOPLEFT", sb, "TOPLEFT")
+										gateFrame:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+									else
+										gateFrame:SetPoint("TOPLEFT", fill, "TOPRIGHT")
+										gateFrame:SetPoint("BOTTOMRIGHT", sb, "BOTTOMRIGHT")
 									end
 								end
-							end,
-						})
-						if stackCont.Show then stackCont:Show() end
-						node._stackContainer = stackCont
-					end
+							end
+						end,
+					})
 				end
+
+				if stackGate then
+					node._stackGate = stackGate
+					addStackGateSlot("stack_" .. it.id, stackGate, "ge", it.minStacks)
+				end
+				if stackGateLE then
+					node._stackGateLE = stackGateLE
+					addStackGateSlot("stack_le_" .. it.id, stackGateLE, "le", it.maxStacks)
+				end
+
+				if cont.Show then cont:Show() end
+				node._container = cont
+
 				-- In "always" mode, keep a desaturated fallback icon behind native container
 				if it.mode == "always" then
 					local bgVis = createDisplayVisual(node.frame, it, node.resolved.icon, node.resolved.name or it.name)
@@ -1619,17 +1791,18 @@ local function buildAuraNode(node)
 			end
 		end
 		if stackGate and stackGate.Hide then stackGate:Hide() end
+		if stackGateLE and stackGateLE.Hide then stackGateLE:Hide() end
 	end
 
 	-- Fallback & specialized triggers (missing, cooldown, proc, usable, available, item_cd, power, health, swing)
 	local clip = nil
 	if (it.trigger == "missing" or it.mode == "missing_or_expiring") and #node.resolved.ids > 0 then
-		clip = buildMissingGroupClip(node, w, h)
+		clip = buildMissingGroupClip(node, host, w, h)
 	end
-	local vis = createDisplayVisual(clip or node.frame, it, node.resolved.icon, node.resolved.name or it.name)
-	if clip and vis.ClearAllPoints and vis.SetAllPoints then
+	local vis = createDisplayVisual(clip or host, it, node.resolved.icon, node.resolved.name or it.name)
+	if vis.ClearAllPoints and vis.SetAllPoints then
 		vis:ClearAllPoints()
-		vis:SetAllPoints(node.frame)
+		vis:SetAllPoints(host)
 	end
 	node._visual = vis
 
@@ -1637,6 +1810,7 @@ local function buildAuraNode(node)
 		cc.Glow.Show(vis, {
 			color = it.glowColor or it.color,
 			style = it.glowStyle,
+			glowBorder = it.glowBorder,
 			lines = it.glowLines > 0 and it.glowLines or nil,
 			thickness = it.glowThickness > 0 and it.glowThickness or nil,
 			width = w,
@@ -1762,6 +1936,61 @@ local function updateSwingNode(node)
 	end
 end
 
+local function resolveCooldownSpellID(node)
+	local id = (node.resolved and node.resolved.primaryID) or tonumber(node.item.query)
+	if not id then return nil end
+	if (id == 29515 or id == 61304) and C_Spell and C_Spell.GetSpellCooldown then
+		local ok, info = pcall(C_Spell.GetSpellCooldown, id)
+		if not ok or info == nil then
+			local alt = (id == 29515) and 61304 or 29515
+			local ok2, info2 = pcall(C_Spell.GetSpellCooldown, alt)
+			if ok2 and info2 ~= nil then return alt end
+		end
+	end
+	return id
+end
+
+local function isCooldownActive(node)
+	local spellID = resolveCooldownSpellID(node)
+	if not spellID then
+		node._cdState = nil
+		return false
+	end
+	if C_Spell and C_Spell.GetSpellCooldown then
+		local ok, info = pcall(C_Spell.GetSpellCooldown, spellID)
+		if ok and type(info) == "table" then
+			local act = readable(info.isActive)
+			if act == false then
+				node._cdState = nil
+				return false
+			end
+			local dur = readable(info.duration)
+			local start = readable(info.startTime)
+			if type(dur) == "number" then
+				if dur <= 0 then
+					node._cdState = nil
+					return false
+				end
+				local exp = (type(start) == "number" and start > 0) and (start + dur) or 0
+				local now = GetTime and GetTime() or 0
+				if exp > now then
+					node._cdState = { startTime = start, duration = dur, expirationTime = exp }
+					return true
+				end
+				node._cdState = nil
+				return false
+			end
+			-- Secret cooldown fallback: defer bar/swipe driving to engine DurationObject
+			if act == nil and info.duration ~= nil then
+				node._cdState = nil
+				return true
+			end
+		end
+	end
+	node._cdState = nil
+	return false
+end
+
 local function updateCooldownNode(node)
 	local vis = node._visual
 	if not vis then return end
@@ -1785,21 +2014,48 @@ local function updateCooldownNode(node)
 		return
 	end
 
-	local spellID = node.resolved.primaryID or tonumber(it.query)
+	local spellID = resolveCooldownSpellID(node)
 	if not spellID then return end
 
-	if (it.trigger == "cooldown" or it.trigger == "available") and C_Spell and C_Spell.GetSpellCooldownDuration then
-		local ok, durObj = pcall(C_Spell.GetSpellCooldownDuration, spellID)
-		if ok and durObj then
-			if vis._cd and vis._cd.SetCooldownFromDurationObject then
-				pcall(vis._cd.SetCooldownFromDurationObject, vis._cd, durObj)
+	if it.trigger == "cooldown" and previewing and vis._bar then
+		if vis._bar.SetMinMaxValues then vis._bar:SetMinMaxValues(0, 1) end
+		if vis._bar.SetValue then vis._bar:SetValue(it.showOnCooldown and 0.65 or 1) end
+		return
+	end
+
+	if it.trigger == "cooldown" or it.trigger == "available" then
+		local d = node._cdState
+		if d and d.duration > 0 then
+			local now = GetTime and GetTime() or 0
+			local rem = max(0, d.expirationTime - now)
+			if vis._cd and vis._cd.SetCooldown then
+				pcall(vis._cd.SetCooldown, vis._cd, d.startTime, d.duration)
 			end
-			if vis._bar and vis._bar.SetTimerDuration then
-				local en = rawget(_G, "Enum")
-				local interp = en and en.StatusBarInterpolation and en.StatusBarInterpolation.Immediate or 0
-				local dir = en and en.StatusBarTimerDirection and en.StatusBarTimerDirection.RemainingTime or 1
-				pcall(vis._bar.SetTimerDuration, vis._bar, durObj, interp, dir)
+			if vis._bar then
+				if vis._bar.SetMinMaxValues then pcall(vis._bar.SetMinMaxValues, vis._bar, 0, d.duration) end
+				if vis._bar.SetValue then
+					pcall(vis._bar.SetValue, vis._bar, it.barElapsed and (d.duration - rem) or rem)
+				end
 			end
+			if vis._dur and vis._dur.SetText and it.showTimer ~= false then
+				vis._dur:SetText(string.format("%.1f", rem))
+			end
+		elseif C_Spell and C_Spell.GetSpellCooldownDuration then
+			local ok, durObj = pcall(C_Spell.GetSpellCooldownDuration, spellID)
+			if ok and durObj then
+				if vis._cd and vis._cd.SetCooldownFromDurationObject then
+					pcall(vis._cd.SetCooldownFromDurationObject, vis._cd, durObj)
+				end
+				if vis._bar and vis._bar.SetTimerDuration then
+					local en = rawget(_G, "Enum")
+					local interp = en and en.StatusBarInterpolation and en.StatusBarInterpolation.Immediate or 0
+					local td = en and en.StatusBarTimerDirection
+					local dir = it.barElapsed and (td and td.ElapsedTime or 0) or (td and td.RemainingTime or 1)
+					pcall(vis._bar.SetTimerDuration, vis._bar, durObj, interp, dir)
+				end
+			end
+		elseif it.showOnCooldown and vis._bar and vis._bar.SetValue then
+			vis._bar:SetValue(0)
 		end
 	end
 
@@ -1971,6 +2227,8 @@ local function nodeVisible(node)
 		return isProcActive(node)
 	elseif it.trigger == "swing" then
 		return isSwingActive(node)
+	elseif it.trigger == "cooldown" and it.showOnCooldown then
+		return isCooldownActive(node)
 	elseif it.trigger == "usable" or it.trigger == "available" then
 		return isUsableReady(node)
 	elseif it.trigger == "missing" or it.mode == "missing_or_expiring" then
@@ -2068,7 +2326,7 @@ local function layoutGroups()
 			end
 			if gf.SetSize then
 				if g.grow == "STATIC" then
-					gf:SetSize(max(40, min(260, maxW)), max(24, min(120, maxH)))
+					gf:SetSize(1, 1)
 				elseif g.grow == "GRID" then
 					local cols = min(n, g.gridCols or 4)
 					local rows = ceil(n / max(1, cols))
@@ -2137,6 +2395,12 @@ local function refreshVisibility()
 			if nd._stackGate and nd._stackGate.SetClipsChildren then
 				pcall(nd._stackGate.SetClipsChildren, nd._stackGate, not previewing)
 			end
+			if nd._stackGateLE and nd._stackGateLE.SetClipsChildren then
+				pcall(nd._stackGateLE.SetClipsChildren, nd._stackGateLE, not previewing)
+			end
+			if nd._missingClip and nd._missingClip.SetClipsChildren then
+				pcall(nd._missingClip.SetClipsChildren, nd._missingClip, not previewing)
+			end
 			updateFallbackVisibility(nd)
 			configurePreviewTooltip(nd)
 		end
@@ -2149,13 +2413,14 @@ local function teardownNodes()
 	for _, id in ipairs(nodeOrder) do
 		local nd = nodes[id]
 		if nd then
-			if nd._stackContainer then
-				if nd._stackContainer.SetAuraSlotEnabled then pcall(nd._stackContainer.SetAuraSlotEnabled, nd._stackContainer, "stack_" .. id, false) end
-				nd._stackContainer:Hide()
-			end
 			if nd._stackGate then nd._stackGate:Hide() end
+			if nd._stackGateLE then nd._stackGateLE:Hide() end
 			if nd._container then
-				if nd._container.SetAuraSlotEnabled then pcall(nd._container.SetAuraSlotEnabled, nd._container, "studio_" .. id, false) end
+				if nd._container.SetAuraSlotEnabled then
+					pcall(nd._container.SetAuraSlotEnabled, nd._container, "studio_" .. id, false)
+					if nd._stackGate then pcall(nd._container.SetAuraSlotEnabled, nd._container, "stack_" .. id, false) end
+					if nd._stackGateLE then pcall(nd._container.SetAuraSlotEnabled, nd._container, "stack_le_" .. id, false) end
+				end
 				nd._container:Hide()
 			end
 			if nd._missingContainer then
@@ -2163,6 +2428,7 @@ local function teardownNodes()
 				nd._missingContainer:Hide()
 			end
 			if nd._missingClip then nd._missingClip:Hide() end
+			if nd._host then nd._host:Hide() end
 			if nd.frame then
 				hidePreviewTooltip(nd.frame)
 				nd.frame:Hide()
@@ -2184,6 +2450,7 @@ local function syncRuntimeDriver()
 		local nd = nodes[id]
 		local it = nd and nd.item
 		if it and ((it.trigger == "swing" and isSwingActive(nd))
+			or (it.trigger == "cooldown" and it.showOnCooldown and nd._cdState ~= nil)
 			or it.trigger == "power" or it.trigger == "health"
 			or it.powerGate ~= "" or it.healthGate ~= "" or it.castSignal or it.rangeCheck) then
 			needTimer = true
@@ -2202,21 +2469,35 @@ local function syncRuntimeDriver()
 		slowElapsed = slowElapsed + dt
 		if swingElapsed >= 0.02 then
 			swingElapsed = 0
-			local anySwingActive, expiredChange = false, false
+			local anyFastActive, expiredChange = false, false
 			for _, id in ipairs(nodeOrder) do
 				local nd = nodes[id]
 				if nd and nd.item.trigger == "swing" then
 					if nodeVisible(nd) then
-						anySwingActive = true
+						anyFastActive = true
 						if nd.frame and not nd.frame:IsShown() then nd.frame:Show() end
 						updateSwingNode(nd)
 					elseif nd.frame and nd.frame:IsShown() then
 						nd.frame:Hide()
 						expiredChange = true
 					end
+				elseif nd and nd.item.trigger == "cooldown" and nd.item.showOnCooldown and nd._cdState then
+					local now = GetTime and GetTime() or 0
+					if previewing or now < nd._cdState.expirationTime then
+						anyFastActive = true
+						if nd.frame and not nd.frame:IsShown() then nd.frame:Show() end
+						updateCooldownNode(nd)
+					else
+						nd._cdState = nil
+						if nd._visual and nd._visual._bar and nd._visual._bar.SetValue then nd._visual._bar:SetValue(0) end
+						if not previewing and nd.frame and nd.frame:IsShown() then
+							nd.frame:Hide()
+							expiredChange = true
+						end
+					end
 				end
 			end
-			if expiredChange and not anySwingActive then
+			if expiredChange and not anyFastActive then
 				syncRuntimeDriver()
 			end
 		end
@@ -2266,26 +2547,48 @@ local function rebuildAll()
 			local gf = it.group ~= "" and groupFrames[it.group] or nil
 			local parent = gf or UIParent
 			local f = CreateFrame("Frame", nil, parent)
-			if it.layerOffset and it.layerOffset > 0 and f.SetFrameLevel and parent.GetFrameLevel then
-				f:SetFrameLevel((parent:GetFrameLevel() or 1) + 1 + it.layerOffset)
+			if f.SetFrameLevel and parent.GetFrameLevel then
+				f:SetFrameLevel((parent:GetFrameLevel() or 1) + 1 + (it.layerOffset or 0))
 			end
 			if not gf then
 				local pt, rel, x, y = posForItem(it.id)
 				f:SetPoint(pt, UIParent, rel, x, y)
-				if ns.Movers and ns.Movers.Register then
-					local itemID, itemName = it.id, it.name
-					ns.Movers.Register(f, {
-						name = itemName,
-						group = L["Auras"] or "Auras",
-						onSave = function(point, _, relPoint, ox, oy)
-							if ns.Set then
-								ns.Set("auraStudio.pos." .. itemID, {
-									point = point, relPoint = relPoint, x = floor(ox + 0.5), y = floor(oy + 0.5),
-								})
-							end
-						end,
-					})
-				end
+				local itemID, itemName = it.id, it.name
+				registerAuraMover({
+					key = "aura_item_" .. itemID,
+					label = itemName or itemID,
+					frame = function() return nodes[itemID] and nodes[itemID].frame or nil end,
+					size = function()
+						local nd = nodes[itemID]
+						if nd then return itemDimensions(nd.item) end
+						return 36, 36
+					end,
+					get = function() return posForItem(itemID) end,
+					set = function(point, relPoint, ox, oy)
+						if ns.Set then
+							ns.Set("auraStudio.pos." .. itemID, {
+								point = point, relPoint = relPoint, x = floor(ox + 0.5), y = floor(oy + 0.5),
+							})
+						end
+						local nd = nodes[itemID]
+						if nd and nd.frame and not inCombat() and nd.frame.ClearAllPoints and nd.frame.SetPoint then
+							nd.frame:ClearAllPoints()
+							nd.frame:SetPoint(point, UIParent, relPoint, ox, oy)
+						end
+					end,
+					reset = function()
+						if ns.Set then ns.Set("auraStudio.pos." .. itemID, nil) end
+						local nd = nodes[itemID]
+						if nd and nd.frame and not inCombat() and nd.frame.ClearAllPoints and nd.frame.SetPoint then
+							local p, rp, px, py = posForItem(itemID)
+							nd.frame:ClearAllPoints()
+							nd.frame:SetPoint(p, UIParent, rp, px, py)
+						end
+					end,
+					enabled = function() return isEnabled() and nodes[itemID] ~= nil end,
+					keys = { "auraStudio.pos." .. itemID },
+					settings = "aurastudio",
+				})
 			end
 
 			local node = { id = it.id, item = it, resolved = resolved, frame = f }
@@ -2374,6 +2677,7 @@ local function onEvent(event, arg1, arg2)
 				updateFallbackVisibility(nd)
 			end
 		end
+		syncRuntimeDriver()
 		layoutGroups()
 	elseif event == "UNIT_AURA" and arg1 == "player" then
 		for _, id in ipairs(nodeOrder) do

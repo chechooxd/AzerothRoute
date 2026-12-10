@@ -234,9 +234,17 @@ end
 function CC.CreateCountdownFormatter(decimals)
 	local su = rawget(_G, "C_StringUtil")
 	if not (su and type(su.CreateNumericRuleFormatter) == "function") then return nil end
-	local ok, fmt = pcall(su.CreateNumericRuleFormatter, decimals or 1)
-	if ok and fmt ~= nil then return fmt end
-	return nil
+	local ok, fmt = pcall(su.CreateNumericRuleFormatter)
+	if not ok or fmt == nil then return nil end
+	if type(decimals) == "number" and decimals > 0 and fmt.SetBreakpoints then
+		local en = rawget(_G, "Enum")
+		local roundDown = en and en.NumericRuleFormatRounding and en.NumericRuleFormatRounding.Down or 2
+		pcall(fmt.SetBreakpoints, fmt, {
+			{ threshold = 0, step = 10 ^ (-floor(decimals)), rounding = roundDown, format = "%." .. floor(decimals) .. "f" },
+			{ threshold = 10, step = 1, rounding = roundDown, format = "%.0f" },
+		})
+	end
+	return fmt
 end
 
 function CC.BindDurationText(fs, durObj, opts)
@@ -514,6 +522,7 @@ local function stopPixelRing(f)
 		if seg._loop and seg._loop.Stop then seg._loop:Stop() end
 		if seg.Hide then seg:Hide() end
 	end
+	if ring._bg and ring._bg.Hide then ring._bg:Hide() end
 	if ring.Hide then ring:Hide() end
 end
 
@@ -543,9 +552,13 @@ local function showAnimatedPixelRing(f, host, r, g, b, a, opts)
 		ring._segs = {}
 		f._pixelRing = ring
 	end
+	if ring.SetFrameLevel and f.GetFrameLevel then
+		ring:SetFrameLevel((f:GetFrameLevel() or 1) + 1)
+	end
 
 	local n = floor(clampGlow((opts and opts.lines) or 8, 4, 24))
 	local th = clampGlow((opts and opts.thickness) or 1.5, 1, 6)
+	local wantBorder = opts and opts.glowBorder == true
 	local period = 4
 	local W, H = w + 2, h + 2
 	local sig = W .. ":" .. H .. ":" .. n .. ":" .. th
@@ -601,6 +614,31 @@ local function showAnimatedPixelRing(f, host, r, g, b, a, opts)
 		ring._sig = sig
 	end
 
+	if wantBorder then
+		if not ring._bg and ring.CreateMaskTexture then
+			local okBM, bgMask = pcall(ring.CreateMaskTexture, ring)
+			if okBM and bgMask then
+				if bgMask.SetTexture then
+					pcall(bgMask.SetTexture, bgMask, PIXEL_EMPTY_MASK, "CLAMPTOWHITE", "CLAMPTOWHITE")
+				end
+				local bg = ring:CreateTexture(nil, "OVERLAY", nil, 2)
+				if bg.SetColorTexture then bg:SetColorTexture(0.1, 0.1, 0.1, 0.8) end
+				if bg.SetAllPoints then bg:SetAllPoints(ring) end
+				if bg.AddMaskTexture then pcall(bg.AddMaskTexture, bg, bgMask) end
+				ring._bgMask = bgMask
+				ring._bg = bg
+			end
+		end
+		if ring._bgMask and ring._bgMask.ClearAllPoints and ring._bgMask.SetPoint then
+			ring._bgMask:ClearAllPoints()
+			ring._bgMask:SetPoint("TOPLEFT", ring, "TOPLEFT", th + 1, -th - 1)
+			ring._bgMask:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", -th - 1, th + 1)
+		end
+		if ring._bg and ring._bg.Show then ring._bg:Show() end
+	elseif ring._bg and ring._bg.Hide then
+		ring._bg:Hide()
+	end
+
 	ring:Show()
 	for i = 1, n do
 		local seg = ring._segs[i]
@@ -619,6 +657,9 @@ end
 function CC.Glow.Show(host, opts)
 	if not host then return end
 	local f = glowOverlays[host] or buildGlowOverlay(host)
+	if f.SetFrameLevel and host.GetFrameLevel then
+		f:SetFrameLevel((host:GetFrameLevel() or 1) + 4)
+	end
 	opts = opts or {}
 	local style = opts.style or "border"
 	f._style = style
@@ -1103,7 +1144,7 @@ function CC.CreatePandemicDurationOptions(baseColor, pandemicSec, pandemicColor,
 	local tenths = tonumber(tenthsThreshold) or 3
 	if fmt and fmt.SetBreakpoints then
 		local en = rawget(_G, "Enum")
-		local roundDown = en and en.NumericRuleFormatRounding and en.NumericRuleFormatRounding.Down or 0
+		local roundDown = en and en.NumericRuleFormatRounding and en.NumericRuleFormatRounding.Down or 2
 		pcall(fmt.SetBreakpoints, fmt, {
 			{ threshold = 0, step = 0.1, rounding = roundDown, format = "%.1f" },
 			{ threshold = tenths, step = 1, rounding = roundDown, format = "%.0f" },

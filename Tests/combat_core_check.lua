@@ -65,8 +65,11 @@ _G.C_CurveUtil = {
 local textBindings = {}
 local formatters = {}
 _G.C_StringUtil = {
-	CreateNumericRuleFormatter = function(decimals)
-		local fmt = { decimals = decimals }
+	CreateNumericRuleFormatter = function(...)
+		assert(select("#", ...) == 0, "Forever 16001 CreateNumericRuleFormatter expects 0 arguments")
+		local fmt = {
+			SetBreakpoints = function(self, bp) self._breakpoints = bp end,
+		}
 		formatters[#formatters + 1] = fmt
 		return fmt
 	end,
@@ -221,7 +224,9 @@ assert(timerArgs[1] == fakeDur and timerArgs[3] == Enum.StatusBarTimerDirection.
 
 local fs = holderFrame:CreateFontString()
 local handle = assert(CC.BindDurationText(fs, fakeDur, { interval = 0.05, decimals = 1 }), "BindDurationText returns handle")
-assert(#textBindings == 1 and textBindings[1].interval == 0.05 and textBindings[1].formatter.decimals == 1, "BindDurationText passes interval and formatter")
+assert(#textBindings == 1 and textBindings[1].interval == 0.05 and textBindings[1].formatter
+	and textBindings[1].formatter._breakpoints and textBindings[1].formatter._breakpoints[1].format == "%.1f",
+	"BindDurationText passes interval and formatter")
 CC.UnbindDurationText(handle)
 assert(handle.unbound == true, "UnbindDurationText calls Unbind")
 

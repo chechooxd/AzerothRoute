@@ -277,6 +277,22 @@ local function detectSource(payload)
 	return "WeakAuras"
 end
 
+local function applyStackFilter(out, op, rawVal)
+	local n = floor(clamp(tonumber(rawVal) or 0, 0, 20))
+	if op == "==" or op == "=" then
+		out.minStacks = n
+		out.maxStacks = n
+	elseif op == ">" then
+		out.minStacks = clamp(n + 1, 0, 20)
+	elseif op == "<=" then
+		out.maxStacks = n
+	elseif op == "<" then
+		out.maxStacks = max(0, n - 1)
+	else
+		out.minStacks = n
+	end
+end
+
 local function applyAuraTrigger(t, out, warnings)
 	local trigType = t.type
 	if trigType == "secretAura" then
@@ -308,7 +324,7 @@ local function applyAuraTrigger(t, out, warnings)
 			out.exactID = isNum and (t.secretUseRankSpellIDs ~= true) or false
 		end
 		if t.secretUseStacks == true and tonumber(t.secretStacks) then
-			out.minStacks = floor(clamp(t.secretStacks, 0, 20))
+			applyStackFilter(out, t.secretStacksOperator or t.secretStacksOp, t.secretStacks)
 		end
 		return
 	end
@@ -341,7 +357,7 @@ local function applyAuraTrigger(t, out, warnings)
 			end
 		end
 		if t.useStacks and tonumber(t.stacks) then
-			out.minStacks = floor(clamp(t.stacks, 0, 20))
+			applyStackFilter(out, t.stacksOperator, t.stacks)
 		end
 		if t.use_debuffClass and type(t.debuffClass) == "table" then
 			local single = type(t.debuffClass.single) == "string" and t.debuffClass.single:lower() or nil
@@ -378,13 +394,17 @@ local function applyStatusTrigger(t, rawName, out, warnings)
 	local ev = tostring(t.event or "")
 	if ev == "Cooldown Progress (Spell)" or ev == "Cooldown Ready (Spell)" or ev == "Charges Changed" then
 		out.trigger = (ev == "Cooldown Ready (Spell)" or t.genericShowOn == "showOnReady") and "available" or "cooldown"
+		if out.trigger == "cooldown" and t.genericShowOn == "showOnCooldown" then
+			out.showOnCooldown = true
+		end
 		local q, isNum = extractSpellQuery(t.spellName)
 		out.query = q or ""
 		out.exactID = (t.use_exact_spellName == true) or isNum
 	elseif ev == "Global Cooldown" then
 		out.trigger = "cooldown"
-		out.query = "61304"
+		out.query = "29515"
 		out.exactID = true
+		out.showOnCooldown = (t.genericShowOn ~= "showAlways")
 	elseif ev == "Cooldown Progress (Item)" or ev == "Cooldown Ready (Item)" then
 		out.trigger = "item_cd"
 		local itemNum = tonumber(t.itemName) or tonumber(t.itemId) or 0
@@ -486,6 +506,24 @@ local function applyTriggers(raw, out, warnings)
 		out.trigger = "buff"
 		out.query = out.name
 	end
+
+	if type(raw.triggers) == "table" and raw.triggers.disjunctive == "all"
+		and (out.trigger == "buff" or out.trigger == "debuff") then
+		for i = 2, #list do
+			local st = list[i].t
+			local stType = st and st.type
+			if (stType == "secretAura" or stType == "aura2" or stType == "aura")
+				and (st.secretShowOn == "showOnMissing" or st.matchesShowOn == "showOnMissing" or st.showOnMissing == true) then
+				local tmp = {}
+				applyAuraTrigger(st, tmp, warnings)
+				if tmp.query and tmp.query ~= "" then
+					out.missingQuery = tmp.query
+					out.missingExactID = tmp.exactID == true
+					break
+				end
+			end
+		end
+	end
 end
 
 local function applySubRegionsAndActions(raw, rt, out, warnings)
@@ -499,6 +537,7 @@ local function applySubRegionsAndActions(raw, rt, out, warnings)
 				if sr.type == "subglow" and sr.glow == true then
 					out.glow = true
 					out.glowStyle = GLOW_MAP[sr.glowType] or out.glowStyle or "border"
+					if sr.glowBorder == true then out.glowBorder = true end
 					if sr.useGlowColor then
 						local gc = copyColor(sr.glowColor)
 						if gc then out.glowColor = gc end
@@ -553,8 +592,8 @@ local function applySubRegionsAndActions(raw, rt, out, warnings)
 			out.showTimer = hasVisTimer
 			out.showStacks = hasVisStacks
 		else
-			out.showTimer = hasVisTimer or (not hasHiddenTimer and not sawSubtext and raw.cooldown ~= false and raw.cooldownTextDisabled ~= true)
-			out.showStacks = sawSubtext and hasVisStacks or (not sawSubtext and raw.cooldown ~= false and raw.cooldownTextDisabled ~= true)
+			out.showTimer = hasVisTimer or (not hasHiddenTimer and raw.cooldown == true and raw.cooldownTextDisabled ~= true)
+			out.showStacks = hasVisStacks
 		end
 	end
 
@@ -738,6 +777,7 @@ local function translateLeaf(raw, groupID, warnings, staticCtx)
 	if rt == "icon" then
 		out.display = "icon"
 		out.color = copyColor(raw.color)
+		out.bgColor = copyColor(raw.backgroundColor)
 		if rawW and rawH and math.abs(rawW - rawH) >= 1 then
 			out.iconHeight = clamp(rawH, 4, 200)
 		end
@@ -748,12 +788,17 @@ local function translateLeaf(raw, groupID, warnings, staticCtx)
 				out.customIcon = raw.displayIcon
 			end
 		end
-		if raw.cooldown == false then out.showSwipe = false end
+		out.showSwipe = (raw.cooldown == true)
 		if raw.cooldownTextDisabled == true then out.showTimer = false end
+		if tonumber(raw.zoom) and tonumber(raw.zoom) > 0 then
+			out.iconZoom = clamp(raw.zoom, 0, 0.5)
+		end
 	elseif rt == "aurabar" then
 		out.display = "bar"
 		out.showIcon = (raw.icon ~= false)
-		out.barReverse = (raw.inverse == true) or (raw.orientation == "HORIZONTAL_INVERSE")
+		out.barReverse = (raw.orientation == "HORIZONTAL_INVERSE") or (raw.orientation == "VERTICAL_INVERSE")
+		out.barElapsed = (raw.inverse == true)
+		out.barVertical = (raw.orientation == "VERTICAL") or (raw.orientation == "VERTICAL_INVERSE")
 		out.color = copyColor(raw.barColor) or copyColor(raw.color)
 		out.bgColor = copyColor(raw.backgroundColor)
 	elseif rt == "text" then

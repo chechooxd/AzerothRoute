@@ -403,8 +403,9 @@ for _, id in ipairs(res2.itemIDs) do
 end
 
 local cdBar = assert(byName["Arcane Power CD"])
-assert(cdBar.display == "bar" and cdBar.trigger == "cooldown" and cdBar.width == 220 and cdBar.height == 24 and cdBar.barReverse == true,
-	"aurabar + Cooldown Progress (Spell) must map")
+assert(cdBar.display == "bar" and cdBar.trigger == "cooldown" and cdBar.width == 220 and cdBar.height == 24
+	and cdBar.barElapsed == true and cdBar.barReverse == false,
+	"aurabar + Cooldown Progress (Spell) with inverse=true must set barElapsed without reversing bar anchors")
 assert(cdBar.color and math.abs(cdBar.color[3] - 1) < 0.01 and cdBar.bgColor and math.abs(cdBar.bgColor[4] - 0.8) < 0.01,
 	"barColor and backgroundColor must map")
 
@@ -790,7 +791,7 @@ do
 				regionType = "group",
 				xOffset = 0,
 				yOffset = 0,
-				controlledChildren = { "Echo 8" },
+				controlledChildren = { "Echo 8", "Echo 9" },
 			},
 			{
 				id = "Echo 8",
@@ -818,6 +819,83 @@ do
 					{ type = "subforeground" },
 					{ type = "subbackground" },
 					{ type = "subglow", glow = true, glowType = "Pixel", glowLines = 11, glowThickness = 1 },
+				},
+			},
+			{
+				id = "Echo 9",
+				regionType = "aurabar",
+				width = 59,
+				height = 7,
+				xOffset = 62,
+				yOffset = 3,
+				barColor = { 1, 0, 0.11, 1 },
+				backgroundColor = { 0, 0, 0, 1 },
+				triggers = {
+					{
+						trigger = {
+							type = "secretAura",
+							unit = "player",
+							debuffType = "HELPFUL",
+							secretUseRankSpellIDs = true,
+							secretUseStacks = true,
+							secretStacksOperator = "==",
+							secretStacks = "3",
+							auraRankSpellIDs = { "Echo of Fury" },
+						},
+					},
+				},
+				subRegions = {
+					{ type = "subforeground" },
+					{ type = "subbackground" },
+				},
+			},
+			{
+				id = "Twist Group",
+				regionType = "group",
+				xOffset = 0,
+				yOffset = 0,
+				controlledChildren = { "TWIST Icon" },
+			},
+			{
+				id = "TWIST Icon",
+				regionType = "icon",
+				width = 40,
+				height = 25,
+				xOffset = 0,
+				yOffset = 80,
+				zoom = 0.3,
+				iconSource = 0,
+				displayIcon = 132325,
+				frameStrata = 2,
+				triggers = {
+					disjunctive = "all",
+					{
+						trigger = {
+							type = "secretAura",
+							unit = "player",
+							debuffType = "HELPFUL",
+							secretUseRankSpellIDs = true,
+							secretUseStacks = true,
+							secretStacksOperator = ">=",
+							secretStacks = "3",
+							auraRankSpellIDs = { "Echo of Command" },
+						},
+					},
+					{
+						trigger = {
+							type = "secretAura",
+							unit = "player",
+							debuffType = "HELPFUL",
+							secretShowOn = "showOnMissing",
+							secretUseRankSpellIDs = true,
+							auraRankSpellIDs = { "Seal of Righteousness" },
+						},
+					},
+				},
+				subRegions = {
+					{ type = "subbackground" },
+					{ type = "subglow", glow = true, glowType = "Pixel", glowBorder = true, glowLines = 11, glowThickness = 1 },
+					{ type = "subborder", border_visible = true, border_color = { 0, 0, 0, 1 } },
 				},
 			},
 			{
@@ -864,7 +942,8 @@ do
 				height = 6,
 				xOffset = 0,
 				yOffset = -40,
-				triggers = { { trigger = { type = "spell", event = "Global Cooldown" } } },
+				orientation = "VERTICAL",
+				triggers = { { trigger = { type = "spell", event = "Global Cooldown", genericShowOn = "showOnCooldown" } } },
 				subRegions = { { type = "subforeground" } },
 			},
 		},
@@ -878,7 +957,7 @@ do
 	end
 	local okPack, resPack = AStr.Import(paladinPack)
 	ns.Set = origSet
-	assert(okPack and resPack.count == 6 and resPack.source == "ForeverAuras", "composite WA2 pack must import all 6 leaves")
+	assert(okPack and resPack.count == 8 and resPack.source == "ForeverAuras", "composite WA2 pack must import all 8 leaves")
 	assert(itemWrites == 1, "WA2 multi-item import must batch auraStudio.items in 1 write, got " .. tostring(itemWrites))
 	assert(#resPack.groupIDs == 1, "nested static groups must flatten into ONE STATIC root group, got " .. tostring(#resPack.groupIDs))
 	local rootGrp = AE.GetGroup(resPack.groupIDs[1])
@@ -908,6 +987,16 @@ do
 		and echo8.offsetX == -1 and echo8.offsetY == -15 and echo8.color[4] == 0,
 		"Echo 8 must accumulate y=-15 (-18+3), minStacks=2, Pixel glow lines/thickness, and preserve 0 alpha")
 
+	local echo9 = assert(byN["Echo 9"])
+	assert(echo9.minStacks == 3 and echo9.maxStacks == 3 and echo9.offsetX == 62 and echo9.offsetY == -15,
+		"Echo 9 with secretStacksOperator == '==' must set minStacks=3 and maxStacks=3")
+
+	local twistIco = assert(byN["TWIST Icon"])
+	assert(twistIco.minStacks == 3 and twistIco.missingQuery == "Seal of Righteousness"
+		and twistIco.showSwipe == false and twistIco.showTimer == false and twistIco.showStacks == false
+		and math.abs(twistIco.iconZoom - 0.3) < 0.001 and twistIco.glowBorder == true,
+		"TWIST Icon must map disjunctive='all' missing trigger, glowBorder, zoom=0.3, and hide swipe/text")
+
 	local swing = assert(byN["Swing Left"])
 	assert(swing.enabled == true and swing.trigger == "swing" and swing.swingHand == "main" and swing.barReverse == true
 		and swing.offsetX == 0 and swing.offsetY == -45 and swing.selfPoint == "RIGHT",
@@ -919,8 +1008,9 @@ do
 		"literal displayText and 3-seal multi-query must translate accurately")
 
 	local gcd = assert(byN["GCD Bar"])
-	assert(gcd.trigger == "cooldown" and gcd.query == "61304" and gcd.exactID == true and gcd.enabled == true,
-		"type=spell Global Cooldown must map to cooldown spell 61304")
+	assert(gcd.trigger == "cooldown" and gcd.query == "29515" and gcd.exactID == true and gcd.enabled == true
+		and gcd.barVertical == true and gcd.showOnCooldown == true,
+		"type=spell Global Cooldown must map to Forever cooldown spell 29515 with vertical bar & showOnCooldown")
 
 	for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
 		for _, k in ipairs({ "Free / Static", "Swing timer" }) do

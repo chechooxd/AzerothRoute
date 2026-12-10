@@ -400,6 +400,16 @@ local function sanitizeItem(raw)
 	if tonumber(raw.layerOffset) and tonumber(raw.layerOffset) > 0 then out.layerOffset = tonumber(raw.layerOffset) end
 	if tonumber(raw.glowLines) and tonumber(raw.glowLines) > 0 then out.glowLines = tonumber(raw.glowLines) end
 	if tonumber(raw.glowThickness) and tonumber(raw.glowThickness) > 0 then out.glowThickness = tonumber(raw.glowThickness) end
+	if tonumber(raw.maxStacks) and tonumber(raw.maxStacks) > 0 then out.maxStacks = tonumber(raw.maxStacks) end
+	if type(raw.missingQuery) == "string" and raw.missingQuery ~= "" then
+		out.missingQuery = raw.missingQuery
+		if raw.missingExactID == true then out.missingExactID = true end
+	end
+	if raw.barElapsed == true then out.barElapsed = true end
+	if raw.barVertical == true then out.barVertical = true end
+	if raw.showOnCooldown == true then out.showOnCooldown = true end
+	if tonumber(raw.iconZoom) and tonumber(raw.iconZoom) > 0 then out.iconZoom = tonumber(raw.iconZoom) end
+	if raw.glowBorder == true then out.glowBorder = true end
 	return out
 end
 
