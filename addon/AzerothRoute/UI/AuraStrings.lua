@@ -446,6 +446,9 @@ end
 local function resolveImportedGroup(rawGrp, groupMap, createdGroups, defaults)
 	local clean = sanitizeGroup(rawGrp)
 	if not clean or clean.id == "" then return end
+	if ns.AuraWAImport and ns.AuraWAImport.ResolveGroup then
+		return ns.AuraWAImport.ResolveGroup(AE, clean, groupMap, createdGroups, defaults)
+	end
 	local norm = AE.NormalizeGroup(clean)
 	local existing = AE.GetGroup(norm.id)
 	if not existing then
@@ -464,6 +467,10 @@ end
 
 function AStr.Import(str)
 	if not AE then return false, nil, "engine_missing" end
+	local WAI = ns.AuraWAImport
+	if WAI and WAI.IsWAString and WAI.IsWAString(str) then
+		return WAI.Import(str)
+	end
 	local ok, payload, err = AStr.Decode(str)
 	if not ok or type(payload) ~= "table" or payload.v ~= 1 then
 		return false, nil, err or L["Invalid or damaged Aura Studio string."] or "Invalid or damaged Aura Studio string."
@@ -520,5 +527,7 @@ function AStr.Import(str)
 		count = #itemIDs,
 		itemIDs = itemIDs,
 		groupIDs = createdGroups,
+		format = "ar1",
+		source = "AzerothRoute",
 	}
 end

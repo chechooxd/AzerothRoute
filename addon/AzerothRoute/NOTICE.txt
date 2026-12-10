@@ -5,3 +5,9 @@ it has one).
 
 This folder contains code modified from Polestar 0.4.1.1 (https://github.com/fitzforge/polestar),
 Copyright (c) 2026 The Polestar authors, GPL-3.0-only. Modified since 2026-11-20.
+
+This folder bundles the following unmodified third-party libraries under Libs/:
+- LibStub (Public Domain) — Kaelten, Cladhaire, ckknight, Mikk, Ammo, Nevcairiel, joshborke
+- LibDeflate 1.0.2 (zlib License) — Copyright (C) 2018-2021 Haoqian He (see Libs/LibDeflate/LICENSE.txt)
+- LibSerialize (MIT License) — Copyright (c) 2020 Ross Nichols
+- AceSerializer-3.0 (BSD License) — Ace3 Development Team

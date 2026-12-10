@@ -33,6 +33,7 @@
 ## SavedVariablesPerCharacter: AzerothRouteCharData
 
 ClientInfo.lua
+Libs\Libs.xml
 Core\Core.xml
 Theme\Theme.xml
 Nav\Nav.xml

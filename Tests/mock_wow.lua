@@ -278,7 +278,7 @@ setmetatable(_G, {
         -- Lua's own optional names, lower-case names and CONSTANTS stay nil: code reads them as
         -- "X or default".
         if M.saved[k] then return nil end
-        if k == "jit" or k == "arg" or k:match("^_") or not k:match("^%u") or k:match("^[%u%d_]+$") then return nil end
+        if k == "jit" or k == "arg" or k == "LibStub" or k:match("^_") or not k:match("^%u") or k:match("^[%u%d_]+$") then return nil end
         local v = stubNamespace(k)
         rawset(t, k, v)
         return v

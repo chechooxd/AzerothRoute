@@ -1,7 +1,7 @@
 -- AuraStudio.lua: Visual editor for AzerothRoute Aura Studio v2 (/ar auras).
 -- 5-tab inspector (Trigger, Display, Conditions, Load, Actions), Forever Spec & Proc Template Browser,
 -- Proc Overlay + Stack Pip controls with Test Stacks, Color Picker, Sound preview, Group management,
--- 5-display live Preview, and !AR1: Share drawer. Zero skin-name branching.
+-- 5-display live Preview, and !AR1: / WeakAuras / EverAuras Share drawer. Zero skin-name branching.
 
 local ns = AzerothRoute
 if not (ns and ns.RegisterOptions) then return end
@@ -811,6 +811,55 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 	return leftH
 end
 
+local function attachSharePasteBuffer(box)
+	if box.SetMaxLetters then box:SetMaxLetters(0) end
+	if box.SetMaxBytes then box:SetMaxBytes(2500) end
+	local parts, count, frameTime = {}, 0, nil
+	box:SetScript("OnChar", function(self, c)
+		local now = (type(GetTime) == "function" and GetTime()) or 0
+		if now ~= frameTime then
+			frameTime, parts, count = now, {}, 0
+			local flush = function(b)
+				b:SetScript("OnUpdate", nil)
+				if count < 20 then
+					parts, count, frameTime = {}, 0, nil
+					return
+				end
+				local pasted = table.concat(parts, "", 1, count)
+				parts, count, frameTime = {}, 0, nil
+				S.pastedShareText = pasted
+				S.settingSharePreview = true
+				if b.SetMaxBytes then b:SetMaxBytes(2500) end
+				b:SetText(string.format("%s\226\128\166 (%d KB)", pasted:gsub("%s", ""):sub(1, 36), math.ceil(#pasted / 1024)))
+				S.settingSharePreview = false
+				if b.ClearFocus then b:ClearFocus() end
+			end
+			self:SetScript("OnUpdate", ns.Safe and ns.Safe(flush) or flush)
+		end
+		count = count + 1
+		parts[count] = c
+	end)
+end
+
+local function formatImportStatus(res)
+	if res.format == "wa2" or res.format == "wa1" then
+		local msg = LA("Imported %d aura(s) from %s."):format(res.count or 0, res.source or "WeakAuras")
+		local w = res.warnings
+		local extra = {}
+		if w and (w.customLua or 0) > 0 then
+			extra[#extra + 1] = LA("Skipped %d custom Lua script(s) for Forever safety."):format(w.customLua)
+		end
+		if w and (w.unsupportedTriggers or 0) > 0 then
+			extra[#extra + 1] = LA("%d trigger(s) converted with defaults — review Trigger tab."):format(w.unsupportedTriggers)
+		end
+		if #extra > 0 then
+			msg = msg .. " " .. table.concat(extra, " ")
+		end
+		return msg
+	end
+	return (L["Imported %d aura(s)."] or "Imported %d aura(s)."):format(res.count or 0)
+end
+
 local function buildToolbarAndDrawers(view)
 	local bar = CreateFrame("Frame", nil, view)
 	view.Toolbar = bar
@@ -838,6 +887,8 @@ local function buildToolbarAndDrawers(view)
 	sp:Hide(); stylePanelCard(sp); view.SharePanel = sp
 	local function showExport(fn)
 		local str, count = fn()
+		S.pastedShareText = nil
+		if view.ShareBox.SetMaxBytes then view.ShareBox:SetMaxBytes(0) end
 		if str then
 			view.ShareBox:SetText(str)
 			if view.ShareBox.HighlightText then view.ShareBox:HighlightText() end
@@ -857,19 +908,32 @@ local function buildToolbarAndDrawers(view)
 		if gID then showExport(function() return AStr and AStr.ExportGroup(gID) end) end
 	end, { height = 24 })
 	view.ExportAllBtn = W.Button(sp, L["Export all"], function() showExport(function() return AStr and AStr.ExportAll() end) end, { height = 24 })
-	view.ShareBox = W.SearchBox(sp, L["Paste an !AR1:... string to import, or export above."], function() end)
+	view.ShareBox = W.SearchBox(sp, LA("Paste an !AR1:... or WeakAuras / EverAuras !WA:2!... string, or export above."), function(text, typing)
+		if not S.settingSharePreview and (typing or text == "") then
+			S.pastedShareText = nil
+			if text == "" and view.ShareBox and view.ShareBox.SetMaxBytes then
+				view.ShareBox:SetMaxBytes(2500)
+			end
+		end
+	end)
 	view.ShareBox:SetHeight(24)
+	attachSharePasteBuffer(view.ShareBox)
 	view.ImportBtn = W.Button(sp, L["Import"], function()
 		if not AStr then return end
-		local ok, res, err = AStr.Import(view.ShareBox:GetText() or "")
+		local raw = S.pastedShareText or (view.ShareBox:GetText() or "")
+		local ok, res, err = AStr.Import(raw)
 		if ok and res then
+			S.pastedShareText = nil
 			if res.itemIDs and res.itemIDs[1] then S.selectedID = res.itemIDs[1] end
-			view.ShareStatus:SetText((L["Imported %d aura(s)."] or "Imported %d aura(s)."):format(res.count or 0)); relayout()
+			view.ShareStatus:SetText(formatImportStatus(res)); relayout()
 		else
 			view.ShareStatus:SetText(err or L["Invalid or damaged Aura Studio string."] or "Invalid or damaged Aura Studio string.")
 		end
 	end, { height = 24, primary = true })
-	view.ShareStatus = W.Text(sp, "small", "textDim"); view.ShareStatus:SetJustifyH("LEFT"); view.ShareStatus:SetText(L["Paste an !AR1:... string to import, or export above."])
+	view.ShareStatus = W.Text(sp, "small", "textDim")
+	view.ShareStatus:SetJustifyH("LEFT")
+	if view.ShareStatus.SetWordWrap then view.ShareStatus:SetWordWrap(true) end
+	view.ShareStatus:SetText(LA("Paste an !AR1:... or WeakAuras / EverAuras !WA:2!... string, or export above."))
 
 	local tb = CreateFrame("Frame", nil, view)
 	tb:Hide(); stylePanelCard(tb); view.TemplateBrowser = tb
@@ -1180,14 +1244,14 @@ function AS.Build(view)
 
 		local topY = 8 + barH + 8
 		if S.shareOpen then
-			view.SharePanel:Show(); view.SharePanel:ClearAllPoints(); view.SharePanel:SetPoint("TOPLEFT", view, "TOPLEFT", padX, -topY); view.SharePanel:SetSize(w, 96)
+			view.SharePanel:Show(); view.SharePanel:ClearAllPoints(); view.SharePanel:SetPoint("TOPLEFT", view, "TOPLEFT", padX, -topY); view.SharePanel:SetSize(w, 108)
 			local sx = 10
 			for _, b in ipairs({ view.ExportItemBtn, view.ExportGroupBtn, view.ExportAllBtn, view.ImportBtn }) do
 				b:ClearAllPoints(); b:SetPoint("TOPLEFT", view.SharePanel, "TOPLEFT", sx, -10); sx = sx + max(72, b:GetWidth() or 86) + 6
 			end
 			view.ShareBox:ClearAllPoints(); view.ShareBox:SetPoint("TOPLEFT", view.SharePanel, "TOPLEFT", 10, -40); view.ShareBox:SetWidth(max(120, w - 20))
 			view.ShareStatus:ClearAllPoints(); view.ShareStatus:SetPoint("TOPLEFT", view.SharePanel, "TOPLEFT", 10, -70); view.ShareStatus:SetPoint("TOPRIGHT", view.SharePanel, "TOPRIGHT", -10, -70)
-			topY = topY + 96 + 8
+			topY = topY + 108 + 8
 		else
 			view.SharePanel:Hide()
 		end

@@ -46,8 +46,9 @@ minimap button settings carry over on the first login.
   Progress Textures, and floating Proc Overlays with stack pips), Pandemic ColorCurves with tenths
   breakpoints, `AddAuraGroup` native missing-buff clipping, `castSignal` stack tracking,
   resource/health/range gates, 4 animated glow styles, load conditions, dynamic collapse/`GRID`
-  groups, `!AR1:` sharing, 8 non-English locales, and a Forever Template Browser covering all 9
-  classes across general, procs, and all 27 specializations.
+  groups, `!AR1:` sharing, WeakAuras / EverAuras / ForeverAuras (`!WA:2!` and legacy `!`)
+  best-effort import (never executing custom Lua), 9 non-English locales, and a Forever Template
+  Browser covering all 9 classes across general, procs, and all 27 specializations.
 - **Settings > Theme > Colour:** edit colors beside the live preview. In a narrow window, the
   preview stays above the settings.
 - **Settings > Questing > Buttons > Targeting > Target list style > Target cards:** show larger

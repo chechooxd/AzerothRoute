@@ -17,6 +17,7 @@
 	<Script file="AuraProcArt.lua"/>
 	<Script file="AuraStudioText.lua"/>
 	<Script file="AuraEngine.lua"/>
+	<Script file="AuraWAImport.lua"/>
 	<Script file="AuraStrings.lua"/>
 	<Script file="CooldownManagerSkin.lua"/>
 	<Script file="ClassResources.lua"/>
