@@ -3,9 +3,9 @@
 -- to ns.L at load.
 --
 -- A dropdown in Options (gear.offSpec.<CLASS>, default "none") picks a second specialization for the character's
--- class. When an item tooltip shows (Gear/Tooltip.lua) and the item is NOT an upgrade for the main spec, compares
--- it against the character's equipped gear using the off-spec's own weights (Gear.WeightsFor directly: no Forever
--- Leveling BiS and no talent stat additions) and adds one line: "Off-spec (<spec>)   +N% upgrade · <Slot>".
+-- class. When an item tooltip shows (Gear/Tooltip.lua), compares it against the character's equipped gear using
+-- the off-spec's own weights (Gear.WeightsFor directly: no Forever Leveling BiS and no talent stat additions) and
+-- adds one line alongside the main spec: "Off-spec (<spec>)   +N% upgrade · <Slot>" (or downgrade / same as equipped).
 -- Adds no bag arrows and changes neither Gear.IsUpgrade nor Gear.FillsEmptySlot.
 --
 --   Gear.OffSpecSpec() -> key, label | nil
@@ -22,42 +22,42 @@ local LOCALES = {
 	es = {
 		["Off-spec (%s)"] = "Otra espec (%s)",
 		["Off-spec"] = "Otra espec",
-		["A second specialization to check on item tooltips. When an item is not an upgrade for your main spec, the tooltip shows whether it upgrades this one. Does not add bag arrows."] = "Una segunda especialización para comprobar en la descripción de los objetos. Cuando un objeto no mejora tu especialización principal, la descripción muestra si mejora esta. No añade flechas en las bolsas.",
+		["A second specialization to compare on item tooltips alongside your main spec. Does not add bag arrows."] = "Una segunda especialización para comparar en la descripción de los objetos junto a tu especialización principal. No añade flechas en las bolsas.",
 	},
 	deDE = {
 		["Off-spec (%s)"] = "Nebenspezialisierung (%s)",
 		["Off-spec"] = "Nebenspezialisierung",
-		["A second specialization to check on item tooltips. When an item is not an upgrade for your main spec, the tooltip shows whether it upgrades this one. Does not add bag arrows."] = "Eine zweite Spezialisierung zur Prüfung in Gegenstands-Tooltips. Wenn ein Gegenstand keine Verbesserung für deine Hauptspezialisierung ist, zeigt der Tooltip, ob er diese verbessert. Fügt keine Taschenpfeile hinzu.",
+		["A second specialization to compare on item tooltips alongside your main spec. Does not add bag arrows."] = "Eine zweite Spezialisierung zum Vergleichen in Gegenstands-Tooltips neben deiner Hauptspezialisierung. Fügt keine Taschenpfeile hinzu.",
 	},
 	frFR = {
 		["Off-spec (%s)"] = "Spé secondaire (%s)",
 		["Off-spec"] = "Spé secondaire",
-		["A second specialization to check on item tooltips. When an item is not an upgrade for your main spec, the tooltip shows whether it upgrades this one. Does not add bag arrows."] = "Une seconde spécialisation à vérifier dans les infobulles des objets. Lorsqu'un objet n'améliore pas votre spécialisation principale, l'infobulle indique s'il améliore celle-ci. N'ajoute pas de flèches dans les sacs.",
+		["A second specialization to compare on item tooltips alongside your main spec. Does not add bag arrows."] = "Une seconde spécialisation à comparer dans les infobulles des objets aux côtés de votre spécialisation principale. N'ajoute pas de flèches dans les sacs.",
 	},
 	ptBR = {
 		["Off-spec (%s)"] = "Especialização secundária (%s)",
 		["Off-spec"] = "Especialização secundária",
-		["A second specialization to check on item tooltips. When an item is not an upgrade for your main spec, the tooltip shows whether it upgrades this one. Does not add bag arrows."] = "Uma segunda especialização para verificar nas dicas de itens. Quando um item não é melhoria para sua especialização principal, a dica mostra se ele melhora esta. Não adiciona setas nas bolsas.",
+		["A second specialization to compare on item tooltips alongside your main spec. Does not add bag arrows."] = "Uma segunda especialização para comparar nas dicas de itens junto com sua especialização principal. Não adiciona setas nas bolsas.",
 	},
 	ruRU = {
 		["Off-spec (%s)"] = "Вторая спец. (%s)",
 		["Off-spec"] = "Вторая специализация",
-		["A second specialization to check on item tooltips. When an item is not an upgrade for your main spec, the tooltip shows whether it upgrades this one. Does not add bag arrows."] = "Вторая специализация для проверки во всплывающих подсказках предметов. Когда предмет не улучшает основную специализацию, подсказка показывает, улучшает ли он эту. Стрелки в сумках не добавляются.",
+		["A second specialization to compare on item tooltips alongside your main spec. Does not add bag arrows."] = "Вторая специализация для сравнения во всплывающих подсказках предметов рядом с основной специализацией. Стрелки в сумках не добавляются.",
 	},
 	koKR = {
 		["Off-spec (%s)"] = "보조 특성 (%s)",
 		["Off-spec"] = "보조 특성",
-		["A second specialization to check on item tooltips. When an item is not an upgrade for your main spec, the tooltip shows whether it upgrades this one. Does not add bag arrows."] = "아이템 툴팁에서 확인할 두 번째 전문화입니다. 주 전문화에 업그레이드가 아닌 아이템일 때 이 전문화에 업그레이드인지 툴팁에 표시합니다. 가방 화살표는 추가하지 않습니다.",
+		["A second specialization to compare on item tooltips alongside your main spec. Does not add bag arrows."] = "주 전문화와 함께 아이템 툴팁에서 비교할 두 번째 전문화입니다. 가방 화살표는 추가하지 않습니다.",
 	},
 	zhCN = {
 		["Off-spec (%s)"] = "副专精（%s）",
 		["Off-spec"] = "副专精",
-		["A second specialization to check on item tooltips. When an item is not an upgrade for your main spec, the tooltip shows whether it upgrades this one. Does not add bag arrows."] = "在物品鼠标提示中检查的第二专精。当一件物品对主专精不是提升时，鼠标提示会显示它是否提升此专精。不会在背包中显示箭头。",
+		["A second specialization to compare on item tooltips alongside your main spec. Does not add bag arrows."] = "在物品鼠标提示中与主专精一同比较的第二专精。不会在背包中显示箭头。",
 	},
 	zhTW = {
 		["Off-spec (%s)"] = "副專精（%s）",
 		["Off-spec"] = "副專精",
-		["A second specialization to check on item tooltips. When an item is not an upgrade for your main spec, the tooltip shows whether it upgrades this one. Does not add bag arrows."] = "在物品滑鼠提示中檢查的第二專精。當一件物品對主專精不是提升時，滑鼠提示會顯示它是否提升此專精。不會在背包中顯示箭頭。",
+		["A second specialization to compare on item tooltips alongside your main spec. Does not add bag arrows."] = "在物品滑鼠提示中與主專精一同比較的第二專精。不會在背包中顯示箭頭。",
 	},
 }
 LOCALES.esES = LOCALES.es
@@ -70,7 +70,7 @@ end
 
 function Gear.OffSpecLocales() return LOCALES end
 
-local type, tonumber, ipairs, pairs, format = type, tonumber, ipairs, pairs, string.format
+local type, ipairs, pairs, format, abs = type, ipairs, pairs, string.format, math.abs
 
 if Gear.CLASSES and ns.RegisterDefaults then
 	local offSpec = {}
@@ -287,35 +287,41 @@ end
 function Gear.OffSpecLine(link)
 	local key, label = Gear.OffSpecSpec()
 	if not key then return nil end
-	local main = Gear.CompareToEquipped(link)
-	if main and (main.equipped or main.pending) then return nil end
-	if main and not main.flbis and not main.usable then return nil end
-	local minUp = tonumber(ns.Get("gear.minUpgrade")) or 0
-	if main and main.usable and main.delta then
-		local mainUp
-		if main.empty then
-			mainUp = main.delta >= 0
-		elseif main.flbis then
-			mainUp = main.delta >= (Gear.FLB_GAIN or 0.05)
-		else
-			mainUp = main.delta > 0 and main.pct and main.pct >= minUp and main.pct >= SAME
-		end
-		if mainUp then return nil end
-	end
 	local off = Gear.CompareOffSpec(link)
 	if not (off and off.usable and not off.equipped and off.delta) then return nil end
 	local right, cr, cg, cb
+	local isUpgrade = false
 	if off.empty then
-		if off.delta < 0 then return nil end
-		right = L["upgrade (empty slot)"]
-		cr, cg, cb = tipColor("success", 0.42, 0.85, 0.6)
-	else
-		if off.delta <= 0 or not off.pct or off.pct < minUp or off.pct < SAME then return nil end
+		if off.delta < 0 then
+			right = L["same as equipped"]
+			cr, cg, cb = tipColor("textMuted", 0.5, 0.54, 0.63)
+		else
+			right = L["upgrade (empty slot)"]
+			cr, cg, cb = tipColor("success", 0.42, 0.85, 0.6)
+			isUpgrade = true
+		end
+	elseif not off.pct then
+		if off.delta > 0 then
+			right = L["big upgrade"]
+			cr, cg, cb = tipColor("success", 0.42, 0.85, 0.6)
+			isUpgrade = true
+		else
+			right = L["same as equipped"]
+			cr, cg, cb = tipColor("textMuted", 0.5, 0.54, 0.63)
+		end
+	elseif abs(off.pct) < SAME then
+		right = L["same as equipped"]
+		cr, cg, cb = tipColor("textMuted", 0.5, 0.54, 0.63)
+	elseif off.pct > 0 then
 		local text, outsized = Gear.GainText(off.pct)
 		right = outsized and text or (text .. " " .. L["upgrade"])
 		cr, cg, cb = tipColor("success", 0.42, 0.85, 0.6)
+		isUpgrade = true
+	else
+		right = Gear.GainText(off.pct) .. " " .. L["downgrade"]
+		cr, cg, cb = tipColor("danger", 0.96, 0.45, 0.45)
 	end
-	if (off.minLevel or 0) > (Gear.PlayerLevel and Gear.PlayerLevel() or 0) then
+	if isUpgrade and (off.minLevel or 0) > (Gear.PlayerLevel and Gear.PlayerLevel() or 0) then
 		right = right .. " " .. L["at level"] .. " " .. off.minLevel
 		cr, cg, cb = tipColor("warning", 0.98, 0.75, 0.3)
 	end

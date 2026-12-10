@@ -1,7 +1,7 @@
 -- Off-spec gear upgrade tooltip line (Gear/OffSpec.lua, Gear/Tooltip.lua, Gear/Options.lua; odd/tasks/zygor-more.md
 -- S5, S7): a setting picks an off-spec for the player's class; item tooltips show "Off-spec (<spec>)" with the
--- upgrade gain ONLY when the item upgrades the off-spec and NOT the main spec. No bag arrows, and no Forever
--- Leveling BiS or talent stat weights applied to the off-spec.
+-- comparison alongside the main spec on usable non-equipped items. No bag arrows, and no Forever Leveling BiS or
+-- talent stat weights applied to the off-spec.
 -- Run with luajit Tests/offspec_check.lua [generated addon directory].
 local root = arg[1] or "addon"
 local mock = require("Tests.mock_wow")
@@ -99,10 +99,25 @@ local items = {
 		loc = "INVTYPE_RANGEDRIGHT", class = 2, sub = 19, req = 25, q = 2,
 		stats = { ITEM_MOD_INTELLECT_SHORT = 5, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 20 },
 	},
-	-- 990009: Tiny Prot upgrade (< 1% minUpgrade when minUpgrade is high) -> Sta +6, Str +15 vs worn 990001
+	-- 990009: Same as equipped (< 0.05% diff for Prot) -> Str +15, Agi +5, Sta +5, Defense +0.01, Armor 200
 	[990009] = {
 		loc = "INVTYPE_CHEST", class = 4, sub = 3, req = 25, q = 3,
 		stats = { ITEM_MOD_STRENGTH_SHORT = 15, ITEM_MOD_AGILITY_SHORT = 5, ITEM_MOD_STAMINA_SHORT = 5, ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 0.01, RESISTANCE0_NAME = 200 },
+	},
+	-- 990010: Neck with pure Intellect (scores 0 for Warrior Protection) -> tests off.old == 0
+	[990010] = {
+		loc = "INVTYPE_NECK", class = 4, sub = 0, req = 25, q = 2,
+		stats = { ITEM_MOD_INTELLECT_SHORT = 10 },
+	},
+	-- 990011: Neck with pure Intellect 12 (scores 0 for Protection too) -> same as equipped vs 990010
+	[990011] = {
+		loc = "INVTYPE_NECK", class = 4, sub = 0, req = 25, q = 2,
+		stats = { ITEM_MOD_INTELLECT_SHORT = 12 },
+	},
+	-- 990012: Future-level downgrade chest (req 38 at level 30, tiny stats)
+	[990012] = {
+		loc = "INVTYPE_CHEST", class = 4, sub = 3, req = 38, q = 2,
+		stats = { ITEM_MOD_STAMINA_SHORT = 1, RESISTANCE0_NAME = 50 },
 	},
 }
 
@@ -172,22 +187,49 @@ assert(line[2]:find("%+%d+%% " .. L["upgrade"]) and line[2]:find("Chest", 1, tru
 assert(Gear.IsUpgrade(linkOf(990002)) == false, "no bag mark / IsUpgrade stays false for off-spec-only item")
 assert(Gear.FillsEmptySlot(linkOf(990002)) == false, "FillsEmptySlot stays false")
 
--- 4. Item that ALREADY upgrades main spec (990003) -> NO off-spec line added.
+-- 4. Item that ALREADY upgrades main spec (990003) -> off-spec line STILL shown alongside main spec.
 assert(Gear.IsUpgrade(linkOf(990003)) == true, "990003 upgrades main spec")
-assert(findOffSpecLine(linkOf(990003)) == nil, "no off-spec line when item upgrades main spec")
+local bothLine = assert(findOffSpecLine(linkOf(990003)), "off-spec line shown even when item upgrades main spec")
+assert((bothLine[2]:find(L["upgrade"], 1, true) or bothLine[2]:find(L["big upgrade"], 1, true))
+	and bothLine[2]:find("Chest", 1, true), "both-upgrade right text: " .. tostring(bothLine[2]))
 
--- 5. Item worse/same for off-spec (990004), unusable (990008), below minUpgrade (990009), or equipped (990001) -> NO off-spec line.
-assert(findOffSpecLine(linkOf(990004)) == nil, "worse item: no off-spec line")
+-- 5. Downgrade (990004) and same-as-equipped (990009) ARE shown; unusable (990008) or equipped (990001) -> nil.
+local downLine = assert(findOffSpecLine(linkOf(990004)), "downgrade shows off-spec line")
+assert(downLine[2]:find(L["downgrade"], 1, true) and downLine[2]:find("Chest", 1, true),
+	"downgrade text: " .. tostring(downLine[2]))
+assert(downLine[6] > downLine[7], "downgrade uses danger red-dominant color")
+local sameLine = assert(findOffSpecLine(linkOf(990009)), "same-as-equipped shows off-spec line")
+assert(sameLine[2]:find(L["same as equipped"], 1, true) and sameLine[2]:find("Chest", 1, true),
+	"same text: " .. tostring(sameLine[2]))
 assert(findOffSpecLine(linkOf(990008)) == nil, "unusable item: no off-spec line")
-assert(findOffSpecLine(linkOf(990009)) == nil, "below threshold item: no off-spec line")
 assert(findOffSpecLine(linkOf(990001)) == nil, "equipped item: no off-spec line")
 
--- 6. Future-level item (990005, req 38 at level 30) -> shows "at level 38".
+-- 6. Future-level upgrade (990005, req 38 at level 30) shows "at level 38"; future-level downgrade (990012) does not.
 local futureLine = assert(findOffSpecLine(linkOf(990005)), "future-level off-spec upgrade line added")
 assert(futureLine[2]:find(L["at level"] .. " 38", 1, true), "future level text: " .. tostring(futureLine[2]))
+local futureDownLine = assert(findOffSpecLine(linkOf(990012)), "future-level off-spec downgrade line added")
+assert(futureDownLine[2]:find(L["downgrade"], 1, true) and not futureDownLine[2]:find(L["at level"], 1, true),
+	"future downgrade omits 'at level': " .. tostring(futureDownLine[2]))
+
+-- 6b. Worn main-spec piece scoring 0 in off-spec (off.old == 0 and not off.empty):
+--     Hovering a positive off-spec item (990006) shows "big upgrade" rather than returning nil;
+--     hovering another 0-score item (990011) shows "same as equipped".
+worn[2] = linkOf(990010)
+mock:Fire("PLAYER_EQUIPMENT_CHANGED", 2, true)
+local zeroOff = assert(Gear.CompareOffSpec(linkOf(990006)), "CompareOffSpec result for 990006 against 0-score worn")
+assert(not zeroOff.empty and zeroOff.old == 0 and zeroOff.delta > 0, "precondition: worn scores 0 for Prot and candidate > 0")
+local zeroOldLine = assert(findOffSpecLine(linkOf(990006)), "off-spec line shown when worn scores 0 and candidate upgrades")
+assert(zeroOldLine[2]:find(L["big upgrade"], 1, true) and zeroOldLine[2]:find("Neck", 1, true),
+	"0-old upgrade text: " .. tostring(zeroOldLine[2]))
+assert(zeroOldLine[7] > zeroOldLine[6], "0-old upgrade uses success green-dominant color")
+local zeroSameLine = assert(findOffSpecLine(linkOf(990011)), "off-spec line shown when both worn and candidate score 0")
+assert(zeroSameLine[2]:find(L["same as equipped"], 1, true) and zeroSameLine[2]:find("Neck", 1, true),
+	"0-old same text: " .. tostring(zeroSameLine[2]))
+worn[2] = linkOf(990007)
+mock:Fire("PLAYER_EQUIPMENT_CHANGED", 2, true)
 
 -- 7. Empty slot: if neck slot is empty and FLB is active on main spec saying 990006 gives no gain (nil),
---    main does not treat 990006 as an upgrade, while off-spec compares against empty slot -> "upgrade (empty slot)".
+--    off-spec still compares against empty slot -> "upgrade (empty slot)".
 worn[2] = nil
 ns.Set("gear.spec.WARRIOR", "auto")
 _G.ForeverLevelingBiS_API = {
@@ -213,9 +255,14 @@ Gear.Invalidate("flbis")
 
 -- 8. Cache invalidation on SETTING_CHANGED and PLAYER_EQUIPMENT_CHANGED.
 ns.Set("gear.offSpec.WARRIOR", "fury")
-assert(findOffSpecLine(linkOf(990002)) == nil, "changing off-spec to fury updates tooltip lines immediately")
+local furyLine = assert(findOffSpecLine(linkOf(990002)), "changing off-spec to fury updates tooltip lines immediately")
+assert(furyLine[1] == string.format(L["Off-spec (%s)"], L["Fury"]) and furyLine[2]:find(L["downgrade"], 1, true),
+	"fury line: " .. tostring(furyLine[1]) .. " / " .. tostring(furyLine[2]))
+ns.Set("gear.offSpec.WARRIOR", "none")
+assert(findOffSpecLine(linkOf(990002)) == nil, "changing off-spec to none hides tooltip line immediately")
 ns.Set("gear.offSpec.WARRIOR", "protection")
-assert(findOffSpecLine(linkOf(990002)) ~= nil, "restoring off-spec to protection updates tooltip lines")
+local protLine = assert(findOffSpecLine(linkOf(990002)), "restoring off-spec to protection updates tooltip lines")
+assert(protLine[2]:find(L["upgrade"], 1, true), "restored protection line: " .. tostring(protLine[2]))
 worn[5] = linkOf(990002) -- equip the tank chest
 mock:Fire("PLAYER_EQUIPMENT_CHANGED", 5, true)
 assert(findOffSpecLine(linkOf(990002)) == nil, "equipping item clears cache and removes off-spec line")

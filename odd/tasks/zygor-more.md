@@ -83,3 +83,11 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
   (ec738ef / 5ff7d70; worktree/branch removed), updated README.md (095d84f). Full suite 43/43 passed (0 failed)
   via Git Bash LuaJIT runner; installed to WoW Forever via tools/install.sh (all 21 addon folders installed).
   Ready on feat/zygor-more for in-game testing before merging to master. Risk: none.
+- L10 (T5 fix, inline on feat/zygor-more): user reported off-spec line was not appearing on item tooltips in game.
+  Investigation found two causes: (1) `off.old == 0 and not off.empty` (worn main-spec piece scoring 0 in off-spec)
+  left `off.pct` nil and caused `Gear.OffSpecLine` to return nil even when `off.delta > 0`; (2) suppressing
+  downgrades, same-as-equipped, and items also upgrading main spec hid the line on almost all hovered gear. User
+  chose Option 1: always show the off-spec comparison line on usable non-equipped item tooltips alongside the main
+  spec (upgrade, downgrade, same as equipped, empty slot, and "big upgrade" when `off.old == 0` with `off.delta > 0`).
+  Updated `Gear/OffSpec.lua`, `AzerothRoute_Options/Gear/Options.lua` (help string + 8 locales), `README.md`, and
+  `Tests/offspec_check.lua` (RED -> GREEN). Risk: none.

@@ -96,8 +96,8 @@ shown the creature, or the existing action icon otherwise.
   steps, or profession guide materials still need that sit in your bank (Options > Quality of Life > Vendors > Bags:
   *Bank items for the guide*), with *Take* and *Take all* buttons. Nothing moves until you click, and never in combat.
 - **Off-spec gear tooltip.** Choose a second specialization for your class under Options > Questing > Rewards & gear >
-  Gear advice (*Off-spec*). When an item is not an upgrade for your main spec, its tooltip adds an *Off-spec (<spec>)*
-  upgrade line. Adds no bag arrows and uses AzerothRoute's spec weights without Forever Leveling BiS or talent bonuses.
+  Gear advice (*Off-spec*). Item tooltips add an *Off-spec (<spec>)* comparison line alongside your main spec (upgrade,
+  downgrade, or same as equipped). Adds no bag arrows and uses AzerothRoute's spec weights without Forever Leveling BiS or talent bonuses.
 - **Fishing routes.** *Gathering routes* and the *Gold guide* include Fishing pool spawn loops alongside Herbalism and
   Mining, ranked by zone level for your character (Options > Guide > Professions > Materials: *Fishing routes*).
   Skinning routes are left out for lack of creature-level skinning data.

@@ -76,7 +76,7 @@ local function register()
 				help = L["Which levelling weights score your items. Automatic follows the talent tree with the most points."] },
 			{ kind = "dropdown", key = "gear.offSpec." .. class, label = L["Off-spec"], choices = offSpecChoices, disabled = disabled,
 				search = "offspec, off-spec, off spec, secondary spec, second spec, dual spec, stat weights, tooltip",
-				help = L["A second specialization to check on item tooltips. When an item is not an upgrade for your main spec, the tooltip shows whether it upgrades this one. Does not add bag arrows."] },
+				help = L["A second specialization to compare on item tooltips alongside your main spec. Does not add bag arrows."] },
 			{ kind = "toggle", key = "gear.useFlbis", label = L["Use Forever Leveling BiS when installed"], disabled = disabled,
 				needs = function() return ns.Compat.AddOnPresent("ForeverLevelingBiS") end,
 				search = "forever leveling bis, flbis, bis, upgrades, stat weights",
