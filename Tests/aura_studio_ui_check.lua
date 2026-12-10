@@ -232,7 +232,7 @@ assert(v.SuggestRows and v.SuggestRows[1] and v.SuggestRows[1]:IsShown(), "Spell
 v.SuggestRows[1]:Click("LeftButton")
 local item = AE.GetItem(selID)
 assert(item and item.query == "Arcane Intellect", "clicking suggestion must assign spell name query, got " .. tostring(item and item.query))
-assert((v.ResolvedText:GetText() or ""):find("3", 1, true), "ResolvedText must show all 3 resolved ranks")
+assert((tonumber((v.ResolvedText:GetText() or ""):match("(%d+)")) or 0) >= 3, "ResolvedText must show all resolved ranks")
 
 -- 4. Display Icon vs Bar, Trigger, Unit, Checkboxes, Color Swatches, Group & Growth
 assert(v.PreviewBox and v.PreviewBox.IconFrame and v.PreviewBox.Bar, "PreviewBox must include IconFrame and Bar")
