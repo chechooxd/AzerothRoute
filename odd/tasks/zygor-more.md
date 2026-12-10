@@ -35,3 +35,9 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
 
 - L1 (user): "mira me gustaria agregar historial de avisasos, volver a poner arma, sacar cosas del banco, mejoras de
   otra espec, desuello yn pesca en las rutas"
+- L4 (T2, S2, S7): UI/Notices.lua: notices recorded per character (CharState().notices, last 100, the same within
+  60 s once, nothing while qol.noticeHistory is off) by post-hooks only: UI.Toasts.Place (banners, transport
+  countdowns, While you're here, rare and treasure alerts), UI.ClassToast.ShowCard (cards, spell cards), ns.Print
+  (chat notices, not replies to typed /ar commands). Window: newest first by day, filter, Clear asks first, a click
+  points the arrow or reopens the guide. Guide menu "Notices (N new)", /ar notices, Options > Quality of Life >
+  Notices (new tab). Tests/notice_history_check.lua RED then GREEN; suite 39/39.

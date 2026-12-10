@@ -83,6 +83,11 @@ shown the creature, or the existing action icon otherwise.
   when some are missing it waits for the game's next list update, and with fewer than 200 still missing it finishes
   2 seconds later. A chat line gives the listings read, the items priced and how many never arrived; `/ar scan` shows
   the last scan's numbers. Prices are written to disk when you log out or `/reload`.
+- **Notice history.** Everything AzerothRoute tells you is kept so you can read it again: toasts, the heads-up
+  cards, rare and treasure alerts, level-up spell cards and its own chat notices. Open it from the guide window's menu
+  ("Notices", with the number of new ones), with `/ar notices`, or from Options > Quality of Life > Notices: newest
+  first by day, filter by kind, Clear asks first; clicking a rare, a place or a class card points the arrow there or
+  reopens its guide. Each character keeps its last 100.
 
 ## How the repository is built
 

@@ -295,6 +295,16 @@ register(QOL, L["Quests"], L["Faster questing"], { C.autoAccept(), C.autoTurnin(
 register(QOL, L["Quests"], L["Rewards, buttons and tracker"], {
 	C.rewardAutoPick(), C.rewardEquip(), C.itemButton(), C.questLoot(), C.stepInteract(), C.hideQuestTracker(), C.instanceTrack(),
 })
+-- UI/Notices.lua: the notice history, read again from the guide window's menu or /ar notices (odd/tasks/zygor-more.md
+-- S2, S7). Its switch in the section's header, the window's button under it.
+register(QOL, L["Notices"], L["Notice history"], {
+	{ kind = "button", icon = "info", button = L["Notices"], label = L["Open the notice history"],
+		search = "notification, notifications, notices, history, log, read again",
+		needs = function() return ns.UI and ns.UI.Notices ~= nil end,
+		onClick = function() ns.UI.Notices.Show() end },
+}, { kind = "toggle", key = "qol.noticeHistory", label = L["Notice history"],
+	help = L["Keeps the notices AzerothRoute shows you (toasts, cards on the guide window, rare alerts, level-up spell cards and its chat notices) in a list per character, the last 100. Open it from the guide window's menu or with /ar notices."],
+	search = "notification, notifications, notices, history, log, alerts, toasts, messages, notification center, read again" })
 
 -- Flight masters, after the flight timer (Maps/Options.lua).
 register(QOL, L["Travel"], L["Flights"], {
