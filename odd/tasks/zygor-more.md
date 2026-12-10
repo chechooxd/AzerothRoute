@@ -25,10 +25,10 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
 
 - T1 (S5, S6) explorer: feasibility map (dual spec on Forever, skinnable creatures and fishing pool data). Commit: c8a73e5
 - T2 (S2, S7) worker, worktree zm-notices. Commit: bc6a064
-- T3 (S3, S7) worker, worktree zm-weapon. Commit: -
-- T4 (S4, S7) worker, worktree zm-bank. Commit: -
-- T5 (S5, S7) worker, after T1. Commit: -
-- T6 (S6, S7) worker, after T1. Commit: -
+- T3 (S3, S7) worker, worktree zm-weapon. Commit: ec738ef
+- T4 (S4, S7) inline on feat/zygor-more. Commit: -
+- T5 (S5, S7) inline on feat/zygor-more, after T1. Commit: -
+- T6 (S6, S7) inline on feat/zygor-more, after T1. Commit: -
 - T7 parent: merges, README, suite, install, in-game list.
 
 ## Log
@@ -52,3 +52,9 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
   (chat notices, not replies to typed /ar commands). Window: newest first by day, filter, Clear asks first, a click
   points the arrow or reopens the guide. Guide menu "Notices (N new)", /ar notices, Options > Quality of Life >
   Notices (new tab). Tests/notice_history_check.lua RED then GREEN; suite 39/39.
+- L5 (T3, S3, S7): QoL/Reequip.lua + QoL/QoL.xml + Options (Questing > Rewards & gear > Quest rewards, qol.reequip
+  on by default): remembers gear replaced by a quest item (step item, QuestDB.IsItemNeeded, QuestDB.ItemQuests on
+  active quest, or item class Quest), including off-hand emptied by a 2H quest item, in CharState().reequip; puts
+  remembered gear back out of combat via QoL.Secure when no longer needed or quest item gone; clears memory if
+  missing from bags or player equips another non-quest item; 8 locales + esES/esMX. Tests/reequip_check.lua OK;
+  settings_homes_check + standalone_ids_check OK. Risk: none.
