@@ -1877,7 +1877,7 @@ function AE.IsPreview()
 end
 
 function AE.SetPreview(on)
-	if on and inCombat() then
+	if on and (inCombat() or not isEnabled()) then
 		previewing = false
 		return false
 	end
