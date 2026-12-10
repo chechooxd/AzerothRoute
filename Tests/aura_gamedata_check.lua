@@ -6,9 +6,24 @@ local ns = {}
 local _G_UnitClass = _G.UnitClass
 _G.UnitClass = function() return "Mage", "MAGE", 8 end
 
+local registeredEvents = {}
+local origCreateFrame = CreateFrame
+_G.CreateFrame = function(...)
+	local f = origCreateFrame(...)
+	local origReg = f.RegisterEvent
+	f.RegisterEvent = function(self, ev, ...)
+		assert(ev ~= "LEARNED_SPELL_IN_TAB", "must not register removed Forever event LEARNED_SPELL_IN_TAB")
+		registeredEvents[ev] = true
+		if origReg then return origReg(self, ev, ...) end
+	end
+	return f
+end
+
 assert(loadfile(root .. "/AzerothRoute/UI/CombatCore.lua"))("AzerothRoute", ns)
 assert(loadfile(root .. "/AzerothRoute/UI/AuraGameData.lua"))("AzerothRoute", ns)
 assert(loadfile(root .. "/AzerothRoute/UI/AuraSpellIndex.lua"))("AzerothRoute", ns)
+_G.CreateFrame = origCreateFrame
+assert(registeredEvents["LEARNED_SPELL_IN_SKILL_LINE"], "AuraSpellIndex must register LEARNED_SPELL_IN_SKILL_LINE")
 
 local gd = assert(ns.AuraGameData, "ns.AuraGameData missing")
 assert(type(gd.build) == "string" and gd.build ~= "", "AuraGameData.build required")

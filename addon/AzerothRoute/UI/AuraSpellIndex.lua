@@ -419,11 +419,15 @@ function SI.SearchKnown(filterText, maxResults, classToken)
 end
 
 local ev = CreateFrame("Frame")
-ev:RegisterEvent("PLAYER_LOGIN")
-ev:RegisterEvent("PLAYER_ENTERING_WORLD")
-ev:RegisterEvent("SPELLS_CHANGED")
-ev:RegisterEvent("LEARNED_SPELL_IN_TAB")
-ev:RegisterEvent("UNIT_AURA")
+for _, eventName in ipairs({
+	"PLAYER_LOGIN",
+	"PLAYER_ENTERING_WORLD",
+	"SPELLS_CHANGED",
+	"LEARNED_SPELL_IN_SKILL_LINE",
+	"UNIT_AURA",
+}) do
+	pcall(ev.RegisterEvent, ev, eventName)
+end
 ev:SetScript("OnEvent", function(_, event, arg1)
 	if event == "UNIT_AURA" then
 		if InCombatLockdown and InCombatLockdown() then return end
