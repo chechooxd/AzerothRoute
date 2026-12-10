@@ -14,6 +14,7 @@
 	<Script file="PlayerAuras.lua"/>
 	<Script file="AuraGameData.lua"/>
 	<Script file="AuraSpellIndex.lua"/>
+	<Script file="AuraProcArt.lua"/>
 	<Script file="AuraEngine.lua"/>
 	<Script file="AuraStrings.lua"/>
 	<Script file="CooldownManagerSkin.lua"/>

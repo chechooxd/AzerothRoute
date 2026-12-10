@@ -30,7 +30,7 @@
 
 - [x] **T0**: Create branch `feat/aura-studio-v2` and logbook `odd/tasks/aura-studio-v2.md`.
 - [x] **T1**: Implement `tools/gamedata/Auras.cs` (`auras` command), generate `UI/AuraGameData.lua`, update `UI/UI.xml` + `UI/AuraSpellIndex.lua`, verify with `Tests/aura_gamedata_check.lua` & `Tests/aura_studio_engine_check.lua`, commit.
-- [ ] **T2**: Create `tools/art/make_proc_art.lua`, generate 20 original `Media/Procs/*.tga` textures, add `UI/AuraProcArt.lua`, wire in `UI/UI.xml`, verify with `Tests/aura_proc_art_check.lua`, commit.
+- [x] **T2**: Create `tools/art/make_proc_art.lua`, generate 20 original `Media/Procs/*.tga` textures, add `UI/AuraProcArt.lua`, wire in `UI/UI.xml`, verify with `Tests/aura_proc_art_check.lua`, commit.
 - [ ] **T3**: Upgrade `UI/CombatCore.lua`, `UI/AuraEngine.lua`, and `UI/AuraStrings.lua` for Forever `16001` Aura Engine v2, verify with `Tests/aura_v2_engine_check.lua`, `Tests/aura_studio_engine_check.lua`, `Tests/aura_studio_share_check.lua`, and `Tests/combat_core_check.lua`, commit.
 - [ ] **T4**: Create `UI/AuraStudioText.lua` (8 locales) and upgrade `AzerothRoute_Options/UI/Looks/AuraStudio.lua`, verify with `Tests/aura_studio_ui_check.lua`, `Tests/aura_studio_share_check.lua`, and `Tests/aura_v2_ui_check.lua`, commit.
 - [ ] **T5**: Update `README.md` and `odd/tasks/aura-studio-v2.md`, commit, run full `Tests/*_check.lua` suite + `bash tools/install.sh`, sync Engram.
@@ -39,3 +39,4 @@
 
 - **L1 (2026-12-10)**: Created branch `feat/aura-studio-v2` from `master` (`4834d1a`, `0.9.0`) and initialized task logbook `odd/tasks/aura-studio-v2.md`.
 - **L2 (2026-12-10, T1)**: Added `tools/gamedata/Auras.cs` (`auras` CLI command) extracting 2,714 class, talent, and proc spell entries across all 9 WoW Forever `1.60.1.71346` classes into `UI/AuraGameData.lua`, upgraded `UI/AuraSpellIndex.lua` (`MetaFor`, class-filtered `SearchKnown`, full multi-rank hydration), and verified with `Tests/aura_gamedata_check.lua`, `Tests/aura_studio_engine_check.lua`, and `Tests/load_check.lua`.
+- **L3 (2026-12-10, T2)**: Created `tools/art/make_proc_art.lua` generating 12 white+glowing proc overlays and 8 stack pips in `Media/Procs/*.tga`, registered them in `UI/AuraProcArt.lua` + `UI/UI.xml`, and verified pixel/header parity via `Tests/aura_proc_art_check.lua` and `Tests/load_check.lua`.
