@@ -82,6 +82,12 @@ function C.rewardEquip()
 		help = L["Puts on what a turn-in gives when it is an upgrade for your spec (with Gear advice on), once it reaches your bags and you are out of combat. Hold Shift at the turn-in to skip."],
 		search = "auto equip, equip upgrades, wear gear, put on" }
 end
+-- QoL/Reequip.lua: the gear a quest item took the place of goes back on (odd/tasks/zygor-more.md S3).
+function C.reequip()
+	return { kind = "toggle", key = "qol.reequip", label = L["Put your gear back on"],
+		help = L["When a quest has you wield a quest item in place of your weapon or other gear, puts what you wore back on once the quest no longer needs it. Never in combat, and not if you have put something else on in that slot yourself."],
+		search = "re-equip, reequip, quest item, quest weapon, swap back, put back on, weapon, tool" }
+end
 function C.hideQuestTracker()
 	return { kind = "toggle", key = "qol.hideQuestTracker", label = L["Hide the game's quest tracker"],
 		help = L["Hides the game's tracker on the right of the screen, with its quests, achievements and professions, as Questie can. Not with the gamepad interface."],
@@ -259,6 +265,7 @@ register(QUESTING, L["Rewards & gear"], L["Quest rewards"], {
 	{ kind = "toggle", key = "qol.wearOffer", label = L["Offer gear upgrades"],
 		help = L["When gear from a kill, a chest or a merchant is an upgrade for your spec (with Gear advice on), the guide window offers to put it on. Nothing goes on until you press Wear it; Not this one stops it asking about that item."],
 		search = "equip upgrades, loot upgrade, wear gear" },
+	C.reequip(),
 })
 
 register(QUESTING, L["Quests"], L["Faster questing"], {
