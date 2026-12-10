@@ -24,7 +24,7 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
 ## Tasks
 
 - T1 (S5, S6) explorer: feasibility map (dual spec on Forever, skinnable creatures and fishing pool data). Commit: -
-- T2 (S2, S7) worker, worktree zm-notices. Commit: -
+- T2 (S2, S7) worker, worktree zm-notices. Commit: bc6a064
 - T3 (S3, S7) worker, worktree zm-weapon. Commit: -
 - T4 (S4, S7) worker, worktree zm-bank. Commit: -
 - T5 (S5, S7) worker, after T1. Commit: -
