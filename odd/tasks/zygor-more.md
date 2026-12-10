@@ -27,7 +27,7 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
 - T2 (S2, S7) worker, worktree zm-notices. Commit: bc6a064
 - T3 (S3, S7) worker, worktree zm-weapon. Commit: ec738ef
 - T4 (S4, S7) inline on feat/zygor-more. Commit: 507cc9d
-- T5 (S5, S7) inline on feat/zygor-more, after T1. Commit: -
+- T5 (S5, S7) inline on feat/zygor-more, after T1. Commit: 4b2226b
 - T6 (S6, S7) inline on feat/zygor-more, after T1. Commit: -
 - T7 parent: merges, README, suite, install, in-game list.
 
@@ -65,3 +65,10 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
   on cursor; handles full stacks (UseContainerItem), partial splits (SplitContainerItem + PutItemInBackpack/
   PutItemInBag) and full bags; 8 locales + esES/esMX. Tests/bank_withdraw_check.lua RED then GREEN;
   settings_homes_check, skin_branches_check, standalone_ids_check OK. Risk: none.
+- L7 (T5, S5, S7): Gear/OffSpec.lua + Gear.xml + Gear/Tooltip.lua + AzerothRoute_Options/Gear/Options.lua
+  (Questing > Rewards & gear > Gear advice, gear.offSpec.<CLASS> default "none"): dropdown picks a second class
+  spec; Gear.OffSpecLine adds "Off-spec (<spec>)   +N% upgrade · <Slot>" on item tooltips only when the item is
+  usable, not equipped, NOT an upgrade for the main spec, and upgrades the off-spec using Gear.WeightsFor directly
+  (no Forever Leveling BiS, no talent stats, no bag arrows). Own caches cleared on GEAR_UPDATED; 8 locales +
+  esES/esMX. Tests/offspec_check.lua RED then GREEN; settings_homes_check, load_check, dungeon_upgrades_check,
+  skin_branches_check, standalone_ids_check OK. Risk: none.
