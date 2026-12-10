@@ -272,54 +272,76 @@ function SI.LearnFromUnit(unit)
 	return changed
 end
 
+local function resolveSingle(q, exactIDOnly, idSet, state)
+	local asNum = tonumber(q)
+	if asNum and asNum > 0 and asNum < math.huge then
+		if exactIDOnly then
+			idSet[asNum] = true
+			if not state.primaryID then
+				state.primaryID = asNum
+				state.name = state.name or SI.NameForID(asNum) or tostring(asNum)
+				state.icon = state.icon or SI.TextureFor(asNum)
+			end
+			return
+		end
+		local name = SI.NameForID(asNum)
+		local lk = name and cleanKey(name)
+		idSet[asNum] = true
+		if lk then
+			local b = bookByName[lk]
+			if b then for id in pairs(b) do idSet[id] = true end end
+			local g = gameByName[lk]
+			if g then for id in pairs(g) do idSet[id] = true end end
+			local l = SI.LearnedStore()[lk]
+			if l then for id in pairs(l) do if type(id) == "number" and not isSecret(id) then idSet[id] = true end end end
+		end
+		if not state.primaryID then
+			state.primaryID = asNum
+			state.name = state.name or name or tostring(asNum)
+			state.icon = state.icon or SI.TextureFor(asNum)
+		end
+		return
+	end
+
+	local lk, canon = cleanKey(tostring(q))
+	if not lk then return end
+	local b = bookByName[lk]
+	if b then for id in pairs(b) do idSet[id] = true end end
+	local g = gameByName[lk]
+	if g then for id in pairs(g) do idSet[id] = true end end
+	local l = SI.LearnedStore()[lk]
+	if l then for id in pairs(l) do if type(id) == "number" and not isSecret(id) then idSet[id] = true end end end
+
+	local matchedName = bookNames[lk] or gameNames[lk]
+	if matchedName and not state.name then
+		state.name = matchedName
+	elseif not state.fallbackName then
+		state.fallbackName = canon
+	end
+end
+
 function SI.Resolve(query, exactIDOnly)
 	ensureGameHydrated()
 	local out = { ids = {}, idSet = {}, name = nil, primaryID = nil, icon = 134400 }
 	if query == nil or isSecret(query) then return out end
 
-	local asNum = tonumber(query)
-	if asNum and asNum > 0 then
-		if exactIDOnly then
-			out.ids = { asNum }
-			out.idSet[asNum] = true
-			out.primaryID = asNum
-			out.name = SI.NameForID(asNum) or tostring(asNum)
-			out.icon = SI.TextureFor(asNum)
-			return out
+	local state = {}
+	if type(query) == "string" and query:find(";", 1, true) then
+		for part in query:gmatch("[^;]+") do
+			local seg = part:match("^%s*(.-)%s*$")
+			if seg and seg ~= "" then
+				resolveSingle(seg, exactIDOnly, out.idSet, state)
+			end
 		end
-		local name = SI.NameForID(asNum)
-		local lk = name and cleanKey(name)
-		out.idSet[asNum] = true
-		if lk then
-			local b = bookByName[lk]
-			if b then for id in pairs(b) do out.idSet[id] = true end end
-			local g = gameByName[lk]
-			if g then for id in pairs(g) do out.idSet[id] = true end end
-			local l = SI.LearnedStore()[lk]
-			if l then for id in pairs(l) do if type(id) == "number" and not isSecret(id) then out.idSet[id] = true end end end
-		end
-		for id in pairs(out.idSet) do out.ids[#out.ids + 1] = id end
-		table.sort(out.ids)
-		out.primaryID = asNum
-		out.name = name or tostring(asNum)
-		out.icon = SI.TextureFor(asNum)
-		return out
+	else
+		resolveSingle(query, exactIDOnly, out.idSet, state)
 	end
-
-	local lk, canon = cleanKey(tostring(query))
-	if not lk then return out end
-	local b = bookByName[lk]
-	if b then for id in pairs(b) do out.idSet[id] = true end end
-	local g = gameByName[lk]
-	if g then for id in pairs(g) do out.idSet[id] = true end end
-	local l = SI.LearnedStore()[lk]
-	if l then for id in pairs(l) do if type(id) == "number" and not isSecret(id) then out.idSet[id] = true end end end
 
 	for id in pairs(out.idSet) do out.ids[#out.ids + 1] = id end
 	table.sort(out.ids)
-	out.name = bookNames[lk] or gameNames[lk] or canon
-	out.primaryID = out.ids[#out.ids] or out.ids[1]
-	out.icon = out.primaryID and SI.TextureFor(out.primaryID) or 134400
+	out.name = state.name or state.fallbackName
+	out.primaryID = state.primaryID or out.ids[#out.ids] or out.ids[1]
+	out.icon = state.icon or (out.primaryID and SI.TextureFor(out.primaryID) or 134400)
 	return out
 end
 

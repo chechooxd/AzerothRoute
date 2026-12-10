@@ -50,6 +50,7 @@ local CFG = {
 		{ key = "item_cd",   label = LA("Item CD") },
 		{ key = "power",     label = LA("Power") },
 		{ key = "health",    label = LA("Health") },
+		{ key = "swing",     label = LA("Swing timer") },
 	},
 	units = {
 		{ key = "player", label = "Player" },
@@ -130,6 +131,7 @@ local CFG = {
 		{ key = "CENTER_H", label = L["Center horizontal"] },
 		{ key = "CENTER_V", label = LA("Center vertical") },
 		{ key = "GRID",     label = LA("Grid") },
+		{ key = "STATIC",   label = LA("Free / Static") },
 	},
 	catKeys = { "general", "procs", "spec1", "spec2", "spec3" },
 }
@@ -317,18 +319,21 @@ local function paintPreview(view, cur, res, innerW)
 
 	if cur.display == "bar" then
 		pBar:Show()
-		pBar:SetSize(min(innerW - 36, cur.width), max(12, min(32, cur.height)))
-		pBar:SetStatusBarColor(c[1] or 0.28, c[2] or 0.68, c[3] or 0.96, 1)
-		pBar._icon:SetTexture(res.icon)
+		pBar:SetSize(min(innerW - 36, cur.width), max(6, min(36, cur.height)))
+		pBar:SetStatusBarColor(c[1] or 0.28, c[2] or 0.68, c[3] or 0.96, c[4] or 1)
+		pBar._icon:SetTexture(cur.customIcon or res.icon)
 		pBar._icon:SetShown(cur.showIcon)
-		pBar._name:SetText((res.name and res.name ~= "") and res.name or cur.name)
+		pBar._name:SetText((cur.showName ~= false) and ((res.name and res.name ~= "") and res.name or cur.name) or "")
+		pBar._name:SetShown(cur.showName ~= false)
+		if pBar._dur then pBar._dur:SetShown(cur.showTimer ~= false) end
 	elseif cur.display == "text" then
 		pText:Show()
 		pText.Val:SetTextColor(c[1] or 1, c[2] or 1, c[3] or 1, 1)
-		pText.Val:SetText((cur.textFormat == "%n" and (res.name or cur.name)) or (cur.textFormat == "%s" and "3") or "12.4 (3)")
+		local isLit = type(cur.textFormat) == "string" and cur.textFormat ~= "" and not cur.textFormat:find("%%[pns]")
+		pText.Val:SetText((isLit and cur.textFormat) or (cur.textFormat == "%n" and (res.name or cur.name)) or (cur.textFormat == "%s" and "3") or "12.4 (3)")
 	elseif cur.display == "progresstexture" then
 		pProg:Show()
-		pProg.Tex:SetTexture(res.icon)
+		pProg.Tex:SetTexture(cur.customIcon or res.icon)
 		pProg.Fill:SetStatusBarColor(c[1] or 0.35, c[2] or 0.8, c[3] or 1, 0.55)
 	elseif cur.display == "overlay" then
 		pOv:Show()
@@ -368,9 +373,23 @@ local function paintPreview(view, cur, res, innerW)
 		end
 	else
 		pIcon:Show()
-		local psz = max(24, min(56, cur.size))
-		pIcon:SetSize(psz, psz)
-		pIcon._tex:SetTexture(res.icon)
+		local pw = max(16, min(72, cur.size or 36))
+		local ph = (cur.iconHeight and cur.iconHeight > 0) and max(12, min(72, cur.iconHeight)) or pw
+		pIcon:SetSize(pw, ph)
+		pIcon._tex:SetTexture(cur.customIcon or res.icon)
+		if pIcon._dur then pIcon._dur:SetShown(cur.showTimer ~= false) end
+		if pIcon._cnt then pIcon._cnt:SetShown(cur.showStacks ~= false) end
+		if pIcon._tex.SetTexCoord then
+			if pw > ph then
+				local hs = 0.42 * (ph / pw)
+				pIcon._tex:SetTexCoord(0.08, 0.92, 0.5 - hs, 0.5 + hs)
+			elseif ph > pw then
+				local hs = 0.42 * (pw / ph)
+				pIcon._tex:SetTexCoord(0.5 - hs, 0.5 + hs, 0.08, 0.92)
+			else
+				pIcon._tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			end
+		end
 		if CC and CC.Border then
 			CC.Border(pIcon, c[1] or 1, c[2] or 1, c[3] or 1, 0.95, cur.glow and 2 or 1)
 		end
@@ -797,7 +816,7 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 				local sel = cur and cur.id == it.id
 				row.SelBg:SetShown(sel); row.SelBar:SetShown(sel); row.Check:SetChecked(it.enabled)
 				local res = SI and SI.Resolve and SI.Resolve(it.query, it.exactID)
-				row.Icon:SetTexture((res and res.icon) or 134400)
+				row.Icon:SetTexture(it.customIcon or (res and res.icon) or 134400)
 				row.Name:SetText(it.name ~= "" and it.name or L["New aura"])
 				row.Meta:SetText((it.display or "icon") .. " · " .. it.trigger)
 				row:Show(); ty = ty + 32
@@ -985,6 +1004,7 @@ local function buildPreviewWidgets(view, rightPanel)
 	pIcon._tex = pIcon:CreateTexture(nil, "ARTWORK"); pIcon._tex:SetAllPoints(); pIcon._tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	local pDur = W.Text(pIcon, "number", "text"); pDur:SetPoint("CENTER", 0, 0); pDur:SetText("12.4")
 	local pCnt = W.Text(pIcon, "small", "text"); pCnt:SetPoint("BOTTOMRIGHT", -2, 2); pCnt:SetText("3")
+	pIcon._dur = pDur; pIcon._cnt = pCnt
 	pbox.IconFrame = pIcon
 
 	local pBar = CreateFrame("StatusBar", nil, pbox); pBar:SetSize(180, 20); pBar:SetPoint("CENTER", 0, 0)
@@ -992,6 +1012,7 @@ local function buildPreviewWidgets(view, rightPanel)
 	pBar._icon = pBar:CreateTexture(nil, "ARTWORK"); pBar._icon:SetSize(20, 20); pBar._icon:SetPoint("RIGHT", pBar, "LEFT", -4, 0); pBar._icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	pBar._name = W.Text(pBar, "small", "text"); pBar._name:SetPoint("LEFT", pBar, "LEFT", 6, 0); pBar._name:SetText("Aura")
 	local pBarDur = W.Text(pBar, "number", "text"); pBarDur:SetPoint("RIGHT", pBar, "RIGHT", -6, 0); pBarDur:SetText("8.2")
+	pBar._dur = pBarDur
 	pbox.Bar = pBar
 
 	local pText = CreateFrame("Frame", nil, pbox); pText:SetSize(220, 36); pText:SetPoint("CENTER", 0, 0)
@@ -1078,11 +1099,11 @@ local function buildInspectorWidgets(view, rp)
 	-- Display controls
 	view.DisplayHeader = makeHeader(rp, L["Display"]); view.DisplayBtns = {}
 	for _, sp2 in ipairs(CFG.displays) do view.DisplayBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c then c.display = sp2.key; AE.SaveItem(c); relayout() end end) end
-	view.SizeRow = makeStepper(rp, L["Size"], function(d) local c = currentItem(); if c then c.size = max(16, min(96, (c.size or 36) + d * 4)); AE.SaveItem(c); relayout() end end)
+	view.SizeRow = makeStepper(rp, L["Size"], function(d) local c = currentItem(); if c then c.size = max(8, min(200, (c.size or 36) + d * 4)); AE.SaveItem(c); relayout() end end)
 	view.SizeMinusBtn, view.SizePlusBtn = view.SizeRow.Minus, view.SizeRow.Plus
-	view.WidthRow = makeStepper(rp, L["Width"], function(d) local c = currentItem(); if c then c.width = max(60, min(420, (c.width or 170) + d * 10)); AE.SaveItem(c); relayout() end end)
+	view.WidthRow = makeStepper(rp, L["Width"], function(d) local c = currentItem(); if c then c.width = max(8, min(600, (c.width or 170) + d * 10)); AE.SaveItem(c); relayout() end end)
 	view.WidthMinusBtn, view.WidthPlusBtn = view.WidthRow.Minus, view.WidthRow.Plus
-	view.HeightRow = makeStepper(rp, L["Height"], function(d) local c = currentItem(); if c then c.height = max(10, min(60, (c.height or 20) + d * 2)); AE.SaveItem(c); relayout() end end)
+	view.HeightRow = makeStepper(rp, L["Height"], function(d) local c = currentItem(); if c then c.height = max(2, min(120, (c.height or 20) + d * 2)); AE.SaveItem(c); relayout() end end)
 	view.HeightMinusBtn, view.HeightPlusBtn = view.HeightRow.Minus, view.HeightRow.Plus
 	view.ShowIconCheck, view.ShowIconRow = makeCheckRow(rp, L["Show icon"], function() local c = currentItem(); if c then c.showIcon = not c.showIcon; AE.SaveItem(c); relayout() end end)
 	view.BarReverseCheck, view.BarReverseRow = makeCheckRow(rp, LA("Reverse fill"), function() local c = currentItem(); if c then c.barReverse = not c.barReverse; AE.SaveItem(c); relayout() end end)

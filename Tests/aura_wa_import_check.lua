@@ -681,5 +681,314 @@ do
 	assert(AE.GetItem(AS.SelectedID()).name == "Second Burst Item", "second OnChar paste burst must supersede first")
 end
 
+-- 12. S7 regression: real-world composite static HUD (Holy Power Seal Twisting pattern) & all 9 locales Free / Static
+do
+	AE.SetEnabled(true)
+	ns.Set("auraStudio.items", {})
+	local paladinPack = encodeWA2({
+		m = "d",
+		v = 2000,
+		s = "1.4.20",
+		d = {
+			id = "Holy Power Seal Twisting",
+			regionType = "group",
+			internalVersion = 93,
+			selfPoint = "CENTER",
+			anchorPoint = "CENTER",
+			xOffset = 0,
+			yOffset = -150,
+			controlledChildren = { "Seal Group", "Seal Bars", "Echo HP Bar", "Swing Timer", "Missing Seal 2", "GCD Bar" },
+		},
+		c = {
+			{
+				id = "Seal Group",
+				regionType = "group",
+				selfPoint = "CENTER",
+				anchorPoint = "BOTTOM",
+				xOffset = 0,
+				yOffset = -32,
+				controlledChildren = { "SoF Icon" },
+			},
+			{
+				id = "SoF Icon",
+				regionType = "icon",
+				width = 36,
+				height = 17,
+				selfPoint = "CENTER",
+				anchorPoint = "CENTER",
+				xOffset = 0,
+				yOffset = 0,
+				iconSource = 0,
+				displayIcon = 135957,
+				frameStrata = 2,
+				cooldown = true,
+				cooldownTextDisabled = true,
+				triggers = {
+					{
+						trigger = {
+							type = "secretAura",
+							unit = "player",
+							debuffType = "HELPFUL",
+							ownOnly = true,
+							secretUseRankSpellIDs = true,
+							auraRankSpellIDs = { "Seal of Fury" },
+						},
+					},
+				},
+				subRegions = {
+					{ type = "subbackground" },
+					{ type = "subtext", text_text = "%p", text_visible = false },
+					{ type = "subborder", border_visible = true, border_offset = 0, border_color = { 1, 0, 0.11, 1 } },
+					{ type = "subborder", border_visible = true, border_offset = 1, border_color = { 0, 0, 0, 1 } },
+				},
+			},
+			{
+				id = "Seal Bars",
+				regionType = "group",
+				xOffset = 0,
+				yOffset = 0,
+				controlledChildren = { "SoF Bar 2" },
+			},
+			{
+				id = "SoF Bar 2",
+				regionType = "aurabar",
+				width = 75,
+				height = 5.5,
+				xOffset = -55.5,
+				yOffset = -32.5,
+				inverse = false,
+				orientation = "HORIZONTAL_INVERSE",
+				icon = false,
+				barColor = { 1, 0.2, 0.2, 1 },
+				backgroundColor = { 0, 0, 0, 0.5 },
+				triggers = {
+					{
+						trigger = {
+							type = "secretAura",
+							unit = "player",
+							debuffType = "HELPFUL",
+							secretUseRankSpellIDs = true,
+							auraRankSpellIDs = { "Seal of Fury" },
+						},
+					},
+				},
+				subRegions = {
+					{ type = "subforeground" },
+					{ type = "subbackground" },
+					{ type = "subborder", border_visible = true, border_color = { 0.1, 0.1, 0.1, 1 } },
+				},
+			},
+			{
+				id = "Echo HP Bar",
+				regionType = "group",
+				xOffset = 0,
+				yOffset = -18,
+				controlledChildren = { "EoF HP" },
+			},
+			{
+				id = "EoF HP",
+				regionType = "group",
+				xOffset = 0,
+				yOffset = 0,
+				controlledChildren = { "Echo 8" },
+			},
+			{
+				id = "Echo 8",
+				regionType = "aurabar",
+				width = 59,
+				height = 7,
+				xOffset = -1,
+				yOffset = 3,
+				barColor = { 0, 0, 0, 0 },
+				backgroundColor = { 0, 0, 0, 0 },
+				triggers = {
+					{
+						trigger = {
+							type = "secretAura",
+							unit = "player",
+							debuffType = "HELPFUL",
+							secretUseRankSpellIDs = true,
+							secretUseStacks = true,
+							secretStacks = "2",
+							auraRankSpellIDs = { "Echo of Fury" },
+						},
+					},
+				},
+				subRegions = {
+					{ type = "subforeground" },
+					{ type = "subbackground" },
+					{ type = "subglow", glow = true, glowType = "Pixel", glowLines = 11, glowThickness = 1 },
+				},
+			},
+			{
+				id = "Swing Timer",
+				regionType = "group",
+				xOffset = 0,
+				yOffset = -23,
+				controlledChildren = { "Swing Left" },
+			},
+			{
+				id = "Swing Left",
+				regionType = "aurabar",
+				width = 93,
+				height = 5,
+				selfPoint = "RIGHT",
+				anchorPoint = "BOTTOM",
+				xOffset = 0,
+				yOffset = -22,
+				orientation = "HORIZONTAL_INVERSE",
+				triggers = { { trigger = { type = "unit", event = "Swing Timer" } } },
+				subRegions = { { type = "subforeground" } },
+			},
+			{
+				id = "Missing Seal 2",
+				regionType = "text",
+				displayText = "No Seal!\n",
+				xOffset = 0,
+				yOffset = 108,
+				triggers = {
+					{
+						trigger = {
+							type = "secretAura",
+							secretShowOn = "showOnMissing",
+							secretUseRankSpellIDs = true,
+							auraRankSpellIDs = { "Seal of Fury", "Seal of Justice", "Seal of Command" },
+						},
+					},
+				},
+			},
+			{
+				id = "GCD Bar",
+				regionType = "aurabar",
+				width = 180,
+				height = 6,
+				xOffset = 0,
+				yOffset = -40,
+				triggers = { { trigger = { type = "spell", event = "Global Cooldown" } } },
+				subRegions = { { type = "subforeground" } },
+			},
+		},
+	})
+
+	local okPack, resPack = AStr.Import(paladinPack)
+	assert(okPack and resPack.count == 6 and resPack.source == "ForeverAuras", "composite WA2 pack must import all 6 leaves")
+	assert(#resPack.groupIDs == 1, "nested static groups must flatten into ONE STATIC root group, got " .. tostring(#resPack.groupIDs))
+	local rootGrp = AE.GetGroup(resPack.groupIDs[1])
+	assert(rootGrp and rootGrp.grow == "STATIC" and rootGrp.collapse == false and rootGrp.pos[4] == -150,
+		"flattened static group must use STATIC layout, collapse=false, and y=-150")
+	assert(resPack.warnings.customLua == 0, "trailing newline on displayText must not count as customLua")
+	assert(resPack.warnings.unsupportedTriggers == 0, "native Forever Swing Timer must convert cleanly with zero unsupported warnings")
+
+	local byN = {}
+	for _, id in ipairs(resPack.itemIDs) do local it = AE.GetItem(id); byN[it.name] = it end
+
+	local sof = assert(byN["SoF Icon"])
+	assert(sof.size == 36 and sof.iconHeight == 17 and sof.customIcon == 135957 and sof.onlyMine == true
+		and sof.showTimer == false and sof.showStacks == false and sof.layerOffset == 8
+		and sof.innerBorderColor and sof.innerBorderColor[1] == 1 and sof.borderColor and sof.borderColor[1] == 0
+		and sof.offsetX == 0 and sof.offsetY == -32,
+		"SoF Icon dimensions, customIcon, ownOnly, subtext hiding, layerOffset=8, double borderColor, and offset (0,-32) must match")
+
+	local wing = assert(byN["SoF Bar 2"])
+	assert(wing.width == 75 and wing.height == 5.5 and wing.barReverse == true and wing.showIcon == false
+		and wing.showName == false and wing.showTimer == false and wing.offsetX == -55.5 and wing.offsetY == -32.5,
+		"HORIZONTAL_INVERSE textless wing bar must preserve exact geometry and barReverse")
+
+	local echo8 = assert(byN["Echo 8"])
+	assert(echo8.minStacks == 2 and echo8.glow == true and echo8.glowStyle == "pixel"
+		and echo8.glowLines == 11 and echo8.glowThickness == 1
+		and echo8.offsetX == -1 and echo8.offsetY == -15 and echo8.color[4] == 0,
+		"Echo 8 must accumulate y=-15 (-18+3), minStacks=2, Pixel glow lines/thickness, and preserve 0 alpha")
+
+	local swing = assert(byN["Swing Left"])
+	assert(swing.enabled == true and swing.trigger == "swing" and swing.swingHand == "main" and swing.barReverse == true
+		and swing.offsetX == 0 and swing.offsetY == -45 and swing.selfPoint == "RIGHT",
+		"Swing Timer must import enabled as native swing trigger with accumulated (-45) RIGHT offset")
+
+	local miss = assert(byN["Missing Seal 2"])
+	assert(miss.trigger == "missing" and miss.textFormat == "No Seal!" and miss.offsetY == 108
+		and miss.query:find("Seal of Fury; Seal of Justice; Seal of Command", 1, true),
+		"literal displayText and 3-seal multi-query must translate accurately")
+
+	local gcd = assert(byN["GCD Bar"])
+	assert(gcd.trigger == "cooldown" and gcd.query == "61304" and gcd.exactID == true and gcd.enabled == true,
+		"type=spell Global Cooldown must map to cooldown spell 61304")
+
+	for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
+		for _, k in ipairs({ "Free / Static", "Swing timer" }) do
+			local val = ns.L_Aura(k, loc)
+			assert(type(val) == "string" and val ~= "" and val ~= k, "missing localized " .. k .. " for " .. loc)
+		end
+	end
+end
+
+-- 13. Verifier S6/S7 regression probes: mixed static/dynamic nesting, orphan children, invalid points, %c after 64 chars
+do
+	local mixedDynRoot = encodeWA2({
+		m = "d", v = 2000,
+		d = { id = "Root Dyn", regionType = "dynamicgroup", grow = "VERTICAL", controlledChildren = { "Nested Static" } },
+		c = {
+			{ id = "Nested Static", regionType = "group", xOffset = 10, yOffset = -5, controlledChildren = { "Leaf A" } },
+			{ id = "Leaf A", regionType = "icon", xOffset = -12.5, yOffset = 7.5, selfPoint = "INVALID_PT", anchorPoint = "BAD_ANCHOR",
+				triggers = { { trigger = { type = "secretAura", ownOnly = true, auraspellids = { 1459 } } } } },
+		},
+	})
+	local okMix1, resMix1 = AStr.Import(mixedDynRoot)
+	assert(okMix1 and #resMix1.groupIDs == 2, "dynamic root + nested static group must preserve 2 groups")
+	local gStat = AE.GetGroup(resMix1.groupIDs[2])
+	local lA = AE.GetItem(resMix1.itemIDs[1])
+	assert(gStat.grow == "STATIC" and lA.group == gStat.id and lA.offsetX == -12.5 and lA.offsetY == 7.5
+		and lA.selfPoint == "CENTER" and lA.anchorPoint == "CENTER" and lA.onlyMine == true,
+		"nested static inside dynamicgroup must preserve offsets, fallback invalid points to CENTER, and map secretAura.ownOnly")
+
+	local mixedStatRoot = encodeWA2({
+		m = "d", v = 2000,
+		d = { id = "Root Stat", regionType = "group", controlledChildren = { "Nested Dyn", "OrphanCheck" } },
+		c = {
+			{ id = "Nested Dyn", regionType = "dynamicgroup", grow = "GRID", gridWidth = 3, controlledChildren = { "Dyn Child" } },
+			{ id = "Dyn Child", regionType = "icon", triggers = { { trigger = { type = "item", event = "Cooldown Progress (Item)", itemId = 5512 } } } },
+		},
+	})
+	local okMix2, resMix2 = AStr.Import(mixedStatRoot)
+	assert(okMix2 and #resMix2.groupIDs == 2 and resMix2.count == 1)
+	assert(AE.GetGroup(resMix2.groupIDs[2]).grow == "GRID" and AE.GetGroup(resMix2.groupIDs[2]).gridCols == 3,
+		"nested dynamicgroup inside static group must remain a separate GRID group")
+	assert(AE.GetItem(resMix2.itemIDs[1]).trigger == "item_cd" and AE.GetItem(resMix2.itemIDs[1]).itemID == 5512,
+		"modern type=item trigger must map to item_cd")
+
+	local orphanPack = encodeWA2({
+		m = "d", v = 2000,
+		d = { id = "Orphan Root", regionType = "group", controlledChildren = {} },
+		c = {
+			{ id = "Orphan Leaf", regionType = "text", displayText = "Line 1\nLine 2", xOffset = 5, yOffset = -9,
+				triggers = { { trigger = { type = "unit", event = "Health", unit = "target", use_percenthealth = true, percenthealth = 25, percenthealth_operator = "<" } } } },
+		},
+	})
+	local okOrph, resOrph = AStr.Import(orphanPack)
+	assert(okOrph and resOrph.count == 1 and resOrph.warnings.customLua == 0)
+	local orphIt = AE.GetItem(resOrph.itemIDs[1])
+	assert(orphIt.textFormat == "Line 1 Line 2" and orphIt.healthGate == "<=" and orphIt.healthThreshold == 25 and orphIt.offsetY == -9,
+		"orphan child with empty controlledChildren must import with sanitized multiline literal text and unit Health trigger")
+
+	local longCustom = encodeWA2({
+		m = "d", v = 2000,
+		d = {
+			id = "Long Custom Text", regionType = "text",
+			displayText = string.rep("X", 70) .. "%c",
+			triggers = { { trigger = { type = "custom", custom = "error('must never execute')" } } },
+			subRegions = {
+				{ type = "subtext", text_text = "Stacks: %c", text_visible = true },
+				{ type = "subborder", border_visible = false, border_color = { 1, 0, 0, 1 } },
+			},
+		},
+	})
+	local okLC, resLC = AStr.Import(longCustom)
+	assert(okLC and resLC.warnings.customLua >= 3 and resLC.warnings.unsupportedTriggers == 1)
+	local lcIt = AE.GetItem(resLC.itemIDs[1])
+	assert(lcIt.enabled == false and lcIt.textFormat == "%p" and not lcIt.textFormat:find("%c", 1, true),
+		"%c after 64 chars and in subtext must sanitize to %p and never leak")
+	assert(lcIt.borderColor == nil, "border_visible=false must not set borderColor")
+end
+
 assert(#mock.errors == 0, "unexpected errors: " .. table.concat(mock.errors, " | "))
-print("aura_wa_import_check (S6): !WA:2!, EverAuras, ForeverAuras, v1 !, C_EncodingUtil, Lua safety, paste buffer & 9 locales passed")
+print("aura_wa_import_check (S6/S7): !WA:2!, EverAuras, ForeverAuras, STATIC flattening, Swing Timer, double borders, z-order & 9 locales passed")

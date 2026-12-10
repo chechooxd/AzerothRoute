@@ -85,5 +85,38 @@ assert(sawDruidCC, "SearchKnown(DRUID) must expose Druid Clearcasting 16870")
 local mwMeta = SI.MetaFor(408505)
 assert(mwMeta and mwMeta.stacks == 5 and mwMeta.dur == 30, "Maelstrom Weapon 408505 must have 5 stacks & 30s dur")
 
+-- Verify Forever Paladin Echo of * procs & semicolon multi-spell Resolve (S7)
+local echoIDs = { 1311701, 1311703, 1311704, 1311705, 1328198, 1328206 }
+for _, eid in ipairs(echoIDs) do
+	local row = assert(gd.spells[eid], "missing Forever Paladin Echo proc ID " .. tostring(eid))
+	assert(row[1] == "PALADIN" and row[4] == "proc", "Echo proc metadata must belong to PALADIN")
+end
+local echoRes = SI.Resolve("Echo of Fury")
+assert(echoRes and echoRes.idSet[1311701], "Echo of Fury must resolve directly from AuraGameData")
+
+local sealsRes = SI.Resolve("Seal of Fury; Seal of Justice; Seal of Command")
+assert(sealsRes and sealsRes.idSet[20163] and sealsRes.idSet[20164] and sealsRes.idSet[20375],
+	"semicolon multi-spell Resolve must merge IDs across all listed seals")
+
+-- Verifier regression probes: malformed, empty, whitespace, negative, huge, secret, and noisy ';' queries
+do
+	local secretQ = {}
+	local origIsSecret = _G.issecretvalue
+	_G.issecretvalue = function(v) return v == secretQ end
+
+	for _, bad in ipairs({ "", ";;", " ; ; ", "-5", "0", "1e500", secretQ }) do
+		local r = SI.Resolve(bad)
+		assert(r and #r.ids == 0 and next(r.idSet) == nil, "malformed/empty/huge/secret query must return empty ids safely")
+	end
+	local rNil = SI.Resolve(nil)
+	assert(rNil and #rNil.ids == 0)
+
+	local mixed = SI.Resolve(" ; DoesNotExist999 ; Seal of Fury ; 1311701 ; ")
+	assert(mixed.idSet[20163] == true and mixed.idSet[1311701] == true and #mixed.ids >= 2 and mixed.name == "Seal of Fury",
+		"valid segments in noisy semicolon query must merge all IDs and keep matched spell name")
+
+	_G.issecretvalue = origIsSecret
+end
+
 if _G_UnitClass then _G.UnitClass = _G_UnitClass end
-print("aura_gamedata_check: Forever DB2 catalog (9 classes, 20+ procs, multi-rank index) passed")
+print("aura_gamedata_check: Forever DB2 catalog (9 classes, 20+ procs, Echo of *, multi-rank & multi-spell index) passed")

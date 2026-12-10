@@ -372,16 +372,15 @@ ns.Set("auraStudio.items", {
 	},
 })
 
--- Native Buff icon assertions
+-- Native Buff icon assertions (Forever 16001 requires includeSpellIDs as a set { [id] = true })
 local buffSlot
 for _, s in ipairs(createdSlots) do
 	if s.key == "studio_t_buff_icon" and s.filter == "HELPFUL" and s.opts and s.opts.candidateFilters and s.opts.candidateFilters.includeSpellIDs then
-		local set = {}
-		for _, id in ipairs(s.opts.candidateFilters.includeSpellIDs) do set[id] = true end
-		if set[10157] and set[1459] then buffSlot = s end
+		local ids = s.opts.candidateFilters.includeSpellIDs
+		if ids[10157] == true and ids[1459] == true and ids[1] == nil then buffSlot = s end
 	end
 end
-assert(buffSlot, "buff icon item must create native AddAuraSlot with all resolved ranks")
+assert(buffSlot, "buff icon item must create native AddAuraSlot with all resolved ranks in set form")
 assert(buffSlot.button._boundIcon and buffSlot.button._boundCD and buffSlot.button._boundDurFS and buffSlot.button._boundAppFS,
 	"buff icon slot must bind icon, cooldown, duration text, and application count")
 assert(buffSlot.button._mouseClick == false, "buff icon slot must be click-through")
@@ -396,7 +395,11 @@ assert(dotSlot.button._boundBar and dotSlot.button._boundNameFS and dotSlot.butt
 	"debuff bar slot must bind StatusBar via SetDurationBar alongside spell name and duration text")
 
 -- Sound registration + secret sound handle guard
-assert(next(addedSounds) ~= nil, "sound=true aura must register C_UnitAuras.AddAuraSound")
+local soundEntry = select(2, next(addedSounds))
+assert(soundEntry and soundEntry.opts and soundEntry.opts.candidateFilters
+	and type(soundEntry.opts.candidateFilters.includeSpellIDs) == "table"
+	and soundEntry.opts.candidateFilters.includeSpellIDs[1459] == true,
+	"sound=true aura must register C_UnitAuras.AddAuraSound with set-keyed includeSpellIDs")
 nextSoundSecret = true
 AE.SaveItem({
 	id = "t_secret_sound", enabled = true, group = "grp_buffs",

@@ -256,7 +256,7 @@ end
 
 local VALID_TRIGGERS = {
 	buff = true, debuff = true, missing = true, cooldown = true, proc = true,
-	usable = true, available = true, item_cd = true, power = true, health = true,
+	usable = true, available = true, item_cd = true, power = true, health = true, swing = true,
 }
 local VALID_DISPLAYS = {
 	icon = true, bar = true, text = true, progresstexture = true, overlay = true,
@@ -376,6 +376,30 @@ local function sanitizeItem(raw)
 	if type(raw.instanceOnly) == "string" and raw.instanceOnly ~= "" then out.instanceOnly = raw.instanceOnly end
 	if tonumber(raw.stanceOnly) and tonumber(raw.stanceOnly) > 0 then out.stanceOnly = tonumber(raw.stanceOnly) end
 	if raw.outOfCombatOnly == true then out.outOfCombatOnly = true end
+	if tonumber(raw.iconHeight) and tonumber(raw.iconHeight) > 0 then out.iconHeight = tonumber(raw.iconHeight) end
+	if tonumber(raw.offsetX) and tonumber(raw.offsetX) ~= 0 then out.offsetX = tonumber(raw.offsetX) end
+	if tonumber(raw.offsetY) and tonumber(raw.offsetY) ~= 0 then out.offsetY = tonumber(raw.offsetY) end
+	if type(raw.selfPoint) == "string" and raw.selfPoint ~= "" and raw.selfPoint ~= "CENTER" then
+		out.selfPoint = raw.selfPoint
+	end
+	if type(raw.anchorPoint) == "string" and raw.anchorPoint ~= "" and raw.anchorPoint ~= "CENTER" then
+		out.anchorPoint = raw.anchorPoint
+	end
+	if raw.showName == false then out.showName = false end
+	if raw.showTimer == false then out.showTimer = false end
+	if raw.showStacks == false then out.showStacks = false end
+	if raw.showSwipe == false then out.showSwipe = false end
+	if (type(raw.customIcon) == "number" and raw.customIcon > 0) or (type(raw.customIcon) == "string" and raw.customIcon ~= "") then
+		out.customIcon = raw.customIcon
+	end
+	local bc = copyColor(raw.borderColor)
+	if bc then out.borderColor = bc end
+	local ibc = copyColor(raw.innerBorderColor)
+	if ibc then out.innerBorderColor = ibc end
+	if raw.swingHand == "off" or raw.swingHand == "ranged" then out.swingHand = raw.swingHand end
+	if tonumber(raw.layerOffset) and tonumber(raw.layerOffset) > 0 then out.layerOffset = tonumber(raw.layerOffset) end
+	if tonumber(raw.glowLines) and tonumber(raw.glowLines) > 0 then out.glowLines = tonumber(raw.glowLines) end
+	if tonumber(raw.glowThickness) and tonumber(raw.glowThickness) > 0 then out.glowThickness = tonumber(raw.glowThickness) end
 	return out
 end
 

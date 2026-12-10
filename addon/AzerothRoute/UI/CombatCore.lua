@@ -5,7 +5,7 @@ local Theme = ns.Theme
 local CC = {}
 ns.CombatCore = CC
 
-local floor, max = math.floor, math.max
+local floor, max, min, abs, sqrt = math.floor, math.max, math.min, math.abs, math.sqrt
 local pairs, ipairs, type, pcall = pairs, ipairs, type, pcall
 
 local function bitOr(a, b)
@@ -471,6 +471,151 @@ local function buildGlowOverlay(host)
 	return f
 end
 
+local PIXEL_EMPTY_MASK = "Interface\\AdventureMap\\BrokenIsles\\AM_29"
+local SQRT2 = sqrt(2)
+
+local function clampGlow(v, lo, hi)
+	v = tonumber(v) or lo
+	return max(lo, min(hi, v))
+end
+
+local function setupPixelPath(ag, w, h, th, dur)
+	if not (ag and ag.CreateAnimation) then return false end
+	local path = ag:CreateAnimation("Path")
+	if not (path and path.CreateControlPoint) then return false end
+	if path.SetDuration then path:SetDuration(dur) end
+	if path.SetCurveType then pcall(path.SetCurveType, path, "NONE") end
+	if path.SetSmoothing then pcall(path.SetSmoothing, path, "NONE") end
+	local corners = { { 0, max(1, h - th) }, { max(1, w - th), max(1, h - th) }, { max(1, w - th), 0 }, { 0, 0 } }
+	local px, py = 0, 0
+	local total = 2 * (max(1, w - th) + max(1, h - th))
+	local unit = max(4, total / 32)
+	local order, created = 0, 0
+	for _, c in ipairs(corners) do
+		local dist = abs(c[1] - px) + abs(c[2] - py)
+		local steps = max(1, floor(dist / unit + 0.5))
+		for s = 1, steps do
+			order = order + 1
+			local cp = path:CreateControlPoint(nil, nil, order)
+			if cp and cp.SetOffset then
+				cp:SetOffset(px + (c[1] - px) * s / steps, py + (c[2] - py) * s / steps)
+				created = created + 1
+			end
+		end
+		px, py = c[1], c[2]
+	end
+	return created > 0
+end
+
+local function stopPixelRing(f)
+	local ring = f and f._pixelRing
+	if not ring then return end
+	for _, seg in ipairs(ring._segs or {}) do
+		if seg._loop and seg._loop.Stop then seg._loop:Stop() end
+		if seg.Hide then seg:Hide() end
+	end
+	if ring.Hide then ring:Hide() end
+end
+
+local function showAnimatedPixelRing(f, host, r, g, b, a, opts)
+	if not (f.CreateMaskTexture and f.SetClipsChildren and f.CreateAnimationGroup) then return false end
+	local w, h = opts and tonumber(opts.width), opts and tonumber(opts.height)
+	if (not w or not h) and host and host.GetSize then
+		local okS, hw, hh = pcall(host.GetSize, host)
+		if okS then w = w or hw; h = h or hh end
+	end
+	if type(w) ~= "number" or type(h) ~= "number" or w < 4 or h < 4 then return false end
+
+	local ring = f._pixelRing
+	if not ring then
+		ring = CreateFrame("Frame", nil, f)
+		if ring.SetPoint then
+			ring:SetPoint("TOPLEFT", f, "TOPLEFT", -1, 1)
+			ring:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 1, -1)
+		end
+		pcall(ring.SetClipsChildren, ring, true)
+		local okM, mask = pcall(ring.CreateMaskTexture, ring)
+		if not (okM and mask) then return false end
+		if mask.SetTexture then
+			pcall(mask.SetTexture, mask, PIXEL_EMPTY_MASK, "CLAMPTOWHITE", "CLAMPTOWHITE")
+		end
+		ring._mask = mask
+		ring._segs = {}
+		f._pixelRing = ring
+	end
+
+	local n = floor(clampGlow((opts and opts.lines) or 8, 4, 24))
+	local th = clampGlow((opts and opts.thickness) or 1.5, 1, 6)
+	local period = 4
+	local W, H = w + 2, h + 2
+	local sig = W .. ":" .. H .. ":" .. n .. ":" .. th
+	local relayout = ring._sig ~= sig
+
+	if relayout then
+		if ring._mask and ring._mask.ClearAllPoints and ring._mask.SetPoint then
+			ring._mask:ClearAllPoints()
+			ring._mask:SetPoint("TOPLEFT", ring, "TOPLEFT", th, -th)
+			ring._mask:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", -th, th)
+		end
+		local segLen = max(4, min(min(w, h), floor(((w + h) * 1.4) / n + 0.5)))
+		local side = max(3, segLen / SQRT2)
+		local white = CC.Media("white")
+		for i = 1, max(n, #ring._segs) do
+			local seg = ring._segs[i]
+			if i <= n then
+				if not seg then
+					seg = ring:CreateTexture(nil, "OVERLAY", nil, 3)
+					if seg.SetTexture then seg:SetTexture(white) end
+					if seg.SetRotation then pcall(seg.SetRotation, seg, math.pi / 4) end
+					if seg.AddMaskTexture and ring._mask then pcall(seg.AddMaskTexture, seg, ring._mask) end
+					if seg.CreateAnimationGroup then
+						local ag = seg:CreateAnimationGroup()
+						if ag and ag.SetLooping then ag:SetLooping("REPEAT") end
+						seg._loop = ag
+					end
+					ring._segs[i] = seg
+				end
+				if seg.ClearAllPoints and seg.SetPoint then
+					seg:ClearAllPoints()
+					seg:SetPoint("CENTER", ring, "BOTTOMLEFT", th / 2, th / 2)
+				end
+				if seg.SetSize then seg:SetSize(side, side) end
+				if seg._loop then
+					if seg._loop.Stop then seg._loop:Stop() end
+					if seg._loop.RemoveAnimations then pcall(seg._loop.RemoveAnimations, seg._loop) end
+					if not setupPixelPath(seg._loop, W, H, th, period) then
+						stopPixelRing(f)
+						ring._sig = nil
+						return false
+					end
+				else
+					stopPixelRing(f)
+					ring._sig = nil
+					return false
+				end
+			elseif seg then
+				if seg._loop and seg._loop.Stop then seg._loop:Stop() end
+				if seg.Hide then seg:Hide() end
+			end
+		end
+		ring._sig = sig
+	end
+
+	ring:Show()
+	for i = 1, n do
+		local seg = ring._segs[i]
+		if seg then
+			if seg.SetVertexColor then seg:SetVertexColor(r, g, b, a) end
+			if seg.Show then seg:Show() end
+			if seg._loop and seg._loop.Play then
+				seg._loop:Stop()
+				pcall(seg._loop.Play, seg._loop, false, period * (i - 1) / n)
+			end
+		end
+	end
+	return true
+end
+
 function CC.Glow.Show(host, opts)
 	if not host then return end
 	local f = glowOverlays[host] or buildGlowOverlay(host)
@@ -485,15 +630,25 @@ function CC.Glow.Show(host, opts)
 		r, g, b = CC.Accent()
 		a = 0.75
 	end
-	if f._tex and f._tex.SetVertexColor then
-		local fillA = style == "border" and a or (style == "proc" and a * 0.45 or a * 0.12)
-		f._tex:SetVertexColor(r, g, b, fillA)
-		if f._tex.Show then f._tex:Show() end
+
+	local usingPixelRing = false
+	if style == "pixel" then
+		-- Hide interior fill for pixel glow so hollow frames never wash underlying bars
+		if f._tex and f._tex.Hide then f._tex:Hide() end
+		usingPixelRing = showAnimatedPixelRing(f, host, r, g, b, a, opts)
+	else
+		stopPixelRing(f)
+		if f._tex and f._tex.SetVertexColor then
+			local fillA = style == "border" and a or (style == "proc" and a * 0.45 or a * 0.12)
+			f._tex:SetVertexColor(r, g, b, fillA)
+			if f._tex.Show then f._tex:Show() end
+		end
 	end
+
 	if f._edges then
 		for _, e in pairs(f._edges) do
 			if e.SetVertexColor then e:SetVertexColor(r, g, b, a) end
-			if e.SetShown then e:SetShown(style == "border" or style == "pixel") end
+			if e.SetShown then e:SetShown(style == "border" or (style == "pixel" and not usingPixelRing)) end
 		end
 	end
 	if f._orbs then
@@ -507,12 +662,17 @@ function CC.Glow.Show(host, opts)
 		if f._bloom.SetShown then f._bloom:SetShown(style == "proc") end
 	end
 	f:Show()
-	if f._animGroup and f._animGroup.Play then f._animGroup:Play() end
+	if usingPixelRing then
+		if f._animGroup and f._animGroup.Stop then f._animGroup:Stop() end
+	elseif f._animGroup and f._animGroup.Play then
+		f._animGroup:Play()
+	end
 end
 
 function CC.Glow.Hide(host)
 	local f = host and glowOverlays[host]
 	if not f then return end
+	stopPixelRing(f)
 	if f._animGroup and f._animGroup.Stop then f._animGroup:Stop() end
 	f:Hide()
 end

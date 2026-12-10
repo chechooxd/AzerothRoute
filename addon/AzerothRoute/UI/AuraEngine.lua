@@ -17,9 +17,9 @@ local function SI() return ns.AuraSpellIndex end
 local function Art() return ns.AuraProcArt end
 local function Theme() return ns.Theme end
 
-AE.TRIGGERS = { "buff", "debuff", "missing", "cooldown", "proc", "usable", "available", "item_cd", "power", "health" }
+AE.TRIGGERS = { "buff", "debuff", "missing", "cooldown", "proc", "usable", "available", "item_cd", "power", "health", "swing" }
 AE.DISPLAYS = { "icon", "bar", "text", "progresstexture", "overlay" }
-AE.GROW_DIRS = { "RIGHT", "LEFT", "UP", "DOWN", "CENTER_H", "CENTER_V", "GRID" }
+AE.GROW_DIRS = { "RIGHT", "LEFT", "UP", "DOWN", "CENTER_H", "CENTER_V", "GRID", "STATIC" }
 AE.GLOW_STYLES = { "border", "pixel", "autocast", "proc" }
 AE.SOUND_KITS = {
 	default = 8959,
@@ -46,6 +46,10 @@ local VALID_GROW = {}
 for _, k in ipairs(AE.GROW_DIRS) do VALID_GROW[k] = true end
 local VALID_GLOW = {}
 for _, k in ipairs(AE.GLOW_STYLES) do VALID_GLOW[k] = true end
+local VALID_POINTS = {
+	CENTER = true, TOP = true, BOTTOM = true, LEFT = true, RIGHT = true,
+	TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true,
+}
 
 local function deepCopy(v)
 	if type(v) ~= "table" then return v end
@@ -337,6 +341,7 @@ local soundHandles = {}
 local runtimeTimer = nil
 local stackTestCounts = {}
 local castBaselines = {}
+local swingData = {}
 
 local function isSecret(v)
 	local cc = CC()
@@ -475,11 +480,26 @@ function AE.NormalizeItem(raw)
 		trigger = trig,
 		unit = unit,
 		onlyMine = raw.onlyMine == true,
+		swingHand = (raw.swingHand == "off" or raw.swingHand == "ranged") and raw.swingHand or "main",
 		display = disp,
-		size = clamp(raw.size or 36, 16, 96),
-		width = clamp(raw.width or 170, 60, 420),
-		height = clamp(raw.height or 20, 10, 60),
+		size = clamp(raw.size or 36, 8, 200),
+		width = clamp(raw.width or 170, 8, 600),
+		height = clamp(raw.height or 20, 2, 120),
+		iconHeight = (tonumber(raw.iconHeight) and tonumber(raw.iconHeight) > 0) and clamp(raw.iconHeight, 4, 200) or 0,
+		offsetX = tonumber(raw.offsetX) or 0,
+		offsetY = tonumber(raw.offsetY) or 0,
+		layerOffset = floor(clamp(raw.layerOffset or 0, 0, 32)),
+		selfPoint = (type(raw.selfPoint) == "string" and VALID_POINTS[raw.selfPoint]) and raw.selfPoint or "CENTER",
+		anchorPoint = (type(raw.anchorPoint) == "string" and VALID_POINTS[raw.anchorPoint]) and raw.anchorPoint or "CENTER",
 		showIcon = raw.showIcon ~= false,
+		showName = raw.showName ~= false,
+		showTimer = raw.showTimer ~= false,
+		showStacks = raw.showStacks ~= false,
+		showSwipe = raw.showSwipe ~= false,
+		customIcon = (type(raw.customIcon) == "number" and raw.customIcon > 0 and floor(raw.customIcon))
+			or (type(raw.customIcon) == "string" and raw.customIcon ~= "" and raw.customIcon) or nil,
+		innerBorderColor = copyColor(raw.innerBorderColor),
+		borderColor = copyColor(raw.borderColor),
 		color = copyColor(raw.color),
 		bgColor = copyColor(raw.bgColor),
 		pandemic = clamp(raw.pandemic or 0, 0, 30),
@@ -488,6 +508,8 @@ function AE.NormalizeItem(raw)
 		glow = raw.glow == true,
 		glowStyle = glowStyle,
 		glowColor = copyColor(raw.glowColor),
+		glowLines = floor(clamp(raw.glowLines or 0, 0, 32)),
+		glowThickness = clamp(raw.glowThickness or 0, 0, 8),
 		sound = raw.sound == true,
 		soundKit = AE.SOUND_KITS[raw.soundKit] ~= nil and raw.soundKit or "default",
 		combatOnly = raw.combatOnly == true,
@@ -749,6 +771,25 @@ local function clearSounds()
 	soundHandles = {}
 end
 
+local function buildSpellIDSet(resolved)
+	if not (resolved and resolved.ids and #resolved.ids > 0) then return nil end
+	local set = {}
+	for _, sid in ipairs(resolved.ids) do
+		if type(sid) == "number" and sid > 0 then
+			set[sid] = true
+		end
+	end
+	if next(set) == nil then return nil end
+	return set
+end
+
+local function filterForItem(it)
+	if it.trigger == "debuff" then
+		return it.onlyMine and "HARMFUL|PLAYER" or "HARMFUL"
+	end
+	return it.onlyMine and "HELPFUL|PLAYER" or "HELPFUL"
+end
+
 local function registerSounds(nodeList)
 	clearSounds()
 	if not (C_UnitAuras and C_UnitAuras.AddAuraSound) then return end
@@ -756,14 +797,15 @@ local function registerSounds(nodeList)
 	for _, nd in ipairs(nodeList) do
 		local it = nd.item
 		local kitID = AE.SOUND_KITS[it.soundKit or "default"]
+		local idSet = buildSpellIDSet(nd.resolved)
 		if it.sound and it.soundKit ~= "none" and kitID and kitID > 0
 			and (it.trigger == "buff" or it.trigger == "debuff" or it.trigger == "proc")
-			and #nd.resolved.ids > 0 then
+			and idSet then
 			local ok, handle = pcall(C_UnitAuras.AddAuraSound, triggerType, {
 				unit = it.unit,
-				filter = it.trigger == "debuff" and (it.onlyMine and "HARMFUL|PLAYER" or "HARMFUL") or "HELPFUL",
+				filter = filterForItem(it),
 				soundKitID = kitID,
-				candidateFilters = { includeSpellIDs = nd.resolved.ids },
+				candidateFilters = { includeSpellIDs = idSet },
 			})
 			if ok and handle and not isSecret(handle) then
 				soundHandles[#soundHandles + 1] = handle
@@ -774,11 +816,12 @@ end
 
 local function buildCandidateFilters(it, resolved)
 	local f = {}
-	if resolved.ids and #resolved.ids > 0 then
-		f.includeSpellIDs = resolved.ids
+	local idSet = buildSpellIDSet(resolved)
+	if idSet then
+		f.includeSpellIDs = idSet
 	end
 	if it.dispelType and it.dispelType ~= "" then
-		f.dispelName = it.dispelType
+		f.includeDispelTypes = { [it.dispelType] = true }
 	end
 	if it.stealable then
 		f.isStealable = true
@@ -786,17 +829,7 @@ local function buildCandidateFilters(it, resolved)
 	if it.bossOnly then
 		f.isBossAura = true
 	end
-	if it.minStacks and it.minStacks > 0 then
-		f.minApplications = it.minStacks
-	end
 	return f
-end
-
-local function filterForItem(it)
-	if it.trigger == "debuff" then
-		return it.onlyMine and "HARMFUL|PLAYER" or "HARMFUL"
-	end
-	return it.onlyMine and "HELPFUL|PLAYER" or "HELPFUL"
 end
 
 -- Dimensions & Position persistence
@@ -811,7 +844,8 @@ local function itemDimensions(it)
 		end
 		return floor(160 * sc + 0.5), floor(88 * sc + 0.5)
 	end
-	return it.size, it.size
+	local h = (it.display == "icon" and it.iconHeight and it.iconHeight > 0) and it.iconHeight or it.size
+	return it.size, h
 end
 
 local function posForGroup(g)
@@ -936,6 +970,70 @@ function AE._updatePipState(node, activeCount)
 	end
 end
 
+local function applyIconTexCoord(tex, w, h)
+	if not (tex and tex.SetTexCoord) then return end
+	if w and h and w > 0 and h > 0 then
+		if w > h then
+			local hs = 0.42 * (h / w)
+			tex:SetTexCoord(0.08, 0.92, 0.5 - hs, 0.5 + hs)
+			return
+		elseif h > w then
+			local hs = 0.42 * (w / h)
+			tex:SetTexCoord(0.5 - hs, 0.5 + hs, 0.08, 0.92)
+			return
+		end
+	end
+	tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+end
+
+local function isLiteralTextFormat(fmt)
+	return type(fmt) == "string" and fmt ~= "" and not fmt:find("%%[pns]")
+end
+
+local function paintRectBorder(frame, field, color, outset, sublevel)
+	local edges = frame[field]
+	if not color then
+		if edges then
+			for i = 1, 4 do
+				if edges[i] and edges[i].Hide then edges[i]:Hide() end
+			end
+		end
+		return
+	end
+	local cc = CC()
+	local white = (cc and cc.Media and cc.Media("white")) or "Interface\\Buttons\\WHITE8x8"
+	if not edges then
+		edges = {}
+		for i = 1, 4 do
+			local t = frame:CreateTexture(nil, "OVERLAY", nil, sublevel or 6)
+			if t.SetTexture then t:SetTexture(white) end
+			edges[i] = t
+		end
+		local top, bottom, left, right = edges[1], edges[2], edges[3], edges[4]
+		local o = outset or 0
+		if top.SetPoint then
+			top:SetPoint("TOPLEFT", frame, "TOPLEFT", -o, o)
+			top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", o, o)
+			if top.SetHeight then top:SetHeight(1) end
+			bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -o, -o)
+			bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", o, -o)
+			if bottom.SetHeight then bottom:SetHeight(1) end
+			left:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
+			left:SetPoint("BOTTOMLEFT", bottom, "TOPLEFT", 0, 0)
+			if left.SetWidth then left:SetWidth(1) end
+			right:SetPoint("TOPRIGHT", top, "BOTTOMRIGHT", 0, 0)
+			right:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT", 0, 0)
+			if right.SetWidth then right:SetWidth(1) end
+		end
+		frame[field] = edges
+	end
+	local r, g, b, a = color[1] or 0, color[2] or 0, color[3] or 0, color[4] or 1
+	for i = 1, 4 do
+		if edges[i].SetVertexColor then edges[i]:SetVertexColor(r, g, b, a) end
+		if edges[i].Show then edges[i]:Show() end
+	end
+end
+
 local function styleDisplayVisual(visual, it)
 	if not visual then return end
 	local cc = CC()
@@ -947,6 +1045,19 @@ local function styleDisplayVisual(visual, it)
 		if visual._bg and visual._bg.SetColorTexture then
 			local bg = it.bgColor or { 0.05, 0.06, 0.08, 0.92 }
 			visual._bg:SetColorTexture(bg[1], bg[2], bg[3], bg[4] or 0.92)
+		end
+		applyIconTexCoord(visual._icon, w, h)
+		if visual._icon and it.customIcon and visual._icon.SetTexture then
+			visual._icon:SetTexture(it.customIcon)
+		end
+		if visual._cd and visual._cd.SetShown then visual._cd:SetShown(it.showSwipe ~= false) end
+		if visual._dur then
+			if visual._dur.SetShown then visual._dur:SetShown(it.showTimer ~= false) end
+			if it.showTimer == false and visual._dur.SetText then visual._dur:SetText("") end
+		end
+		if visual._count then
+			if visual._count.SetShown then visual._count:SetShown(it.showStacks ~= false) end
+			if it.showStacks == false and visual._count.SetText then visual._count:SetText("") end
 		end
 		if cc and cc.ApplyFont then
 			if visual._dur then cc.ApplyFont(visual._dur, "number", max(0.7, h / 30), "OUTLINE") end
@@ -960,6 +1071,9 @@ local function styleDisplayVisual(visual, it)
 			local bg = it.bgColor or { 0.06, 0.07, 0.09, 0.88 }
 			visual._bg:SetColorTexture(bg[1], bg[2], bg[3], bg[4] or 0.88)
 		end
+		if visual._icon and it.customIcon and visual._icon.SetTexture then
+			visual._icon:SetTexture(it.customIcon)
+		end
 		if visual._bar then
 			if visual._bar.SetStatusBarTexture and cc and cc.Media then
 				visual._bar:SetStatusBarTexture(cc.Media("white"))
@@ -968,9 +1082,10 @@ local function styleDisplayVisual(visual, it)
 			if visual._bar.SetReverseFill then pcall(visual._bar.SetReverseFill, visual._bar, it.barReverse == true) end
 			if visual._bar.ClearAllPoints and visual._bar.SetPoint then
 				visual._bar:ClearAllPoints()
-				local leftOff = it.showIcon and (h + 2) or 1
-				visual._bar:SetPoint("TOPLEFT", leftOff, -1)
-				visual._bar:SetPoint("BOTTOMRIGHT", -1, 1)
+				local inset = (it.borderColor or it.innerBorderColor or h > 8) and 1 or 0
+				local leftOff = it.showIcon and (h + 2) or inset
+				visual._bar:SetPoint("TOPLEFT", leftOff, -inset)
+				visual._bar:SetPoint("BOTTOMRIGHT", -inset, inset)
 			end
 		end
 		if visual._iconFrame and visual._iconFrame.SetShown then
@@ -982,6 +1097,26 @@ local function styleDisplayVisual(visual, it)
 			if visual._name then cc.ApplyFont(visual._name, "label", scale, "OUTLINE") end
 			if visual._dur then cc.ApplyFont(visual._dur, "number", scale, "OUTLINE") end
 			if visual._count then cc.ApplyFont(visual._count, "number", scale * 0.9, "OUTLINE") end
+		end
+		if visual._name then
+			if visual._name.SetShown then visual._name:SetShown(it.showName ~= false) end
+			if it.showName == false and visual._name.SetText then visual._name:SetText("") end
+		end
+		if visual._dur then
+			if visual._dur.SetShown then visual._dur:SetShown(it.showTimer ~= false) end
+			if it.showTimer == false and visual._dur.SetText then visual._dur:SetText("") end
+		end
+		if visual._count then
+			if visual._count.ClearAllPoints and visual._count.SetPoint then
+				visual._count:ClearAllPoints()
+				if it.showIcon and visual._iconFrame then
+					visual._count:SetPoint("BOTTOMRIGHT", visual._iconFrame, "BOTTOMRIGHT", -1, 1)
+				elseif visual._bar then
+					visual._count:SetPoint("BOTTOMRIGHT", visual._bar, "BOTTOMRIGHT", -1, 1)
+				end
+			end
+			if visual._count.SetShown then visual._count:SetShown(it.showStacks ~= false) end
+			if it.showStacks == false and visual._count.SetText then visual._count:SetText("") end
 		end
 	elseif it.display == "text" then
 		local r, g, b, a = 1, 1, 1, 1
@@ -998,6 +1133,7 @@ local function styleDisplayVisual(visual, it)
 	elseif it.display == "progresstexture" then
 		local r, g, b, a = 0.35, 0.80, 1.0, 0.95
 		if it.color then r, g, b, a = it.color[1] or r, it.color[2] or g, it.color[3] or b, it.color[4] or 0.95 end
+		if visual._icon and it.customIcon and visual._icon.SetTexture then visual._icon:SetTexture(it.customIcon) end
 		if visual._icon and visual._icon.SetDesaturated then pcall(visual._icon.SetDesaturated, visual._icon, false) end
 		if visual._bar and visual._bar.SetStatusBarColor then visual._bar:SetStatusBarColor(r, g, b, 0.55) end
 		if cc and cc.ApplyFont then
@@ -1048,10 +1184,36 @@ local function styleDisplayVisual(visual, it)
 		end
 		layoutOverlayPips(visual, it)
 	end
+
+	if it.innerBorderColor and it.borderColor then
+		if visual.psBorder then
+			for i = 1, 4 do if visual.psBorder[i] and visual.psBorder[i].Hide then visual.psBorder[i]:Hide() end end
+			visual._hasCustomBorder = false
+		end
+		paintRectBorder(visual, "_arInnerBorder", it.innerBorderColor, 0, 6)
+		paintRectBorder(visual, "_arOuterBorder", it.borderColor, 1, 7)
+	else
+		paintRectBorder(visual, "_arInnerBorder", nil)
+		paintRectBorder(visual, "_arOuterBorder", nil)
+		if cc and cc.Border then
+			if it.borderColor then
+				local bc = it.borderColor
+				cc.Border(visual, bc[1] or 0, bc[2] or 0, bc[3] or 0, bc[4] or 1, 1)
+				visual._hasCustomBorder = true
+			elseif visual._hasCustomBorder then
+				cc.Border(visual, 0, 0, 0, 0, 1)
+				if visual.psBorder then
+					for i = 1, 4 do if visual.psBorder[i] and visual.psBorder[i].Hide then visual.psBorder[i]:Hide() end end
+				end
+				visual._hasCustomBorder = false
+			end
+		end
+	end
 end
 
 local function createDisplayVisual(parent, it, texPath, labelText)
 	local cc = CC()
+	local effectiveIcon = it.customIcon or texPath
 	local f = CreateFrame("Frame", nil, parent)
 	if f.SetAllPoints then f:SetAllPoints(parent) end
 
@@ -1065,7 +1227,7 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		local icon = iconFrame:CreateTexture(nil, "ARTWORK")
 		if icon.SetAllPoints then icon:SetAllPoints() end
 		if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-		if icon.SetTexture and texPath then icon:SetTexture(texPath) end
+		if icon.SetTexture and effectiveIcon then icon:SetTexture(effectiveIcon) end
 		f._iconFrame = iconFrame
 		f._icon = icon
 
@@ -1092,7 +1254,7 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		f._count = countFS
 
 		styleDisplayVisual(f, it)
-		if nameFS.SetText and labelText then nameFS:SetText(labelText) end
+		if nameFS.SetText and labelText and it.showName ~= false then nameFS:SetText(labelText) end
 		return f
 	elseif it.display == "text" then
 		local durFS = f:CreateFontString(nil, "OVERLAY")
@@ -1110,18 +1272,22 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		f._count = countFS
 
 		styleDisplayVisual(f, it)
-		if nameFS.SetText and labelText and it.textFormat:find("%%n") then
-			nameFS:SetText(labelText)
-		end
-		if durFS.SetText and it.trigger ~= "buff" and it.trigger ~= "debuff" then
-			durFS:SetText(labelText or "")
+		if isLiteralTextFormat(it.textFormat) then
+			if durFS.SetText then durFS:SetText(it.textFormat) end
+		else
+			if nameFS.SetText and labelText and it.textFormat:find("%%n") then
+				nameFS:SetText(labelText)
+			end
+			if durFS.SetText and it.trigger ~= "buff" and it.trigger ~= "debuff" then
+				durFS:SetText(labelText or "")
+			end
 		end
 		return f
 	elseif it.display == "progresstexture" then
 		local icon = f:CreateTexture(nil, "ARTWORK")
 		if icon.SetAllPoints then icon:SetAllPoints() end
 		if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-		if icon.SetTexture and texPath then icon:SetTexture(texPath) end
+		if icon.SetTexture and effectiveIcon then icon:SetTexture(effectiveIcon) end
 		f._icon = icon
 
 		local bar = CreateFrame("StatusBar", nil, f)
@@ -1189,7 +1355,7 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 	local icon = f:CreateTexture(nil, "ARTWORK")
 	if icon.SetPoint then icon:SetPoint("TOPLEFT", 1, -1); icon:SetPoint("BOTTOMRIGHT", -1, 1) end
 	if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-	if icon.SetTexture and texPath then icon:SetTexture(texPath) end
+	if icon.SetTexture and effectiveIcon then icon:SetTexture(effectiveIcon) end
 	f._icon = icon
 
 	local cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
@@ -1225,7 +1391,7 @@ local function bindSlotVisual(button, node, w, h)
 	if button.SetHideTooltipInCombat then pcall(button.SetHideTooltipInCombat, button, true) end
 
 	if not button._arVisual then
-		button._arVisual = createDisplayVisual(button, it, node.resolved.icon, node.resolved.name or it.name)
+		button._arVisual = createDisplayVisual(button, it, it.customIcon or node.resolved.icon, node.resolved.name or it.name)
 		node._nativeVisuals = node._nativeVisuals or {}
 		node._nativeVisuals[#node._nativeVisuals + 1] = button._arVisual
 	else
@@ -1233,15 +1399,15 @@ local function bindSlotVisual(button, node, w, h)
 	end
 
 	local vis = button._arVisual
-	if vis._icon and button.SetIcon then pcall(button.SetIcon, button, vis._icon) end
-	if vis._cd and button.SetDurationCooldown then pcall(button.SetDurationCooldown, button, vis._cd) end
+	if vis._icon and not it.customIcon and button.SetIcon then pcall(button.SetIcon, button, vis._icon) end
+	if vis._cd and it.showSwipe ~= false and button.SetDurationCooldown then pcall(button.SetDurationCooldown, button, vis._cd) end
 	if vis._bar and button.SetDurationBar then
 		local opt = { reverseFill = it.barReverse == true }
 		pcall(button.SetDurationBar, button, vis._bar, opt)
 	end
-	if vis._count and button.SetApplicationCount then pcall(button.SetApplicationCount, button, vis._count, {}) end
-	if vis._name and button.SetSpellName then pcall(button.SetSpellName, button, vis._name) end
-	if vis._dur and button.SetDurationText then
+	if vis._count and it.showStacks ~= false and button.SetApplicationCount then pcall(button.SetApplicationCount, button, vis._count, {}) end
+	if vis._name and it.showName ~= false and button.SetSpellName then pcall(button.SetSpellName, button, vis._name) end
+	if vis._dur and it.showTimer ~= false and not (it.display == "text" and isLiteralTextFormat(it.textFormat)) and button.SetDurationText then
 		local cc = CC()
 		local panOpts = cc and cc.CreatePandemicDurationOptions
 			and cc.CreatePandemicDurationOptions(it.color, it.pandemic, it.pandemicColor, it.tenthsThreshold)
@@ -1249,7 +1415,14 @@ local function bindSlotVisual(button, node, w, h)
 		pcall(button.SetDurationText, button, vis._dur, panOpts)
 	end
 	if it.glow and CC() and CC().Glow then
-		CC().Glow.Show(button, { color = it.glowColor or it.color, style = it.glowStyle })
+		CC().Glow.Show(button, {
+			color = it.glowColor or it.color,
+			style = it.glowStyle,
+			lines = it.glowLines > 0 and it.glowLines or nil,
+			thickness = it.glowThickness > 0 and it.glowThickness or nil,
+			width = w,
+			height = h,
+		})
 	elseif CC() and CC().Glow then
 		CC().Glow.Hide(button)
 	end
@@ -1292,6 +1465,7 @@ local function buildMissingGroupClip(node, w, h)
 			if btn.SetMouseClickEnabled then pcall(btn.SetMouseClickEnabled, btn, false) end
 		end,
 	})
+	if container.Show then container:Show() end
 
 	node._missingClip = clip
 	node._missingContainer = container
@@ -1307,7 +1481,18 @@ local function buildAuraNode(node)
 	-- Native aura container path for Buff & Debuff (preserves exact AddAuraSlot contract)
 	if (it.trigger == "buff" or it.trigger == "debuff")
 		and cc and cc.CreateAuraContainer and (#node.resolved.ids > 0 or it.dispelType ~= "" or it.stealable or it.bossOnly) then
-		local cont = cc.CreateAuraContainer(node.frame, it.unit or "player")
+		local contParent = node.frame
+		local stackGate
+		if it.minStacks and it.minStacks > 1 then
+			local okGate, gate = pcall(CreateFrame, "Frame", nil, node.frame, "DisableUntrustedLayoutScriptsTemplate")
+			if not okGate or not gate then gate = CreateFrame("Frame", nil, node.frame) end
+			if gate.SetClipsChildren then pcall(gate.SetClipsChildren, gate, not previewing) end
+			if gate.SetAllPoints then gate:SetAllPoints(node.frame) end
+			stackGate = gate
+			contParent = gate
+		end
+
+		local cont = cc.CreateAuraContainer(contParent, it.unit or "player")
 		if cont and cont.AddAuraSlot then
 			if cont.SetAllPoints then cont:SetAllPoints(node.frame) end
 			local en = rawget(_G, "Enum")
@@ -1322,7 +1507,57 @@ local function buildAuraNode(node)
 				end,
 			})
 			if ok then
+				if cont.Show then cont:Show() end
 				node._container = cont
+				if stackGate then
+					node._stackGate = stackGate
+					local stackCont = cc.CreateAuraContainer(node.frame, it.unit or "player")
+					if stackCont and stackCont.AddAuraSlot then
+						if stackCont.ClearAllPoints and stackCont.SetPoint then
+							stackCont:ClearAllPoints()
+							stackCont:SetPoint("TOPLEFT", node.frame, "TOPLEFT", 0, 0)
+						end
+						if stackCont.SetSize then stackCont:SetSize(1, 1) end
+						if stackCont.SetFlowLayoutAxis then pcall(stackCont.SetFlowLayoutAxis, stackCont, axis) end
+						if stackCont.SetUnit then pcall(stackCont.SetUnit, stackCont, it.unit or "player") end
+						pcall(stackCont.AddAuraSlot, stackCont, "stack_" .. it.id, filterForItem(it), {
+							candidateFilters = buildCandidateFilters(it, node.resolved),
+							initializeFrame = function(btn)
+								if btn.SetSize then btn:SetSize(1, 1) end
+								if btn.SetMouseClickEnabled then pcall(btn.SetMouseClickEnabled, btn, false) end
+								if btn.EnableMouseMotion then pcall(btn.EnableMouseMotion, btn, false) end
+								if btn.SetHideTooltipInCombat then pcall(btn.SetHideTooltipInCombat, btn, true) end
+								if type(btn.SetApplicationBar) == "function" then
+									local sb = CreateFrame("StatusBar", nil, btn)
+									if sb.SetPoint then
+										sb:SetPoint("TOPRIGHT", node.frame, "TOPRIGHT", 300, 300)
+										sb:SetPoint("BOTTOMRIGHT", node.frame, "BOTTOMRIGHT", 300, -300)
+									end
+									if sb.SetWidth then sb:SetWidth(100000) end
+									if sb.SetStatusBarTexture and cc.Media then
+										sb:SetStatusBarTexture(cc.Media("white"))
+									end
+									if sb.SetStatusBarColor then sb:SetStatusBarColor(0, 0, 0, 0) end
+									if sb.SetAlpha then sb:SetAlpha(0) end
+									local interp = en and en.StatusBarInterpolation and en.StatusBarInterpolation.Immediate or 0
+									pcall(btn.SetApplicationBar, btn, sb, {
+										minApplications = 0,
+										maxApplications = it.minStacks,
+										interpolation = interp,
+									})
+									local fill = sb.GetStatusBarTexture and sb:GetStatusBarTexture()
+									if fill and stackGate.ClearAllPoints and stackGate.SetPoint then
+										stackGate:ClearAllPoints()
+										stackGate:SetPoint("TOPLEFT", sb, "TOPLEFT")
+										stackGate:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+									end
+								end
+							end,
+						})
+						if stackCont.Show then stackCont:Show() end
+						node._stackContainer = stackCont
+					end
+				end
 				-- In "always" mode, keep a desaturated fallback icon behind native container
 				if it.mode == "always" then
 					local bgVis = createDisplayVisual(node.frame, it, node.resolved.icon, node.resolved.name or it.name)
@@ -1336,9 +1571,10 @@ local function buildAuraNode(node)
 				return
 			end
 		end
+		if stackGate and stackGate.Hide then stackGate:Hide() end
 	end
 
-	-- Fallback & specialized triggers (missing, cooldown, proc, usable, available, item_cd, power, health)
+	-- Fallback & specialized triggers (missing, cooldown, proc, usable, available, item_cd, power, health, swing)
 	local clip = nil
 	if (it.trigger == "missing" or it.mode == "missing_or_expiring") and #node.resolved.ids > 0 then
 		clip = buildMissingGroupClip(node, w, h)
@@ -1351,7 +1587,14 @@ local function buildAuraNode(node)
 	node._visual = vis
 
 	if it.glow and cc and cc.Glow then
-		cc.Glow.Show(vis, { color = it.glowColor or it.color, style = it.glowStyle })
+		cc.Glow.Show(vis, {
+			color = it.glowColor or it.color,
+			style = it.glowStyle,
+			lines = it.glowLines > 0 and it.glowLines or nil,
+			thickness = it.glowThickness > 0 and it.glowThickness or nil,
+			width = w,
+			height = h,
+		})
 	elseif cc and cc.Glow then
 		cc.Glow.Hide(vis)
 	end
@@ -1404,6 +1647,72 @@ local function readAuraCountOOC(it, resolved)
 		end
 	end
 	return 0
+end
+
+local SWING_SLOTS = { main = "MainHandSlot", off = "SecondaryHandSlot", ranged = "RangedSlot" }
+
+local function swingHandFromType(swingType)
+	local pst = _G.Enum and _G.Enum.PlayerSwingType
+	if pst then
+		if swingType == pst.MainHand then return "main" end
+		if swingType == pst.OffHand then return "off" end
+		if swingType == pst.Ranged then return "ranged" end
+	end
+	if swingType == 1 then return "off" end
+	if swingType == 2 then return "ranged" end
+	return "main"
+end
+
+local function swingWeaponIcon(hand)
+	local slotName = SWING_SLOTS[hand or "main"] or "MainHandSlot"
+	if type(GetInventorySlotInfo) == "function" and type(GetInventoryItemID) == "function" then
+		local okS, slotID = pcall(GetInventorySlotInfo, slotName)
+		if okS and type(slotID) == "number" then
+			local okI, itemID = pcall(GetInventoryItemID, "player", slotID)
+			if okI and type(itemID) == "number" and itemID > 0 and C_Item and C_Item.GetItemInfo then
+				local okInfo, _, _, _, _, _, _, _, _, _, tex = pcall(C_Item.GetItemInfo, itemID)
+				if okInfo and tex then return tex end
+			end
+		end
+	end
+	return 132349
+end
+
+local function isSwingActive(node)
+	local d = swingData[node.item.swingHand or "main"]
+	if not (d and d.duration and d.duration > 0) then return false end
+	local now = GetTime and GetTime() or 0
+	return now < d.expirationTime
+end
+
+local function updateSwingNode(node)
+	local vis = node._visual
+	if not vis then return end
+	local it = node.item
+	if vis._icon and not it.customIcon and vis._icon.SetTexture then
+		vis._icon:SetTexture(swingWeaponIcon(it.swingHand))
+	end
+	if previewing then
+		if vis._bar then
+			if vis._bar.SetMinMaxValues then vis._bar:SetMinMaxValues(0, 1) end
+			if vis._bar.SetValue then vis._bar:SetValue(0.65) end
+		end
+		if vis._dur and vis._dur.SetText and it.showTimer ~= false then
+			vis._dur:SetText("1.6")
+		end
+		return
+	end
+	local d = swingData[it.swingHand or "main"]
+	if not (d and d.duration > 0) then return end
+	local now = GetTime and GetTime() or 0
+	local rem = max(0, d.expirationTime - now)
+	if vis._bar then
+		if vis._bar.SetMinMaxValues then pcall(vis._bar.SetMinMaxValues, vis._bar, 0, d.duration) end
+		if vis._bar.SetValue then pcall(vis._bar.SetValue, vis._bar, rem) end
+	end
+	if vis._dur and vis._dur.SetText and it.showTimer ~= false then
+		vis._dur:SetText(string.format("%.1f", rem))
+	end
 end
 
 local function updateCooldownNode(node)
@@ -1532,6 +1841,7 @@ end
 
 local function isMissingActiveOOC(node)
 	local it = node.item
+	if #(node.resolved.ids or {}) == 0 then return false end
 	if inCombat() or not C_UnitAuras or not C_UnitAuras.GetPlayerAuraBySpellID then return true end
 	if (it.unit or "player") ~= "player" then return true end
 	for _, sid in ipairs(node.resolved.ids or {}) do
@@ -1606,9 +1916,14 @@ local function nodeVisible(node)
 	local it = node.item
 	if not passesLoadConditions(it) then return false end
 	if previewing then return true end
+	if (it.trigger == "buff" or it.trigger == "debuff") and not node._container then
+		return false
+	end
 
 	if it.trigger == "proc" then
 		return isProcActive(node)
+	elseif it.trigger == "swing" then
+		return isSwingActive(node)
 	elseif it.trigger == "usable" or it.trigger == "available" then
 		return isUsableReady(node)
 	elseif it.trigger == "missing" or it.mode == "missing_or_expiring" then
@@ -1622,7 +1937,11 @@ local function updateFallbackVisibility(node)
 	local vis = nodeVisible(node)
 	if vis then node.frame:Show() else node.frame:Hide() end
 	if vis then
-		updateCooldownNode(node)
+		if node.item.trigger == "swing" then
+			updateSwingNode(node)
+		else
+			updateCooldownNode(node)
+		end
 		updateItemGatesAndPips(node)
 	end
 end
@@ -1667,7 +1986,7 @@ local function layoutGroups()
 			local include = byGroup[gID] ~= nil
 			if include and groups then
 				local grpObj = AE.GetGroup(gID)
-				if grpObj and grpObj.collapse and not previewing and not nd.frame:IsShown() then
+				if grpObj and grpObj.grow ~= "STATIC" and grpObj.collapse and not previewing and not nd.frame:IsShown() then
 					include = false
 				end
 			end
@@ -1701,7 +2020,9 @@ local function layoutGroups()
 				maxH = max(maxH, h)
 			end
 			if gf.SetSize then
-				if g.grow == "GRID" then
+				if g.grow == "STATIC" then
+					gf:SetSize(max(40, min(260, maxW)), max(24, min(120, maxH)))
+				elseif g.grow == "GRID" then
 					local cols = min(n, g.gridCols or 4)
 					local rows = ceil(n / max(1, cols))
 					gf:SetSize(cols * (maxW + gap) - gap, rows * (maxH + gap) - gap)
@@ -1712,7 +2033,12 @@ local function layoutGroups()
 				end
 			end
 
-			if g.grow == "GRID" then
+			if g.grow == "STATIC" then
+				for _, nd in ipairs(list) do
+					nd.frame:ClearAllPoints()
+					nd.frame:SetPoint(nd.item.selfPoint or "CENTER", gf, nd.item.anchorPoint or "CENTER", nd.item.offsetX or 0, nd.item.offsetY or 0)
+				end
+			elseif g.grow == "GRID" then
 				local cols = max(1, g.gridCols or 4)
 				for i, nd in ipairs(list) do
 					local idx = i - 1
@@ -1761,6 +2087,9 @@ local function refreshVisibility()
 	for _, id in ipairs(nodeOrder) do
 		local nd = nodes[id]
 		if nd then
+			if nd._stackGate and nd._stackGate.SetClipsChildren then
+				pcall(nd._stackGate.SetClipsChildren, nd._stackGate, not previewing)
+			end
 			updateFallbackVisibility(nd)
 			configurePreviewTooltip(nd)
 		end
@@ -1773,6 +2102,11 @@ local function teardownNodes()
 	for _, id in ipairs(nodeOrder) do
 		local nd = nodes[id]
 		if nd then
+			if nd._stackContainer then
+				if nd._stackContainer.SetAuraSlotEnabled then pcall(nd._stackContainer.SetAuraSlotEnabled, nd._stackContainer, "stack_" .. id, false) end
+				nd._stackContainer:Hide()
+			end
+			if nd._stackGate then nd._stackGate:Hide() end
 			if nd._container then
 				if nd._container.SetAuraSlotEnabled then pcall(nd._container.SetAuraSlotEnabled, nd._container, "studio_" .. id, false) end
 				nd._container:Hide()
@@ -1800,8 +2134,11 @@ end
 local function syncRuntimeDriver()
 	local needTimer = false
 	for _, id in ipairs(nodeOrder) do
-		local it = nodes[id] and nodes[id].item
-		if it and (it.trigger == "power" or it.trigger == "health" or it.powerGate ~= "" or it.healthGate ~= "" or it.castSignal or it.rangeCheck) then
+		local nd = nodes[id]
+		local it = nd and nd.item
+		if it and ((it.trigger == "swing" and isSwingActive(nd))
+			or it.trigger == "power" or it.trigger == "health"
+			or it.powerGate ~= "" or it.healthGate ~= "" or it.castSignal or it.rangeCheck) then
 			needTimer = true
 			break
 		end
@@ -1811,16 +2148,39 @@ local function syncRuntimeDriver()
 		return
 	end
 	if not runtimeTimer then runtimeTimer = CreateFrame("Frame") end
-	local elapsed = 0
+	local swingElapsed, slowElapsed = 0, 0
 	runtimeTimer:SetScript("OnUpdate", function(_, dt)
-		elapsed = elapsed + (dt or 0.05)
-		if elapsed < 0.12 then return end
-		elapsed = 0
-		for _, id in ipairs(nodeOrder) do
-			local nd = nodes[id]
-			if nd and nd.frame and nd.frame:IsShown() then
-				updateItemGatesAndPips(nd)
-				if nd.item.rangeCheck then updateCooldownNode(nd) end
+		dt = dt or 0.02
+		swingElapsed = swingElapsed + dt
+		slowElapsed = slowElapsed + dt
+		if swingElapsed >= 0.02 then
+			swingElapsed = 0
+			local anySwingActive, expiredChange = false, false
+			for _, id in ipairs(nodeOrder) do
+				local nd = nodes[id]
+				if nd and nd.item.trigger == "swing" then
+					if nodeVisible(nd) then
+						anySwingActive = true
+						if nd.frame and not nd.frame:IsShown() then nd.frame:Show() end
+						updateSwingNode(nd)
+					elseif nd.frame and nd.frame:IsShown() then
+						nd.frame:Hide()
+						expiredChange = true
+					end
+				end
+			end
+			if expiredChange and not anySwingActive then
+				syncRuntimeDriver()
+			end
+		end
+		if slowElapsed >= 0.12 then
+			slowElapsed = 0
+			for _, id in ipairs(nodeOrder) do
+				local nd = nodes[id]
+				if nd and nd.frame and nd.frame:IsShown() then
+					updateItemGatesAndPips(nd)
+					if nd.item.rangeCheck then updateCooldownNode(nd) end
+				end
 			end
 		end
 	end)
@@ -1859,6 +2219,9 @@ local function rebuildAll()
 			local gf = it.group ~= "" and groupFrames[it.group] or nil
 			local parent = gf or UIParent
 			local f = CreateFrame("Frame", nil, parent)
+			if it.layerOffset and it.layerOffset > 0 and f.SetFrameLevel and parent.GetFrameLevel then
+				f:SetFrameLevel((parent:GetFrameLevel() or 1) + 1 + it.layerOffset)
+			end
 			if not gf then
 				local pt, rel, x, y = posForItem(it.id)
 				f:SetPoint(pt, UIParent, rel, x, y)
@@ -1907,7 +2270,7 @@ function AE.SetPreview(on)
 	return true
 end
 
-local function onEvent(event, arg1)
+local function onEvent(event, arg1, arg2)
 	if event == "PLAYER_ENTERING_WORLD" then
 		inFight = UnitAffectingCombat and readable(UnitAffectingCombat("player")) == true or false
 		rebuildAll()
@@ -1922,6 +2285,27 @@ local function onEvent(event, arg1)
 		or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "TRAIT_CONFIG_UPDATED"
 		or event == "UPDATE_SHAPESHIFT_FORM" or event == "ZONE_CHANGED_NEW_AREA" then
 		rebuildAll()
+	elseif event == "PLAYER_SWING" then
+		local dur, st = readable(arg1), readable(arg2)
+		if type(dur) == "number" and dur > 0 and dur < math.huge then
+			local hand = swingHandFromType(st)
+			swingData[hand] = { duration = dur, expirationTime = (GetTime and GetTime() or 0) + dur }
+			for _, id in ipairs(nodeOrder) do
+				local nd = nodes[id]
+				if nd and nd.item.trigger == "swing" then
+					updateFallbackVisibility(nd)
+				end
+			end
+			syncRuntimeDriver()
+			layoutGroups()
+		end
+	elseif event == "WEAPON_SLOT_CHANGED" then
+		for _, id in ipairs(nodeOrder) do
+			local nd = nodes[id]
+			if nd and nd.item.trigger == "swing" and nd.frame and nd.frame:IsShown() then
+				updateSwingNode(nd)
+			end
+		end
 	elseif event == "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" then
 		local id = readable(arg1)
 		if type(id) == "number" then
@@ -1967,6 +2351,7 @@ if ns.RegisterEvent then
 		"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
 		"SPELLS_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
 		"TRAIT_CONFIG_UPDATED", "UPDATE_SHAPESHIFT_FORM", "ZONE_CHANGED_NEW_AREA",
+		"PLAYER_SWING", "WEAPON_SLOT_CHANGED",
 		"SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE",
 		"SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "SPELL_UPDATE_USABLE",
 		"BAG_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "UNIT_AURA",

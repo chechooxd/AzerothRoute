@@ -111,7 +111,23 @@ _G.CreateFrame = function(kind, name, parent, template)
 		if origSetParent then return origSetParent(s, newParent) end
 	end
 	f.SetClipsChildren = function(s, v) s._clips = v end
+	f.SetSize = function(s, w, h) s._w = w; s._h = h end
+	f.GetSize = function(s) return s._w or 100, s._h or 20 end
+	f.SetFrameLevel = function(s, lvl) s._lvl = lvl end
+	f.GetFrameLevel = function(s) return s._lvl or 1 end
+	f.ClearAllPoints = function(s) s._pts = {} end
+	f.SetPoint = function(s, ...) s._pts = s._pts or {}; s._pts[#s._pts + 1] = { ... } end
 	f.EnableMouseMotion = function(s, v) s._mouseMotion = v end
+	if kind == "StatusBar" then
+		f.SetMinMaxValues = function(s, lo, hi) s._min, s._max = lo, hi end
+		f.GetMinMaxValues = function(s) return s._min or 0, s._max or 1 end
+		f.SetValue = function(s, v) s._val = v end
+		f.GetValue = function(s) return s._val or 0 end
+		f.GetStatusBarTexture = function(s)
+			s._fillTex = s._fillTex or origCreateFrame("Frame", nil, s)
+			return s._fillTex
+		end
+	end
 	if template == "CustomAuraContainerTemplate" then
 		f.SetUnit = function(s, u) s._unit = u end
 		f.SetFlowLayoutAxis = function(s, a) s._axis = a end
@@ -122,16 +138,17 @@ _G.CreateFrame = function(kind, name, parent, template)
 			btn.SetDurationBar = function(b, bar, bo) b._boundBar = bar; b._boundBarOpts = bo end
 			btn.SetDurationText = function(b, fs, po) b._boundDurFS = fs; b._boundPan = po end
 			btn.SetApplicationCount = function(b, fs) b._boundAppFS = fs end
+			btn.SetApplicationBar = function(b, sb, bo) b._boundAppBar = sb; b._boundAppBarOpts = bo end
 			btn.SetSpellName = function(b, fs) b._boundNameFS = fs end
 			btn.SetMouseClickEnabled = function() end
 			btn.EnableMouseMotion = function() end
 			btn.SetHideTooltipInCombat = function() end
 			if opts and opts.initializeFrame then opts.initializeFrame(btn) end
-			groupSlots[key] = { filter = filter, opts = opts, btn = btn }
+			groupSlots[key] = { container = s, filter = filter, opts = opts, btn = btn }
 			return btn
 		end
 		f.AddAuraGroup = function(s, key, filter, opts)
-			groupSlots[key] = { isGroup = true, filter = filter, opts = opts }
+			groupSlots[key] = { container = s, isGroup = true, filter = filter, opts = opts }
 			return origCreateFrame("Frame", nil, s)
 		end
 	end
@@ -280,8 +297,198 @@ for _, it in ipairs(AE.GetItems()) do
 end
 assert(foundOv, "v2 overlay + castSignal fields must survive !AR1: export/import round-trip")
 
+-- S7: Forever 16001 candidateFilters set format, SetApplicationBar stack gate, unresolved hiding & STATIC layout
+AE.SaveGroup({ id = "grp_s7_static", name = "S7 Static", grow = "STATIC", collapse = false, pos = { "CENTER", "CENTER", 0, -150 } })
+groupSlots = {}
+ns.Set("auraStudio.items", {
+	{
+		id = "s7_echo2", query = "1311701", exactID = true, trigger = "buff", unit = "player", onlyMine = true,
+		display = "bar", width = 59, height = 7, minStacks = 2, dispelType = "Magic",
+		showName = false, showTimer = false, showStacks = false,
+		innerBorderColor = { 1, 0.98, 0.93, 1 }, borderColor = { 0, 0, 0, 1 },
+		glow = true, glowStyle = "pixel", glowLines = 19, glowThickness = 2,
+		offsetX = -1, offsetY = -15, selfPoint = "CENTER", anchorPoint = "CENTER",
+		group = "grp_s7_static",
+	},
+	{
+		id = "s7_rect", query = "1459", trigger = "buff", unit = "player",
+		display = "icon", size = 36, iconHeight = 17, customIcon = 132325,
+		showSwipe = false, showTimer = false, showStacks = false,
+		layerOffset = 8, innerBorderColor = { 1, 0, 0.11, 1 }, borderColor = { 0, 0, 0, 1 },
+		offsetX = 0, offsetY = -32, selfPoint = "CENTER", anchorPoint = "CENTER",
+		group = "grp_s7_static",
+	},
+	{
+		id = "s7_wing", query = "1459", trigger = "buff", unit = "player",
+		display = "bar", width = 75, height = 5.5, barReverse = true,
+		showName = false, showTimer = false,
+		offsetX = -55.5, offsetY = -32.5, selfPoint = "RIGHT", anchorPoint = "CENTER",
+		group = "grp_s7_static",
+	},
+	{
+		id = "s7_lit", query = "1459", trigger = "missing", unit = "player",
+		display = "text", textFormat = "No Seal!", fontSize = 16,
+		offsetX = 0, offsetY = 108, group = "grp_s7_static",
+	},
+	{
+		id = "s7_unres_miss", query = "Unresolved Fake Aura", trigger = "missing", unit = "player",
+		display = "text", textFormat = "No Seal!", fontSize = 16,
+		offsetX = 0, offsetY = 96, group = "grp_s7_static",
+	},
+	{
+		id = "s7_unres_buff", query = "DoesNotExistSpellXYZ", trigger = "buff", unit = "player",
+		display = "bar", width = 100, height = 10, group = "grp_s7_static",
+	},
+	{
+		id = "s7_swing", query = "Swing", trigger = "swing", swingHand = "main",
+		display = "bar", width = 93, height = 5, barReverse = true, showIcon = false,
+		color = { 0, 1, 0.16, 1 }, bgColor = { 0, 0, 0, 0.5 }, borderColor = { 0, 0, 0, 1 },
+		offsetX = 0, offsetY = -45, selfPoint = "RIGHT", anchorPoint = "CENTER",
+		group = "grp_s7_static",
+	},
+})
+
+local echoSlot = assert(groupSlots["studio_s7_echo2"], "Echo stack-gated slot must build")
+local cf = echoSlot.opts.candidateFilters
+assert(cf.includeSpellIDs and cf.includeSpellIDs[1311701] == true and cf.includeSpellIDs[1] == nil,
+	"candidateFilters.includeSpellIDs must be a set, not an array")
+assert(cf.includeDispelTypes and cf.includeDispelTypes.Magic == true and cf.dispelName == nil,
+	"candidateFilters must use includeDispelTypes set instead of dispelName")
+assert(cf.minApplications == nil, "invalid candidateFilters.minApplications must not be passed")
+
+local stackSlot = assert(groupSlots["stack_s7_echo2"], "minStacks > 1 must create companion stack_<id> slot")
+assert(stackSlot.btn._boundAppBar and stackSlot.btn._boundAppBarOpts
+	and stackSlot.btn._boundAppBarOpts.minApplications == 0
+	and stackSlot.btn._boundAppBarOpts.maxApplications == 2,
+	"stack gate must bind SetApplicationBar with minApplications=0, maxApplications=minStacks")
+
+-- Blocker 1 regression checks: every AuraContainer must be explicitly :Show()n after CreateAuraContainer
+assert(echoSlot.container:IsShown(), "native buff/debuff AuraContainer must be explicitly :Show()n")
+assert(stackSlot.container:IsShown(), "minStacks companion stack_<id> AuraContainer must be explicitly :Show()n")
+assert(groupSlots["miss_s7_lit"] and groupSlots["miss_s7_lit"].container and groupSlots["miss_s7_lit"].container:IsShown(),
+	"AddAuraGroup missing-buff AuraContainer must be explicitly :Show()n")
+
+-- Double border, layerOffset, and glowLines propagation
+local rectVis = assert(groupSlots["studio_s7_rect"].btn._arVisual)
+assert(rectVis._arInnerBorder and rectVis._arInnerBorder[1]:IsShown() and rectVis._arOuterBorder and rectVis._arOuterBorder[1]:IsShown(),
+	"double border (innerBorderColor + borderColor) must paint inner and outer edge textures")
+assert(AE._itemFrame("s7_rect"):GetFrameLevel() > AE._itemFrame("s7_wing"):GetFrameLevel(),
+	"layerOffset=8 must elevate frame level above default overlays")
+assert(not groupSlots["studio_s7_rect"].btn._boundIcon, "customIcon must not be overwritten by SetIcon")
+assert(not groupSlots["studio_s7_rect"].btn._boundCD, "showSwipe=false must skip SetDurationCooldown")
+assert(not groupSlots["studio_s7_echo2"].btn._boundNameFS and not groupSlots["studio_s7_echo2"].btn._boundDurFS and not groupSlots["studio_s7_echo2"].btn._boundAppFS,
+	"showName/showTimer/showStacks=false must skip text/stack bindings on native slots")
+
+local wingFrame = AE._itemFrame("s7_wing")
+local rectFrame = AE._itemFrame("s7_rect")
+local unresFrame = AE._itemFrame("s7_unres_buff")
+local litFrame = AE._itemFrame("s7_unres_miss")
+local swingFrame = AE._itemFrame("s7_swing")
+assert(wingFrame and wingFrame._w == 75 and wingFrame._h == 5.5, "relaxed bar dimensions (75x5.5) must persist")
+assert(wingFrame._pts and wingFrame._pts[1] and wingFrame._pts[1][1] == "RIGHT" and wingFrame._pts[1][4] == -55.5 and wingFrame._pts[1][5] == -32.5,
+	"STATIC layout must position child using selfPoint, gf, anchorPoint, offsetX, offsetY")
+assert(rectFrame and rectFrame._w == 36 and rectFrame._h == 17, "rectangular icon dimensions (36x17) must persist")
+assert(unresFrame and not unresFrame:IsShown(), "unresolved buff must remain hidden outside preview")
+assert(litFrame and not litFrame:IsShown(), "unresolved missing trigger must remain hidden outside preview")
+assert(swingFrame and not swingFrame:IsShown(), "swing bar must start hidden before PLAYER_SWING")
+
+-- Native Forever PLAYER_SWING live updates & auto-hide on expiration
+mock:Fire("PLAYER_SWING", 3.0, 0)
+assert(swingFrame:IsShown(), "PLAYER_SWING (MainHand) must reveal swing bar")
+local function tickActiveFrames(dt)
+	local active = {}
+	for _, f in ipairs(mock.frames) do
+		if f:GetScript("OnUpdate") and f:IsShown() then active[#active + 1] = f end
+	end
+	assert(#active >= 1, "active swing bar must start runtime OnUpdate driver")
+	for _, f in ipairs(active) do f:GetScript("OnUpdate")(f, dt) end
+end
+mock.now = mock.now + 1.2
+tickActiveFrames(0.05)
+assert(swingFrame:IsShown(), "swing bar must remain shown while 1.8s remain")
+mock.now = mock.now + 2.0
+tickActiveFrames(0.05)
+assert(not swingFrame:IsShown(), "expired swing bar must auto-hide after duration elapses")
+
+AE.SetPreview(true)
+assert(unresFrame:IsShown() and litFrame:IsShown() and swingFrame:IsShown(), "preview mode must reveal unresolved auras & swing bars")
+AE.SetPreview(false)
+assert(not unresFrame:IsShown() and not swingFrame:IsShown(), "exiting preview must re-hide unresolved auras & inactive swing bars")
+
+local s7Str, s7Cnt = AStr.ExportGroup("grp_s7_static")
+assert(s7Str and s7Cnt == 7)
+ns.Set("auraStudio.items", {})
+AE.DeleteGroup("grp_s7_static")
+local okS7Imp, resS7Imp = AStr.Import(s7Str)
+assert(okS7Imp and resS7Imp.count == 7, "!AR1: S7 static group must re-import")
+local s7Map = {}
+for _, id in ipairs(resS7Imp.itemIDs) do
+	local it = AE.GetItem(id)
+	s7Map[it.display .. ":" .. tostring(it.minStacks) .. ":" .. tostring(it.offsetY)] = it
+end
+local rtRect = assert(s7Map["icon:0:-32"])
+assert(rtRect.size == 36 and rtRect.iconHeight == 17 and rtRect.customIcon == 132325 and rtRect.showSwipe == false
+	and rtRect.showTimer == false and rtRect.showStacks == false and rtRect.offsetY == -32
+	and rtRect.layerOffset == 8 and rtRect.innerBorderColor and rtRect.borderColor,
+	"!AR1: S7 optional fields incl. layerOffset & innerBorderColor must round-trip cleanly")
+local rtWing = assert(s7Map["bar:0:-32.5"])
+assert(rtWing.width == 75 and rtWing.height == 5.5 and rtWing.selfPoint == "RIGHT" and rtWing.showName == false and rtWing.barReverse == true,
+	"!AR1: S7 bar dimensions, selfPoint & showName=false must round-trip cleanly")
+local rtEcho = assert(s7Map["bar:2:-15"])
+assert(rtEcho.borderColor and rtEcho.innerBorderColor and rtEcho.minStacks == 2 and rtEcho.dispelType == "Magic"
+	and rtEcho.glowLines == 19 and rtEcho.glowThickness == 2,
+	"!AR1: S7 borderColor, innerBorderColor, minStacks, dispelType & glow params must round-trip cleanly")
+local rtSwing = assert(s7Map["bar:0:-45"])
+assert(rtSwing.trigger == "swing" and rtSwing.swingHand == "main" and rtSwing.barReverse == true,
+	"!AR1: S7 swing trigger must round-trip cleanly")
+
+-- Verifier regression probes: 0-alpha color preservation, borderColor toggle off, invalid anchor fallback, AURASPELLINDEX_UPDATED upgrade
+do
+	groupSlots = {}
+	ns.Set("auraStudio.items", {
+		{
+			id = "s7_edge_bar", query = "1459", trigger = "buff", unit = "player",
+			display = "bar", width = 8, height = 2,
+			color = { 0, 0, 0, 0 }, bgColor = { 0, 0, 0, 0 }, borderColor = { 1, 0, 0, 1 },
+			selfPoint = "BAD_PT", anchorPoint = "NOPE_PT", offsetX = -12.5, offsetY = 4.25,
+			group = resS7Imp.groupIDs[1],
+		},
+	})
+	local normEdge = AE.GetItem("s7_edge_bar")
+	assert(normEdge.width == 8 and normEdge.height == 2, "minimum relaxed dimensions 8x2 must hold")
+	assert(normEdge.color[4] == 0 and normEdge.bgColor[4] == 0, "zero alpha must not be coerced to 1")
+	assert(normEdge.selfPoint == "CENTER" and normEdge.anchorPoint == "CENTER", "invalid anchors must fall back to CENTER")
+	local visWithBorder = groupSlots["studio_s7_edge_bar"].btn._arVisual
+	assert(visWithBorder and visWithBorder.psBorder and visWithBorder.psBorder[1]:IsShown() and visWithBorder.psBorder[1]._vc[4] == 1,
+		"borderColor must show and paint border")
+	normEdge.borderColor = nil
+	AE.SaveItem(normEdge)
+	local visNoBorder = groupSlots["studio_s7_edge_bar"].btn._arVisual
+	assert(not visNoBorder.psBorder or (visNoBorder.psBorder[1]._vc[4] == 0 and not visNoBorder.psBorder[1]:IsShown()),
+		"clearing borderColor must hide border")
+
+	local origAuraData = _G.C_UnitAuras and _G.C_UnitAuras.GetAuraDataByIndex
+	local fakeLearned = { { name = "Unseen Forever Buff", spellId = 1399999 } }
+	_G.C_UnitAuras = _G.C_UnitAuras or {}
+	_G.C_UnitAuras.GetAuraDataByIndex = function(unit, idx, filter)
+		if unit == "player" and filter == "HELPFUL" then return fakeLearned[idx] end
+		return nil
+	end
+	groupSlots = {}
+	ns.Set("auraStudio.items", {
+		{ id = "s7_upgrade", query = "Unseen Forever Buff", trigger = "buff", unit = "player", display = "icon", group = resS7Imp.groupIDs[1] },
+	})
+	assert(not groupSlots["studio_s7_upgrade"] and not AE._itemFrame("s7_upgrade"):IsShown(),
+		"unresolved buff must remain hidden before AURASPELLINDEX_UPDATED")
+	ns.AuraSpellIndex.LearnFromUnit("player")
+	local upSlot = assert(groupSlots["studio_s7_upgrade"], "AURASPELLINDEX_UPDATED must upgrade learned buff to native AddAuraSlot")
+	assert(upSlot.opts.candidateFilters.includeSpellIDs[1399999] == true and upSlot.container:IsShown() and AE._itemFrame("s7_upgrade"):IsShown(),
+		"upgraded native slot must filter learned ID set and show container + node")
+	_G.C_UnitAuras.GetAuraDataByIndex = origAuraData
+end
+
 -- Repeated rebuilds must teardown cleanly without forbidden SetParent calls
 assert(AE._rebuildAll() == true and AE._rebuildAll() == true, "rebuildAll teardown must stay clean without SetParent")
 
 assert(#mock.errors == 0, "unexpected errors: " .. table.concat(mock.errors, " | "))
-print("aura_v2_engine_check: 10 triggers, 5 displays, Proc overlays+pips, castSignal, Pandemic curves, gates, 27-spec templates & !AR1: share passed")
+print("aura_v2_engine_check: 11 triggers (incl. PLAYER_SWING), 5 displays, double border, z-order, stack clip gate, STATIC layout & !AR1: passed")

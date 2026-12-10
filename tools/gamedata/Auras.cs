@@ -90,6 +90,7 @@ static class Auras
         ("WARRIOR", "arms", [1289681]), // Bloodthrill
         ("PRIEST", "holy", [1284536]), // Holy Purpose
         ("PALADIN", "holy", [437063]), // Infusion of Light
+        ("PALADIN", "", [1311701, 1311703, 1311704, 1311705, 1328198, 1328206]), // Echo of Fury/Command/Righteousness/Justice/Light/Wisdom
         ("ROGUE", "assassination", [14143]), // Remorseless
         ("MAGE", "", [1248808, 1323377, 1323392, 1323400, 1323410, 1323418, 1323419]), // Revelation
         ("WARLOCK", "", [1248808, 1323377, 1323392, 1323400, 1323410, 1323418, 1323419]),

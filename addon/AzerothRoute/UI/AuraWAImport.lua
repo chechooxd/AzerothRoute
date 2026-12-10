@@ -53,6 +53,15 @@ local GROW_MAP = {
 	GRID = "GRID",
 }
 
+local STRATA_OFFSET = {
+	MEDIUM = 8,
+	HIGH = 16,
+	DIALOG = 24,
+	FULLSCREEN = 32,
+	FULLSCREEN_DIALOG = 32,
+	TOOLTIP = 32,
+}
+
 local DISPEL_ORDER = {
 	{ "magic", "Magic" },
 	{ "curse", "Curse" },
@@ -62,6 +71,14 @@ local DISPEL_ORDER = {
 
 local SUPPORTED_UNITS = { player = true, target = true, focus = true, pet = true }
 local POWER_OPS = { ["<"] = "<=", ["<="] = "<=", [">"] = ">=", [">="] = ">=" }
+local VALID_POINTS = {
+	CENTER = true, TOP = true, BOTTOM = true, LEFT = true, RIGHT = true,
+	TOPLEFT = true, TOPRIGHT = true, BOTTOMLEFT = true, BOTTOMRIGHT = true,
+}
+
+local function validPoint(pt)
+	return (type(pt) == "string" and VALID_POINTS[pt]) and pt or "CENTER"
+end
 
 local function getLib(name)
 	local ls = _G.LibStub
@@ -94,21 +111,25 @@ local function slugify(s)
 	return s:sub(1, 32)
 end
 
-local function firstFromList(tbl)
+local function allFromList(tbl)
 	if type(tbl) ~= "table" then return nil, false end
 	local keys = {}
 	for k in pairs(tbl) do
 		if type(k) == "number" then keys[#keys + 1] = k end
 	end
 	table.sort(keys)
+	local vals = {}
+	local allNum = true
 	for _, k in ipairs(keys) do
 		local v = tbl[k]
 		local s = type(v) == "number" and tostring(v) or (type(v) == "string" and v:match("^%s*(.-)%s*$") or nil)
 		if s and s ~= "" then
-			return s, (tonumber(s) ~= nil)
+			vals[#vals + 1] = s
+			if tonumber(s) == nil then allNum = false end
 		end
 	end
-	return nil, false
+	if #vals == 0 then return nil, false end
+	return table.concat(vals, "; "), allNum
 end
 
 local function extractSpellQuery(q)
@@ -125,11 +146,13 @@ end
 
 local function sanitizeText(txt, warnings)
 	if type(txt) ~= "string" or txt == "" then return "%p" end
-	if txt:find("%c", 1, true) then
+	local clean = txt:gsub("[\r\n]+", " "):match("^%s*(.-)%s*$") or ""
+	if clean == "" then return "%p" end
+	if clean:find("%c", 1, true) then
 		warnings.customLua = warnings.customLua + 1
 		return "%p"
 	end
-	return txt:sub(1, 64)
+	return clean:sub(1, 64)
 end
 
 local function mapUnit(unit, warnings)
@@ -268,19 +291,19 @@ local function applyAuraTrigger(t, out, warnings)
 		if showOn == "showAlways" then out.mode = "always" end
 		out.unit = mapUnit(t.unit, warnings)
 		local filters = type(t.nativeFilters) == "table" and t.nativeFilters or {}
-		out.onlyMine = (filters.PLAYER == true)
+		out.onlyMine = (t.ownOnly == true) or (filters.PLAYER == true)
 		if t.secretUseRankSpellIDs == true then
-			local q = firstFromList(t.auraRankSpellIDs)
+			local q = allFromList(t.auraRankSpellIDs)
 			if q then out.query = q; out.exactID = false end
 		end
 		if (not out.query or out.query == "") and t.secretUseSpellIDs == true then
-			local q = firstFromList(t.auraspellids)
+			local q = allFromList(t.auraspellids)
 			if q then out.query = q; out.exactID = true end
 		end
 		if not out.query or out.query == "" then
-			local q, isNum = firstFromList(t.auraRankSpellIDs)
-			if not q then q, isNum = firstFromList(t.auraspellids) end
-			if not q then q = firstFromList(t.auranames); isNum = false end
+			local q, isNum = allFromList(t.auraRankSpellIDs)
+			if not q then q, isNum = allFromList(t.auraspellids) end
+			if not q then q = allFromList(t.auranames); isNum = false end
 			out.query = q or ""
 			out.exactID = isNum and (t.secretUseRankSpellIDs ~= true) or false
 		end
@@ -302,15 +325,15 @@ local function applyAuraTrigger(t, out, warnings)
 		if showOn == "showAlways" then out.mode = "always" end
 		out.unit = mapUnit(t.unit, warnings)
 		out.onlyMine = (t.ownOnly == true)
-		if t.useExactSpellId and firstFromList(t.auraspellids) then
-			out.query = firstFromList(t.auraspellids)
+		if t.useExactSpellId and allFromList(t.auraspellids) then
+			out.query = allFromList(t.auraspellids)
 			out.exactID = true
-		elseif t.useName and firstFromList(t.auranames) then
-			out.query = firstFromList(t.auranames)
+		elseif t.useName and allFromList(t.auranames) then
+			out.query = allFromList(t.auranames)
 			out.exactID = false
 		else
-			local nm = firstFromList(t.auranames)
-			local id = firstFromList(t.auraspellids)
+			local nm = allFromList(t.auranames)
+			local id = allFromList(t.auraspellids)
 			if nm then
 				out.query = nm; out.exactID = false
 			elseif id then
@@ -345,8 +368,8 @@ local function applyAuraTrigger(t, out, warnings)
 	out.unit = mapUnit(t.unit, warnings)
 	out.onlyMine = (t.ownOnly == true)
 	local q, ex = extractSpellQuery(t.spellName or t.name)
-	if not q then q = firstFromList(t.names); ex = false end
-	if not q then q = firstFromList(t.spellIds); ex = true end
+	if not q then q = allFromList(t.names); ex = false end
+	if not q then q = allFromList(t.spellIds); ex = true end
 	out.query = q or ""
 	out.exactID = (t.use_exact_spellName == true) or ex
 end
@@ -358,6 +381,10 @@ local function applyStatusTrigger(t, rawName, out, warnings)
 		local q, isNum = extractSpellQuery(t.spellName)
 		out.query = q or ""
 		out.exactID = (t.use_exact_spellName == true) or isNum
+	elseif ev == "Global Cooldown" then
+		out.trigger = "cooldown"
+		out.query = "61304"
+		out.exactID = true
 	elseif ev == "Cooldown Progress (Item)" or ev == "Cooldown Ready (Item)" then
 		out.trigger = "item_cd"
 		local itemNum = tonumber(t.itemName) or tonumber(t.itemId) or 0
@@ -395,6 +422,12 @@ local function applyStatusTrigger(t, rawName, out, warnings)
 			out.healthGate = "<="
 			out.healthThreshold = 35
 		end
+	elseif ev == "Swing Timer" then
+		out.trigger = "swing"
+		out.enabled = true
+		local st = tonumber(t.swingType)
+		out.swingHand = (st == 1 and "off") or (st == 2 and "ranged") or "main"
+		out.query = rawName or "Swing"
 	elseif ev == "Stance/Form/Aura" then
 		out.trigger = "buff"
 		local formIdx = type(t.form) == "table" and tonumber(t.form.single) or 0
@@ -402,6 +435,7 @@ local function applyStatusTrigger(t, rawName, out, warnings)
 		out.query = rawName or ""
 	else
 		warnings.unsupportedTriggers = warnings.unsupportedTriggers + 1
+		out.enabled = false
 		out.trigger = "buff"
 		local q = extractSpellQuery(t.spellName or t.itemName)
 		out.query = q or rawName or ""
@@ -429,6 +463,7 @@ local function applyTriggers(raw, out, warnings)
 
 	if not primary then
 		warnings.unsupportedTriggers = warnings.unsupportedTriggers + 1
+		out.enabled = false
 		out.trigger = "buff"
 		out.query = out.name
 		return
@@ -437,23 +472,29 @@ local function applyTriggers(raw, out, warnings)
 	local tt = primary.type
 	if tt == "secretAura" or tt == "aura2" or tt == "aura" then
 		applyAuraTrigger(primary, out, warnings)
-	elseif tt == "status" or tt == "event" then
+	elseif tt == "status" or tt == "event" or tt == "spell" or tt == "unit" or tt == "item" then
 		applyStatusTrigger(primary, out.name, out, warnings)
 	elseif tt == "custom" then
 		warnings.customLua = warnings.customLua + 1
 		warnings.unsupportedTriggers = warnings.unsupportedTriggers + 1
+		out.enabled = false
 		out.trigger = "buff"
 		out.query = out.name
 	else
 		warnings.unsupportedTriggers = warnings.unsupportedTriggers + 1
+		out.enabled = false
 		out.trigger = "buff"
 		out.query = out.name
 	end
 end
 
-local function applySubRegionsAndActions(raw, out, warnings)
+local function applySubRegionsAndActions(raw, rt, out, warnings)
+	local hasVisName, hasVisTimer, hasVisStacks, hasHiddenTimer = false, false, false, false
+	local sawSubtext = false
+	local visBorders = {}
+
 	if type(raw.subRegions) == "table" then
-		for _, sr in ipairs(raw.subRegions) do
+		for idx, sr in ipairs(raw.subRegions) do
 			if type(sr) == "table" then
 				if sr.type == "subglow" and sr.glow == true then
 					out.glow = true
@@ -462,7 +503,20 @@ local function applySubRegionsAndActions(raw, out, warnings)
 						local gc = copyColor(sr.glowColor)
 						if gc then out.glowColor = gc end
 					end
+					if tonumber(sr.glowLines) and tonumber(sr.glowLines) > 0 then
+						out.glowLines = floor(clamp(sr.glowLines, 1, 32))
+					end
+					if tonumber(sr.glowThickness) and tonumber(sr.glowThickness) > 0 then
+						out.glowThickness = clamp(sr.glowThickness, 1, 8)
+					end
+				elseif sr.type == "subborder" and sr.border_visible == true then
+					visBorders[#visBorders + 1] = {
+						offset = tonumber(sr.border_offset) or 0,
+						color = copyColor(sr.border_color) or { 0, 0, 0, 1 },
+						idx = idx,
+					}
 				elseif sr.type == "subtext" and type(sr.text_text) == "string" then
+					sawSubtext = true
 					local clean = sanitizeText(sr.text_text, warnings)
 					if out.display == "text" and (not out.textFormat or out.textFormat == "%p") then
 						out.textFormat = clean
@@ -470,8 +524,37 @@ local function applySubRegionsAndActions(raw, out, warnings)
 							out.fontSize = floor(clamp(sr.text_fontSize, 9, 36))
 						end
 					end
+					if sr.text_visible == false then
+						if clean:find("%%p") or clean:find("%%t") then hasHiddenTimer = true end
+					else
+						if clean:find("%%n") then hasVisName = true end
+						if clean:find("%%p") or clean:find("%%t") then hasVisTimer = true end
+						if clean:find("%%s") then hasVisStacks = true end
+					end
 				end
 			end
+		end
+	end
+
+	if #visBorders == 1 then
+		out.borderColor = visBorders[1].color
+	elseif #visBorders >= 2 then
+		table.sort(visBorders, function(a, b)
+			if a.offset ~= b.offset then return a.offset < b.offset end
+			return a.idx < b.idx
+		end)
+		out.innerBorderColor = visBorders[1].color
+		out.borderColor = visBorders[#visBorders].color
+	end
+
+	if type(raw.subRegions) == "table" and (rt == "aurabar" or rt == "icon") then
+		out.showName = hasVisName
+		if rt == "aurabar" then
+			out.showTimer = hasVisTimer
+			out.showStacks = hasVisStacks
+		else
+			out.showTimer = hasVisTimer or (not hasHiddenTimer and not sawSubtext and raw.cooldown ~= false and raw.cooldownTextDisabled ~= true)
+			out.showStacks = sawSubtext and hasVisStacks or (not sawSubtext and raw.cooldown ~= false and raw.cooldownTextDisabled ~= true)
 		end
 	end
 
@@ -623,9 +706,10 @@ local function applyLoad(raw, out)
 	end
 end
 
-local function translateLeaf(raw, groupID, warnings)
+local function translateLeaf(raw, groupID, warnings, staticCtx)
 	local rt = tostring(raw.regionType or "icon")
-	local name = type(raw.id) == "string" and raw.id ~= "" and raw.id or LA("New Aura")
+	local name = type(raw.id) == "string" and raw.id ~= "" and raw.id or LA("New aura")
+	local rawW, rawH = tonumber(raw.width), tonumber(raw.height)
 	local out = {
 		name = name,
 		enabled = true,
@@ -635,22 +719,41 @@ local function translateLeaf(raw, groupID, warnings)
 		unit = "player",
 		onlyMine = false,
 		display = "icon",
-		size = clamp(tonumber(raw.width) or tonumber(raw.height) or 36, 16, 96),
-		width = clamp(tonumber(raw.width) or 170, 60, 420),
-		height = clamp(tonumber(raw.height) or 20, 10, 60),
+		size = clamp(rawW or rawH or 36, 8, 200),
+		width = clamp(rawW or 170, 8, 600),
+		height = clamp(rawH or 20, 2, 120),
 		showIcon = true,
 		glow = false,
 		sound = false,
 		group = groupID or "",
 	}
+	local fs = tonumber(raw.frameStrata)
+	if fs and fs >= 2 then
+		out.layerOffset = floor(clamp((fs - 1) * 8, 0, 32))
+	elseif type(raw.frameStrata) == "string" then
+		local lo = STRATA_OFFSET[raw.frameStrata:upper()]
+		if lo and lo > 0 then out.layerOffset = lo end
+	end
 
 	if rt == "icon" then
 		out.display = "icon"
 		out.color = copyColor(raw.color)
+		if rawW and rawH and math.abs(rawW - rawH) >= 1 then
+			out.iconHeight = clamp(rawH, 4, 200)
+		end
+		if tonumber(raw.iconSource) == 0 then
+			if type(raw.displayIcon) == "number" and raw.displayIcon > 0 then
+				out.customIcon = floor(raw.displayIcon)
+			elseif type(raw.displayIcon) == "string" and raw.displayIcon ~= "" then
+				out.customIcon = raw.displayIcon
+			end
+		end
+		if raw.cooldown == false then out.showSwipe = false end
+		if raw.cooldownTextDisabled == true then out.showTimer = false end
 	elseif rt == "aurabar" then
 		out.display = "bar"
 		out.showIcon = (raw.icon ~= false)
-		out.barReverse = (raw.inverse == true)
+		out.barReverse = (raw.inverse == true) or (raw.orientation == "HORIZONTAL_INVERSE")
 		out.color = copyColor(raw.barColor) or copyColor(raw.color)
 		out.bgColor = copyColor(raw.backgroundColor)
 	elseif rt == "text" then
@@ -670,8 +773,15 @@ local function translateLeaf(raw, groupID, warnings)
 		out.color = copyColor(raw.color)
 	end
 
+	if staticCtx then
+		out.offsetX = (staticCtx.x or 0) + (tonumber(raw.xOffset) or 0)
+		out.offsetY = (staticCtx.y or 0) + (tonumber(raw.yOffset) or 0)
+		out.selfPoint = validPoint(raw.selfPoint)
+		out.anchorPoint = "CENTER"
+	end
+
 	applyTriggers(raw, out, warnings)
-	applySubRegionsAndActions(raw, out, warnings)
+	applySubRegionsAndActions(raw, rt, out, warnings)
 	applyConditions(raw, out, warnings)
 	applyLoad(raw, out)
 
@@ -681,21 +791,22 @@ local function translateLeaf(raw, groupID, warnings)
 	return out
 end
 
-local function translateGroup(raw)
+local function translateGroup(raw, accX, accY)
 	local name = type(raw.id) == "string" and raw.id ~= "" and raw.id or "Imported Group"
 	local isDyn = (raw.regionType == "dynamicgroup")
+	local isStatic = (raw.regionType == "group")
 	return {
 		id = "grp_wa_" .. slugify(name),
 		name = name,
-		grow = GROW_MAP[raw.grow] or "RIGHT",
+		grow = isStatic and "STATIC" or (GROW_MAP[raw.grow] or "RIGHT"),
 		spacing = clamp(tonumber(raw.space or raw.rowSpace) or 6, 0, 48),
 		gridCols = floor(clamp(tonumber(raw.gridWidth) or 4, 1, 12)),
 		collapse = isDyn,
 		pos = {
-			type(raw.selfPoint) == "string" and raw.selfPoint or "CENTER",
-			type(raw.anchorPoint) == "string" and raw.anchorPoint or "CENTER",
-			tonumber(raw.xOffset) or 0,
-			tonumber(raw.yOffset) or 0,
+			validPoint(raw.selfPoint),
+			validPoint(raw.anchorPoint),
+			(tonumber(raw.xOffset) or 0) + (accX or 0),
+			(tonumber(raw.yOffset) or 0) + (accY or 0),
 		},
 	}
 end
@@ -719,6 +830,7 @@ function WAI.Translate(payload)
 	local d = payload.d
 
 	if d.regionType == "group" or d.regionType == "dynamicgroup" then
+		local isRootStatic = (d.regionType == "group")
 		local rootGrp = translateGroup(d)
 		groups[#groups + 1] = rootGrp
 
@@ -736,7 +848,7 @@ function WAI.Translate(payload)
 		end
 
 		local visited = {}
-		local function walk(node, targetGroupID, depth)
+		local function walk(node, targetGroupID, depth, accX, accY, insideStatic)
 			if depth > MAX_DEPTH or not node or visited[node] then return end
 			visited[node] = true
 			if #items >= MAX_ITEMS then
@@ -745,29 +857,43 @@ function WAI.Translate(payload)
 			end
 			if node.regionType == "group" or node.regionType == "dynamicgroup" then
 				local grpID = targetGroupID
-				if node ~= d and #groups < MAX_GROUPS then
-					local sub = translateGroup(node)
+				local nextX, nextY, nextStatic = accX, accY, insideStatic
+				if node == d then
+					-- Root offset stays on rootGrp.pos; accumulate only nested static subgroups
+					nextX, nextY, nextStatic = 0, 0, isRootStatic
+				elseif node.regionType == "group" and insideStatic then
+					-- Flatten nested static subgroups into the single movable STATIC parent group
+					nextX = accX + (tonumber(node.xOffset) or 0)
+					nextY = accY + (tonumber(node.yOffset) or 0)
+					nextStatic = true
+				elseif #groups < MAX_GROUPS then
+					local sub = translateGroup(node, insideStatic and accX or 0, insideStatic and accY or 0)
 					groups[#groups + 1] = sub
 					grpID = sub.id
+					nextX, nextY = 0, 0
+					nextStatic = (node.regionType == "group")
 				end
 				if type(node.controlledChildren) == "table" then
 					for _, cid in ipairs(node.controlledChildren) do
 						local child = byId[cid]
-						if child then walk(child, grpID, depth + 1) end
+						if child then walk(child, grpID, depth + 1, nextX, nextY, nextStatic) end
 					end
 				end
 			else
-				items[#items + 1] = translateLeaf(node, targetGroupID, warnings)
+				local staticCtx = insideStatic and { x = accX, y = accY } or nil
+				items[#items + 1] = translateLeaf(node, targetGroupID, warnings, staticCtx)
 			end
 		end
 
 		if type(d.controlledChildren) == "table" and #d.controlledChildren > 0 then
-			walk(d, rootGrp.id, 0)
+			walk(d, rootGrp.id, 0, 0, 0, isRootStatic)
+		else
+			visited[d] = true
 		end
 		-- Fallback: pick up any orphan children present in c not listed in controlledChildren
 		for _, child in ipairs(ordered) do
 			if not visited[child] then
-				walk(child, rootGrp.id, 1)
+				walk(child, rootGrp.id, 1, 0, 0, isRootStatic)
 			end
 		end
 	else

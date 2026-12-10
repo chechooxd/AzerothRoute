@@ -285,8 +285,52 @@ assert(CC.Glow.IsShown(glowHost) == true, "CC.Glow.IsShown true after Show")
 local overlay = CC.Glow._getOverlay(glowHost)
 assert(overlay and overlay:GetScript("OnUpdate") == nil, "CC.Glow overlay uses zero OnUpdate scripts")
 assert(overlay._animGroup ~= nil, "CC.Glow uses AnimationGroup")
+CC.Glow.Show(glowHost, { color = { 0, 0.94, 1, 1 }, style = "pixel", width = 40, height = 25, lines = 11, thickness = 1 })
+assert(overlay._tex:IsShown() == false, "CC.Glow pixel style must hide interior fill texture (zero wash)")
+assert(overlay._edges.top:IsShown() == true, "CC.Glow pixel style must fall back to perimeter edges when Path control points are absent")
 CC.Glow.Hide(glowHost)
 assert(CC.Glow.IsShown(glowHost) == false, "CC.Glow.IsShown false after Hide")
+
+-- Pixel ring with Path control points (WoW Forever native path animation mode)
+do
+	local origCF = _G.CreateFrame
+	local pathCPCount = 0
+	_G.CreateFrame = function(...)
+		local f = origCF(...)
+		local origCT = f.CreateTexture
+		f.CreateTexture = function(self, ...)
+			local t = origCT(self, ...)
+			local origCAG = t.CreateAnimationGroup
+			t.CreateAnimationGroup = function(s2, ...)
+				local ag = origCAG(s2, ...)
+				ag.SetLooping = function() end
+				ag.Play = function(a) a._playing = true end
+				ag.Stop = function(a) a._playing = false end
+				ag.CreateAnimation = function(a)
+					local p = origCF("Animation", nil, a)
+					p.SetDuration = function() end
+					p.CreateControlPoint = function()
+						pathCPCount = pathCPCount + 1
+						return { SetOffset = function() end }
+					end
+					return p
+				end
+				return ag
+			end
+			return t
+		end
+		return f
+	end
+	local pixelHost = CreateFrame("Frame", nil, UIParent)
+	CC.Glow.Show(pixelHost, { color = { 0, 0.94, 1, 1 }, style = "pixel", width = 40, height = 25, lines = 11, thickness = 1 })
+	local pOv = CC.Glow._getOverlay(pixelHost)
+	assert(pOv._tex:IsShown() == false and pOv._pixelRing and pOv._pixelRing:IsShown() and #pOv._pixelRing._segs == 11,
+		"CC.Glow pixel ring must build 11 Path-animated segments when CreateControlPoint is supported")
+	assert(pathCPCount > 0 and pOv._edges.top:IsShown() == false, "CC.Glow pixel ring must hide static edges while ring is active")
+	CC.Glow.Hide(pixelHost)
+	assert(pOv._pixelRing:IsShown() == false, "CC.Glow.Hide must hide animated pixel ring")
+	_G.CreateFrame = origCF
+end
 
 -- 8. Shared Theme Helpers
 local texPath = CC.Media("bar")
