@@ -29,7 +29,7 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
 - T4 (S4, S7) inline on feat/zygor-more. Commit: 507cc9d
 - T5 (S5, S7) inline on feat/zygor-more, after T1. Commit: 4b2226b
 - T6 (S6, S7) inline on feat/zygor-more, after T1. Commit: 8221af3
-- T7 parent: merges, README, suite, install, in-game list.
+- T7 parent: merges, README, suite, install, in-game list. Commit: 095d84f
 
 ## Log
 
@@ -79,3 +79,7 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
   UI/Routes and UI/GoldGuide display Fishing routes when enabled; GoldGuide GATHER_SPELLS tracks fishing casts;
   8 locales + esES/esMX; skinning left out per L3. Tests/fishing_routes_check.lua RED then GREEN; gold_guide_check,
   settings_homes_check, skin_branches_check, standalone_ids_check, load_check OK. Risk: none.
+- L9 (T7, parent): merged wt/zm-notices (efdfbc7; worktree/branch removed), committed & merged T3 wt/zm-weapon
+  (ec738ef / 5ff7d70; worktree/branch removed), updated README.md (095d84f). Full suite 43/43 passed (0 failed)
+  via Git Bash LuaJIT runner; installed to WoW Forever via tools/install.sh (all 21 addon folders installed).
+  Ready on feat/zygor-more for in-game testing before merging to master. Risk: none.
