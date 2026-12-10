@@ -26,7 +26,7 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
 - T1 (S5, S6) explorer: feasibility map (dual spec on Forever, skinnable creatures and fishing pool data). Commit: c8a73e5
 - T2 (S2, S7) worker, worktree zm-notices. Commit: bc6a064
 - T3 (S3, S7) worker, worktree zm-weapon. Commit: ec738ef
-- T4 (S4, S7) inline on feat/zygor-more. Commit: -
+- T4 (S4, S7) inline on feat/zygor-more. Commit: 507cc9d
 - T5 (S5, S7) inline on feat/zygor-more, after T1. Commit: -
 - T6 (S6, S7) inline on feat/zygor-more, after T1. Commit: -
 - T7 parent: merges, README, suite, install, in-game list.
@@ -58,3 +58,10 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
   remembered gear back out of combat via QoL.Secure when no longer needed or quest item gone; clears memory if
   missing from bags or player equips another non-quest item; 8 locales + esES/esMX. Tests/reequip_check.lua OK;
   settings_homes_check + standalone_ids_check OK. Risk: none.
+- L6 (T4, S4, S7): QoL/Bank.lua + UI/BankPanel.lua + QoL.xml + UI.xml + Options (Quality of Life > Vendors > Bags,
+  qol.bankPanel on by default): at BANKFRAME_OPENED, lists needed items from current step open goals (incl. craft
+  reagents), Engine.KeptItems and Engine.MaterialRows("rest") that sit in bank containers (-1, bank bags, unlocked
+  reagent bank) with Take and Take all buttons beside BankFrame. Never moves items on open, in combat or with item
+  on cursor; handles full stacks (UseContainerItem), partial splits (SplitContainerItem + PutItemInBackpack/
+  PutItemInBag) and full bags; 8 locales + esES/esMX. Tests/bank_withdraw_check.lua RED then GREEN;
+  settings_homes_check, skin_branches_check, standalone_ids_check OK. Risk: none.
