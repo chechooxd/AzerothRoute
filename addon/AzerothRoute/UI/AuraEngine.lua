@@ -17,7 +17,7 @@ local function SI() return ns.AuraSpellIndex end
 local function Art() return ns.AuraProcArt end
 local function Theme() return ns.Theme end
 
-AE.TRIGGERS = { "buff", "debuff", "missing", "cooldown", "proc", "usable", "available", "item_cd", "power", "health", "swing" }
+AE.TRIGGERS = { "buff", "debuff", "missing", "cooldown", "cooldown_aura", "proc", "usable", "available", "item_cd", "power", "health", "swing" }
 AE.DISPLAYS = { "icon", "bar", "text", "progresstexture", "overlay" }
 AE.GROW_DIRS = { "RIGHT", "LEFT", "UP", "DOWN", "CENTER_H", "CENTER_V", "GRID", "STATIC" }
 AE.GLOW_STYLES = { "border", "pixel", "autocast", "proc" }
@@ -367,34 +367,136 @@ local function playerClass()
 	return "WARRIOR"
 end
 
-function AE.DetectPlayerSpec()
+local function pcallCall(fn, ...)
+	if type(fn) ~= "function" then return nil end
+	local ok, a, b = pcall(fn, ...)
+	if ok then return a, b end
+end
+
+local function traitsGroupTrees(treeID)
+	local T = rawget(_G, "C_Traits")
+	if not (T and T.GetGroupDisplayInfoByTreeID and type(treeID) == "number") then return nil end
+	local shown = pcallCall(T.GetGroupDisplayInfoByTreeID, treeID)
+	if type(shown) ~= "table" then return nil end
+	local cols = {}
+	for i, d in ipairs(shown) do
+		local id = type(d) == "table" and readable(d.groupID) or nil
+		local order = type(d) == "table" and readable(d.orderIndex) or nil
+		if id ~= nil then
+			cols[#cols + 1] = { id = id, order = type(order) == "number" and order or i, seq = i }
+		end
+	end
+	if #cols ~= 3 then return nil end
+	table.sort(cols, function(a, b)
+		if a.order ~= b.order then return a.order < b.order end
+		return a.seq < b.seq
+	end)
+	local out = {}
+	for i, c in ipairs(cols) do out[c.id] = i end
+	return out
+end
+
+local function detectForeverTraitsSpecPoints(list)
+	local T = rawget(_G, "C_Traits")
+	if not (T and T.GetConfigInfo and T.GetTreeNodes and T.GetNodeInfo) then return nil end
+	local C = ns.Compat
+	local config = (C and C.TalentConfigs and (C.TalentConfigs())[1])
+		or (C_ClassTalents and pcallCall(C_ClassTalents.GetActiveConfigID))
+	if not config then return nil end
+	local info = pcallCall(T.GetConfigInfo, config)
+	local treeID = type(info) == "table" and type(info.treeIDs) == "table" and readable(info.treeIDs[1]) or nil
+	if type(treeID) ~= "number" then return nil end
+	local ids = pcallCall(T.GetTreeNodes, treeID)
+	if type(ids) ~= "table" or not ids[1] then return nil end
+
+	local groupCols = traitsGroupTrees(treeID)
+	local pts = { 0, 0, 0 }
+	local ungrouped, allMinX, allMaxX = {}, nil, nil
+	for _, nid in ipairs(ids) do
+		local ni = pcallCall(T.GetNodeInfo, config, nid)
+		if type(ni) == "table" and readable(ni.isVisible) ~= false then
+			local x = readable(ni.posX)
+			if type(x) == "number" then
+				allMinX = allMinX and min(allMinX, x) or x
+				allMaxX = allMaxX and max(allMaxX, x) or x
+			end
+			local rank = readable(ni.activeRank) or readable(ni.ranksPurchased) or 0
+			if type(rank) == "number" and rank > 0 then
+				local col
+				if groupCols and type(ni.groupIDs) == "table" then
+					for _, gid in ipairs(ni.groupIDs) do
+						col = groupCols[readable(gid)]
+						if col then break end
+					end
+				end
+				if col and pts[col] ~= nil then
+					pts[col] = pts[col] + rank
+				elseif type(x) == "number" then
+					ungrouped[#ungrouped + 1] = { x = x, rank = rank }
+				end
+			end
+		end
+	end
+	if #ungrouped > 0 and allMinX and allMaxX and allMaxX > allMinX then
+		local span = allMaxX - allMinX
+		for _, fn in ipairs(ungrouped) do
+			local frac = (fn.x - allMinX) / span
+			local col = (frac < 0.34 and 1) or (frac < 0.67 and 2) or 3
+			pts[col] = pts[col] + fn.rank
+		end
+	end
+	local bestIdx, bestPts = 1, 0
+	for i = 1, 3 do
+		if pts[i] > bestPts then
+			bestPts = pts[i]
+			bestIdx = i
+		end
+	end
+	if bestPts > 0 and list[bestIdx] then
+		return pts, list[bestIdx]
+	end
+	return pts, nil
+end
+
+function AE.DetectPlayerSpecPoints()
 	local cls = playerClass()
 	local list = CLASS_SPECS[cls] or {}
+	local pts, specKey = detectForeverTraitsSpecPoints(list)
+	if specKey then return pts, specKey end
 	if type(GetPrimaryTalentTree) == "function" then
 		local ok, idx = pcall(GetPrimaryTalentTree)
 		if ok and type(idx) == "number" and idx >= 1 and list[idx] then
-			return list[idx]
+			return pts or { 0, 0, 0 }, list[idx]
 		end
 	end
 	if type(GetSpecialization) == "function" then
 		local ok, idx = pcall(GetSpecialization)
 		if ok and type(idx) == "number" and idx >= 1 and list[idx] then
-			return list[idx]
+			return pts or { 0, 0, 0 }, list[idx]
 		end
 	end
 	if type(GetNumTalentTabs) == "function" and type(GetTalentTabInfo) == "function" then
+		local tabPts = { 0, 0, 0 }
 		local bestIdx, bestPts = 1, -1
 		local n = GetNumTalentTabs() or 0
 		for i = 1, n do
 			local _, _, _, _, pointsSpent = GetTalentTabInfo(i)
-			if type(pointsSpent) == "number" and pointsSpent > bestPts then
-				bestPts = pointsSpent
-				bestIdx = i
+			if type(pointsSpent) == "number" then
+				tabPts[i] = pointsSpent
+				if pointsSpent > bestPts then
+					bestPts = pointsSpent
+					bestIdx = i
+				end
 			end
 		end
-		if bestPts > 0 and list[bestIdx] then return list[bestIdx] end
+		if bestPts > 0 and list[bestIdx] then return tabPts, list[bestIdx] end
 	end
-	return list[1] or ""
+	return pts or { 0, 0, 0 }, list[1] or ""
+end
+
+function AE.DetectPlayerSpec()
+	local _, specKey = AE.DetectPlayerSpecPoints()
+	return specKey
 end
 
 local function isEnabled()
@@ -521,9 +623,14 @@ function AE.NormalizeItem(raw)
 		classOnly = type(raw.classOnly) == "string" and raw.classOnly ~= "" and raw.classOnly or nil,
 		specOnly = type(raw.specOnly) == "string" and raw.specOnly ~= "" and raw.specOnly or "",
 		talentSpellID = floor(max(0, tonumber(raw.talentSpellID) or 0)),
+		knownSpellID = floor(max(0, tonumber(raw.knownSpellID) or 0)),
+		notKnownSpellID = floor(max(0, tonumber(raw.notKnownSpellID) or 0)),
+		exactKnown = raw.exactKnown == true,
+		raceOnly = type(raw.raceOnly) == "string" and raw.raceOnly ~= "" and raw.raceOnly or "",
 		instanceOnly = (raw.instanceOnly == "any" or raw.instanceOnly == "party"
 			or raw.instanceOnly == "raid" or raw.instanceOnly == "pvp") and raw.instanceOnly or "",
 		stanceOnly = floor(clamp(raw.stanceOnly or 0, 0, 6)),
+		stances = type(raw.stances) == "string" and raw.stances ~= "" and raw.stances or "",
 		group = type(raw.group) == "string" and raw.group or "",
 		mode = mode,
 		dispelType = (raw.dispelType == "Magic" or raw.dispelType == "Curse"
@@ -532,9 +639,17 @@ function AE.NormalizeItem(raw)
 		bossOnly = raw.bossOnly == true,
 		minStacks = floor(clamp(raw.minStacks or 0, 0, 20)),
 		rangeCheck = raw.rangeCheck == true,
+		queuedCheck = raw.queuedCheck == true,
+		auraQuery = type(raw.auraQuery) == "string" and raw.auraQuery or "",
+		auraUnit = (raw.auraUnit == "target" or raw.auraUnit == "focus" or raw.auraUnit == "pet") and raw.auraUnit or "player",
+		auraOnlyMine = raw.auraOnlyMine == true,
+		auraDebuff = raw.auraDebuff == true,
+		activeBorderColor = copyColor(raw.activeBorderColor),
+		multiSlot = raw.multiSlot == true,
+		maxSlots = floor(clamp(raw.maxSlots or 6, 1, 12)),
 		powerGate = (raw.powerGate == ">=" or raw.powerGate == "<=") and raw.powerGate or "",
 		powerThreshold = clamp(raw.powerThreshold or 50, 1, 100),
-		powerType = floor(clamp(raw.powerType or 0, 0, 3)),
+		powerType = floor(clamp(tonumber(raw.powerType) or 0, -1, 4)),
 		healthGate = (raw.healthGate == ">=" or raw.healthGate == "<=") and raw.healthGate or "",
 		healthThreshold = clamp(raw.healthThreshold or 35, 1, 100),
 		desaturateInactive = raw.desaturateInactive ~= false,
@@ -603,6 +718,27 @@ function AE.SaveGroup(group)
 	if not replaced then groups[#groups + 1] = ng end
 	ns.Set("auraStudio.groups", groups)
 	return ng
+end
+
+function AE.SaveGroups(list)
+	if not ns.Set or type(list) ~= "table" then return {} end
+	local groups = AE.GetGroups()
+	local idxByID = {}
+	for i, g in ipairs(groups) do idxByID[g.id] = i end
+	local ids = {}
+	for _, raw in ipairs(list) do
+		local ng = AE.NormalizeGroup(raw)
+		local pos = idxByID[ng.id]
+		if pos then
+			groups[pos] = ng
+		else
+			groups[#groups + 1] = ng
+			idxByID[ng.id] = #groups
+		end
+		ids[#ids + 1] = ng.id
+	end
+	ns.Set("auraStudio.groups", groups)
+	return ids
 end
 
 function AE.DeleteGroup(id, deleteItems)
@@ -793,6 +929,39 @@ function AE.AddTemplateAura(templateEntry)
 	local row = AE.NormalizeItem(deepCopy(templateEntry))
 	row.id = nextID("tpl")
 	return AE.SaveItem(row)
+end
+
+function AE.LoadClassKit(classToken, replaceExisting)
+	local K = ns.AuraClassKits
+	if not (K and K.Build and ns.Set) then return 0, 0 end
+	local cls = (classToken and classToken ~= "") and classToken or playerClass()
+	local kit = K.Build(cls)
+	if not (kit and kit.groups and kit.items) then return 0, 0 end
+
+	if replaceExisting then
+		local keptGroups = {}
+		for _, g in ipairs(AE.GetGroups()) do
+			if not (type(g.id) == "string" and g.id:match("^grp_kit_")) then
+				keptGroups[#keptGroups + 1] = g
+			end
+		end
+		ns.Set("auraStudio.groups", keptGroups)
+
+		local keptItems = {}
+		for _, it in ipairs(AE.GetItems()) do
+			if not (type(it.group) == "string" and it.group:match("^grp_kit_")) then
+				keptItems[#keptItems + 1] = it
+			end
+		end
+		ns.Set("auraStudio.items", keptItems)
+	end
+
+	AE.SaveGroups(kit.groups)
+	local itemIDs = AE.SaveItems(kit.items)
+	if not AE.IsEnabled() then
+		AE.SetEnabled(true)
+	end
+	return #(itemIDs or {}), #kit.groups
 end
 
 function AE.PreviewSound(soundKey)
@@ -1535,10 +1704,10 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 	return f
 end
 
-local function bindSlotVisual(button, node, w, h, cont, host)
+local function bindSlotVisual(button, node, w, h, cont, host, isMulti)
 	local it = node.item
 	if button.ClearAllPoints then button:ClearAllPoints() end
-	if button.SetAllPoints and host then
+	if not isMulti and button.SetAllPoints and host then
 		button:SetAllPoints(host)
 	elseif button.SetSize then
 		button:SetSize(w, h)
@@ -1662,8 +1831,48 @@ local function buildAuraNode(node)
 	end
 	node._host = host
 
-	-- Native aura container path for Buff & Debuff (preserves exact AddAuraSlot contract)
-	if (it.trigger == "buff" or it.trigger == "debuff")
+	-- Multi-slot native AuraGroup strip (e.g. Seals/Echoes, Class Debuffs/DoTs, Externals)
+	if (it.trigger == "buff" or it.trigger == "debuff") and it.multiSlot == true
+		and cc and cc.CreateAuraContainer and (#node.resolved.ids > 0 or it.dispelType ~= "" or it.stealable or it.bossOnly) then
+		local cont = cc.CreateAuraContainer(host, it.unit or "player")
+		if cont and cont.AddAuraGroup then
+			-- TOPLEFT only: container size is secretly managed by Forever's engine
+			if cont.ClearAllPoints and cont.SetPoint then
+				cont:ClearAllPoints()
+				cont:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+			end
+			if cont.SetFrameLevel and host.GetFrameLevel then
+				cont:SetFrameLevel(host:GetFrameLevel())
+			end
+			local en = rawget(_G, "Enum")
+			local axis = en and en.CustomAuraContainerLayoutAxis and en.CustomAuraContainerLayoutAxis.Horizontal or 1
+			if cont.SetFlowLayoutAxis then pcall(cont.SetFlowLayoutAxis, cont, axis) end
+			if cont.SetUnit then pcall(cont.SetUnit, cont, it.unit or "player") end
+
+			local ok = pcall(cont.AddAuraGroup, cont, "multi_" .. it.id, filterForItem(it), {
+				candidateFilters = buildCandidateFilters(it, node.resolved),
+				maxFrameCount = it.maxSlots or 6,
+				layout = { elementWidth = w + 3, elementHeight = h },
+				initializeFrame = function(btn)
+					bindSlotVisual(btn, node, w, h, cont, nil, true)
+				end,
+			})
+			if ok then
+				if cont.Show then cont:Show() end
+				node._container = cont
+				node._isMultiSlot = true
+				local pVis = createDisplayVisual(host, it, node.resolved.icon, node.resolved.name or it.name)
+				if pVis._icon and pVis._icon.SetDesaturated then pcall(pVis._icon.SetDesaturated, pVis._icon, true) end
+				if pVis._icon and pVis._icon.SetVertexColor then pVis._icon:SetVertexColor(0.75, 0.85, 1.0, 0.75) end
+				if pVis.Hide then pVis:Hide() end
+				node._previewVis = pVis
+				return
+			end
+		end
+	end
+
+	-- Native aura container path for single-slot Buff & Debuff (preserves exact AddAuraSlot contract)
+	if (it.trigger == "buff" or it.trigger == "debuff") and it.multiSlot ~= true
 		and cc and cc.CreateAuraContainer and (#node.resolved.ids > 0 or it.dispelType ~= "" or it.stealable or it.bossOnly) then
 		local contParent = host
 		if it.missingQuery and it.missingQuery ~= "" and SI() then
@@ -1792,6 +2001,65 @@ local function buildAuraNode(node)
 		end
 		if stackGate and stackGate.Hide then stackGate:Hide() end
 		if stackGateLE and stackGateLE.Hide then stackGateLE:Hide() end
+	end
+
+	-- Hybrid WA2-style Cooldown + Active Buff/Debuff overlay: base cooldown visual + elevated native AddAuraSlot
+	if it.trigger == "cooldown_aura" then
+		local vis = createDisplayVisual(host, it, node.resolved.icon, node.resolved.name or it.name)
+		if vis.ClearAllPoints and vis.SetAllPoints then
+			vis:ClearAllPoints()
+			vis:SetAllPoints(host)
+		end
+		node._visual = vis
+
+		local auraQuery = (it.auraQuery and it.auraQuery ~= "") and it.auraQuery or it.query
+		local auraRes = SI() and SI().Resolve(auraQuery, it.exactID) or { ids = {}, idSet = {}, name = it.name, icon = node.resolved.icon }
+		local auraIDSet = buildSpellIDSet(auraRes)
+		if cc and cc.CreateAuraContainer and auraIDSet then
+			local cont = cc.CreateAuraContainer(host, it.auraUnit or "player")
+			if cont and cont.AddAuraSlot then
+				-- TOPLEFT only: container size is secretly managed by Forever's engine
+				if cont.ClearAllPoints and cont.SetPoint then
+					cont:ClearAllPoints()
+					cont:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+				end
+				if cont.SetFrameLevel and host.GetFrameLevel then
+					cont:SetFrameLevel((host:GetFrameLevel() or 1) + 8)
+				end
+				local en = rawget(_G, "Enum")
+				local axis = en and en.CustomAuraContainerLayoutAxis and en.CustomAuraContainerLayoutAxis.Horizontal or 1
+				if cont.SetFlowLayoutAxis then pcall(cont.SetFlowLayoutAxis, cont, axis) end
+				if cont.SetUnit then pcall(cont.SetUnit, cont, it.auraUnit or "player") end
+
+				local activeTint = it.activeBorderColor or (it.auraDebuff and { 0.30, 0.90, 1.00, 1 } or { 1.00, 0.85, 0.20, 1 })
+				local ovItem = {}
+				for k, v in pairs(it) do ovItem[k] = v end
+				ovItem.borderColor = copyColor(activeTint)
+				ovItem.innerBorderColor = { 0, 0, 0, 1 }
+				ovItem.glow = true
+				ovItem.glowStyle = "border"
+				ovItem.glowColor = copyColor(activeTint)
+				ovItem.showSwipe = true
+				ovItem.showTimer = true
+				ovItem.showStacks = true
+				ovItem.customIcon = nil
+				node._nativeVisuals = node._nativeVisuals or {}
+				local ovNode = { item = ovItem, resolved = auraRes, _nativeVisuals = node._nativeVisuals }
+				local ovFilter = (it.auraDebuff and "HARMFUL" or "HELPFUL") .. (it.auraOnlyMine and "|PLAYER" or "")
+
+				local ok = pcall(cont.AddAuraSlot, cont, "studio_" .. it.id, ovFilter, {
+					candidateFilters = { includeSpellIDs = auraIDSet },
+					initializeFrame = function(btn)
+						bindSlotVisual(btn, ovNode, w, h, cont, host)
+					end,
+				})
+				if ok then
+					if cont.Show then cont:Show() end
+					node._container = cont
+				end
+			end
+		end
+		return
 	end
 
 	-- Fallback & specialized triggers (missing, cooldown, proc, usable, available, item_cd, power, health, swing)
@@ -1937,7 +2205,13 @@ local function updateSwingNode(node)
 end
 
 local function resolveCooldownSpellID(node)
-	local id = (node.resolved and node.resolved.primaryID) or tonumber(node.item.query)
+	local rawID = tonumber(node.item.query)
+	local id
+	if not node.item.exactID and SI() and SI().HighestKnownID and node.resolved then
+		id = SI().HighestKnownID(node.resolved) or node.resolved.primaryID or rawID
+	else
+		id = (node.resolved and node.resolved.primaryID) or rawID
+	end
 	if not id then return nil end
 	if (id == 29515 or id == 61304) and C_Spell and C_Spell.GetSpellCooldown then
 		local ok, info = pcall(C_Spell.GetSpellCooldown, id)
@@ -1948,6 +2222,13 @@ local function resolveCooldownSpellID(node)
 		end
 	end
 	return id
+end
+
+local function isProcActive(node)
+	for _, sid in ipairs(node.resolved.ids or {}) do
+		if activeProcs[sid] then return true end
+	end
+	return false
 end
 
 local function isCooldownActive(node)
@@ -1991,6 +2272,26 @@ local function isCooldownActive(node)
 	return false
 end
 
+local function formatRemaining(rem, tenthsThreshold)
+	if rem >= 3600 then
+		return string.format("%dh", ceil(rem / 3600))
+	elseif rem >= 60 then
+		return string.format("%dm", ceil(rem / 60))
+	elseif rem < (tenthsThreshold or 3) then
+		return string.format("%.1f", rem)
+	else
+		return string.format("%d", ceil(rem))
+	end
+end
+
+local function unbindCooldownDuration(node)
+	if node._cdDurBinding and CC() and CC().UnbindDurationText then
+		CC().UnbindDurationText(node._cdDurBinding)
+	end
+	node._cdDurBinding = nil
+	node._cdLastDurObj = nil
+end
+
 local function updateCooldownNode(node)
 	local vis = node._visual
 	if not vis then return end
@@ -2017,17 +2318,22 @@ local function updateCooldownNode(node)
 	local spellID = resolveCooldownSpellID(node)
 	if not spellID then return end
 
-	if it.trigger == "cooldown" and previewing and vis._bar then
+	if (it.trigger == "cooldown" or it.trigger == "cooldown_aura") and previewing and vis._bar then
 		if vis._bar.SetMinMaxValues then vis._bar:SetMinMaxValues(0, 1) end
 		if vis._bar.SetValue then vis._bar:SetValue(it.showOnCooldown and 0.65 or 1) end
 		return
 	end
 
-	if it.trigger == "cooldown" or it.trigger == "available" then
+	local onRealCD = false
+	if it.trigger == "cooldown" or it.trigger == "cooldown_aura" or it.trigger == "available" or it.trigger == "usable" then
+		local hasReadableCDAPI = (C_Spell and C_Spell.GetSpellCooldown ~= nil)
+		local cdActive = (it.trigger == "cooldown" or it.trigger == "cooldown_aura") and isCooldownActive(node) or false
 		local d = node._cdState
 		if d and d.duration > 0 then
+			unbindCooldownDuration(node)
 			local now = GetTime and GetTime() or 0
 			local rem = max(0, d.expirationTime - now)
+			onRealCD = (d.duration > 1.55) or (it.showOnCooldown == true)
 			if vis._cd and vis._cd.SetCooldown then
 				pcall(vis._cd.SetCooldown, vis._cd, d.startTime, d.duration)
 			end
@@ -2038,11 +2344,16 @@ local function updateCooldownNode(node)
 				end
 			end
 			if vis._dur and vis._dur.SetText and it.showTimer ~= false then
-				vis._dur:SetText(string.format("%.1f", rem))
+				if onRealCD and rem > 0 then
+					vis._dur:SetText(formatRemaining(rem, it.tenthsThreshold))
+				else
+					vis._dur:SetText("")
+				end
 			end
-		elseif C_Spell and C_Spell.GetSpellCooldownDuration then
+		elseif (cdActive or not hasReadableCDAPI) and C_Spell and C_Spell.GetSpellCooldownDuration then
 			local ok, durObj = pcall(C_Spell.GetSpellCooldownDuration, spellID)
 			if ok and durObj then
+				onRealCD = cdActive
 				if vis._cd and vis._cd.SetCooldownFromDurationObject then
 					pcall(vis._cd.SetCooldownFromDurationObject, vis._cd, durObj)
 				end
@@ -2053,64 +2364,184 @@ local function updateCooldownNode(node)
 					local dir = it.barElapsed and (td and td.ElapsedTime or 0) or (td and td.RemainingTime or 1)
 					pcall(vis._bar.SetTimerDuration, vis._bar, durObj, interp, dir)
 				end
+				if vis._dur and it.showTimer ~= false and cc and cc.BindDurationText and node._cdLastDurObj ~= durObj then
+					unbindCooldownDuration(node)
+					node._cdDurBinding = cc.BindDurationText(vis._dur, durObj, { decimals = 1 })
+					node._cdLastDurObj = durObj
+				end
 			end
-		elseif it.showOnCooldown and vis._bar and vis._bar.SetValue then
-			vis._bar:SetValue(0)
+		else
+			unbindCooldownDuration(node)
+			if vis._cd and vis._cd.Clear then pcall(vis._cd.Clear, vis._cd) end
+			if vis._dur and vis._dur.SetText then vis._dur:SetText("") end
+			if it.showOnCooldown and vis._bar and vis._bar.SetValue then
+				vis._bar:SetValue(0)
+			end
 		end
 	end
 
-	-- Non-secret usability & range check
-	if vis._icon and vis._icon.SetDesaturated and it.desaturateInactive then
-		if C_Spell and C_Spell.IsSpellUsable then
-			local ok, usable = pcall(C_Spell.IsSpellUsable, spellID)
-			local u = ok and readable(usable)
-			if u ~= nil then pcall(vis._icon.SetDesaturated, vis._icon, not u) end
+	-- Non-secret usability / OOM + secret-safe range tint + queued / proc glow
+	local usableVal, oomVal
+	if C_Spell and C_Spell.IsSpellUsable then
+		local okU, rawU, rawOOM = pcall(C_Spell.IsSpellUsable, spellID)
+		if okU then
+			usableVal = readable(rawU)
+			oomVal = readable(rawOOM)
 		end
 	end
-	if it.rangeCheck and vis._icon and vis._icon.SetVertexColor then
-		if C_Spell and C_Spell.IsSpellInRange then
-			local ok, inRange = pcall(C_Spell.IsSpellInRange, spellID, it.unit or "target")
-			local r = ok and readable(inRange)
-			if r == false then
-				vis._icon:SetVertexColor(0.95, 0.25, 0.25, 1)
-			elseif r == true then
-				vis._icon:SetVertexColor(1, 1, 1, 1)
+
+	if vis._icon and vis._icon.SetDesaturated and it.desaturateInactive ~= false then
+		local shouldDesat = onRealCD or (usableVal == false and oomVal ~= true)
+		pcall(vis._icon.SetDesaturated, vis._icon, shouldDesat)
+	end
+
+	if vis._icon and vis._icon.SetVertexColor then
+		local baseTint = it.color or { 1, 1, 1, 1 }
+		if oomVal == true then
+			baseTint = { 0.38, 0.52, 1.0, 1 }
+		elseif onRealCD then
+			baseTint = { 0.62, 0.62, 0.68, 1 }
+		end
+
+		if it.rangeCheck and C_Spell and C_Spell.IsSpellInRange then
+			local rangeUnit = (it.unit and it.unit ~= "player") and it.unit or "target"
+			local okR, inRange = pcall(C_Spell.IsSpellInRange, spellID, rangeUnit)
+			if okR and inRange ~= nil then
+				if cc and cc.SetVertexColorFromBool then
+					cc.SetVertexColorFromBool(vis._icon, inRange, baseTint, { 0.95, 0.25, 0.25, 1 })
+				elseif readable(inRange) == false then
+					vis._icon:SetVertexColor(0.95, 0.25, 0.25, 1)
+				else
+					vis._icon:SetVertexColor(baseTint[1] or 1, baseTint[2] or 1, baseTint[3] or 1, baseTint[4] or 1)
+				end
+			else
+				vis._icon:SetVertexColor(baseTint[1] or 1, baseTint[2] or 1, baseTint[3] or 1, baseTint[4] or 1)
 			end
+		else
+			vis._icon:SetVertexColor(baseTint[1] or 1, baseTint[2] or 1, baseTint[3] or 1, baseTint[4] or 1)
+		end
+	end
+
+	local queued = false
+	if it.queuedCheck and type(IsCurrentSpell) == "function" then
+		local okQ, q = pcall(IsCurrentSpell, spellID)
+		queued = okQ and readable(q) == true or false
+	end
+	local procLit = (it.trigger == "cooldown" or it.trigger == "cooldown_aura" or it.trigger == "usable" or it.trigger == "available") and isProcActive(node) or false
+	if not it.glow and cc and cc.Glow then
+		local w, h = itemDimensions(it)
+		if queued then
+			cc.Glow.Show(vis, { style = "border", color = { 1.0, 0.88, 0.22, 0.95 }, width = w, height = h })
+		elseif procLit then
+			cc.Glow.Show(vis, { style = "proc", color = it.glowColor or { 1.0, 0.82, 0.20, 0.9 }, width = w, height = h })
+		else
+			cc.Glow.Hide(vis)
 		end
 	end
 end
 
-local function isProcActive(node)
-	for _, sid in ipairs(node.resolved.ids or {}) do
-		if activeProcs[sid] then return true end
+local function isPlayerSpellKnown(spellID, exactOnly)
+	local id = tonumber(spellID)
+	if not id or id <= 0 then return true end
+	if SI() and SI().IsSpellKnownAnyRank then
+		return SI().IsSpellKnownAnyRank(id, exactOnly)
 	end
-	return false
-end
-
-local function isPlayerSpellKnown(spellID)
-	if not spellID or spellID <= 0 then return true end
 	if type(IsPlayerSpell) == "function" then
-		local ok, k = pcall(IsPlayerSpell, spellID)
+		local ok, k = pcall(IsPlayerSpell, id)
 		if ok and readable(k) ~= nil then return readable(k) == true end
 	end
 	if type(IsSpellKnown) == "function" then
-		local ok, k = pcall(IsSpellKnown, spellID)
+		local ok, k = pcall(IsSpellKnown, id)
 		if ok and readable(k) ~= nil then return readable(k) == true end
 	end
 	return false
+end
+
+local function matchesRace(raceOnly)
+	if type(raceOnly) ~= "string" or raceOnly == "" then return true end
+	if type(UnitRace) ~= "function" then return true end
+	local ok, locName, fileTok = pcall(UnitRace, "player")
+	if not ok then return true end
+	locName = readable(locName)
+	fileTok = readable(fileTok)
+	local l = locName and tostring(locName):lower() or ""
+	local t = fileTok and tostring(fileTok):lower() or ""
+	for part in raceOnly:gmatch("[^,;]+") do
+		local p = part:match("^%s*(.-)%s*$"):lower()
+		local pc = p:gsub("%s+", "")
+		if p ~= "" and (p == l or p == t or pc == t or (p == "undead" and t == "scourge") or (p == "scourge" and t == "undead")) then
+			return true
+		end
+	end
+	return false
+end
+
+local DRUID_BEAR_SPELLS = { [5487] = true, [9634] = true }
+local DRUID_CAT_SPELLS = { [768] = true }
+local DRUID_MOONKIN_SPELLS = { [24858] = true }
+
+local function druidSemanticForm()
+	local f = type(GetShapeshiftForm) == "function" and readable(select(2, pcall(GetShapeshiftForm))) or 0
+	if f == 0 then return "caster", 0 end
+	if type(GetShapeshiftFormInfo) == "function" then
+		local ok, _, _, _, sid = pcall(GetShapeshiftFormInfo, f)
+		sid = ok and readable(sid) or nil
+		if sid then
+			if DRUID_BEAR_SPELLS[sid] then return "bear", f end
+			if DRUID_CAT_SPELLS[sid] then return "cat", f end
+			if DRUID_MOONKIN_SPELLS[sid] then return "moonkin", f end
+		end
+	end
+	if type(UnitPowerType) == "function" then
+		local okP, pt = pcall(UnitPowerType, "player")
+		pt = okP and readable(pt) or nil
+		if pt == 1 then return "bear", f end
+		if pt == 3 then return "cat", f end
+	end
+	if f == 1 then return "bear", f end
+	if f == 3 then return "cat", f end
+	if f == 5 then return "moonkin", f end
+	return "other", f
+end
+
+local function matchesStances(it)
+	if type(GetShapeshiftForm) ~= "function" then return true end
+	if type(it.stances) == "string" and it.stances ~= "" then
+		local ok, form = pcall(GetShapeshiftForm)
+		local rf = ok and readable(form)
+		if type(rf) ~= "number" then return true end
+		local sem
+		for tok in it.stances:gmatch("[^,;]+") do
+			local trimmed = tok:match("^%s*(.-)%s*$"):lower()
+			local n = tonumber(trimmed)
+			if n then
+				if n == rf then return true end
+			elseif trimmed ~= "" then
+				if not sem then sem = druidSemanticForm() end
+				if trimmed == sem then return true end
+				if trimmed == "caster" and sem == "moonkin" then return true end
+			end
+		end
+		return false
+	end
+	if it.stanceOnly and it.stanceOnly > 0 then
+		local ok, form = pcall(GetShapeshiftForm)
+		if ok and readable(form) ~= it.stanceOnly then return false end
+	end
+	return true
 end
 
 local function passesLoadConditions(it)
 	if not it.enabled then return false end
 	if it.classOnly and it.classOnly ~= playerClass() then return false end
 	if it.specOnly and it.specOnly ~= "" and it.specOnly ~= AE.DetectPlayerSpec() then return false end
-	if it.talentSpellID and it.talentSpellID > 0 and not isPlayerSpellKnown(it.talentSpellID) then return false end
+	if not matchesRace(it.raceOnly) then return false end
+	if it.talentSpellID and it.talentSpellID > 0 and not isPlayerSpellKnown(it.talentSpellID, false) then return false end
+	if it.knownSpellID and it.knownSpellID > 0 and not isPlayerSpellKnown(it.knownSpellID, it.exactKnown) then return false end
+	if it.notKnownSpellID and it.notKnownSpellID > 0 and isPlayerSpellKnown(it.notKnownSpellID, it.exactKnown) then return false end
 	if it.combatOnly and not inCombat() then return false end
 	if it.outOfCombatOnly and inCombat() then return false end
-	if it.stanceOnly and it.stanceOnly > 0 and type(GetShapeshiftForm) == "function" then
-		local ok, form = pcall(GetShapeshiftForm)
-		if ok and readable(form) ~= it.stanceOnly then return false end
-	end
+	if not matchesStances(it) then return false end
 	if it.instanceOnly and it.instanceOnly ~= "" then
 		if type(IsInInstance) == "function" then
 			local ok, inInst, instType = pcall(IsInInstance)
@@ -2126,7 +2557,7 @@ local function passesLoadConditions(it)
 end
 
 local function isUsableReady(node)
-	local spellID = node.resolved.primaryID or tonumber(node.item.query)
+	local spellID = resolveCooldownSpellID(node)
 	if not spellID then return false end
 	if C_Spell and C_Spell.IsSpellUsable then
 		local ok, usable = pcall(C_Spell.IsSpellUsable, spellID)
@@ -2136,7 +2567,7 @@ local function isUsableReady(node)
 		local ok, info = pcall(C_Spell.GetSpellCooldown, spellID)
 		if ok and type(info) == "table" then
 			local dur = readable(info.duration)
-			if type(dur) == "number" and dur > 1.5 then return false end
+			if type(dur) == "number" and dur > 1.55 then return false end
 		end
 	end
 	return true
@@ -2163,39 +2594,101 @@ local function isMissingActiveOOC(node)
 	return true
 end
 
+local POWER_TYPE_COLORS = {
+	[0] = { 0.16, 0.48, 0.96, 1 },
+	[1] = { 0.88, 0.22, 0.22, 1 },
+	[2] = { 0.95, 0.56, 0.20, 1 },
+	[3] = { 0.98, 0.86, 0.20, 1 },
+	[4] = { 0.96, 0.78, 0.20, 1 },
+}
+
+local identityCurve
+local function getIdentityCurve()
+	if not identityCurve and CC() and CC().CreateLinearCurve then
+		identityCurve = CC().CreateLinearCurve({ { 0, 0 }, { 1, 1 } })
+	end
+	return identityCurve
+end
+
 local function updateItemGatesAndPips(node)
 	local it = node.item
 	local cc = CC()
 	local vis = node._visual
 	if (it.trigger == "power" or it.trigger == "health") and vis and vis._bar and vis._bar.SetValue then
-		if it.trigger == "power" then
-			local pt = it.powerType or 0
-			if UnitPowerPercent and cc and cc.CreateLinearCurve then
-				local ok, val = pcall(UnitPowerPercent, "player", pt, false, cc.CreateLinearCurve())
+		if previewing then
+			local isCombo = (it.trigger == "power" and it.powerType == 4)
+			pcall(vis._bar.SetMinMaxValues, vis._bar, 0, isCombo and 5 or 100)
+			pcall(vis._bar.SetValue, vis._bar, isCombo and 3 or 72)
+			if vis._dur and vis._dur.SetText and it.showTimer ~= false then
+				vis._dur:SetText(isCombo and "3" or "72")
+			end
+		elseif it.trigger == "power" then
+			local u = it.unit or "player"
+			local rawPT = it.powerType or 0
+			local pt = rawPT
+			if pt == -1 then
+				pt = (UnitPowerType and readable(UnitPowerType(u))) or 0
+				local col = POWER_TYPE_COLORS[pt]
+				if col and vis._bar.SetStatusBarColor then
+					vis._bar:SetStatusBarColor(col[1], col[2], col[3], col[4])
+				end
+			end
+			local cur = UnitPower and UnitPower(u, pt)
+			if cur == nil and pt == 4 and type(GetComboPoints) == "function" then
+				cur = GetComboPoints("player", "target")
+			end
+			local mx = UnitPowerMax and UnitPowerMax(u, pt)
+			if mx == nil and pt == 4 then mx = 5 end
+
+			if cur ~= nil and mx ~= nil then
+				if cc and cc.SetBarMinMax then
+					cc.SetBarMinMax(vis._bar, 0, mx)
+					cc.SetBarValue(vis._bar, cur, true)
+				else
+					pcall(vis._bar.SetMinMaxValues, vis._bar, 0, mx)
+					pcall(vis._bar.SetValue, vis._bar, cur)
+				end
+			elseif UnitPowerPercent and getIdentityCurve() then
+				local ok, val = pcall(UnitPowerPercent, u, pt, false, getIdentityCurve())
 				if ok and val ~= nil then
 					pcall(vis._bar.SetMinMaxValues, vis._bar, 0, 1)
 					pcall(vis._bar.SetValue, vis._bar, val)
 				end
-			elseif type(UnitPower) == "function" and type(UnitPowerMax) == "function" then
-				local c, m = readable(UnitPower("player", pt)), readable(UnitPowerMax("player", pt))
-				if type(c) == "number" and type(m) == "number" and m > 0 then
-					pcall(vis._bar.SetMinMaxValues, vis._bar, 0, m)
-					pcall(vis._bar.SetValue, vis._bar, c)
+			end
+
+			if vis._dur and it.showTimer ~= false then
+				local rc = readable(cur)
+				if type(rc) == "number" and vis._dur.SetText then
+					vis._dur:SetText(tostring(floor(rc)))
+				elseif cur ~= nil and vis._dur.SetFormattedText then
+					pcall(vis._dur.SetFormattedText, vis._dur, "%d", cur)
 				end
 			end
 		else
 			local u = it.unit or "player"
-			if UnitHealthPercent and cc and cc.CreateLinearCurve then
-				local ok, val = pcall(UnitHealthPercent, u, false, cc.CreateLinearCurve())
+			local cur = UnitHealth and UnitHealth(u)
+			local mx = UnitHealthMax and UnitHealthMax(u)
+			if cur ~= nil and mx ~= nil then
+				if cc and cc.SetBarMinMax then
+					cc.SetBarMinMax(vis._bar, 0, mx)
+					cc.SetBarValue(vis._bar, cur, true)
+				else
+					pcall(vis._bar.SetMinMaxValues, vis._bar, 0, mx)
+					pcall(vis._bar.SetValue, vis._bar, cur)
+				end
+			elseif UnitHealthPercent and getIdentityCurve() then
+				local ok, val = pcall(UnitHealthPercent, u, false, getIdentityCurve())
 				if ok and val ~= nil then
 					pcall(vis._bar.SetMinMaxValues, vis._bar, 0, 1)
 					pcall(vis._bar.SetValue, vis._bar, val)
 				end
-			elseif type(UnitHealth) == "function" and type(UnitHealthMax) == "function" then
-				local c, m = readable(UnitHealth(u)), readable(UnitHealthMax(u))
-				if type(c) == "number" and type(m) == "number" and m > 0 then
-					pcall(vis._bar.SetMinMaxValues, vis._bar, 0, m)
-					pcall(vis._bar.SetValue, vis._bar, c)
+			end
+			if vis._dur and it.showTimer ~= false then
+				local rc = readable(cur)
+				if type(rc) == "number" and vis._dur.SetText then
+					vis._dur:SetText(tostring(floor(rc)))
+				elseif cur ~= nil and vis._dur.SetFormattedText then
+					pcall(vis._dur.SetFormattedText, vis._dur, "%d", cur)
 				end
 			end
 		end
@@ -2233,12 +2726,19 @@ local function nodeVisible(node)
 		return isUsableReady(node)
 	elseif it.trigger == "missing" or it.mode == "missing_or_expiring" then
 		return isMissingActiveOOC(node)
+	elseif (it.trigger == "power" or it.trigger == "health") and it.unit == "pet" then
+		if type(UnitExists) == "function" and readable(UnitExists("pet")) ~= true then
+			return false
+		end
 	end
 	return true
 end
 
 local function updateFallbackVisibility(node)
 	if not node.frame then return end
+	if node._previewVis and node._previewVis.SetShown then
+		node._previewVis:SetShown(previewing)
+	end
 	local vis = nodeVisible(node)
 	if vis then node.frame:Show() else node.frame:Hide() end
 	if vis then
@@ -2413,10 +2913,13 @@ local function teardownNodes()
 	for _, id in ipairs(nodeOrder) do
 		local nd = nodes[id]
 		if nd then
+			unbindCooldownDuration(nd)
 			if nd._stackGate then nd._stackGate:Hide() end
 			if nd._stackGateLE then nd._stackGateLE:Hide() end
 			if nd._container then
-				if nd._container.SetAuraSlotEnabled then
+				if nd._isMultiSlot and nd._container.SetAuraGroupEnabled then
+					pcall(nd._container.SetAuraGroupEnabled, nd._container, "multi_" .. id, false)
+				elseif nd._container.SetAuraSlotEnabled then
 					pcall(nd._container.SetAuraSlotEnabled, nd._container, "studio_" .. id, false)
 					if nd._stackGate then pcall(nd._container.SetAuraSlotEnabled, nd._container, "stack_" .. id, false) end
 					if nd._stackGateLE then pcall(nd._container.SetAuraSlotEnabled, nd._container, "stack_le_" .. id, false) end
@@ -2428,6 +2931,7 @@ local function teardownNodes()
 				nd._missingContainer:Hide()
 			end
 			if nd._missingClip then nd._missingClip:Hide() end
+			if nd._previewVis and nd._previewVis.Hide then nd._previewVis:Hide() end
 			if nd._host then nd._host:Hide() end
 			if nd.frame then
 				hidePreviewTooltip(nd.frame)
@@ -2450,7 +2954,7 @@ local function syncRuntimeDriver()
 		local nd = nodes[id]
 		local it = nd and nd.item
 		if it and ((it.trigger == "swing" and isSwingActive(nd))
-			or (it.trigger == "cooldown" and it.showOnCooldown and nd._cdState ~= nil)
+			or ((it.trigger == "cooldown" or it.trigger == "cooldown_aura") and nd._cdState ~= nil)
 			or it.trigger == "power" or it.trigger == "health"
 			or it.powerGate ~= "" or it.healthGate ~= "" or it.castSignal or it.rangeCheck) then
 			needTimer = true
@@ -2503,13 +3007,22 @@ local function syncRuntimeDriver()
 		end
 		if slowElapsed >= 0.12 then
 			slowElapsed = 0
+			local cdExpired = false
 			for _, id in ipairs(nodeOrder) do
 				local nd = nodes[id]
 				if nd and nd.frame and nd.frame:IsShown() then
 					updateItemGatesAndPips(nd)
-					if nd.item.rangeCheck then updateCooldownNode(nd) end
+					local it = nd.item
+					if it.rangeCheck then
+						updateCooldownNode(nd)
+					elseif (it.trigger == "cooldown" or it.trigger == "cooldown_aura") and not it.showOnCooldown and nd._cdState then
+						local hadCD = nd._cdState ~= nil
+						updateCooldownNode(nd)
+						if hadCD and nd._cdState == nil then cdExpired = true end
+					end
 				end
 			end
+			if cdExpired then syncRuntimeDriver() end
 		end
 	end)
 	runtimeTimer:Show()
@@ -2623,6 +3136,7 @@ end
 local function onEvent(event, arg1, arg2)
 	if event == "PLAYER_ENTERING_WORLD" then
 		inFight = UnitAffectingCombat and readable(UnitAffectingCombat("player")) == true or false
+		if SI() and SI().RefreshSpellbook and not inFight then SI().RefreshSpellbook(true) end
 		rebuildAll()
 	elseif event == "PLAYER_REGEN_DISABLED" then
 		inFight = true
@@ -2630,11 +3144,29 @@ local function onEvent(event, arg1, arg2)
 		refreshVisibility()
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		inFight = false
-		if pendingRebuild then rebuildAll() else refreshVisibility() end
+		if pendingRebuild then
+			if SI() and SI().RefreshSpellbook then SI().RefreshSpellbook(true) end
+			rebuildAll()
+		else
+			refreshVisibility()
+		end
 	elseif event == "SPELLS_CHANGED" or event == "PLAYER_TALENT_UPDATE"
 		or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "TRAIT_CONFIG_UPDATED"
-		or event == "UPDATE_SHAPESHIFT_FORM" or event == "ZONE_CHANGED_NEW_AREA" then
-		rebuildAll()
+		or event == "ZONE_CHANGED_NEW_AREA" or (event == "UNIT_PET" and arg1 == "player") then
+		if inCombat() then
+			pendingRebuild = true
+			refreshVisibility()
+		else
+			if SI() and SI().RefreshSpellbook then SI().RefreshSpellbook(true) end
+			rebuildAll()
+		end
+	elseif event == "UPDATE_SHAPESHIFT_FORM" then
+		if inCombat() then
+			pendingRebuild = true
+			refreshVisibility()
+		else
+			rebuildAll()
+		end
 	elseif event == "PLAYER_SWING" then
 		local dur, st = readable(arg1), readable(arg2)
 		if type(dur) == "number" and dur > 0 and dur < math.huge then
@@ -2673,12 +3205,27 @@ local function onEvent(event, arg1, arg2)
 		or event == "BAG_UPDATE_COOLDOWN" then
 		for _, id in ipairs(nodeOrder) do
 			local nd = nodes[id]
-			if nd and (nd.item.trigger == "cooldown" or nd.item.trigger == "available" or nd.item.trigger == "usable" or nd.item.trigger == "item_cd") then
+			if nd and (nd.item.trigger == "cooldown" or nd.item.trigger == "cooldown_aura"
+				or nd.item.trigger == "available" or nd.item.trigger == "usable" or nd.item.trigger == "item_cd") then
 				updateFallbackVisibility(nd)
 			end
 		end
 		syncRuntimeDriver()
 		layoutGroups()
+	elseif event == "CURRENT_SPELL_CAST_CHANGED" then
+		for _, id in ipairs(nodeOrder) do
+			local nd = nodes[id]
+			if nd and nd.item.queuedCheck and nd.frame and nd.frame:IsShown() then
+				updateCooldownNode(nd)
+			end
+		end
+	elseif event == "UNIT_DISPLAYPOWER" and arg1 == "player" then
+		for _, id in ipairs(nodeOrder) do
+			local nd = nodes[id]
+			if nd and nd.item.trigger == "power" and nd.frame and nd.frame:IsShown() then
+				updateItemGatesAndPips(nd)
+			end
+		end
 	elseif event == "UNIT_AURA" and arg1 == "player" then
 		for _, id in ipairs(nodeOrder) do
 			local nd = nodes[id]
@@ -2687,10 +3234,11 @@ local function onEvent(event, arg1, arg2)
 			end
 		end
 		layoutGroups()
-	elseif (event == "UNIT_POWER_UPDATE" or event == "UNIT_HEALTH") and arg1 == "player" then
+	elseif (event == "UNIT_POWER_UPDATE" or event == "UNIT_HEALTH")
+		and (arg1 == "player" or arg1 == "pet" or arg1 == "target") then
 		for _, id in ipairs(nodeOrder) do
 			local nd = nodes[id]
-			if nd and nd.frame and nd.frame:IsShown() then
+			if nd and nd.frame and nd.frame:IsShown() and (nd.item.unit == arg1 or arg1 == "player") then
 				updateItemGatesAndPips(nd)
 			end
 		end
@@ -2701,12 +3249,12 @@ if ns.RegisterEvent then
 	for _, ev in ipairs({
 		"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
 		"SPELLS_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
-		"TRAIT_CONFIG_UPDATED", "UPDATE_SHAPESHIFT_FORM", "ZONE_CHANGED_NEW_AREA",
-		"PLAYER_SWING", "WEAPON_SLOT_CHANGED",
+		"TRAIT_CONFIG_UPDATED", "UPDATE_SHAPESHIFT_FORM", "ZONE_CHANGED_NEW_AREA", "UNIT_PET",
+		"PLAYER_SWING", "WEAPON_SLOT_CHANGED", "CURRENT_SPELL_CAST_CHANGED",
 		"SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE",
 		"SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "SPELL_UPDATE_USABLE",
 		"BAG_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "UNIT_AURA",
-		"UNIT_POWER_UPDATE", "UNIT_HEALTH",
+		"UNIT_POWER_UPDATE", "UNIT_DISPLAYPOWER", "UNIT_HEALTH",
 	}) do
 		ns.RegisterEvent(ev, onEvent)
 	end

@@ -51,6 +51,7 @@ local GROW_MAP = {
 	HORIZONTAL = "CENTER_H",
 	VERTICAL = "CENTER_V",
 	GRID = "GRID",
+	CUSTOM = "CENTER_H",
 }
 
 local STRATA_OFFSET = {
@@ -424,7 +425,7 @@ local function applyStatusTrigger(t, rawName, out, warnings)
 	elseif ev == "Power" then
 		out.trigger = "power"
 		out.unit = mapUnit(t.unit, warnings)
-		out.powerType = floor(clamp(t.use_powertype and tonumber(t.powertype) or tonumber(t.powertype) or 0, 0, 3))
+		out.powerType = floor(clamp(t.use_powertype and tonumber(t.powertype) or tonumber(t.powertype) or 0, 0, 4))
 		if t.use_percentpower and tonumber(t.percentpower) then
 			out.powerGate = POWER_OPS[t.percentpower_operator] or "<="
 			out.powerThreshold = clamp(t.percentpower, 1, 100)
@@ -505,6 +506,39 @@ local function applyTriggers(raw, out, warnings)
 		out.enabled = false
 		out.trigger = "buff"
 		out.query = out.name
+	end
+
+	-- Upgrade hybrid WA2/AnoUI pattern (T1=Aura + T2=Cooldown Progress) -> cooldown_aura + Queued Action
+	if (tt == "secretAura" or tt == "aura2" or tt == "aura") and (out.trigger == "buff" or out.trigger == "debuff") then
+		for i = 2, #list do
+			local st = list[i].t
+			local stType = st and st.type
+			local ev = st and tostring(st.event or "") or ""
+			if (stType == "spell" or stType == "status")
+				and (ev == "Cooldown Progress (Spell)" or ev == "Cooldown Ready (Spell)") then
+				local prevDebuff = (out.trigger == "debuff")
+				local q, isNum = extractSpellQuery(st.spellName)
+				out.auraQuery = out.query or ""
+				out.auraUnit = out.unit or "player"
+				out.auraOnlyMine = out.onlyMine == true
+				out.auraDebuff = prevDebuff
+				out.trigger = "cooldown_aura"
+				out.unit = "player"
+				if q and q ~= "" then
+					out.query = q
+					out.exactID = (st.use_exact_spellName == true)
+				end
+				break
+			end
+		end
+	end
+
+	for i = 1, #list do
+		local st = list[i].t
+		if st and tostring(st.event or "") == "Queued Action" then
+			out.queuedCheck = true
+			break
+		end
 	end
 
 	if type(raw.triggers) == "table" and raw.triggers.disjunctive == "all"
@@ -735,13 +769,44 @@ local function applyLoad(raw, out)
 	local stanceTbl = (load.use_stance ~= nil and type(load.stance) == "table" and load.stance)
 		or (load.use_form ~= nil and type(load.form) == "table" and load.form)
 	if stanceTbl then
-		local idx = tonumber(stanceTbl.single)
-		if idx and idx > 0 then out.stanceOnly = floor(clamp(idx, 0, 6)) end
+		if load.use_stance == false or load.use_form == false then
+			local mList = {}
+			if type(stanceTbl.multi) == "table" then
+				for k, on in pairs(stanceTbl.multi) do
+					local n = tonumber(k)
+					if on == true and n then mList[#mList + 1] = n end
+				end
+				table.sort(mList)
+			end
+			if #mList > 0 then
+				local sParts = {}
+				for i, n in ipairs(mList) do sParts[i] = tostring(n) end
+				out.stances = table.concat(sParts, ",")
+			end
+		else
+			local idx = tonumber(stanceTbl.single)
+			if idx and idx > 0 then out.stanceOnly = floor(clamp(idx, 0, 6)) end
+		end
 	end
 
 	if load.use_talent ~= nil and type(load.talent) == "table" then
 		local tid = tonumber(load.talent.single)
 		if tid and tid > 100 then out.talentSpellID = floor(tid) end
+	end
+
+	local knownID = tonumber(load.spellknown)
+	if knownID and knownID > 0 then
+		if load.use_spellknown == true then
+			out.knownSpellID = floor(knownID)
+			out.exactKnown = (load.use_exact_spellknown == true)
+		elseif load.use_spellknown == false then
+			out.notKnownSpellID = floor(knownID)
+			out.exactKnown = (load.use_exact_spellknown == true)
+		end
+	end
+
+	if load.use_race == true and type(load.race) == "table" and type(load.race.single) == "string" and load.race.single ~= "" then
+		out.raceOnly = load.race.single
 	end
 end
 
@@ -924,7 +989,7 @@ function WAI.Translate(payload)
 						if child then walk(child, grpID, depth + 1, nextX, nextY, nextStatic) end
 					end
 				end
-			else
+			elseif node.regionType ~= "empty" then
 				local staticCtx = insideStatic and { x = accX, y = accY } or nil
 				items[#items + 1] = translateLeaf(node, targetGroupID, warnings, staticCtx)
 			end

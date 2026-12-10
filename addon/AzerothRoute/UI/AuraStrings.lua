@@ -255,7 +255,7 @@ local function copyColor(c)
 end
 
 local VALID_TRIGGERS = {
-	buff = true, debuff = true, missing = true, cooldown = true, proc = true,
+	buff = true, debuff = true, missing = true, cooldown = true, cooldown_aura = true, proc = true,
 	usable = true, available = true, item_cd = true, power = true, health = true, swing = true,
 }
 local VALID_DISPLAYS = {
@@ -410,6 +410,33 @@ local function sanitizeItem(raw)
 	if raw.showOnCooldown == true then out.showOnCooldown = true end
 	if tonumber(raw.iconZoom) and tonumber(raw.iconZoom) > 0 then out.iconZoom = tonumber(raw.iconZoom) end
 	if raw.glowBorder == true then out.glowBorder = true end
+	if tonumber(raw.knownSpellID) and tonumber(raw.knownSpellID) > 0 then
+		out.knownSpellID = tonumber(raw.knownSpellID)
+	end
+	if tonumber(raw.notKnownSpellID) and tonumber(raw.notKnownSpellID) > 0 then
+		out.notKnownSpellID = tonumber(raw.notKnownSpellID)
+	end
+	if raw.exactKnown == true then out.exactKnown = true end
+	if type(raw.raceOnly) == "string" and raw.raceOnly ~= "" then out.raceOnly = raw.raceOnly end
+	if type(raw.stances) == "string" and raw.stances ~= "" then out.stances = raw.stances end
+	if raw.queuedCheck == true then out.queuedCheck = true end
+	if type(raw.auraQuery) == "string" and raw.auraQuery ~= "" then out.auraQuery = raw.auraQuery end
+	if type(raw.auraUnit) == "string" and raw.auraUnit ~= "" and raw.auraUnit ~= "player" then
+		out.auraUnit = raw.auraUnit
+	end
+	if raw.auraOnlyMine == true then out.auraOnlyMine = true end
+	if raw.auraDebuff == true then out.auraDebuff = true end
+	local abc = copyColor(raw.activeBorderColor)
+	if abc then out.activeBorderColor = abc end
+	if raw.multiSlot == true then
+		out.multiSlot = true
+		if tonumber(raw.maxSlots) and tonumber(raw.maxSlots) ~= 6 then
+			out.maxSlots = tonumber(raw.maxSlots)
+		end
+	end
+	if trig == "power" and not out.powerGate and tonumber(raw.powerType) and tonumber(raw.powerType) ~= 0 then
+		out.powerType = tonumber(raw.powerType)
+	end
 	return out
 end
 

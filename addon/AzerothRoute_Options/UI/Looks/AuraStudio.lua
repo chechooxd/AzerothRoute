@@ -40,17 +40,18 @@ local CFG = {
 		{ key = "actions",    label = LA("Actions") },
 	},
 	triggers = {
-		{ key = "buff",      label = L["Buff"] },
-		{ key = "debuff",    label = L["Debuff"] },
-		{ key = "missing",   label = L["Missing buff"] },
-		{ key = "cooldown",  label = L["Cooldown"] },
-		{ key = "proc",      label = L["Proc glow"] },
-		{ key = "usable",    label = LA("Usable") },
-		{ key = "available", label = LA("Available") },
-		{ key = "item_cd",   label = LA("Item CD") },
-		{ key = "power",     label = LA("Power") },
-		{ key = "health",    label = LA("Health") },
-		{ key = "swing",     label = LA("Swing timer") },
+		{ key = "buff",          label = L["Buff"] },
+		{ key = "debuff",        label = L["Debuff"] },
+		{ key = "missing",       label = L["Missing buff"] },
+		{ key = "cooldown",      label = L["Cooldown"] },
+		{ key = "cooldown_aura", label = LA("Cooldown + Aura") },
+		{ key = "proc",          label = L["Proc glow"] },
+		{ key = "usable",        label = LA("Usable") },
+		{ key = "available",     label = LA("Available") },
+		{ key = "item_cd",       label = LA("Item CD") },
+		{ key = "power",         label = LA("Power") },
+		{ key = "health",        label = LA("Health") },
+		{ key = "swing",         label = LA("Swing timer") },
 	},
 	units = {
 		{ key = "player", label = "Player" },
@@ -145,6 +146,7 @@ local S = {
 	settingRenameBox = false,
 	settingItemIDBox = false,
 	settingTalentIDBox = false,
+	settingKnownIDBox = false,
 	shareOpen = false,
 	browserOpen = false,
 	activeTab = "trigger",
@@ -445,6 +447,8 @@ local function syncInspectorControls(view, cur, groups, activeGrp)
 	view.OnlyMineCheck:SetChecked(cur.onlyMine)
 	view.StealableCheck:SetChecked(cur.stealable)
 	view.BossOnlyCheck:SetChecked(cur.bossOnly)
+	view.MultiSlotCheck:SetChecked(cur.multiSlot == true)
+	view.QueuedCheck:SetChecked(cur.queuedCheck == true)
 	view.ShowIconCheck:SetChecked(cur.showIcon)
 	view.BarReverseCheck:SetChecked(cur.barReverse)
 	view.GlowCheck:SetChecked(cur.glow)
@@ -534,9 +538,12 @@ local function layoutActiveTab(view, cur, res, groups, activeGrp, ry, pad, inner
 			local dKeys = {}
 			for _, sp2 in ipairs(CFG.dispels) do view.DispelBtns[sp2.key]:Show(); dKeys[#dKeys + 1] = sp2.key end
 			ry = layoutPills(rp, view.DispelBtns, dKeys, pad, ry, rightW - pad)
-			for _, row in ipairs({ view.StealableRow, view.BossOnlyRow, view.MinStacksRow }) do
+			for _, row in ipairs({ view.StealableRow, view.BossOnlyRow, view.MinStacksRow, view.MultiSlotRow }) do
 				row:Show(); row:ClearAllPoints(); row:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); row:SetWidth(innerW); ry = ry + 26
 			end
+		end
+		if cur.trigger == "cooldown" or cur.trigger == "cooldown_aura" then
+			view.QueuedRow:Show(); view.QueuedRow:ClearAllPoints(); view.QueuedRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.QueuedRow:SetWidth(innerW); ry = ry + 26
 		end
 
 	elseif tab == "display" then
@@ -639,6 +646,9 @@ local function layoutActiveTab(view, cur, res, groups, activeGrp, ry, pad, inner
 		view.TalentHeader:Show(); view.TalentHeader:ClearAllPoints(); view.TalentHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
 		S.settingTalentIDBox = true; view.TalentIDBox:SetText(tostring(cur.talentSpellID or 0)); S.settingTalentIDBox = false
 		view.TalentIDBox:Show(); view.TalentIDBox:ClearAllPoints(); view.TalentIDBox:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.TalentIDBox:SetWidth(min(180, innerW)); ry = ry + 30
+		view.KnownHeader:Show(); view.KnownHeader:ClearAllPoints(); view.KnownHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
+		S.settingKnownIDBox = true; view.KnownIDBox:SetText(tostring(cur.knownSpellID or 0)); S.settingKnownIDBox = false
+		view.KnownIDBox:Show(); view.KnownIDBox:ClearAllPoints(); view.KnownIDBox:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.KnownIDBox:SetWidth(min(180, innerW)); ry = ry + 30
 		view.InstanceHeader:Show(); view.InstanceHeader:ClearAllPoints(); view.InstanceHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
 		local iKeys = {}
 		for _, sp2 in ipairs(CFG.instances) do view.InstanceBtns[sp2.key]:Show(); iKeys[#iKeys + 1] = sp2.key end
@@ -698,8 +708,10 @@ local function layoutBrowserDrawer(view, padX, topY, w)
 	tb:SetPoint("TOPLEFT", view, "TOPLEFT", padX, -topY)
 	view.BrowserTitle:ClearAllPoints()
 	view.BrowserTitle:SetPoint("TOPLEFT", tb, "TOPLEFT", 10, -8)
+	view.LoadKitBtn:ClearAllPoints()
+	view.LoadKitBtn:SetPoint("TOPRIGHT", tb, "TOPRIGHT", -10, -4)
 
-	local cx, cy = 10, 28
+	local cx, cy = 10, 30
 	for _, cls in ipairs(CFG.classes) do
 		local b = view.ClassBtns[cls]
 		stylePill(b, S.browserClass == cls)
@@ -919,10 +931,11 @@ local function buildToolbarAndDrawers(view)
 		})
 		if created then S.selectedID = created.id; S.showSuggestions = false; S.activeTab = "trigger"; relayout() end
 	end, { height = 28, primary = true })
-	view.TemplateBtn = W.Button(bar, L["+ Class template"], function()
-		AE.LoadClassTemplate(playerClass(), false)
+	view.TemplateBtn = W.Button(bar, LA("Adaptive Class Kit"), function()
+		AE.LoadClassKit(playerClass(), true)
+		S.selectedID = nil
 		local _, list = currentItem()
-		if #list > 0 and not S.selectedID then S.selectedID = list[1].id end
+		if #list > 0 then S.selectedID = list[1].id end
 		relayout()
 	end, { height = 28 })
 	view.BrowserBtn = W.Button(bar, LA("Templates"), function() S.browserOpen = not S.browserOpen; relayout() end, { height = 28 })
@@ -985,6 +998,13 @@ local function buildToolbarAndDrawers(view)
 	local tb = CreateFrame("Frame", nil, view)
 	tb:Hide(); stylePanelCard(tb); view.TemplateBrowser = tb
 	view.BrowserTitle = W.Text(tb, "small", "accent"); view.BrowserTitle:SetText(LA("Forever Template Browser"))
+	view.LoadKitBtn = W.Button(tb, LA("Load Adaptive Class Kit"), function()
+		AE.LoadClassKit(S.browserClass or playerClass(), true)
+		S.selectedID = nil
+		local _, list = currentItem()
+		if #list > 0 then S.selectedID = list[1].id end
+		relayout()
+	end, { height = 22, primary = true })
 	view.ClassBtns = {}
 	for _, cls in ipairs(CFG.classes) do
 		view.ClassBtns[cls] = makePill(tb, cls:sub(1, 1) .. cls:sub(2):lower(), function()
@@ -1120,6 +1140,8 @@ local function buildInspectorWidgets(view, rp)
 	view.StealableCheck, view.StealableRow = makeCheckRow(rp, LA("Stealable"), function() local c = currentItem(); if c then c.stealable = not c.stealable; AE.SaveItem(c); relayout() end end)
 	view.BossOnlyCheck, view.BossOnlyRow = makeCheckRow(rp, LA("Boss aura"), function() local c = currentItem(); if c then c.bossOnly = not c.bossOnly; AE.SaveItem(c); relayout() end end)
 	view.MinStacksRow = makeStepper(rp, LA("Min stacks"), function(d) local c = currentItem(); if c then c.minStacks = max(0, min(20, (c.minStacks or 0) + d)); AE.SaveItem(c); relayout() end end)
+	view.MultiSlotCheck, view.MultiSlotRow = makeCheckRow(rp, LA("Multi-aura strip"), function() local c = currentItem(); if c then c.multiSlot = not c.multiSlot; if c.multiSlot and (c.maxSlots or 1) < 2 then c.maxSlots = 6 end; AE.SaveItem(c); relayout() end end)
+	view.QueuedCheck, view.QueuedRow = makeCheckRow(rp, LA("Queued swing glow"), function() local c = currentItem(); if c then c.queuedCheck = not c.queuedCheck; AE.SaveItem(c); relayout() end end)
 	view.ItemIDHeader = makeHeader(rp, LA("Item ID"))
 	view.ItemIDBox = W.SearchBox(rp, "5512", function(txt, typing) if not S.settingItemIDBox and not typing then local c = currentItem(); if c then c.itemID = tonumber(txt) or 0; AE.SaveItem(c); relayout() end end end)
 	view.ItemIDBox:SetHeight(24)
@@ -1197,6 +1219,9 @@ local function buildInspectorWidgets(view, rp)
 	view.TalentHeader = makeHeader(rp, LA("Talent Spell ID"))
 	view.TalentIDBox = W.SearchBox(rp, "0", function(txt, typing) if not S.settingTalentIDBox and not typing then local c = currentItem(); if c then c.talentSpellID = tonumber(txt) or 0; AE.SaveItem(c); relayout() end end end)
 	view.TalentIDBox:SetHeight(24)
+	view.KnownHeader = makeHeader(rp, LA("Required Known Spell ID"))
+	view.KnownIDBox = W.SearchBox(rp, "0", function(txt, typing) if not S.settingKnownIDBox and not typing then local c = currentItem(); if c then c.knownSpellID = tonumber(txt) or 0; AE.SaveItem(c); relayout() end end end)
+	view.KnownIDBox:SetHeight(24)
 	view.InstanceHeader = makeHeader(rp, LA("Instance")); view.InstanceBtns = {}
 	for _, sp2 in ipairs(CFG.instances) do view.InstanceBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c then c.instanceOnly = sp2.key; AE.SaveItem(c); relayout() end end) end
 	view.StanceRow = makeStepper(rp, LA("Stance / Form"), function(d) local c = currentItem(); if c then c.stanceOnly = max(0, min(6, (c.stanceOnly or 0) + d)); AE.SaveItem(c); relayout() end end)
@@ -1240,8 +1265,12 @@ function AS.Build(view)
 	local leftPanel = CreateFrame("Frame", nil, view); stylePanelCard(leftPanel); view.LeftPanel = leftPanel
 	local emptyPanel = CreateFrame("Frame", nil, leftPanel)
 	emptyPanel.Text = W.Text(emptyPanel, "small", "textMuted"); emptyPanel.Text:SetText(L["No auras configured yet. Create one or load your class starter pack."]); emptyPanel.Text:SetJustifyH("CENTER")
-	emptyPanel.LoadBtn = W.Button(emptyPanel, L["Load class starter auras"], function()
-		AE.LoadClassTemplate(playerClass(), false); local _, list = currentItem(); if #list > 0 then S.selectedID = list[1].id end; relayout()
+	emptyPanel.LoadBtn = W.Button(emptyPanel, LA("Load Adaptive Class Kit"), function()
+		AE.LoadClassKit(playerClass(), true)
+		S.selectedID = nil
+		local _, list = currentItem()
+		if #list > 0 then S.selectedID = list[1].id end
+		relayout()
 	end, { height = 28, primary = true })
 	view.EmptyPanel = emptyPanel; view.TreeHeaders = {}; view.TreeHeaderDelBtns = {}; view.TreeRows = {}
 
@@ -1252,7 +1281,7 @@ function AS.Build(view)
 	local allControls = {
 		view.SpellBox, view.ResolvedText, view.ExactIDRow, view.TriggerHeader, view.UnitHeader,
 		view.ModeHeader, view.OnlyMineRow, view.DispelHeader, view.StealableRow, view.BossOnlyRow,
-		view.MinStacksRow, view.ItemIDHeader, view.ItemIDBox,
+		view.MinStacksRow, view.MultiSlotRow, view.QueuedRow, view.ItemIDHeader, view.ItemIDBox,
 		view.DisplayHeader, view.SizeRow, view.WidthRow, view.HeightRow, view.ShowIconRow,
 		view.BarReverseRow, view.PanRow, view.TenthsRow, view.ColorHeader, view.PickerBtn,
 		view.GlowRow, view.GlowStyleHeader, view.TextFmtHeader, view.FontSizeRow,
@@ -1262,6 +1291,7 @@ function AS.Build(view)
 		view.RangeRow, view.DesatRow, view.PowerGateHeader, view.PowerPctRow,
 		view.HealthGateHeader, view.HealthPctRow,
 		view.LoadClassHeader, view.LoadSpecHeader, view.TalentHeader, view.TalentIDBox,
+		view.KnownHeader, view.KnownIDBox,
 		view.InstanceHeader, view.StanceRow, view.CombatOnlyRow, view.OocOnlyRow,
 		view.SoundRow, view.SoundKitHeader, view.TestSoundBtn,
 		view.GroupHeader, view.NewGroupBtn, view.RenameGroupBox, view.RenameGroupBtn,

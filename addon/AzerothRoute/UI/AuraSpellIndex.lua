@@ -195,7 +195,30 @@ local function addBookSpell(spellID, rawName)
 	bookIDToName[spellID] = canon
 end
 
-function SI.RefreshSpellbook()
+local function directKnown(id)
+	if not id or id <= 0 then return false end
+	if type(IsPlayerSpell) == "function" then
+		local ok, res = pcall(IsPlayerSpell, id)
+		if ok and not isSecret(res) and res == true then return true end
+	end
+	if type(IsSpellKnown) == "function" then
+		local ok, res = pcall(IsSpellKnown, id)
+		if ok and not isSecret(res) and res == true then return true end
+		local okPet, resPet = pcall(IsSpellKnown, id, true)
+		if okPet and not isSecret(resPet) and resPet == true then return true end
+	end
+	if C_SpellBook and type(C_SpellBook.IsSpellKnown) == "function" then
+		local ok, res = pcall(C_SpellBook.IsSpellKnown, id)
+		if ok and not isSecret(res) and res == true then return true end
+	end
+	if C_SpellBook and type(C_SpellBook.IsSpellInSpellBook) == "function" then
+		local ok, res = pcall(C_SpellBook.IsSpellInSpellBook, id)
+		if ok and not isSecret(res) and res == true then return true end
+	end
+	return false
+end
+
+function SI.RefreshSpellbook(silent)
 	if InCombatLockdown and InCombatLockdown() then return false end
 	ensureGameHydrated()
 	bookByName = {}
@@ -224,6 +247,24 @@ function SI.RefreshSpellbook()
 				end
 			end
 		end
+		if type(C_SpellBook.HasPetSpells) == "function" then
+			local petBank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Pet) or 1
+			local okP, numPet = pcall(C_SpellBook.HasPetSpells)
+			if okP and type(numPet) == "number" and numPet > 0 then
+				for slot = 1, numPet do
+					local okI, item = pcall(C_SpellBook.GetSpellBookItemInfo, slot, petBank)
+					if okI and type(item) == "table" and item.spellID then
+						local itemType = item.itemType
+						local isSpell = not Enum or not Enum.SpellBookItemType or itemType == nil
+							or itemType == Enum.SpellBookItemType.Spell
+							or itemType == Enum.SpellBookItemType.PetAction
+						if isSpell then
+							addBookSpell(item.spellID, item.name)
+						end
+					end
+				end
+			end
+		end
 	elseif type(GetNumSpellTabs) == "function" and type(GetSpellTabInfo) == "function" and type(GetSpellBookItemInfo) == "function" then
 		local numTabs = GetNumSpellTabs() or 0
 		for tab = 1, numTabs do
@@ -238,9 +279,21 @@ function SI.RefreshSpellbook()
 				end
 			end
 		end
+		if type(HasPetSpells) == "function" then
+			local okP, numPet = pcall(HasPetSpells)
+			if okP and type(numPet) == "number" and numPet > 0 then
+				for slot = 1, numPet do
+					local okI, stype, sid = pcall(GetSpellBookItemInfo, slot, "pet")
+					if okI and (stype == "SPELL" or stype == "PETACTION") and sid then
+						local sname = type(GetSpellBookItemName) == "function" and GetSpellBookItemName(slot, "pet") or nil
+						addBookSpell(sid, sname)
+					end
+				end
+			end
+		end
 	end
 
-	if ns.Fire then ns.Fire("AURASPELLINDEX_UPDATED") end
+	if not silent and ns.Fire then ns.Fire("AURASPELLINDEX_UPDATED") end
 	return true
 end
 
@@ -440,12 +493,51 @@ function SI.SearchKnown(filterText, maxResults, classToken)
 	return results
 end
 
+function SI.IsSpellKnownAnyRank(spellID, exactOnly)
+	local id = tonumber(spellID)
+	if not id or id <= 0 then return true end
+	ensureGameHydrated()
+	if directKnown(id) then return true end
+	if exactOnly == true then return false end
+
+	local name = SI.NameForID(id)
+	local lk = name and cleanKey(name)
+	if lk and bookByName[lk] and next(bookByName[lk]) ~= nil then
+		return true
+	end
+
+	local res = SI.Resolve(id, false)
+	for _, rid in ipairs(res.ids or {}) do
+		if rid ~= id and directKnown(rid) then
+			return true
+		end
+	end
+	return false
+end
+
+function SI.HighestKnownID(resolved)
+	if type(resolved) ~= "table" then return nil end
+	local ids = resolved.ids
+	if type(ids) == "table" and #ids > 0 then
+		for i = #ids, 1, -1 do
+			local rid = ids[i]
+			if directKnown(rid) or bookIDToName[rid] ~= nil then
+				return rid
+			end
+		end
+	end
+	return resolved.primaryID
+end
+
 local ev = CreateFrame("Frame")
 for _, eventName in ipairs({
 	"PLAYER_LOGIN",
 	"PLAYER_ENTERING_WORLD",
 	"SPELLS_CHANGED",
 	"LEARNED_SPELL_IN_SKILL_LINE",
+	"ACTIVE_TALENT_GROUP_CHANGED",
+	"TRAIT_CONFIG_UPDATED",
+	"UNIT_PET",
 	"UNIT_AURA",
 }) do
 	pcall(ev.RegisterEvent, ev, eventName)
@@ -458,6 +550,7 @@ ev:SetScript("OnEvent", function(_, event, arg1)
 		end
 		return
 	end
+	if event == "UNIT_PET" and arg1 ~= "player" then return end
 	SI.RefreshSpellbook()
 	if not (InCombatLockdown and InCombatLockdown()) then
 		SI.LearnFromUnit("player")
