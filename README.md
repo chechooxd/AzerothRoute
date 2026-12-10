@@ -88,6 +88,19 @@ shown the creature, or the existing action icon otherwise.
   ("Notices", with the number of new ones), with `/ar notices`, or from Options > Quality of Life > Notices: newest
   first by day, filter by kind, Clear asks first; clicking a rare, a place or a class card points the arrow there or
   reopens its guide. Each character keeps its last 100.
+- **Re-equip after quest items.** When a quest makes you equip a quest weapon or other quest gear, your previous piece
+  (and off-hand, if a two-hander emptied it) is remembered and put back on once the quest no longer needs it or the
+  item leaves you (Options > Questing > Rewards & gear > Quest rewards: *Put your gear back on*). Never in combat, and
+  cancelled if you equip something else yourself or move the piece out of your bags.
+- **Bank items for the guide.** At the bank, a panel beside `BankFrame` lists items your current step, upcoming kept
+  steps, or profession guide materials still need that sit in your bank (Options > Quality of Life > Vendors > Bags:
+  *Bank items for the guide*), with *Take* and *Take all* buttons. Nothing moves until you click, and never in combat.
+- **Off-spec gear tooltip.** Choose a second specialization for your class under Options > Questing > Rewards & gear >
+  Gear advice (*Off-spec*). When an item is not an upgrade for your main spec, its tooltip adds an *Off-spec (<spec>)*
+  upgrade line. Adds no bag arrows and uses AzerothRoute's spec weights without Forever Leveling BiS or talent bonuses.
+- **Fishing routes.** *Gathering routes* and the *Gold guide* include Fishing pool spawn loops alongside Herbalism and
+  Mining, ranked by zone level for your character (Options > Guide > Professions > Materials: *Fishing routes*).
+  Skinning routes are left out for lack of creature-level skinning data.
 
 ## How the repository is built
 
