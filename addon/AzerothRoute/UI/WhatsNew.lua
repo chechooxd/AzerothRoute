@@ -44,13 +44,138 @@ local function zone(id, english)
 	return ns.Compat.GetMapName(id) or english
 end
 
+local LOCALES_090 = {
+	es = {
+		["Auction tools and Gold Guide"] = "Subasta y Guía de oro",
+		["Full auction house scans with 15-day price history, What to sell tab, guided selling and buying panels, tooltip prices, and a Gold Guide page."] = "Escaneos completos de subasta con historial de 15 días, pestaña Qué vender, paneles guiados de venta y compra, precios en descripciones y página de Guía de oro.",
+		["Fishing routes, trainer panel and bank helper"] = "Rutas de pesca, instructor y panel de banco",
+		["Fishing pool routes ranked by zone level, a class trainer spell panel, one-click step crafting, and a bank panel to withdraw guide items."] = "Rutas de bancos de peces por nivel de zona, panel de hechizos en el instructor de clase, fabricación de pasos en un clic y panel de banco para retirar objetos de la guía.",
+		["Off-spec tooltips, notice history and re-equip"] = "Otra espec en descripciones, historial de avisos y reequipar",
+		["Compare items against a second spec on tooltips, browse saved notices in /ar notices, and re-equip gear automatically after quest items."] = "Compara objetos con una segunda especialización en descripciones, consulta avisos guardados en /ar notices y reequipa tu equipo tras objetos de misión.",
+		["Dungeon upgrades, 3D boss models and party sync"] = "Mejoras de mazmorras, modelos 3D de jefes y sincronización de grupo",
+		["Rank dungeons by gear upgrades, inspect rotatable 3D boss models, preview step NPCs, and sync steps with your party."] = "Ordena mazmorras por mejoras de equipo, inspecciona modelos 3D rotables de jefes, previsualiza los PNJ del paso y sincroniza pasos con tu grupo.",
+		["Classic skin overhaul and live Forever data"] = "Renovación del aspecto Clásico y datos en vivo de Forever",
+		["Modern Blizzard art for the Classic skin, trees-first Talents panel, tidied Options, and live talent, item and craft data from WoW Forever."] = "Arte moderno de Blizzard en el aspecto Clásico, panel de Talentos centrado en los árboles, Opciones ordenadas y datos en vivo de talentos, objetos y profesiones de WoW Forever.",
+	},
+	deDE = {
+		["Auction tools and Gold Guide"] = "Auktionswerkzeuge und Goldführer",
+		["Full auction house scans with 15-day price history, What to sell tab, guided selling and buying panels, tooltip prices, and a Gold Guide page."] = "Vollständige Auktionshaus-Scans mit 15-Tage-Preisverlauf, Reiter „Was verkaufen“, geführten Verkaufs- und Kauffeldern, Tooltip-Preisen und einer Goldführer-Seite.",
+		["Fishing routes, trainer panel and bank helper"] = "Angelrouten, Lehrerfenster und Bankhelfer",
+		["Fishing pool routes ranked by zone level, a class trainer spell panel, one-click step crafting, and a bank panel to withdraw guide items."] = "Fischschwarm-Routen nach Gebietsstufe, ein Zauberfenster beim Klassenlehrer, Schrittherstellung per Klick und ein Bankfenster für Guide-Gegenstände.",
+		["Off-spec tooltips, notice history and re-equip"] = "Nebenspez.-Tooltips, Hinweisverlauf und Wiederanlegen",
+		["Compare items against a second spec on tooltips, browse saved notices in /ar notices, and re-equip gear automatically after quest items."] = "Gegenstände in Tooltips mit einer zweiten Spezialisierung vergleichen, gespeicherte Hinweise in /ar notices ansehen und Ausrüstung nach Questgegenständen automatisch wieder anlegen.",
+		["Dungeon upgrades, 3D boss models and party sync"] = "Dungeon-Verbesserungen, 3D-Bossmodelle und Gruppensync",
+		["Rank dungeons by gear upgrades, inspect rotatable 3D boss models, preview step NPCs, and sync steps with your party."] = "Dungeons nach Ausrüstungs-Verbesserungen sortieren, drehbare 3D-Bossmodelle ansehen, Schritt-NSCs anzeigen und Schritte mit der Gruppe abgleichen.",
+		["Classic skin overhaul and live Forever data"] = "Überarbeitung des Classic-Stils und Live-Daten von Forever",
+		["Modern Blizzard art for the Classic skin, trees-first Talents panel, tidied Options, and live talent, item and craft data from WoW Forever."] = "Moderne Blizzard-Grafiken für den Classic-Stil, ein Talentfenster mit Fokus auf die Bäume, aufgeräumte Optionen sowie Live-Daten zu Talenten, Gegenständen und Berufen aus WoW Forever.",
+	},
+	frFR = {
+		["Auction tools and Gold Guide"] = "Outils d'enchères et Guide d'or",
+		["Full auction house scans with 15-day price history, What to sell tab, guided selling and buying panels, tooltip prices, and a Gold Guide page."] = "Analyses complètes de l'hôtel des ventes avec historique sur 15 jours, onglet À vendre, panneaux guidés de vente et d'achat, prix en infobulle et page Guide d'or.",
+		["Fishing routes, trainer panel and bank helper"] = "Routes de pêche, maître de classe et panneau de banque",
+		["Fishing pool routes ranked by zone level, a class trainer spell panel, one-click step crafting, and a bank panel to withdraw guide items."] = "Routes de bancs de poissons triées par niveau de zone, panneau de sorts au maître de classe, artisanat d'étape en un clic et panneau de banque pour retirer les objets du guide.",
+		["Off-spec tooltips, notice history and re-equip"] = "Infobulles spé secondaire, historique des avis et rééquipement",
+		["Compare items against a second spec on tooltips, browse saved notices in /ar notices, and re-equip gear automatically after quest items."] = "Comparez les objets avec une seconde spécialisation en infobulle, consultez les avis dans /ar notices et rééquipez automatiquement votre équipement après un objet de quête.",
+		["Dungeon upgrades, 3D boss models and party sync"] = "Améliorations en donjon, modèles 3D de boss et synchro de groupe",
+		["Rank dungeons by gear upgrades, inspect rotatable 3D boss models, preview step NPCs, and sync steps with your party."] = "Classez les donjons par améliorations d'équipement, inspectez les modèles 3D orientables de boss, affichez le PNJ de l'étape et synchronisez vos étapes en groupe.",
+		["Classic skin overhaul and live Forever data"] = "Refonte du thème Classique et données en direct de Forever",
+		["Modern Blizzard art for the Classic skin, trees-first Talents panel, tidied Options, and live talent, item and craft data from WoW Forever."] = "Graphismes Blizzard modernes pour le thème Classique, panneau Talents centré sur les arbres, Options réorganisées et données en direct des talents, objets et métiers de WoW Forever.",
+	},
+	ptBR = {
+		["Auction tools and Gold Guide"] = "Ferramentas de leilão e Guia de ouro",
+		["Full auction house scans with 15-day price history, What to sell tab, guided selling and buying panels, tooltip prices, and a Gold Guide page."] = "Varreduras completas da casa de leilões com histórico de 15 dias, aba O que vender, painéis guiados de venda e compra, preços nas dicas e página Guia de ouro.",
+		["Fishing routes, trainer panel and bank helper"] = "Rotas de pesca, painel de instrutor e ajudante do banco",
+		["Fishing pool routes ranked by zone level, a class trainer spell panel, one-click step crafting, and a bank panel to withdraw guide items."] = "Rotas de cardumes classificadas por nível de zona, painel de feitiços no instrutor de classe, criação de passos em um clique e painel de banco para retirar itens do guia.",
+		["Off-spec tooltips, notice history and re-equip"] = "Dicas de especialização secundária, histórico de avisos e reequipar",
+		["Compare items against a second spec on tooltips, browse saved notices in /ar notices, and re-equip gear automatically after quest items."] = "Compare itens com uma segunda especialização nas dicas, consulte avisos salvos em /ar notices e reequipe automaticamente seu equipamento após itens de missão.",
+		["Dungeon upgrades, 3D boss models and party sync"] = "Melhorias de masmorra, modelos 3D de chefes e sincronia de grupo",
+		["Rank dungeons by gear upgrades, inspect rotatable 3D boss models, preview step NPCs, and sync steps with your party."] = "Ordene masmorras por melhorias de equipamento, inspecione modelos 3D giratórios de chefes, pré-visualize NPCs do passo e sincronize passos com seu grupo.",
+		["Classic skin overhaul and live Forever data"] = "Renovação do visual Clássico e dados ao vivo de Forever",
+		["Modern Blizzard art for the Classic skin, trees-first Talents panel, tidied Options, and live talent, item and craft data from WoW Forever."] = "Arte moderna da Blizzard para o visual Clássico, painel de Talentos focado nas árvores, Opções organizadas e dados ao vivo de talentos, itens e profissões de WoW Forever.",
+	},
+	ruRU = {
+		["Auction tools and Gold Guide"] = "Аукцион и руководство по золоту",
+		["Full auction house scans with 15-day price history, What to sell tab, guided selling and buying panels, tooltip prices, and a Gold Guide page."] = "Полное сканирование аукциона с 15-дневной историей цен, вкладкой «Что продать», панелями продажи и покупки, ценами в подсказках и страницей руководства по золоту.",
+		["Fishing routes, trainer panel and bank helper"] = "Маршруты рыбалки, панель учителя и помощник банка",
+		["Fishing pool routes ranked by zone level, a class trainer spell panel, one-click step crafting, and a bank panel to withdraw guide items."] = "Маршруты косяков рыбы по уровню зон, панель заклинаний у учителя класса, создание предметов шага в один клик и панель банка для взятия нужных предметов.",
+		["Off-spec tooltips, notice history and re-equip"] = "Вторая специализация, история уведомлений и перенадевание",
+		["Compare items against a second spec on tooltips, browse saved notices in /ar notices, and re-equip gear automatically after quest items."] = "Сравнивайте предметы со второй специализацией в подсказках, просматривайте сохранённые уведомления в /ar notices и автоматически возвращайте экипировку после квестовых предметов.",
+		["Dungeon upgrades, 3D boss models and party sync"] = "Улучшения подземелий, 3D-модели боссов и синхронизация группы",
+		["Rank dungeons by gear upgrades, inspect rotatable 3D boss models, preview step NPCs, and sync steps with your party."] = "Сортировка подземелий по улучшениям экипировки, поворотные 3D-модели боссов, предпросмотр НИП шага и синхронизация шагов с группой.",
+		["Classic skin overhaul and live Forever data"] = "Обновление стиля Классика и живые данные Forever",
+		["Modern Blizzard art for the Classic skin, trees-first Talents panel, tidied Options, and live talent, item and craft data from WoW Forever."] = "Современное оформление Blizzard для стиля Классика, окно талантов с фокусом на ветках, упорядоченные настройки и актуальные данные талантов, предметов и профессий из WoW Forever.",
+	},
+	koKR = {
+		["Auction tools and Gold Guide"] = "경매장 도구 및 골드 가이드",
+		["Full auction house scans with 15-day price history, What to sell tab, guided selling and buying panels, tooltip prices, and a Gold Guide page."] = "15일 가격 기록이 포함된 전체 경매장 스캔, 판매할 물품 탭, 안내 판매 및 구매 패널, 툴팁 가격, 골드 가이드 페이지를 제공합니다.",
+		["Fishing routes, trainer panel and bank helper"] = "낚시 경로, 상급자 패널 및 은행 도우미",
+		["Fishing pool routes ranked by zone level, a class trainer spell panel, one-click step crafting, and a bank panel to withdraw guide items."] = "지역 레벨순 낚시 떼 경로, 직업 상급자 주문 패널, 원클릭 단계 제작, 가이드 아이템을 꺼내는 은행 패널을 추가합니다.",
+		["Off-spec tooltips, notice history and re-equip"] = "보조 특성 툴팁, 알림 기록 및 재장착",
+		["Compare items against a second spec on tooltips, browse saved notices in /ar notices, and re-equip gear automatically after quest items."] = "툴팁에서 보조 특성과 장비를 비교하고, /ar notices에서 저장된 알림을 확인하며, 퀘스트 아이템 사용 후 기존 장비를 자동으로 다시 착용합니다.",
+		["Dungeon upgrades, 3D boss models and party sync"] = "던전 업그레이드, 3D 우두머리 모델 및 파티 동기화",
+		["Rank dungeons by gear upgrades, inspect rotatable 3D boss models, preview step NPCs, and sync steps with your party."] = "장비 업그레이드 기준으로 던전을 정렬하고, 회전 가능한 3D 우두머리 모델과 단계 NPC를 미리 보며, 파티원과 단계를 동기화합니다.",
+		["Classic skin overhaul and live Forever data"] = "클래식 스킨 개편 및 실시간 Forever 데이터",
+		["Modern Blizzard art for the Classic skin, trees-first Talents panel, tidied Options, and live talent, item and craft data from WoW Forever."] = "클래식 스킨에 최신 Blizzard 아트를 적용하고, 트리 중심 특성 창과 정리된 설정, WoW Forever의 실시간 특성·아이템·제작 데이터를 사용합니다.",
+	},
+	zhCN = {
+		["Auction tools and Gold Guide"] = "拍卖行工具与赚金指南",
+		["Full auction house scans with 15-day price history, What to sell tab, guided selling and buying panels, tooltip prices, and a Gold Guide page."] = "完整的拍卖行扫描与 15 天价格历史、待售物品标签页、引导出售与购买面板、鼠标提示价格以及赚金指南页面。",
+		["Fishing routes, trainer panel and bank helper"] = "钓鱼路线、训练师面板与银行助手",
+		["Fishing pool routes ranked by zone level, a class trainer spell panel, one-click step crafting, and a bank panel to withdraw guide items."] = "按区域等级排序的鱼群采集路线、职业训练师法术面板、一键步骤制造以及取出指南所需物品的银行面板。",
+		["Off-spec tooltips, notice history and re-equip"] = "副专精提示、通知历史与自动换回装备",
+		["Compare items against a second spec on tooltips, browse saved notices in /ar notices, and re-equip gear automatically after quest items."] = "在物品鼠标提示中对比第二专精、通过 /ar notices 查看已保存的通知，并在任务物品使用后自动换回原装备。",
+		["Dungeon upgrades, 3D boss models and party sync"] = "地下城提升、3D 首领模型与小队同步",
+		["Rank dungeons by gear upgrades, inspect rotatable 3D boss models, preview step NPCs, and sync steps with your party."] = "按装备提升排序地下城、查看可旋转的 3D 首领模型、预览步骤 NPC，并与小队同步步骤。",
+		["Classic skin overhaul and live Forever data"] = "经典皮肤重制与 Forever 实时数据",
+		["Modern Blizzard art for the Classic skin, trees-first Talents panel, tidied Options, and live talent, item and craft data from WoW Forever."] = "经典皮肤采用现代 Blizzard 美术资源，天赋面板以天赋树为主，整理了设置选项，并直接读取 WoW Forever 的实时天赋、物品与专业数据。",
+	},
+	zhTW = {
+		["Auction tools and Gold Guide"] = "拍賣場工具與賺金指南",
+		["Full auction house scans with 15-day price history, What to sell tab, guided selling and buying panels, tooltip prices, and a Gold Guide page."] = "完整的拍賣場掃描與 15 天價格歷史、待售物品分頁、引導出售與購買面板、滑鼠提示價格以及賺金指南頁面。",
+		["Fishing routes, trainer panel and bank helper"] = "釣魚路線、訓練師面板與銀行助手",
+		["Fishing pool routes ranked by zone level, a class trainer spell panel, one-click step crafting, and a bank panel to withdraw guide items."] = "依區域等級排序的魚群採集路線、職業訓練師法術面板、一鍵步驟製造以及領取指南所需物品的銀行面板。",
+		["Off-spec tooltips, notice history and re-equip"] = "副專精提示、通知紀錄與自動換回裝備",
+		["Compare items against a second spec on tooltips, browse saved notices in /ar notices, and re-equip gear automatically after quest items."] = "在物品滑鼠提示中比較第二專精、透過 /ar notices 瀏覽已保存的通知，並在任務物品不再需要後自動換回原裝備。",
+		["Dungeon upgrades, 3D boss models and party sync"] = "地城提升、3D 首領模型與隊伍同步",
+		["Rank dungeons by gear upgrades, inspect rotatable 3D boss models, preview step NPCs, and sync steps with your party."] = "依裝備提升排序地城、檢視可旋轉的 3D 首領模型、預覽步驟 NPC，並與隊伍同步步驟。",
+		["Classic skin overhaul and live Forever data"] = "經典外觀翻新與 Forever 即時資料",
+		["Modern Blizzard art for the Classic skin, trees-first Talents panel, tidied Options, and live talent, item and craft data from WoW Forever."] = "經典外觀換上現代 Blizzard 美術樣式，天賦面板以天賦樹為主、整理設定分頁，並直接讀取 WoW Forever 的即時天賦、物品與專業資料。",
+	},
+}
+LOCALES_090.esES = LOCALES_090.es
+LOCALES_090.esMX = LOCALES_090.es
+local loc090 = GetLocale and GetLocale()
+if L and loc090 and LOCALES_090[loc090] then
+	for k, v in pairs(LOCALES_090[loc090]) do L[k] = v end
+end
+
 -- The releases' notes, newest first. Each note: its glyph and colour, its
 -- heading and its line (a function, so the commands it names take the
 -- theme's colours when shown), and the setting it is about when it has one
 -- (`setting`, a settings key: the note opens the settings on it).
 -- AzerothRoute's own release notes.
--- The newest release says 0.8.0 (from VERSION); older ones keep their number.
+-- The newest release says 0.9.0 (from VERSION); older ones keep their number.
 local NOTES = {
+	{
+		version = "0.9.0",
+		notes = {
+			{ glyph = "guides", color = "accent", head = L["Auction tools and Gold Guide"], text = function()
+				return L["Full auction house scans with 15-day price history, What to sell tab, guided selling and buying panels, tooltip prices, and a Gold Guide page."]
+			end },
+			{ glyph = "icon-collect", color = "accent", head = L["Fishing routes, trainer panel and bank helper"], setting = "professions.fishingRoutes", text = function()
+				return L["Fishing pool routes ranked by zone level, a class trainer spell panel, one-click step crafting, and a bank panel to withdraw guide items."]
+			end },
+			{ glyph = "bolt", color = "accent", head = L["Off-spec tooltips, notice history and re-equip"], setting = "qol.noticeHistory", text = function()
+				return L["Compare items against a second spec on tooltips, browse saved notices in /ar notices, and re-equip gear automatically after quest items."]
+			end },
+			{ glyph = "qol-target", color = "accent", head = L["Dungeon upgrades, 3D boss models and party sync"], text = function()
+				return L["Rank dungeons by gear upgrades, inspect rotatable 3D boss models, preview step NPCs, and sync steps with your party."]
+			end },
+			{ glyph = "palette", color = "accent", head = L["Classic skin overhaul and live Forever data"], text = function()
+				return L["Modern Blizzard art for the Classic skin, trees-first Talents panel, tidied Options, and live talent, item and craft data from WoW Forever."]
+			end },
+		},
+	},
 	{
 		version = "0.8.0",
 		notes = {

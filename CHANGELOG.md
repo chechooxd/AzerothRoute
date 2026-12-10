@@ -12,6 +12,33 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+### Added
+- Auction House tools: full auction house scans with 15-day price history, auction prices, trend and data age on item tooltips (with Options toggle), market-history pricing when no listings are active, a *What to sell* tab comparing auction vs. merchant value, guided selling and step-by-step buying side panels, dynamic undercut suggestions, and won-buy tracking.
+- Gold Guide hub page with crafting profit estimates and measured gold per hour on gathering routes, plus coin icons on every price across the UI and tooltips.
+- Fishing pool gathering routes ranked by zone level alongside Herbalism and Mining.
+- Class trainer panel to learn new spells and nearby trainer reminders (with settings switches), step NPC 3D model preview on hover beside the guide window, and an action-bar step macro.
+- One-click step crafting button for profession steps and looted treasure markers on the map.
+- Party sync to follow the party leader's guide step and wait for party members at yours.
+- Notice history (`/ar notices` and guide menu): keeps the last 100 character notices, toasts, cards and alerts by day with search filtering and click-to-reopen or set a waypoint.
+- Automatic re-equip of previous gear (including off-hand) out of combat when a quest item is no longer needed.
+- Bank withdrawal panel beside `BankFrame` listing guide-needed step items and materials with *Take* and *Take all* buttons (never in combat).
+- Off-spec gear comparison line (`Off-spec (<spec>)`) on item tooltips alongside the main spec (upgrades, downgrades, same as equipped and empty slots; no bag arrows).
+- Dungeon upgrades ranking for your level, Dungeon Journal-style Bosses tab with rotatable, zoomable 3D boss models, quest log cleanup *Abandon all* button, and a damage meter toggle on the Meters options page.
+- Live WoW Forever game data reader for talent trees, item levels/stats/armor/damage, and profession recipe ranks/reagents.
+
+### Changed
+- Classic skin redrawn with modern Blizzard atlases, slate/metal chat and unit frame palette, white option labels, modern Copy Chat art, and skin-token styling across modules.
+- Trees-first Talents panel with a collapsible steps sidebar, grouped Hub sections, and tidied Options where every setting lives on one page.
+- Standalone addon layout (`addon/` as source) with automatic migration for legacy stored IDs.
+
+### Fixed
+- Restored world-object sparkles without sparkling quest givers, defaulted world-object glow to off with explanation, and prompted to restart after disabling loot sparkles.
+- Fixed WoW Forever talent tree layout across all nine classes, excluded unavailable trainer spells, grouped dungeon rares and events under *Others* (merging a misspelt boss), and framed 3D boss models with wheel zoom.
+- Fixed Copy Chat text display and selection, skinned whisper edit boxes and tabs, stacked milestone and talent cards without overlap, aligned Spanish *Abandon* buttons, and preserved Classic hover art and Clean meter headers.
+- Improved full auction scan completeness, unseen-item loading, stalled scan row retention, and off-spec tooltips when worn gear scores `0` for the off-spec.
+
 ## [0.8.0] - 2026-12-05
 
 ### Added
