@@ -27,6 +27,7 @@
 	<Script file="Rewards.lua"/>
 	<Script file="Equip.lua"/>
 	<Script file="Wear.lua"/>
+	<Script file="Reequip.lua"/>
 	<Script file="Flight.lua"/>
 	<Script file="Bind.lua"/>
 	<Script file="Gossip.lua"/>
