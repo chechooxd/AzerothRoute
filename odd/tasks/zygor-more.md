@@ -35,3 +35,14 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
 
 - L1 (user): "mira me gustaria agregar historial de avisasos, volver a poner arma, sacar cosas del banco, mejoras de
   otra espec, desuello yn pesca en las rutas"
+- L2 (explorer, T1): S5: no evidence of dual spec on Forever (Core/Compat.lua:347-359 reads the active group only);
+  Zygor's off-spec on Forever is a second weight set the user picks (Item-Upgrades.lua:448-461, Item-ItemScore.lua:
+  1267-1270). Every class has weights for its 3 specs (Gear/SpecData.lua, Gear.WeightsFor); compare() and its caches
+  are tied to one set (Gear.lua:1415-1477); tooltip lines in Gear/Tooltip.lua:68-186. S6: routes (Core/Routes.lua,
+  R.LINES = {182, 186}) from Core/GatherData.lua, which already holds 12 fishing-pool kinds with spots (skill 1, so
+  KindsFor never matches them); no zone fishing-skill table; skinning has no data (no creature type, no skinnable
+  flag, no skinning loot).
+- L3 (user's answers): skinning "Dejarlo fuera por ahora (recomendado)"; off-spec "Solo la línea del tooltip".
+  S5 now: a setting naming the off-spec (one of the class's specs); a tooltip line "Off-spec (<spec>): +N% upgrade"
+  for items that upgrade the off-spec but not the main spec; no bag mark; Forever Leveling BiS and talent stats not
+  applied to the off-spec. S6 now: fishing routes through pool spawn spots, zones by zone level; skinning left out.
