@@ -34,7 +34,7 @@ if GetLocale and (GetLocale() == "esMX" or GetLocale() == "esES") then
 	L["Mining"] = "Minería"
 end
 
-local LINE_NAME = { [182] = "Herbalism", [186] = "Mining" }
+local LINE_NAME = { [182] = "Herbalism", [186] = "Mining", [356] = "Fishing" }
 
 local SH = W.SHELL
 local PAD = SH.side or 24
@@ -157,7 +157,7 @@ function RV.Render()
 	hideAll()
 	for k in pairs(shown) do shown[k] = nil end
 	for k in pairs(offered) do offered[k] = nil end
-	if shellRef then W.ShellTitle(shellRef, L["Gathering routes"], L["Loops of herb and ore spots for your skill, followed with the arrow"]) end
+	if shellRef then W.ShellTitle(shellRef, L["Gathering routes"], L["Loops of herb, ore and fishing pool spots, followed with the arrow"]) end
 	body:SetWidth(width() + PAD * 2)
 	local w = writer()
 	local Routes, G, C = R(), ns.Gather, ns.Compat
@@ -174,8 +174,10 @@ function RV.Render()
 		shown.active = true
 	end
 	local skills, n = 0, 0
+	local fishLine = Routes and Routes.FISHING or 356
 	for _, line in ipairs(Routes and Routes.LINES or {}) do
-		local rank, maxRank = C.GetSkillRank(line)
+		local enabled = line ~= fishLine or ns.Get("professions.fishingRoutes") ~= false
+		local rank, maxRank = enabled and C.GetSkillRank(line) or nil
 		if rank then
 			skills = skills + 1
 			w.head(format(L["%s %d/%d"], L[LINE_NAME[line]], rank, maxRank or rank))
@@ -193,7 +195,10 @@ function RV.Render()
 					r:SetWidth(w.width)
 					local names = {}
 					for _, k in ipairs(c.kinds) do names[#names + 1] = G.Kind(k).name end
-					r.Title:SetText(zoneName(c.map) .. (c.minLevel and ("  \194\183  " .. format(L["From level %d"], c.minLevel)) or ""))
+					local lvl = c.minLevel and ((line == fishLine and c.maxLevel)
+						and format(L["Levels %d–%d"], c.minLevel, c.maxLevel)
+						or format(L["From level %d"], c.minLevel))
+					r.Title:SetText(zoneName(c.map) .. (lvl and ("  \194\183  " .. lvl) or ""))
 					r.Sub:SetText(format(L["%d spots, %s loop"], #route.points, kmText(route.length)) .. "  \194\183  " .. table.concat(names, ", "))
 					r.Sub:SetWidth(max(80, w.width - 140))
 					r:Show()
@@ -204,10 +209,10 @@ function RV.Render()
 		end
 	end
 	if skills == 0 then
-		w.note(L["Learn Herbalism or Mining to get gathering routes."])
+		w.note(L["Learn Herbalism, Mining or Fishing to get gathering routes."])
 		shown.none = true
 	else
-		w.note(L["A spot is where a node can spawn, not a promise one is up. Find Herbs or Find Minerals on the minimap shows the ones that are."], "textMuted")
+		w.note(L["A spot is where a node or pool can spawn, not a promise one is up. Find Herbs or Find Minerals on the minimap shows the herbs and veins that are."], "textMuted")
 	end
 	shown.skills, shown.rows = skills, n
 	W.SetScrollContent(scroll, -w.y + 24)
@@ -229,6 +234,9 @@ end
 function RV.Shown() return shown end
 
 ns.On("ROUTE_CHANGED", function() if root and root:IsVisible() then RV.Render() end end)
+ns.On("SETTING_CHANGED", function(path)
+	if root and root:IsVisible() and (path == "" or path == "professions" or path == "professions.fishingRoutes") then RV.Render() end
+end)
 
 if UI.RegisterSection then
 	UI.RegisterSection({

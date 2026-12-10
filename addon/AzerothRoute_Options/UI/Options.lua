@@ -657,6 +657,10 @@ local BUILTIN = {
 			search = "materials window, shopping list, reagents, gather, buy, mix, prices, /ar materials",
 			onClick = function() ns.UI.Materials.Show() end,
 			needs = function() return ns.UI and ns.UI.Materials end },
+		-- Core/Routes.lua + UI/Routes.lua: Fishing pool gathering routes (odd/tasks/zygor-more.md S6).
+		{ kind = "toggle", key = "professions.fishingRoutes", label = L["Fishing routes"],
+			help = L["Include Fishing pool loops on the Gathering routes and Gold guide pages, picked by zone level for your character."],
+			search = "fishing, pools, schools, routes, gathering, fish, gold" },
 	} },
 
 	-- Everything AzerothRoute draws on the world map and the minimap, in one

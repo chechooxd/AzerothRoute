@@ -25,8 +25,13 @@ R.REACH = 25       -- yards: close enough to see a node at its spot, the next sp
 R.MIN_SPOTS = 8    -- a zone with fewer spots of the kinds makes no route
 R.LEVEL_SLACK = 5  -- zones up to this many levels above the character
 R.MAX_ZONES = 3    -- routes offered per skill
-R.LINES = { 182, 186 } -- Herbalism, Mining
+R.FISHING = 356    -- Fishing skill line
+R.LINES = { 182, 186, 356 } -- Herbalism, Mining, Fishing
 local TICK = 0.5
+
+if ns.RegisterDefaults then
+	ns.RegisterDefaults("professions", { fishingRoutes = true })
+end
 
 if GetLocale and (GetLocale() == "esMX" or GetLocale() == "esES") then
 	L["Route: %s (%d of %d)"] = "Ruta: %s (%d de %d)"
@@ -40,12 +45,22 @@ function R.KindsFor(line, rank)
 	local G, out = ns.Gather, {}
 	if not (G and rank and rank > 0) then return out end
 	local k = 1
+	local fishing = line == R.FISHING
 	while G.Kind(k) do
 		local kind = G.Kind(k)
-		if kind.line == line and kind.skill <= rank and kind.skill > rank - R.SPAN then out[#out + 1] = k end
+		if kind.line == line and (fishing or (kind.skill <= rank and kind.skill > rank - R.SPAN)) then
+			out[#out + 1] = k
+		end
 		k = k + 1
 	end
 	return out
+end
+
+local function levelGap(lo, hi, level)
+	if not level then return 0 end
+	if lo and level < lo then return lo - level end
+	if hi and level > hi then return level - hi end
+	return 0
 end
 
 function R.Candidates(line, rank, level)
@@ -54,27 +69,34 @@ function R.Candidates(line, rank, level)
 	if not (G and G.Maps and #kinds > 0) then return out end
 	local want = {}
 	for _, k in ipairs(kinds) do want[k] = true end
+	local fishing = line == R.FISHING
 	local Maps = ns.Maps
 	for _, map in ipairs(G.Maps()) do
-		local lo = Maps and Maps.GetZoneLevels and Maps.GetZoneLevels(map)
+		local lo, hi = nil, nil
+		if Maps and Maps.GetZoneLevels then lo, hi = Maps.GetZoneLevels(map) end
 		local spots = G.Spots(map)
 		-- Only a zone whose spots the client can place in the world makes a route (R.Build).
 		local placeable = spots[1] and Compat.MapToWorld(map, spots[1].x, spots[1].y, spots[1].f) ~= nil
 		if placeable and not (lo and level and lo > level + R.LEVEL_SLACK) then
-			local count, here, seen = 0, {}, {}
+			local count, here, seen, seenXY = 0, {}, {}, fishing and {} or nil
 			for _, s in ipairs(spots) do
 				if want[s.k] then
-					count = count + 1
 					if not seen[s.k] then seen[s.k] = true here[#here + 1] = s.k end
+					local xy = seenXY and (s.x .. ":" .. s.y)
+					if not seenXY or not seenXY[xy] then
+						if seenXY then seenXY[xy] = true end
+						count = count + 1
+					end
 				end
 			end
 			if count >= R.MIN_SPOTS then
 				table.sort(here)
-				out[#out + 1] = { map = map, kinds = here, count = count, minLevel = lo }
+				out[#out + 1] = { map = map, kinds = here, count = count, minLevel = lo, maxLevel = hi, gap = fishing and levelGap(lo, hi, level) or nil }
 			end
 		end
 	end
 	table.sort(out, function(a, b)
+		if fishing and level and a.gap ~= b.gap then return a.gap < b.gap end
 		if a.count ~= b.count then return a.count > b.count end
 		return a.map < b.map
 	end)
@@ -131,13 +153,17 @@ function R.Build(map, kinds, line)
 	if not (G and G.Spots) then return nil end
 	local want = {}
 	for _, k in ipairs(kinds or {}) do want[k] = true end
-	local pts, frame = {}, nil
+	local pts, frame, seenXY = {}, nil, line == R.FISHING and {} or nil
 	for _, s in ipairs(G.Spots(map)) do
 		if want[s.k] then
-			local _, wx, wy = Compat.MapToWorld(map, s.x, s.y, s.f)
-			if wx and wy then
-				frame = s.f
-				pts[#pts + 1] = { x = s.x, y = s.y, k = s.k, wx = wx, wy = wy }
+			local xy = seenXY and (s.x .. ":" .. s.y)
+			if not seenXY or not seenXY[xy] then
+				if seenXY then seenXY[xy] = true end
+				local _, wx, wy = Compat.MapToWorld(map, s.x, s.y, s.f)
+				if wx and wy then
+					frame = s.f
+					pts[#pts + 1] = { x = s.x, y = s.y, k = s.k, wx = wx, wy = wy }
+				end
 			end
 		end
 	end

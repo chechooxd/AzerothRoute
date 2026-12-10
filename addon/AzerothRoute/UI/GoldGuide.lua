@@ -16,7 +16,7 @@ if not (UI and W and W.SHELL and ns.GoldGuide) then return end
 local GV = {}
 UI.GoldGuide = GV
 
-local LINE_NAME = { [182] = "Herbalism", [186] = "Mining" }
+local LINE_NAME = { [182] = "Herbalism", [186] = "Mining", [356] = "Fishing" }
 local QUALITY = { good = "history good", fair = "history fair", low = "history low", none = "no history" }
 local MAX_RECIPES = 30
 
@@ -204,8 +204,10 @@ local function renderGathering(w)
 	local Routes, Gather, C = ns.Routes, ns.Gather, ns.Compat
 	w.head(L["Gathering gold per hour"])
 	local skills, n = 0, 0
+	local fishLine = Routes and Routes.FISHING or 356
 	for _, line in ipairs(Routes and Routes.LINES or {}) do
-		local rank = C.GetSkillRank(line)
+		local enabled = line ~= fishLine or ns.Get("professions.fishingRoutes") ~= false
+		local rank = enabled and C.GetSkillRank(line) or nil
 		if rank then
 			skills = skills + 1
 			for _, c in ipairs(Routes.Candidates(line, rank, level())) do
