@@ -28,7 +28,7 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
 - T3 (S3, S7) worker, worktree zm-weapon. Commit: ec738ef
 - T4 (S4, S7) inline on feat/zygor-more. Commit: 507cc9d
 - T5 (S5, S7) inline on feat/zygor-more, after T1. Commit: 4b2226b
-- T6 (S6, S7) inline on feat/zygor-more, after T1. Commit: -
+- T6 (S6, S7) inline on feat/zygor-more, after T1. Commit: 8221af3
 - T7 parent: merges, README, suite, install, in-game list.
 
 ## Log
@@ -72,3 +72,10 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
   (no Forever Leveling BiS, no talent stats, no bag arrows). Own caches cleared on GEAR_UPDATED; 8 locales +
   esES/esMX. Tests/offspec_check.lua RED then GREEN; settings_homes_check, load_check, dungeon_upgrades_check,
   skin_branches_check, standalone_ids_check OK. Risk: none.
+- L8 (T6, S6, S7): Core/RoutesText.lua + Core.xml + Core/Routes.lua + UI/Routes.lua + Core/GoldGuide.lua +
+  UI/GoldGuide.lua + Options (Guide > Professions > Materials, professions.fishingRoutes on by default): added
+  Fishing (356) to R.LINES; R.KindsFor matches all 12 pool kinds at rank > 0; R.Candidates & R.Build deduplicate
+  coincident (x, y) pool spots and rank fishing zones by level proximity (gap asc, count desc, map asc);
+  UI/Routes and UI/GoldGuide display Fishing routes when enabled; GoldGuide GATHER_SPELLS tracks fishing casts;
+  8 locales + esES/esMX; skinning left out per L3. Tests/fishing_routes_check.lua RED then GREEN; gold_guide_check,
+  settings_homes_check, skin_branches_check, standalone_ids_check, load_check OK. Risk: none.
