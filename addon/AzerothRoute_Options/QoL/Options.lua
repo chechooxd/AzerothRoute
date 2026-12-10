@@ -411,6 +411,10 @@ register(QOL, L["Vendors"], L["Bags"], {
 	{ kind = "toggle", key = "qol.itemMarksClick", label = L["Ctrl+Alt-click cycles"], disabled = function() return not QoL.On("itemMarks") end,
 		help = L["Ctrl+Alt-click an item to mark it as junk, again to keep it, and again to clear it. Turn it off to mark items only with the Mark as junk and Mark to keep keys."],
 		search = "bags, junk, mark junk, keep item, ctrl alt click, modifier click" },
+	-- QoL/Bank.lua + UI/BankPanel.lua: take guide-needed items from the bank on click (odd/tasks/zygor-more.md S4).
+	{ kind = "toggle", key = "qol.bankPanel", label = L["Bank items for the guide"],
+		help = L["At the bank, lists the items your guide still needs that are stored in your bank, with Take and Take all buttons. Nothing moves until you click, and never in combat."],
+		search = "bank, withdraw, take, materials, guide items, bags, storage" },
 })
 
 -- After the trainer reminders (UI/Options.lua). The level-up card and the old
