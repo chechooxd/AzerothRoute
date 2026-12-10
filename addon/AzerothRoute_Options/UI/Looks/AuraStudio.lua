@@ -665,6 +665,8 @@ local function layoutActiveTab(view, cur, res, groups, activeGrp, ry, pad, inner
 		if activeGrp then
 			view.DeleteGroupBtn:Show(); view.DeleteGroupBtn:ClearAllPoints(); view.DeleteGroupBtn:SetPoint("LEFT", view.NewGroupBtn, "RIGHT", 6, 0)
 			ry = ry + 30
+			view.DeleteGroupAllBtn:Show(); view.DeleteGroupAllBtn:ClearAllPoints(); view.DeleteGroupAllBtn:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry)
+			ry = ry + 30
 			S.settingRenameBox = true; view.RenameGroupBox:SetText(activeGrp.name); S.settingRenameBox = false
 			view.RenameGroupBox:Show(); view.RenameGroupBox:ClearAllPoints(); view.RenameGroupBox:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.RenameGroupBox:SetWidth(max(100, innerW - 120))
 			view.RenameGroupBtn:Show(); view.RenameGroupBtn:ClearAllPoints(); view.RenameGroupBtn:SetPoint("LEFT", view.RenameGroupBox, "RIGHT", 6, 0)
@@ -759,11 +761,31 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 	local lp = view.LeftPanel
 	local emptyPanel = view.EmptyPanel
 	for _, h in ipairs(view.TreeHeaders) do h:Hide() end
+	for _, b in ipairs(view.TreeHeaderDelBtns or {}) do b:Hide() end
 	for _, r in ipairs(view.TreeRows) do r:Hide() end
 
 	local function getHeader(idx)
-		if not view.TreeHeaders[idx] then view.TreeHeaders[idx] = W.Text(lp, "small", "accent") end
+		if not view.TreeHeaders[idx] then
+			local h = W.Text(lp, "small", "accent")
+			h:SetJustifyH("LEFT")
+			view.TreeHeaders[idx] = h
+		end
 		return view.TreeHeaders[idx]
+	end
+	local function getHeaderDelBtn(idx)
+		local b = view.TreeHeaderDelBtns[idx]
+		if b then return b end
+		local btn
+		btn = W.Button(lp, LA("Delete all"), function()
+			if btn and btn._groupID ~= nil then
+				AE.DeleteGroup(btn._groupID, true)
+				S.selectedID = nil
+				currentItem()
+				relayout()
+			end
+		end, { height = 18, danger = true })
+		view.TreeHeaderDelBtns[idx] = btn
+		return btn
 	end
 	local function getRow(idx)
 		local r = view.TreeRows[idx]
@@ -800,14 +822,20 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 		end
 		local buckets = {}
 		for _, g in ipairs(groups) do
-			if #byGroup[g.id] > 0 then buckets[#buckets + 1] = { label = g.name .. " (" .. #byGroup[g.id] .. ")", list = byGroup[g.id] } end
+			if #byGroup[g.id] > 0 then buckets[#buckets + 1] = { id = g.id, label = g.name .. " (" .. #byGroup[g.id] .. ")", list = byGroup[g.id] } end
 		end
-		if #byGroup[""] > 0 then buckets[#buckets + 1] = { label = L["Standalone"] .. " (" .. #byGroup[""] .. ")", list = byGroup[""] } end
+		if #byGroup[""] > 0 then buckets[#buckets + 1] = { id = "", label = L["Standalone"] .. " (" .. #byGroup[""] .. ")", list = byGroup[""] } end
 
 		for _, bk in ipairs(buckets) do
 			hIdx = hIdx + 1
 			local hdr = getHeader(hIdx)
-			hdr:SetText(bk.label); hdr:ClearAllPoints(); hdr:SetPoint("TOPLEFT", lp, "TOPLEFT", 10, -ty); hdr:Show(); ty = ty + 18
+			local delB = getHeaderDelBtn(hIdx)
+			delB._groupID = bk.id
+			delB:ClearAllPoints(); delB:SetPoint("TOPRIGHT", lp, "TOPRIGHT", -8, -ty + 2); delB:Show()
+			hdr:SetText(bk.label); hdr:ClearAllPoints()
+			hdr:SetPoint("TOPLEFT", lp, "TOPLEFT", 10, -ty)
+			hdr:SetPoint("RIGHT", delB, "LEFT", -6, 0)
+			hdr:Show(); ty = ty + 20
 			for _, it in ipairs(bk.list) do
 				rIdx = rIdx + 1
 				local row = getRow(rIdx)
@@ -1192,6 +1220,7 @@ local function buildInspectorWidgets(view, rp)
 		if grp and type(txt) == "string" and txt ~= "" then grp.name = txt; AE.SaveGroup(grp); relayout() end
 	end, { height = 24 })
 	view.DeleteGroupBtn = W.Button(rp, LA("Delete group"), function() local c = currentItem(); if c and c.group ~= "" then AE.DeleteGroup(c.group); relayout() end end, { height = 24 })
+	view.DeleteGroupAllBtn = W.Button(rp, LA("Delete group + auras"), function() local c = currentItem(); if c and c.group ~= "" then AE.DeleteGroup(c.group, true); S.selectedID = nil; currentItem(); relayout() end end, { height = 24, danger = true })
 	view.CollapseGroupCheck, view.CollapseGroupRow = makeCheckRow(rp, LA("Collapse empty"), function() local c = currentItem(); local grp = c and c.group ~= "" and AE.GetGroup(c.group); if grp then grp.collapse = not grp.collapse; AE.SaveGroup(grp); relayout() end end)
 	view.GrowHeader = makeHeader(rp, L["Growth"]); view.GrowBtns = {}
 	for _, sp2 in ipairs(CFG.grows) do view.GrowBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c and c.group ~= "" then local grp = AE.GetGroup(c.group); if grp then grp.grow = sp2.key; AE.SaveGroup(grp); relayout() end end end) end
@@ -1214,7 +1243,7 @@ function AS.Build(view)
 	emptyPanel.LoadBtn = W.Button(emptyPanel, L["Load class starter auras"], function()
 		AE.LoadClassTemplate(playerClass(), false); local _, list = currentItem(); if #list > 0 then S.selectedID = list[1].id end; relayout()
 	end, { height = 28, primary = true })
-	view.EmptyPanel = emptyPanel; view.TreeHeaders = {}; view.TreeRows = {}
+	view.EmptyPanel = emptyPanel; view.TreeHeaders = {}; view.TreeHeaderDelBtns = {}; view.TreeRows = {}
 
 	local rightPanel = CreateFrame("Frame", nil, view); stylePanelCard(rightPanel); view.RightPanel = rightPanel
 	buildPreviewWidgets(view, rightPanel)
@@ -1236,7 +1265,7 @@ function AS.Build(view)
 		view.InstanceHeader, view.StanceRow, view.CombatOnlyRow, view.OocOnlyRow,
 		view.SoundRow, view.SoundKitHeader, view.TestSoundBtn,
 		view.GroupHeader, view.NewGroupBtn, view.RenameGroupBox, view.RenameGroupBtn,
-		view.DeleteGroupBtn, view.CollapseGroupRow, view.GrowHeader, view.GridColsRow,
+		view.DeleteGroupBtn, view.DeleteGroupAllBtn, view.CollapseGroupRow, view.GrowHeader, view.GridColsRow,
 		view.DupBtn, view.DelBtn, view.MoveItemBtn,
 	}
 	local allMaps = {

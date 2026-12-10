@@ -539,6 +539,22 @@ do
 		assert(not uniq[id], "AE.SaveItems produced duplicate ID in same frame: " .. tostring(id))
 		uniq[id] = true
 	end
+
+	-- DeleteGroup with deleteItems=true removes group + all its items while keeping other items intact
+	local tmpGrp = AE.SaveGroup({ id = "grp_bulk_del", name = "Bulk Del" })
+	local keepIt = AE.SaveItem({ id = "keep_other_it", name = "Keep Me", query = "1459", group = "grp_buffs" })
+	local soloIt = AE.SaveItem({ id = "solo_del_it", name = "Solo Del", query = "1459", group = "" })
+	local delIds = AE.SaveItems({
+		{ id = "bulk_del_1", name = "Del1", query = "1459", group = tmpGrp.id },
+		{ id = "bulk_del_2", name = "Del2", query = "1459", group = tmpGrp.id },
+	})
+	assert(#delIds == 2 and AE.DeleteGroup(tmpGrp.id, true) == true)
+	assert(AE.GetGroup(tmpGrp.id) == nil and AE.GetItem("bulk_del_1") == nil and AE.GetItem("bulk_del_2") == nil,
+		"DeleteGroup(id, true) must remove group AND all its items")
+	assert(AE.GetItem(keepIt.id) ~= nil and AE.GetItem(soloIt.id) ~= nil,
+		"DeleteGroup(id, true) must preserve items in other groups and Standalone")
+	assert(AE.DeleteGroup("", true) == true and AE.GetItem(soloIt.id) == nil and AE.GetItem(keepIt.id) ~= nil,
+		"DeleteGroup('', true) must clear only Standalone items")
 end
 
 -- Repeated rebuilds must teardown cleanly without forbidden SetParent calls

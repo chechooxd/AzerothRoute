@@ -183,6 +183,29 @@ assert(AE.GetGroup(newGrpID).grow == "GRID" and AE.GetGroup(newGrpID).gridCols =
 v.DeleteGroupBtn:Click("LeftButton")
 assert(AE.GetGroup(newGrpID) == nil and AE.GetItem(sel).group == "", "DeleteGroupBtn must delete custom group cleanly")
 
+-- Delete whole group + all its auras via Actions button and left-tree header button
+v.NewGroupBtn:Click("LeftButton")
+local grpAllID = AE.GetItem(sel).group
+local extraID = AE.SaveItem({ name = "Extra In Group", query = "1459", group = grpAllID }).id
+AS.Select(sel)
+v.DeleteGroupAllBtn:Click("LeftButton")
+assert(AE.GetGroup(grpAllID) == nil and AE.GetItem(sel) == nil and AE.GetItem(extraID) == nil,
+	"DeleteGroupAllBtn must delete group AND every aura inside it")
+
+local treeGrp = AE.SaveGroup({ name = "Tree Wipe" })
+local t1 = AE.SaveItem({ name = "TW1", query = "1459", group = treeGrp.id }).id
+local t2 = AE.SaveItem({ name = "TW2", query = "1459", group = treeGrp.id }).id
+local otherKeep = AE.SaveItem({ name = "KeepOther", query = "1459", group = "grp_buffs" }).id
+AS.Select(t1)
+local headerBtn
+for _, b in ipairs(v.TreeHeaderDelBtns or {}) do
+	if b:IsShown() and b._groupID == treeGrp.id then headerBtn = b break end
+end
+assert(headerBtn, "left tree must render per-group Delete all header button")
+headerBtn:Click("LeftButton")
+assert(AE.GetGroup(treeGrp.id) == nil and AE.GetItem(t1) == nil and AE.GetItem(t2) == nil and AE.GetItem(otherKeep) ~= nil,
+	"left-tree Delete all button must wipe target group and its auras while preserving other groups")
+
 -- 3. AuraStudioText 9 non-English locales check
 local txtMod = assert(ns.AuraStudioText)
 for _, loc in ipairs({ "esES", "esMX", "deDE", "frFR", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do

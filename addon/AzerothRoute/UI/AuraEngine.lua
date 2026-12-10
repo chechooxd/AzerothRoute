@@ -596,25 +596,46 @@ function AE.SaveGroup(group)
 	return ng
 end
 
-function AE.DeleteGroup(id)
-	if not (ns.Set and id) then return false end
+function AE.DeleteGroup(id, deleteItems)
+	if not (ns.Set and id ~= nil) then return false end
+	if id == "" then
+		if not deleteItems then return false end
+		local items = AE.GetItems()
+		local kept = {}
+		local removedAny = false
+		for _, it in ipairs(items) do
+			if (it.group or "") == "" then
+				removedAny = true
+			else
+				kept[#kept + 1] = it
+			end
+		end
+		if removedAny then ns.Set("auraStudio.items", kept) end
+		return removedAny
+	end
+
 	local groups = AE.GetGroups()
 	local filtered = {}
 	local removed = false
 	for _, g in ipairs(groups) do
 		if g.id == id then removed = true else filtered[#filtered + 1] = g end
 	end
-	if not removed then return false end
 	local items = AE.GetItems()
-	local itemsChanged = false
+	local kept, itemsChanged = {}, false
 	for _, it in ipairs(items) do
 		if it.group == id then
-			it.group = ""
 			itemsChanged = true
+			if not deleteItems then
+				it.group = ""
+				kept[#kept + 1] = it
+			end
+		else
+			kept[#kept + 1] = it
 		end
 	end
-	ns.Set("auraStudio.groups", filtered)
-	if itemsChanged then ns.Set("auraStudio.items", items) end
+	if not removed and not (deleteItems and itemsChanged) then return false end
+	if itemsChanged then ns.Set("auraStudio.items", kept) end
+	if removed then ns.Set("auraStudio.groups", filtered) end
 	return true
 end
 
