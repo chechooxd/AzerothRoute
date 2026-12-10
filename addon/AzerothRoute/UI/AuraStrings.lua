@@ -507,7 +507,7 @@ function AStr.Import(str)
 	local defaults = defaultGroupLookup()
 	local groupMap = {}
 	local createdGroups = {}
-	local itemIDs = {}
+	local pending = {}
 
 	if type(payload.group) == "table" then
 		resolveImportedGroup(payload.group, groupMap, createdGroups, defaults)
@@ -520,7 +520,7 @@ function AStr.Import(str)
 		end
 	end
 
-	local function importOne(rawItem)
+	local function collectOne(rawItem)
 		local clean = sanitizeItem(rawItem)
 		if not clean then return end
 		if clean.group ~= "" then
@@ -529,22 +529,30 @@ function AStr.Import(str)
 				clean.group = ""
 			end
 		end
-		local saved = AE.SaveItem(clean)
-		if saved and saved.id then
-			itemIDs[#itemIDs + 1] = saved.id
-		end
+		pending[#pending + 1] = clean
 	end
 
 	if kind == "item" and type(payload.item) == "table" then
-		importOne(payload.item)
+		collectOne(payload.item)
 	elseif (kind == "group" or kind == "all") and type(payload.items) == "table" then
 		for _, it in ipairs(payload.items) do
 			if type(it) == "table" then
-				importOne(it)
+				collectOne(it)
 			end
 		end
 	else
 		return false, nil, L["Invalid or damaged Aura Studio string."] or "Invalid or damaged Aura Studio string."
+	end
+
+	local itemIDs
+	if AE.SaveItems then
+		itemIDs = AE.SaveItems(pending)
+	else
+		itemIDs = {}
+		for _, clean in ipairs(pending) do
+			local saved = AE.SaveItem(clean)
+			if saved and saved.id then itemIDs[#itemIDs + 1] = saved.id end
+		end
 	end
 
 	return true, {

@@ -414,8 +414,11 @@ local function clamp(v, lo, hi)
 	return max(lo, min(hi, v))
 end
 
+local idSeq = 0
+
 local function nextID(prefix)
-	return string.format("%s_%d_%d", prefix, math.floor((GetTime and GetTime() or 0) * 1000) % 1000000, math.random(100, 999))
+	idSeq = idSeq + 1
+	return string.format("%s_%d_%d_%d", prefix, math.floor((GetTime and GetTime() or 0) * 1000) % 1000000, idSeq, math.random(100, 999))
 end
 
 local function copyColor(c, def)
@@ -647,6 +650,29 @@ function AE.SaveItem(item)
 	if not replaced then items[#items + 1] = ni end
 	ns.Set("auraStudio.items", items)
 	return ni
+end
+
+function AE.SaveItems(list)
+	if not ns.Set or type(list) ~= "table" then return {} end
+	local items = AE.GetItems()
+	local idxByID = {}
+	for i, it in ipairs(items) do
+		idxByID[it.id] = i
+	end
+	local ids = {}
+	for _, raw in ipairs(list) do
+		local ni = AE.NormalizeItem(raw)
+		local pos = idxByID[ni.id]
+		if pos then
+			items[pos] = ni
+		else
+			items[#items + 1] = ni
+			idxByID[ni.id] = #items
+		end
+		ids[#ids + 1] = ni.id
+	end
+	ns.Set("auraStudio.items", items)
+	return ids
 end
 
 function AE.DuplicateItem(id)
@@ -1051,6 +1077,10 @@ local function styleDisplayVisual(visual, it)
 			visual._icon:SetTexture(it.customIcon)
 		end
 		if visual._cd and visual._cd.SetShown then visual._cd:SetShown(it.showSwipe ~= false) end
+		if cc and cc.ApplyFont then
+			if visual._dur then cc.ApplyFont(visual._dur, "number", max(0.7, h / 30), "OUTLINE") end
+			if visual._count then cc.ApplyFont(visual._count, "number", max(0.7, h / 32), "OUTLINE") end
+		end
 		if visual._dur then
 			if visual._dur.SetShown then visual._dur:SetShown(it.showTimer ~= false) end
 			if it.showTimer == false and visual._dur.SetText then visual._dur:SetText("") end
@@ -1058,10 +1088,6 @@ local function styleDisplayVisual(visual, it)
 		if visual._count then
 			if visual._count.SetShown then visual._count:SetShown(it.showStacks ~= false) end
 			if it.showStacks == false and visual._count.SetText then visual._count:SetText("") end
-		end
-		if cc and cc.ApplyFont then
-			if visual._dur then cc.ApplyFont(visual._dur, "number", max(0.7, h / 30), "OUTLINE") end
-			if visual._count then cc.ApplyFont(visual._count, "number", max(0.7, h / 32), "OUTLINE") end
 		end
 	elseif it.display == "bar" then
 		local r, g, b, a = 0.25, 0.65, 0.95, 1
@@ -1239,17 +1265,17 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		local ov = CreateFrame("Frame", nil, bar)
 		if ov.SetAllPoints then ov:SetAllPoints() end
 		if ov.SetFrameLevel and bar.GetFrameLevel then ov:SetFrameLevel((bar:GetFrameLevel() or 1) + 2) end
-		local nameFS = ov:CreateFontString(nil, "OVERLAY")
+		local nameFS = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if nameFS.SetPoint then nameFS:SetPoint("LEFT", 4, 0) end
 		if nameFS.SetJustifyH then nameFS:SetJustifyH("LEFT") end
 		f._name = nameFS
 
-		local durFS = ov:CreateFontString(nil, "OVERLAY")
+		local durFS = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if durFS.SetPoint then durFS:SetPoint("RIGHT", -4, 0) end
 		if durFS.SetJustifyH then durFS:SetJustifyH("RIGHT") end
 		f._dur = durFS
 
-		local countFS = ov:CreateFontString(nil, "OVERLAY")
+		local countFS = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if countFS.SetPoint then countFS:SetPoint("BOTTOMRIGHT", iconFrame, "BOTTOMRIGHT", -1, 1) end
 		f._count = countFS
 
@@ -1257,17 +1283,17 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		if nameFS.SetText and labelText and it.showName ~= false then nameFS:SetText(labelText) end
 		return f
 	elseif it.display == "text" then
-		local durFS = f:CreateFontString(nil, "OVERLAY")
+		local durFS = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if durFS.SetPoint then durFS:SetPoint("CENTER", 0, 0) end
 		if durFS.SetJustifyH then durFS:SetJustifyH("CENTER") end
 		f._dur = durFS
 
-		local nameFS = f:CreateFontString(nil, "OVERLAY")
+		local nameFS = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if nameFS.SetPoint then nameFS:SetPoint("TOP", durFS, "BOTTOM", 0, -2) end
 		if nameFS.SetJustifyH then nameFS:SetJustifyH("CENTER") end
 		f._name = nameFS
 
-		local countFS = f:CreateFontString(nil, "OVERLAY")
+		local countFS = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if countFS.SetPoint then countFS:SetPoint("LEFT", durFS, "RIGHT", 4, 0) end
 		f._count = countFS
 
@@ -1309,10 +1335,10 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		if ov.SetAllPoints then ov:SetAllPoints() end
 		if ov.SetFrameLevel and f.GetFrameLevel then ov:SetFrameLevel((f:GetFrameLevel() or 1) + 4) end
 
-		local durFS = ov:CreateFontString(nil, "OVERLAY")
+		local durFS = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if durFS.SetPoint then durFS:SetPoint("CENTER", 0, 0) end
 		f._dur = durFS
-		local countFS = ov:CreateFontString(nil, "OVERLAY")
+		local countFS = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if countFS.SetPoint then countFS:SetPoint("BOTTOMRIGHT", -1, 1) end
 		f._count = countFS
 
@@ -1327,7 +1353,7 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		mir:Hide()
 		f._ovMirror = mir
 
-		local durFS = f:CreateFontString(nil, "OVERLAY")
+		local durFS = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		if durFS.SetPoint then durFS:SetPoint("CENTER", 0, 0) end
 		f._dur = durFS
 
@@ -1371,11 +1397,11 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 	if ov.SetAllPoints then ov:SetAllPoints() end
 	if ov.SetFrameLevel and cd.GetFrameLevel then ov:SetFrameLevel((cd:GetFrameLevel() or 1) + 4) end
 
-	local durFS = ov:CreateFontString(nil, "OVERLAY")
+	local durFS = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	if durFS.SetPoint then durFS:SetPoint("CENTER", 0, 0) end
 	f._dur = durFS
 
-	local countFS = ov:CreateFontString(nil, "OVERLAY")
+	local countFS = ov:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	if countFS.SetPoint then countFS:SetPoint("BOTTOMRIGHT", -1, 1) end
 	f._count = countFS
 

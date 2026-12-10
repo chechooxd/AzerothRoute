@@ -870,8 +870,16 @@ do
 		},
 	})
 
+	local itemWrites = 0
+	local origSet = ns.Set
+	ns.Set = function(path, val)
+		if path == "auraStudio.items" then itemWrites = itemWrites + 1 end
+		return origSet(path, val)
+	end
 	local okPack, resPack = AStr.Import(paladinPack)
+	ns.Set = origSet
 	assert(okPack and resPack.count == 6 and resPack.source == "ForeverAuras", "composite WA2 pack must import all 6 leaves")
+	assert(itemWrites == 1, "WA2 multi-item import must batch auraStudio.items in 1 write, got " .. tostring(itemWrites))
 	assert(#resPack.groupIDs == 1, "nested static groups must flatten into ONE STATIC root group, got " .. tostring(#resPack.groupIDs))
 	local rootGrp = AE.GetGroup(resPack.groupIDs[1])
 	assert(rootGrp and rootGrp.grow == "STATIC" and rootGrp.collapse == false and rootGrp.pos[4] == -150,

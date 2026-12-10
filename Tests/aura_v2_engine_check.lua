@@ -94,6 +94,7 @@ _G.GetSpellInfo = function(id)
 	return "Spell" .. tostring(id), nil, 135932, 0
 end
 
+local strictFontGuard = false
 local origCreateFrame = CreateFrame
 _G.CreateFrame = function(kind, name, parent, template)
 	if template == "DisableUntrustedLayoutScriptsTemplate" then
@@ -118,6 +119,32 @@ _G.CreateFrame = function(kind, name, parent, template)
 	f.ClearAllPoints = function(s) s._pts = {} end
 	f.SetPoint = function(s, ...) s._pts = s._pts or {}; s._pts[#s._pts + 1] = { ... } end
 	f.EnableMouseMotion = function(s, v) s._mouseMotion = v end
+	local origCreateFS = f.CreateFontString
+	f.CreateFontString = function(s, fsName, layer, inheritsFrom)
+		local fs = origCreateFS(s, fsName, layer, inheritsFrom)
+		fs._hasFont = (type(inheritsFrom) == "string" and inheritsFrom ~= "")
+		local origSetFont = fs.SetFont
+		fs.SetFont = function(self, ...)
+			self._hasFont = true
+			if origSetFont then return origSetFont(self, ...) end
+		end
+		local origSetFontObj = fs.SetFontObject
+		fs.SetFontObject = function(self, ...)
+			self._hasFont = true
+			if origSetFontObj then return origSetFontObj(self, ...) end
+		end
+		local origSetText = fs.SetText
+		fs.SetText = function(self, txt)
+			if strictFontGuard and not self._hasFont then error("FontString:SetText(): Font not set") end
+			if origSetText then return origSetText(self, txt) end
+		end
+		local origSetFmt = fs.SetFormattedText
+		fs.SetFormattedText = function(self, fmt, ...)
+			if strictFontGuard and not self._hasFont then error("FontString:SetText(): Font not set") end
+			if origSetFmt then return origSetFmt(self, fmt, ...) end
+		end
+		return fs
+	end
 	if kind == "StatusBar" then
 		f.SetMinMaxValues = function(s, lo, hi) s._min, s._max = lo, hi end
 		f.GetMinMaxValues = function(s) return s._min or 0, s._max or 1 end
@@ -188,6 +215,7 @@ mock:Fire("PLAYER_ENTERING_WORLD", true, false)
 local AE = assert(ns.AuraEngine)
 local CC = assert(ns.CombatCore)
 local AStr = assert(ns.AuraStrings)
+strictFontGuard = true
 AE.SetEnabled(true)
 
 -- 1. All 4 CombatCore glow styles + Pandemic duration options
@@ -485,6 +513,32 @@ do
 	assert(upSlot.opts.candidateFilters.includeSpellIDs[1399999] == true and upSlot.container:IsShown() and AE._itemFrame("s7_upgrade"):IsShown(),
 		"upgraded native slot must filter learned ID set and show container + node")
 	_G.C_UnitAuras.GetAuraDataByIndex = origAuraData
+end
+
+-- Batch SaveItems regression: 50 items saved in one frame must yield 50 unique IDs and trigger 1 rebuild
+do
+	local batch = {}
+	for i = 1, 50 do
+		batch[i] = {
+			name = "BatchIcon" .. i, query = "1459", trigger = "buff", unit = "player",
+			display = "icon", showTimer = false, showStacks = false, group = "grp_buffs",
+		}
+	end
+	ns.Set("auraStudio.items", {})
+	local setWrites = 0
+	local origSet = ns.Set
+	ns.Set = function(path, val)
+		if path == "auraStudio.items" then setWrites = setWrites + 1 end
+		return origSet(path, val)
+	end
+	local batchIDs = AE.SaveItems(batch)
+	ns.Set = origSet
+	assert(setWrites == 1 and #batchIDs == 50, "AE.SaveItems must persist 50 items in a single write, got writes=" .. tostring(setWrites))
+	local uniq = {}
+	for _, id in ipairs(batchIDs) do
+		assert(not uniq[id], "AE.SaveItems produced duplicate ID in same frame: " .. tostring(id))
+		uniq[id] = true
+	end
 end
 
 -- Repeated rebuilds must teardown cleanly without forbidden SetParent calls

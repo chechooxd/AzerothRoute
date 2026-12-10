@@ -957,15 +957,23 @@ function WAI.Import(str)
 		WAI.ResolveGroup(AE, g, groupMap, createdGroups, defaults)
 	end
 
-	local itemIDs = {}
+	local pending = {}
 	for _, it in ipairs(plan.items) do
 		if it.group ~= "" then
 			it.group = groupMap[it.group] or it.group
 			if not AE.GetGroup(it.group) then it.group = "" end
 		end
-		local saved = AE.SaveItem(it)
-		if saved and saved.id then
-			itemIDs[#itemIDs + 1] = saved.id
+		pending[#pending + 1] = it
+	end
+
+	local itemIDs
+	if AE.SaveItems then
+		itemIDs = AE.SaveItems(pending)
+	else
+		itemIDs = {}
+		for _, it in ipairs(pending) do
+			local saved = AE.SaveItem(it)
+			if saved and saved.id then itemIDs[#itemIDs + 1] = saved.id end
 		end
 	end
 
