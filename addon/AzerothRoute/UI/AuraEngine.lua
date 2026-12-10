@@ -1255,7 +1255,7 @@ local function bindSlotVisual(button, node, w, h)
 	end
 end
 
--- Build Forever-safe missing-buff clipper using AddAuraGroup + DisableUntrustedLayoutScriptsTemplate
+-- Build Forever-safe missing-buff clipper using AddAuraGroup + DisableUntrustedLayoutScriptsTemplate (zero SetParent)
 local function buildMissingGroupClip(node, w, h)
 	local it = node.item
 	local host = node.frame
@@ -1265,18 +1265,24 @@ local function buildMissingGroupClip(node, w, h)
 		return nil
 	end
 
-	local okClip, clip = pcall(CreateFrame, "Frame", nil, host, "DisableUntrustedLayoutScriptsTemplate")
-	if not okClip or not clip then clip = CreateFrame("Frame", nil, host) end
-	if clip.SetSize then clip:SetSize(w, h) end
-	if clip.SetPoint then clip:SetPoint("CENTER", host, "CENTER", 0, 0) end
-	if clip.SetClipsChildren then pcall(clip.SetClipsChildren, clip, true) end
-
-	container:SetParent(clip)
-	if container.SetAllPoints then container:SetAllPoints(clip) end
+	if container.ClearAllPoints and container.SetPoint then
+		container:ClearAllPoints()
+		container:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+	end
+	if container.SetSize then container:SetSize(1, h) end
 	if container.SetFlowLayoutAxis then pcall(container.SetFlowLayoutAxis, container, 1) end
 	if container.SetUnit then pcall(container.SetUnit, container, it.unit or "player") end
 
-	-- Hidden dummy slot frame shifts the trailing missing-alert off-clip when the aura is present
+	local okClip, clip = pcall(CreateFrame, "Frame", nil, host, "DisableUntrustedLayoutScriptsTemplate")
+	if not okClip or not clip then clip = CreateFrame("Frame", nil, host) end
+	if clip.SetClipsChildren then pcall(clip.SetClipsChildren, clip, true) end
+	if clip.ClearAllPoints and clip.SetPoint then
+		clip:ClearAllPoints()
+		clip:SetPoint("TOPLEFT", container, "TOPRIGHT", 0, 0)
+		clip:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0)
+	end
+
+	-- Occupied slot shifts container's right edge across host, collapsing clip to 0px width without touching secrets
 	pcall(container.AddAuraGroup, container, "miss_" .. it.id, filterForItem(it), {
 		candidateFilters = buildCandidateFilters(it, node.resolved),
 		maxFrameCount = 1,
@@ -1289,7 +1295,7 @@ local function buildMissingGroupClip(node, w, h)
 
 	node._missingClip = clip
 	node._missingContainer = container
-	return container
+	return clip
 end
 
 local function buildAuraNode(node)
@@ -1333,12 +1339,16 @@ local function buildAuraNode(node)
 	end
 
 	-- Fallback & specialized triggers (missing, cooldown, proc, usable, available, item_cd, power, health)
-	local vis = createDisplayVisual(node.frame, it, node.resolved.icon, node.resolved.name or it.name)
-	node._visual = vis
-
+	local clip = nil
 	if (it.trigger == "missing" or it.mode == "missing_or_expiring") and #node.resolved.ids > 0 then
-		buildMissingGroupClip(node, w, h)
+		clip = buildMissingGroupClip(node, w, h)
 	end
+	local vis = createDisplayVisual(clip or node.frame, it, node.resolved.icon, node.resolved.name or it.name)
+	if clip and vis.ClearAllPoints and vis.SetAllPoints then
+		vis:ClearAllPoints()
+		vis:SetAllPoints(node.frame)
+	end
+	node._visual = vis
 
 	if it.glow and cc and cc.Glow then
 		cc.Glow.Show(vis, { color = it.glowColor or it.color, style = it.glowStyle })
@@ -1762,10 +1772,21 @@ local function teardownNodes()
 	clearSounds()
 	for _, id in ipairs(nodeOrder) do
 		local nd = nodes[id]
-		if nd and nd.frame then
-			hidePreviewTooltip(nd.frame)
-			nd.frame:Hide()
-			nd.frame:SetParent(nil)
+		if nd then
+			if nd._container then
+				if nd._container.SetAuraSlotEnabled then pcall(nd._container.SetAuraSlotEnabled, nd._container, "studio_" .. id, false) end
+				nd._container:Hide()
+			end
+			if nd._missingContainer then
+				if nd._missingContainer.SetAuraGroupEnabled then pcall(nd._missingContainer.SetAuraGroupEnabled, nd._missingContainer, "miss_" .. id, false) end
+				nd._missingContainer:Hide()
+			end
+			if nd._missingClip then nd._missingClip:Hide() end
+			if nd.frame then
+				hidePreviewTooltip(nd.frame)
+				nd.frame:Hide()
+				if nd.frame.ClearAllPoints then nd.frame:ClearAllPoints() end
+			end
 		end
 	end
 	nodes = {}

@@ -100,6 +100,16 @@ _G.CreateFrame = function(kind, name, parent, template)
 		clipTemplatesUsed[#clipTemplatesUsed + 1] = template
 	end
 	local f = origCreateFrame(kind, name, parent, template)
+	f._template = template
+	local origSetParent = f.SetParent
+	f.SetParent = function(s, newParent)
+		if s._template == "CustomAuraContainerTemplate" or s._template == "DisableUntrustedLayoutScriptsTemplate"
+			or (newParent and newParent._template == "DisableUntrustedLayoutScriptsTemplate")
+			or newParent == nil then
+			error("Frame:SetParent(): forbidden aspect / nil teardown reparent on " .. tostring(s._template))
+		end
+		if origSetParent then return origSetParent(s, newParent) end
+	end
 	f.SetClipsChildren = function(s, v) s._clips = v end
 	f.EnableMouseMotion = function(s, v) s._mouseMotion = v end
 	if template == "CustomAuraContainerTemplate" then
@@ -269,6 +279,9 @@ for _, it in ipairs(AE.GetItems()) do
 	end
 end
 assert(foundOv, "v2 overlay + castSignal fields must survive !AR1: export/import round-trip")
+
+-- Repeated rebuilds must teardown cleanly without forbidden SetParent calls
+assert(AE._rebuildAll() == true and AE._rebuildAll() == true, "rebuildAll teardown must stay clean without SetParent")
 
 assert(#mock.errors == 0, "unexpected errors: " .. table.concat(mock.errors, " | "))
 print("aura_v2_engine_check: 10 triggers, 5 displays, Proc overlays+pips, castSignal, Pandemic curves, gates, 27-spec templates & !AR1: share passed")
