@@ -330,7 +330,7 @@ function SI.SearchKnown(filterText, maxResults, classToken)
 	local results = {}
 	local seen = {}
 
-	local function addMatch(lk, canon, set)
+	local function addMatch(lk, canon, set, fromBook)
 		if seen[lk] then return end
 		local idList = {}
 		for id in pairs(set) do
@@ -349,6 +349,7 @@ function SI.SearchKnown(filterText, maxResults, classToken)
 			icon = SI.TextureFor(primary),
 			ranks = #idList,
 			startsWith = (q == "" or lk:sub(1, #q) == q),
+			fromBook = fromBook and true or false,
 			cat = meta and meta.cat or nil,
 			spec = meta and meta.spec or nil,
 			isProc = meta and meta.isProc or false,
@@ -358,14 +359,14 @@ function SI.SearchKnown(filterText, maxResults, classToken)
 
 	for lk, set in pairs(bookByName) do
 		if q == "" or lk:find(q, 1, true) then
-			addMatch(lk, bookNames[lk] or lk, set)
+			addMatch(lk, bookNames[lk] or lk, set, true)
 		end
 	end
 
 	local store = SI.LearnedStore()
 	for lk, set in pairs(store) do
 		if not seen[lk] and (q == "" or lk:find(q, 1, true)) then
-			addMatch(lk, bookNames[lk] or gameNames[lk] or lk, set)
+			addMatch(lk, bookNames[lk] or gameNames[lk] or lk, set, false)
 		end
 	end
 
@@ -389,6 +390,7 @@ function SI.SearchKnown(filterText, maxResults, classToken)
 								icon = entry.icon or SI.TextureFor(primary),
 								ranks = #entry.ranks,
 								startsWith = (q == "" or lk:sub(1, #q) == q),
+								fromBook = false,
 								cat = entry.cat,
 								spec = entry.spec,
 								isProc = (math.floor(flags / 4) % 2) == 1,
@@ -408,6 +410,7 @@ function SI.SearchKnown(filterText, maxResults, classToken)
 
 	table.sort(results, function(a, b)
 		if a.startsWith ~= b.startsWith then return a.startsWith end
+		if a.fromBook ~= b.fromBook then return a.fromBook end
 		if a.isProc ~= b.isProc then return a.isProc end
 		return a.name < b.name
 	end)

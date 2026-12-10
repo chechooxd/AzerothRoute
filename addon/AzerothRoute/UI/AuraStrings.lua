@@ -254,6 +254,14 @@ local function copyColor(c)
 	return { c[1], c[2], c[3], type(c[4]) == "number" and c[4] or 1 }
 end
 
+local VALID_TRIGGERS = {
+	buff = true, debuff = true, missing = true, cooldown = true, proc = true,
+	usable = true, available = true, item_cd = true, power = true, health = true,
+}
+local VALID_DISPLAYS = {
+	icon = true, bar = true, text = true, progresstexture = true, overlay = true,
+}
+
 local function sanitizeGroup(raw)
 	if type(raw) ~= "table" then return nil end
 	local pos = type(raw.pos) == "table" and type(raw.pos[1]) == "string" and {
@@ -262,26 +270,35 @@ local function sanitizeGroup(raw)
 		tonumber(raw.pos[3]) or 0,
 		tonumber(raw.pos[4]) or 0,
 	} or { "CENTER", "CENTER", 0, 0 }
-	return {
+	local out = {
 		id = type(raw.id) == "string" and raw.id or "",
 		name = type(raw.name) == "string" and raw.name or "",
 		grow = type(raw.grow) == "string" and raw.grow or "RIGHT",
 		spacing = tonumber(raw.spacing) or 6,
 		pos = pos,
 	}
+	local cols = tonumber(raw.gridCols)
+	if cols and cols ~= 4 then out.gridCols = cols end
+	if raw.collapse == false then out.collapse = false end
+	if type(raw.sortBy) == "string" and raw.sortBy ~= "" and raw.sortBy ~= "none" then
+		out.sortBy = raw.sortBy
+	end
+	return out
 end
 
 local function sanitizeItem(raw)
 	if type(raw) ~= "table" then return nil end
-	return {
+	local trig = type(raw.trigger) == "string" and VALID_TRIGGERS[raw.trigger] and raw.trigger or "buff"
+	local disp = type(raw.display) == "string" and VALID_DISPLAYS[raw.display] and raw.display or "icon"
+	local out = {
 		name = type(raw.name) == "string" and raw.name or "",
 		enabled = raw.enabled ~= false,
 		query = raw.query ~= nil and tostring(raw.query) or "",
 		exactID = raw.exactID == true,
-		trigger = type(raw.trigger) == "string" and raw.trigger or "buff",
+		trigger = trig,
 		unit = type(raw.unit) == "string" and raw.unit or "player",
 		onlyMine = raw.onlyMine == true,
-		display = raw.display == "bar" and "bar" or "icon",
+		display = disp,
 		size = tonumber(raw.size) or 36,
 		width = tonumber(raw.width) or 170,
 		height = tonumber(raw.height) or 20,
@@ -296,6 +313,70 @@ local function sanitizeItem(raw)
 		classOnly = type(raw.classOnly) == "string" and raw.classOnly ~= "" and raw.classOnly or nil,
 		group = type(raw.group) == "string" and raw.group or "",
 	}
+	-- Append optional v2 fields only when non-default to keep !AR1: token counts compact
+	if type(raw.mode) == "string" and raw.mode ~= "" and raw.mode ~= "normal" then out.mode = raw.mode end
+	if type(raw.dispelType) == "string" and raw.dispelType ~= "" then out.dispelType = raw.dispelType end
+	if raw.stealable == true then out.stealable = true end
+	if raw.bossOnly == true then out.bossOnly = true end
+	if tonumber(raw.minStacks) and tonumber(raw.minStacks) > 0 then out.minStacks = tonumber(raw.minStacks) end
+	if raw.rangeCheck == true then out.rangeCheck = true end
+	if type(raw.powerGate) == "string" and raw.powerGate ~= "" then
+		out.powerGate = raw.powerGate
+		out.powerThreshold = tonumber(raw.powerThreshold) or 50
+		out.powerType = tonumber(raw.powerType) or 0
+	end
+	if type(raw.healthGate) == "string" and raw.healthGate ~= "" then
+		out.healthGate = raw.healthGate
+		out.healthThreshold = tonumber(raw.healthThreshold) or 35
+	end
+	if raw.desaturateInactive == true then out.desaturateInactive = true end
+	if tonumber(raw.itemID) and tonumber(raw.itemID) > 0 then out.itemID = tonumber(raw.itemID) end
+	if type(raw.castSignal) == "table" and tonumber(raw.castSignal.spell) then
+		out.castSignal = {
+			spell = tonumber(raw.castSignal.spell),
+			perStack = tonumber(raw.castSignal.perStack) or 0.2,
+			maxStacks = tonumber(raw.castSignal.maxStacks) or 5,
+		}
+	end
+	if type(raw.glowStyle) == "string" and raw.glowStyle ~= "" and raw.glowStyle ~= "border" then
+		out.glowStyle = raw.glowStyle
+	end
+	local gc = copyColor(raw.glowColor)
+	if gc then out.glowColor = gc end
+	if tonumber(raw.tenthsThreshold) and tonumber(raw.tenthsThreshold) ~= 3 then
+		out.tenthsThreshold = tonumber(raw.tenthsThreshold)
+	end
+	if type(raw.textFormat) == "string" and raw.textFormat ~= "" and raw.textFormat ~= "%p" then
+		out.textFormat = raw.textFormat
+	end
+	if tonumber(raw.fontSize) and tonumber(raw.fontSize) ~= 14 then out.fontSize = tonumber(raw.fontSize) end
+	if raw.barReverse == true then out.barReverse = true end
+	if type(raw.overlayArt) == "string" and raw.overlayArt ~= "" then out.overlayArt = raw.overlayArt end
+	if type(raw.overlayPos) == "string" and raw.overlayPos ~= "" and raw.overlayPos ~= "TOP" then
+		out.overlayPos = raw.overlayPos
+	end
+	if tonumber(raw.overlayScale) and tonumber(raw.overlayScale) ~= 1 then
+		out.overlayScale = tonumber(raw.overlayScale)
+	end
+	if tonumber(raw.overlayRotate) and tonumber(raw.overlayRotate) ~= 0 then
+		out.overlayRotate = tonumber(raw.overlayRotate)
+	end
+	if raw.overlayPulse == false then out.overlayPulse = false end
+	if raw.overlayTimer == false then out.overlayTimer = false end
+	if type(raw.pipStyle) == "string" and raw.pipStyle ~= "" then out.pipStyle = raw.pipStyle end
+	if tonumber(raw.pipCount) and tonumber(raw.pipCount) > 0 then out.pipCount = tonumber(raw.pipCount) end
+	if type(raw.pipPos) == "string" and raw.pipPos ~= "" and raw.pipPos ~= "BOTTOM" then out.pipPos = raw.pipPos end
+	if type(raw.soundKit) == "string" and raw.soundKit ~= "" and raw.soundKit ~= "default" then
+		out.soundKit = raw.soundKit
+	end
+	if type(raw.specOnly) == "string" and raw.specOnly ~= "" then out.specOnly = raw.specOnly end
+	if tonumber(raw.talentSpellID) and tonumber(raw.talentSpellID) > 0 then
+		out.talentSpellID = tonumber(raw.talentSpellID)
+	end
+	if type(raw.instanceOnly) == "string" and raw.instanceOnly ~= "" then out.instanceOnly = raw.instanceOnly end
+	if tonumber(raw.stanceOnly) and tonumber(raw.stanceOnly) > 0 then out.stanceOnly = tonumber(raw.stanceOnly) end
+	if raw.outOfCombatOnly == true then out.outOfCombatOnly = true end
+	return out
 end
 
 local function defaultGroupLookup()

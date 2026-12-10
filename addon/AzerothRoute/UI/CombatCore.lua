@@ -381,40 +381,90 @@ end
 CC.Glow = {}
 local glowOverlays = setmetatable({}, { __mode = "k" })
 
+local function ensureGlowAnim(ag, aMin, aMax, dur)
+	if not (ag and ag.CreateAnimation) then return end
+	if ag._arConfigured then return end
+	ag._arConfigured = true
+	if ag.SetLooping then ag:SetLooping("REPEAT") end
+	local a1 = ag:CreateAnimation("Alpha")
+	if a1 then
+		if a1.SetFromAlpha then a1:SetFromAlpha(aMin) end
+		if a1.SetToAlpha then a1:SetToAlpha(aMax) end
+		if a1.SetDuration then a1:SetDuration(dur) end
+		if a1.SetOrder then a1:SetOrder(1) end
+	end
+	local a2 = ag:CreateAnimation("Alpha")
+	if a2 then
+		if a2.SetFromAlpha then a2:SetFromAlpha(aMax) end
+		if a2.SetToAlpha then a2:SetToAlpha(aMin) end
+		if a2.SetDuration then a2:SetDuration(dur) end
+		if a2.SetOrder then a2:SetOrder(2) end
+	end
+end
+
 local function buildGlowOverlay(host)
 	local f = CreateFrame("Frame", nil, host)
 	if f.SetAllPoints then f:SetAllPoints(host) end
 	if f.SetFrameLevel and host.GetFrameLevel then
 		f:SetFrameLevel((host:GetFrameLevel() or 1) + 4)
 	end
+	local white = CC.Media("white")
 	local tex = f:CreateTexture(nil, "OVERLAY")
-	if tex.SetTexture then tex:SetTexture(CC.Media("white")) end
+	if tex.SetTexture then tex:SetTexture(white) end
 	if tex.SetBlendMode then tex:SetBlendMode("ADD") end
 	if tex.SetAllPoints then tex:SetAllPoints(f) end
 	f._tex = tex
 
+	-- Crisp 4-edge pixel/border strips
+	local edges = {}
+	for _, side in ipairs({ "top", "bottom", "left", "right" }) do
+		local e = f:CreateTexture(nil, "OVERLAY", nil, 2)
+		if e.SetTexture then e:SetTexture(white) end
+		if e.SetBlendMode then e:SetBlendMode("ADD") end
+		if e.SetPoint then
+			if side == "top" then
+				e:SetPoint("TOPLEFT", 0, 0); e:SetPoint("TOPRIGHT", 0, 0); if e.SetHeight then e:SetHeight(2) end
+			elseif side == "bottom" then
+				e:SetPoint("BOTTOMLEFT", 0, 0); e:SetPoint("BOTTOMRIGHT", 0, 0); if e.SetHeight then e:SetHeight(2) end
+			elseif side == "left" then
+				e:SetPoint("TOPLEFT", 0, -2); e:SetPoint("BOTTOMLEFT", 0, 2); if e.SetWidth then e:SetWidth(2) end
+			else
+				e:SetPoint("TOPRIGHT", 0, -2); e:SetPoint("BOTTOMRIGHT", 0, 2); if e.SetWidth then e:SetWidth(2) end
+			end
+		end
+		edges[side] = e
+	end
+	f._edges = edges
+
+	-- 4 corner shine orbs for autocast style
+	local orbs = {}
+	local orbPts = { "TOPLEFT", "TOPRIGHT", "BOTTOMRIGHT", "BOTTOMLEFT" }
+	for idx, pt in ipairs(orbPts) do
+		local o = f:CreateTexture(nil, "OVERLAY", nil, 3)
+		if o.SetTexture then o:SetTexture(white) end
+		if o.SetBlendMode then o:SetBlendMode("ADD") end
+		if o.SetSize then o:SetSize(4, 4) end
+		if o.SetPoint then o:SetPoint(pt, f, pt, 0, 0) end
+		if o.Hide then o:Hide() end
+		orbs[idx] = o
+	end
+	f._orbs = orbs
+
+	-- Outer proc bloom texture
+	local bloom = f:CreateTexture(nil, "OVERLAY", nil, 1)
+	if bloom.SetTexture then bloom:SetTexture(white) end
+	if bloom.SetBlendMode then bloom:SetBlendMode("ADD") end
+	if bloom.SetPoint then
+		bloom:SetPoint("TOPLEFT", -4, 4)
+		bloom:SetPoint("BOTTOMRIGHT", 4, -4)
+	end
+	if bloom.Hide then bloom:Hide() end
+	f._bloom = bloom
+
 	if f.CreateAnimationGroup then
 		local ag = f:CreateAnimationGroup()
-		if ag then
-			if ag.SetLooping then ag:SetLooping("REPEAT") end
-			if ag.CreateAnimation then
-				local a1 = ag:CreateAnimation("Alpha")
-				if a1 then
-					if a1.SetFromAlpha then a1:SetFromAlpha(0.15) end
-					if a1.SetToAlpha then a1:SetToAlpha(0.65) end
-					if a1.SetDuration then a1:SetDuration(0.55) end
-					if a1.SetOrder then a1:SetOrder(1) end
-				end
-				local a2 = ag:CreateAnimation("Alpha")
-				if a2 then
-					if a2.SetFromAlpha then a2:SetFromAlpha(0.65) end
-					if a2.SetToAlpha then a2:SetToAlpha(0.15) end
-					if a2.SetDuration then a2:SetDuration(0.55) end
-					if a2.SetOrder then a2:SetOrder(2) end
-				end
-			end
-			f._animGroup = ag
-		end
+		ensureGlowAnim(ag, 0.15, 0.65, 0.55)
+		f._animGroup = ag
 	end
 	f:Hide()
 	glowOverlays[host] = f
@@ -425,6 +475,8 @@ function CC.Glow.Show(host, opts)
 	if not host then return end
 	local f = glowOverlays[host] or buildGlowOverlay(host)
 	opts = opts or {}
+	local style = opts.style or "border"
+	f._style = style
 	local c = opts.color
 	local r, g, b, a
 	if type(c) == "table" then
@@ -434,7 +486,25 @@ function CC.Glow.Show(host, opts)
 		a = 0.75
 	end
 	if f._tex and f._tex.SetVertexColor then
-		f._tex:SetVertexColor(r, g, b, a)
+		local fillA = style == "border" and a or (style == "proc" and a * 0.45 or a * 0.12)
+		f._tex:SetVertexColor(r, g, b, fillA)
+		if f._tex.Show then f._tex:Show() end
+	end
+	if f._edges then
+		for _, e in pairs(f._edges) do
+			if e.SetVertexColor then e:SetVertexColor(r, g, b, a) end
+			if e.SetShown then e:SetShown(style == "border" or style == "pixel") end
+		end
+	end
+	if f._orbs then
+		for _, o in ipairs(f._orbs) do
+			if o.SetVertexColor then o:SetVertexColor(r, g, b, min(1, a + 0.2)) end
+			if o.SetShown then o:SetShown(style == "autocast") end
+		end
+	end
+	if f._bloom then
+		if f._bloom.SetVertexColor then f._bloom:SetVertexColor(r, g, b, a * 0.55) end
+		if f._bloom.SetShown then f._bloom:SetShown(style == "proc") end
 	end
 	f:Show()
 	if f._animGroup and f._animGroup.Play then f._animGroup:Play() end
@@ -849,4 +919,126 @@ do
 		end
 		Q.QuietAll()
 	end
+end
+
+---------------------------------------------------------------------------
+-- 11. Aura Studio v2 Secret-Safe Curves, Gates & Overlay Animations
+---------------------------------------------------------------------------
+
+function CC.AttachPulseAnimation(frame, minAlpha, maxAlpha, dur)
+	if not (frame and frame.CreateAnimationGroup) then return nil end
+	local ag = frame._arPulseAG
+	if not ag then
+		ag = frame:CreateAnimationGroup()
+		frame._arPulseAG = ag
+	end
+	if ag and not ag._arConfigured then
+		ensureGlowAnim(ag, minAlpha or 0.45, maxAlpha or 1.0, dur or 0.65)
+	end
+	return ag
+end
+
+function CC.CreatePandemicDurationOptions(baseColor, pandemicSec, pandemicColor, tenthsThreshold)
+	local fmt = CC.CreateCountdownFormatter(0)
+	local tenths = tonumber(tenthsThreshold) or 3
+	if fmt and fmt.SetBreakpoints then
+		local en = rawget(_G, "Enum")
+		local roundDown = en and en.NumericRuleFormatRounding and en.NumericRuleFormatRounding.Down or 0
+		pcall(fmt.SetBreakpoints, fmt, {
+			{ threshold = 0, step = 0.1, rounding = roundDown, format = "%.1f" },
+			{ threshold = tenths, step = 1, rounding = roundDown, format = "%.0f" },
+		})
+	end
+
+	local curve
+	local pan = tonumber(pandemicSec) or 0
+	if pan > 0 and C_CurveUtil and C_CurveUtil.CreateColorCurve and type(CreateColor) == "function" then
+		local bc = type(baseColor) == "table" and baseColor or { 1, 1, 1, 1 }
+		local pc = type(pandemicColor) == "table" and pandemicColor or { 1, 0.22, 0.18, 1 }
+		curve = CC.CreateColorCurve(nil, {
+			{ 0, { pc[1] or 1, pc[2] or 0.22, pc[3] or 0.18, pc[4] or 1 } },
+			{ pan, { pc[1] or 1, pc[2] or 0.22, pc[3] or 0.18, pc[4] or 1 } },
+			{ pan + 0.01, { bc[1] or 1, bc[2] or 1, bc[3] or 1, bc[4] or 1 } },
+			{ 9999, { bc[1] or 1, bc[2] or 1, bc[3] or 1, bc[4] or 1 } },
+		})
+	end
+
+	local en = rawget(_G, "Enum")
+	local prop = en and en.DurationTextBindingProperty and en.DurationTextBindingProperty.RemainingDuration or nil
+	return {
+		textFormatter = fmt,
+		textColor = (curve and prop ~= nil) and { curve = curve, property = prop } or nil,
+		pandemicCurve = curve,
+	}
+end
+
+function CC.ApplyPowerGate(frame, unit, powerType, op, pct)
+	if not frame then return true end
+	if not op or op == "" or not pct then
+		if frame.SetAlpha then frame:SetAlpha(1) end
+		return true
+	end
+	local t = (tonumber(pct) or 50) / 100
+	local u = unit or "player"
+	local pt = tonumber(powerType) or 0
+	if UnitPowerPercent then
+		local curve = CC.CreateStepCurve(
+			op == "<=" and { { 0, 1 }, { t, 1 }, { t + 0.001, 0 }, { 1, 0 } }
+			or { { 0, 0 }, { t - 0.001, 0 }, { t, 1 }, { 1, 1 } }
+		)
+		if curve then
+			local ok, val = pcall(UnitPowerPercent, u, pt, false, curve)
+			if ok and val ~= nil and frame.SetAlpha then
+				pcall(frame.SetAlpha, frame, val)
+				return true
+			end
+		end
+	end
+	if type(UnitPower) == "function" and type(UnitPowerMax) == "function" then
+		local cur, mx = CC.Readable(UnitPower(u, pt)), CC.Readable(UnitPowerMax(u, pt))
+		if type(cur) == "number" and type(mx) == "number" and mx > 0 then
+			local ratio = cur / mx
+			local pass
+			if op == "<=" then pass = (ratio <= t) else pass = (ratio >= t) end
+			if frame.SetAlpha then frame:SetAlpha(pass and 1 or 0) end
+			return pass
+		end
+	end
+	if frame.SetAlpha then frame:SetAlpha(1) end
+	return true
+end
+
+function CC.ApplyHealthGate(frame, unit, op, pct)
+	if not frame then return true end
+	if not op or op == "" or not pct then
+		if frame.SetAlpha then frame:SetAlpha(1) end
+		return true
+	end
+	local t = (tonumber(pct) or 50) / 100
+	local u = unit or "player"
+	if UnitHealthPercent then
+		local curve = CC.CreateStepCurve(
+			op == "<=" and { { 0, 1 }, { t, 1 }, { t + 0.001, 0 }, { 1, 0 } }
+			or { { 0, 0 }, { t - 0.001, 0 }, { t, 1 }, { 1, 1 } }
+		)
+		if curve then
+			local ok, val = pcall(UnitHealthPercent, u, false, curve)
+			if ok and val ~= nil and frame.SetAlpha then
+				pcall(frame.SetAlpha, frame, val)
+				return true
+			end
+		end
+	end
+	if type(UnitHealth) == "function" and type(UnitHealthMax) == "function" then
+		local cur, mx = CC.Readable(UnitHealth(u)), CC.Readable(UnitHealthMax(u))
+		if type(cur) == "number" and type(mx) == "number" and mx > 0 then
+			local ratio = cur / mx
+			local pass
+			if op == "<=" then pass = (ratio <= t) else pass = (ratio >= t) end
+			if frame.SetAlpha then frame:SetAlpha(pass and 1 or 0) end
+			return pass
+		end
+	end
+	if frame.SetAlpha then frame:SetAlpha(1) end
+	return true
 end

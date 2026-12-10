@@ -1,117 +1,347 @@
--- AzerothRoute Aura Studio Engine: declarative multi-rank, multi-display aura runtime
--- supporting Icons, Progress Bars, Native Aura Slots, 1px Missing Clip, DurationObject Cooldowns,
--- Spell Activation Procs, Pandemic Curves, Sounds, Dynamic Groups, and Combat-Safe Previews (GPL-3.0-only).
+-- AuraEngine.lua: Forever (16001) secret-safe Aura Studio v2 runtime engine.
+-- Supports 10 triggers, 5 displays (icon, bar, text, progresstexture, proc overlay + stack pips),
+-- Pandemic color curves, native AddAuraGroup missing-buff clipping, castSignal stack reading,
+-- resource/health/range gates, dynamic group collapse/GRID, load conditions, and Forever spec templates.
+
 local _, ns = ...
-local Theme, L = ns.Theme, ns.L
-local CC = ns.CombatCore
-local SI = ns.AuraSpellIndex
 
 local AE = {}
 ns.AuraEngine = AE
 
-local PREFIX = "auraStudio."
-local floor, max, min, sort = math.floor, math.max, math.min, table.sort
-local WHITE = (CC and CC.Media and CC.Media("white")) or "Interface\\Buttons\\WHITE8x8"
+local L = ns.L or setmetatable({}, { __index = function(_, k) return k end })
+local floor, max, min, abs, ceil = math.floor, math.max, math.min, math.abs, math.ceil
+local unpack = unpack or table.unpack
+
+local function CC() return ns.CombatCore end
+local function SI() return ns.AuraSpellIndex end
+local function Art() return ns.AuraProcArt end
+local function Theme() return ns.Theme end
+
+AE.TRIGGERS = { "buff", "debuff", "missing", "cooldown", "proc", "usable", "available", "item_cd", "power", "health" }
+AE.DISPLAYS = { "icon", "bar", "text", "progresstexture", "overlay" }
+AE.GROW_DIRS = { "RIGHT", "LEFT", "UP", "DOWN", "CENTER_H", "CENTER_V", "GRID" }
+AE.GLOW_STYLES = { "border", "pixel", "autocast", "proc" }
+AE.SOUND_KITS = {
+	default = 8959,
+	raidwarning = 8959,
+	readycheck = 8960,
+	alarm = 12889,
+	ping = 3175,
+	none = 0,
+}
 
 AE.DEFAULT_GROUPS = {
-	{ id = "grp_buffs", name = "Combat buffs", grow = "RIGHT", spacing = 6, pos = { "CENTER", "CENTER", 0, -90 } },
-	{ id = "grp_dots", name = "Target DoTs", grow = "DOWN", spacing = 4, pos = { "CENTER", "CENTER", 0, -42 } },
-	{ id = "grp_missing", name = "Missing buffs", grow = "RIGHT", spacing = 6, pos = { "CENTER", "CENTER", 0, 125 } },
-	{ id = "grp_cooldowns", name = "Cooldowns", grow = "RIGHT", spacing = 6, pos = { "CENTER", "CENTER", 0, -145 } },
+	{ id = "grp_buffs",     name = L["Buffs"],          grow = "RIGHT",    spacing = 6, gridCols = 4, collapse = true, sortBy = "none", pos = { "CENTER", "CENTER", 0, 120 } },
+	{ id = "grp_dots",      name = L["Debuffs / DoTs"], grow = "DOWN",     spacing = 4, gridCols = 4, collapse = true, sortBy = "none", pos = { "CENTER", "CENTER", 180, -40 } },
+	{ id = "grp_cooldowns", name = L["Cooldowns"],      grow = "RIGHT",    spacing = 6, gridCols = 4, collapse = true, sortBy = "none", pos = { "CENTER", "CENTER", 0, -140 } },
+	{ id = "grp_missing",   name = L["Missing Buffs"],  grow = "RIGHT",    spacing = 6, gridCols = 4, collapse = true, sortBy = "none", pos = { "CENTER", "CENTER", 0, 190 } },
+	{ id = "grp_procs",     name = L["Proc Overlays"] or "Proc Overlays", grow = "CENTER_H", spacing = 8, gridCols = 4, collapse = true, sortBy = "none", pos = { "CENTER", "CENTER", 0, 0 } },
 }
+
+local VALID_TRIGGERS = {}
+for _, k in ipairs(AE.TRIGGERS) do VALID_TRIGGERS[k] = true end
+local VALID_DISPLAYS = {}
+for _, k in ipairs(AE.DISPLAYS) do VALID_DISPLAYS[k] = true end
+local VALID_GROW = {}
+for _, k in ipairs(AE.GROW_DIRS) do VALID_GROW[k] = true end
+local VALID_GLOW = {}
+for _, k in ipairs(AE.GLOW_STYLES) do VALID_GLOW[k] = true end
 
 local function deepCopy(v)
 	if type(v) ~= "table" then return v end
 	local out = {}
-	for k, x in pairs(v) do out[k] = deepCopy(x) end
+	for k, val in pairs(v) do out[k] = deepCopy(val) end
 	return out
 end
 
-ns.RegisterDefaults("auraStudio", {
-	enabled = false,
-	groups = deepCopy(AE.DEFAULT_GROUPS),
-	items = {},
-	pos = {},
-})
+local CLASS_SPECS = {
+	WARRIOR = { "arms", "fury", "protection" },
+	PALADIN = { "holy", "protection", "retribution" },
+	HUNTER  = { "beastmastery", "marksmanship", "survival" },
+	ROGUE   = { "assassination", "combat", "subtlety" },
+	PRIEST  = { "discipline", "holy", "shadow" },
+	SHAMAN  = { "elemental", "enhancement", "restoration" },
+	MAGE    = { "arcane", "fire", "frost" },
+	WARLOCK = { "affliction", "demonology", "destruction" },
+	DRUID   = { "balance", "feral", "restoration" },
+}
+AE.CLASS_SPECS = CLASS_SPECS
 
--- Localized starter templates per class (baseID is translated via C_Spell.GetSpellName at load time).
-AE.CLASS_TEMPLATES = {
+-- Forever-native Spec & Proc Templates (verified live against Forever 1.60.1 DB2 / GameTree)
+AE.SPEC_TEMPLATES = {
 	WARRIOR = {
-		{ baseID = 6673, fallback = "Battle Shout", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 6673, fallback = "Battle Shout", trigger = "buff", unit = "player", group = "grp_buffs", display = "icon", size = 34 },
-		{ baseID = 12880, fallback = "Enrage", trigger = "buff", unit = "player", group = "grp_buffs", display = "icon", size = 34 },
-		{ baseID = 772, fallback = "Rend", trigger = "debuff", unit = "target", onlyMine = true, group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 4, color = { 0.88, 0.25, 0.22, 1 } },
-		{ baseID = 1719, fallback = "Recklessness", trigger = "cooldown", group = "grp_cooldowns", display = "icon", size = 34 },
+		general = {
+			{ name = "Battle Shout",       query = "Battle Shout",       trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", glow = true, glowStyle = "border", color = { 0.85, 0.35, 0.25, 1 }, combatOnly = true },
+			{ name = "Heroic Strike",      query = "Heroic Strike",      trigger = "usable",   unit = "player", display = "icon", group = "grp_cooldowns", size = 36 },
+			{ name = "Battle Stance",      query = "Battle Stance",      trigger = "buff",     unit = "player", display = "icon", group = "grp_buffs", size = 32 },
+		},
+		procs = {
+			{ name = "Enrage",             query = "12880",   trigger = "proc", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "blade_slash", overlayPos = "SIDES", color = { 0.90, 0.20, 0.18, 1 }, glow = true, glowStyle = "proc" },
+			{ name = "Bloodthrill",        query = "1289681", trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_flame",   overlayPos = "TOP",   color = { 0.95, 0.38, 0.18, 1 }, sound = true, soundKit = "raidwarning" },
+			{ name = "Overpower",          query = "7384",    trigger = "usable", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "eye_alert",   overlayPos = "TOP",   color = { 1.00, 0.72, 0.20, 1 } },
+			{ name = "Revenge",            query = "6572",    trigger = "usable", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_flame",   overlayPos = "BOTTOM", color = { 0.95, 0.55, 0.20, 1 } },
+		},
+		arms = {
+			{ name = "Mortal Strike",      query = "Mortal Strike",      trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Rend",               query = "Rend",               trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, pandemic = 3, color = { 0.85, 0.22, 0.20, 1 } },
+			{ name = "Sweeping Strikes",   query = "Sweeping Strikes",   trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "arms" },
+		},
+		fury = {
+			{ name = "Bloodthirst",        query = "Bloodthirst",        trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Death Wish",         query = "Death Wish",         trigger = "buff",     unit = "player", display = "bar",  group = "grp_buffs", width = 170, height = 18, color = { 0.90, 0.25, 0.20, 1 } },
+			{ name = "Flurry",             query = "Flurry",             trigger = "buff",     unit = "player", display = "icon", group = "grp_buffs", specOnly = "fury" },
+		},
+		protection = {
+			{ name = "Shield Slam",        query = "Shield Slam",        trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Shield Block",       query = "Shield Block",       trigger = "buff",     unit = "player", display = "bar",  group = "grp_buffs", width = 170, height = 18, color = { 0.45, 0.68, 0.92, 1 } },
+			{ name = "Concussion Blow",    query = "Concussion Blow",    trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "protection" },
+		},
 	},
 	PALADIN = {
-		{ baseID = 19740, fallback = "Blessing of Might", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 465, fallback = "Devotion Aura", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 21084, fallback = "Seal of Righteousness", trigger = "buff", unit = "player", group = "grp_buffs", display = "icon", size = 34 },
-		{ baseID = 20185, fallback = "Judgement of Light", trigger = "debuff", unit = "target", group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 4, color = { 0.92, 0.72, 0.24, 1 } },
-		{ baseID = 642, fallback = "Divine Shield", trigger = "cooldown", group = "grp_cooldowns", display = "icon", size = 34 },
+		general = {
+			{ name = "Devotion Aura",      query = "Devotion Aura",      trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", glow = true },
+			{ name = "Blessing of Might",  query = "Blessing of Might",  trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", glow = true },
+			{ name = "Divine Shield",      query = "Divine Shield",      trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns" },
+		},
+		procs = {
+			{ name = "Infusion of Light",  query = "437063",  trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_holy", overlayPos = "TOP", color = { 1.00, 0.86, 0.35, 1 }, glow = true, glowStyle = "proc" },
+			{ name = "Revelation",         query = "1248808", trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "starburst_top", overlayPos = "RIGHT", color = { 1.00, 0.82, 0.30, 1 } },
+		},
+		holy = {
+			{ name = "Holy Shock",         query = "Holy Shock",         trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Divine Favor",       query = "Divine Favor",       trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "holy" },
+			{ name = "Blessing of Wisdom", query = "Blessing of Wisdom", trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", specOnly = "holy" },
+		},
+		protection = {
+			{ name = "Shieldsworn",        query = "1328544",            trigger = "buff",     unit = "player", display = "icon", group = "grp_buffs", specOnly = "protection" },
+			{ name = "Holy Shield",        query = "Holy Shield",        trigger = "buff",     unit = "player", display = "bar",  group = "grp_buffs", width = 170, height = 18, color = { 0.96, 0.80, 0.35, 1 } },
+			{ name = "Consecration",       query = "Consecration",       trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns" },
+		},
+		retribution = {
+			{ name = "Judgement",          query = "Judgement",          trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Vindication",        query = "67",                 trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 170, height = 18, color = { 0.95, 0.45, 0.65, 1 } },
+			{ name = "Seal of Command",    query = "Seal of Command",    trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", specOnly = "retribution", combatOnly = true },
+		},
 	},
 	HUNTER = {
-		{ baseID = 13165, fallback = "Aspect of the Hawk", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 3045, fallback = "Rapid Fire", trigger = "buff", unit = "player", group = "grp_buffs", display = "icon", size = 34 },
-		{ baseID = 1978, fallback = "Serpent Sting", trigger = "debuff", unit = "target", onlyMine = true, group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 4, color = { 0.28, 0.78, 0.34, 1 } },
-		{ baseID = 3045, fallback = "Rapid Fire", trigger = "cooldown", group = "grp_cooldowns", display = "icon", size = 34 },
+		general = {
+			{ name = "Aspect of the Hawk", query = "Aspect of the Hawk", trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", glow = true },
+			{ name = "Hunter's Mark",      query = "Hunter's Mark",      trigger = "debuff",   unit = "target", display = "icon", group = "grp_dots", onlyMine = true },
+			{ name = "Serpent Sting",      query = "Serpent Sting",      trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, pandemic = 4, color = { 0.32, 0.80, 0.38, 1 } },
+		},
+		procs = {
+			{ name = "Quick Shots",        query = "6150",   trigger = "buff",   unit = "player", display = "overlay", group = "grp_procs", overlayArt = "crosshair_arc", overlayPos = "SIDES", color = { 0.45, 0.88, 0.35, 1 } },
+			{ name = "Rapid Killing",      query = "415407", trigger = "buff",   unit = "player", display = "overlay", group = "grp_procs", overlayArt = "crosshair_arc", overlayPos = "TOP",   color = { 0.95, 0.78, 0.25, 1 } },
+			{ name = "Counterattack",      query = "19306",  trigger = "usable", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "blade_slash",   overlayPos = "TOP",   color = { 0.85, 0.90, 0.35, 1 } },
+			{ name = "Mongoose Bite",      query = "1495",   trigger = "usable", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "blade_slash",   overlayPos = "RIGHT", color = { 0.80, 0.30, 0.28, 1 } },
+		},
+		beastmastery = {
+			{ name = "Bestial Wrath",      query = "Bestial Wrath",      trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Rapid Fire",         query = "Rapid Fire",         trigger = "buff",     unit = "player", display = "bar",  group = "grp_buffs", width = 170, height = 18, color = { 0.90, 0.55, 0.20, 1 } },
+		},
+		marksmanship = {
+			{ name = "Aimed Shot",         query = "Aimed Shot",         trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Trueshot Aura",      query = "Trueshot Aura",      trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", specOnly = "marksmanship" },
+		},
+		survival = {
+			{ name = "Feign Death",        query = "Feign Death",        trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns" },
+			{ name = "Deterrence",         query = "Deterrence",         trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns" },
+		},
 	},
 	ROGUE = {
-		{ baseID = 5171, fallback = "Slice and Dice", trigger = "buff", unit = "player", group = "grp_buffs", display = "bar", width = 175, height = 20, pandemic = 5, color = { 0.95, 0.78, 0.22, 1 } },
-		{ baseID = 1943, fallback = "Rupture", trigger = "debuff", unit = "target", onlyMine = true, group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 4, color = { 0.88, 0.22, 0.25, 1 } },
-		{ baseID = 13877, fallback = "Blade Flurry", trigger = "cooldown", group = "grp_cooldowns", display = "icon", size = 34 },
+		general = {
+			{ name = "Slice and Dice",     query = "Slice and Dice",     trigger = "buff",     unit = "player", display = "bar",  group = "grp_buffs", width = 180, height = 20, pandemic = 3, color = { 0.96, 0.82, 0.24, 1 }, glow = true },
+			{ name = "Rupture",            query = "Rupture",            trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots",  onlyMine = true, width = 180, height = 18, pandemic = 4, color = { 0.86, 0.22, 0.22, 1 } },
+			{ name = "Blade Flurry",       query = "Blade Flurry",       trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns" },
+		},
+		procs = {
+			{ name = "Remorseless",        query = "14143", trigger = "buff",   unit = "player", display = "overlay", group = "grp_procs", overlayArt = "blade_slash", overlayPos = "SIDES", color = { 0.90, 0.22, 0.24, 1 } },
+			{ name = "Riposte",            query = "14251", trigger = "usable", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "blade_slash", overlayPos = "LEFT",  color = { 0.96, 0.65, 0.25, 1 }, sound = true, soundKit = "ping" },
+		},
+		assassination = {
+			{ name = "Mutilate",           query = "Mutilate",           trigger = "usable",   unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Cold Blood",         query = "Cold Blood",         trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "assassination" },
+		},
+		combat = {
+			{ name = "Adrenaline Rush",    query = "Adrenaline Rush",    trigger = "buff",     unit = "player", display = "bar",  group = "grp_buffs", width = 170, height = 18, color = { 0.95, 0.40, 0.20, 1 } },
+			{ name = "Evasion",            query = "Evasion",            trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns" },
+		},
+		subtlety = {
+			{ name = "Hemorrhage",         query = "Hemorrhage",         trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 170, height = 18, color = { 0.65, 0.35, 0.85, 1 } },
+			{ name = "Ghostly Strike",     query = "Ghostly Strike",     trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "subtlety" },
+		},
 	},
 	PRIEST = {
-		{ baseID = 1243, fallback = "Power Word: Fortitude", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 588, fallback = "Inner Fire", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 589, fallback = "Shadow Word: Pain", trigger = "debuff", unit = "target", onlyMine = true, group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 5, color = { 0.68, 0.35, 0.92, 1 } },
-		{ baseID = 8122, fallback = "Psychic Scream", trigger = "cooldown", group = "grp_cooldowns", display = "icon", size = 34 },
+		general = {
+			{ name = "Power Word: Fortitude", query = "Power Word: Fortitude", trigger = "missing", unit = "player", display = "icon", group = "grp_missing", glow = true },
+			{ name = "Inner Fire",         query = "Inner Fire",         trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", combatOnly = true },
+			{ name = "Power Word: Shield", query = "Power Word: Shield", trigger = "buff",     unit = "player", display = "icon", group = "grp_buffs" },
+		},
+		procs = {
+			{ name = "Holy Purpose",       query = "1284536", trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_holy",      overlayPos = "TOP",   color = { 1.00, 0.90, 0.45, 1 }, glow = true },
+			{ name = "Revelation",         query = "1248808", trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "starburst_top", overlayPos = "RIGHT", color = { 0.92, 0.86, 1.00, 1 } },
+		},
+		discipline = {
+			{ name = "Power Infusion",     query = "Power Infusion",     trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "discipline" },
+			{ name = "Inner Focus",        query = "Inner Focus",        trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns" },
+		},
+		holy = {
+			{ name = "Prayer of Mending",  query = "401859",             trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Renew",              query = "Renew",              trigger = "buff",     unit = "target", display = "bar",  group = "grp_buffs", onlyMine = true, width = 170, height = 18, color = { 0.35, 0.88, 0.55, 1 } },
+		},
+		shadow = {
+			{ name = "Shadow Word: Pain",  query = "Shadow Word: Pain",  trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 20, pandemic = 5, color = { 0.62, 0.32, 0.90, 1 } },
+			{ name = "Shadowform",         query = "Shadowform",         trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", specOnly = "shadow" },
+			{ name = "Mind Blast",         query = "Mind Blast",         trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+		},
 	},
 	SHAMAN = {
-		{ baseID = 324, fallback = "Lightning Shield", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 16246, fallback = "Clearcasting", trigger = "buff", unit = "player", group = "grp_buffs", display = "icon", size = 34, glow = true },
-		{ baseID = 8050, fallback = "Flame Shock", trigger = "debuff", unit = "target", onlyMine = true, group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 4, color = { 0.92, 0.38, 0.18, 1 } },
-		{ baseID = 8042, fallback = "Earth Shock", trigger = "cooldown", group = "grp_cooldowns", display = "icon", size = 34 },
+		general = {
+			{ name = "Lightning Shield",   query = "Lightning Shield",   trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", combatOnly = true },
+			{ name = "Flame Shock",        query = "Flame Shock",        trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, pandemic = 4, color = { 0.95, 0.42, 0.16, 1 } },
+			{ name = "Earth Shock",        query = "Earth Shock",        trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns" },
+		},
+		procs = {
+			{ name = "Maelstrom Weapon",   query = "408505", trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "lightning_bolt", overlayPos = "BOTTOM", color = { 0.35, 0.72, 1.00, 1 }, pipStyle = "pip_dot", pipCount = 5, pipPos = "BOTTOM", castSignal = { spell = 403, perStack = 0.2, maxStacks = 5 }, sound = true, soundKit = "readycheck" },
+			{ name = "Clearcasting",       query = "16246",  trigger = "proc", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_frost",      overlayPos = "TOP",    color = { 0.40, 0.86, 1.00, 1 } },
+			{ name = "Flurry",             query = "16257",  trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "lightning_bolt", overlayPos = "SIDES",  color = { 0.38, 0.76, 1.00, 1 } },
+		},
+		elemental = {
+			{ name = "Chain Lightning",    query = "Chain Lightning",    trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Elemental Mastery",  query = "Elemental Mastery",  trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "elemental" },
+		},
+		enhancement = {
+			{ name = "Stormstrike",        query = "Stormstrike",        trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Rage of the Farseer", query = "425336",            trigger = "buff",     unit = "player", display = "bar",  group = "grp_buffs", width = 170, height = 18, specOnly = "enhancement", color = { 0.25, 0.65, 0.95, 1 } },
+		},
+		restoration = {
+			{ name = "Riptide",            query = "408521",             trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Water Shield",       query = "408510",             trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", specOnly = "restoration" },
+		},
 	},
 	MAGE = {
-		{ baseID = 1459, fallback = "Arcane Intellect", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 7302, fallback = "Ice Armor", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 12042, fallback = "Arcane Power", trigger = "buff", unit = "player", group = "grp_buffs", display = "icon", size = 34, glow = true },
-		{ baseID = 12654, fallback = "Ignite", trigger = "debuff", unit = "target", onlyMine = true, group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 2, color = { 0.95, 0.42, 0.15, 1 } },
-		{ baseID = 12042, fallback = "Arcane Power", trigger = "cooldown", group = "grp_cooldowns", display = "icon", size = 34 },
+		general = {
+			{ name = "Arcane Intellect",   query = "Arcane Intellect",   trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", glow = true, color = { 0.28, 0.72, 0.98, 1 } },
+			{ name = "Frost Armor",        query = "Frost Armor",        trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", combatOnly = true },
+			{ name = "Fire Blast",         query = "Fire Blast",         trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns" },
+		},
+		procs = {
+			{ name = "Clearcasting",       query = "12536",   trigger = "proc", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "starburst_top", overlayPos = "TOP",    color = { 0.72, 0.88, 1.00, 1 }, glow = true, glowStyle = "proc" },
+			{ name = "Missile Barrage",    query = "400589",  trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_arcane",    overlayPos = "SIDES",  color = { 0.92, 0.45, 0.98, 1 } },
+			{ name = "Arcane Blast",       query = "400573",  trigger = "debuff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_arcane",  overlayPos = "SIDES",  color = { 0.68, 0.42, 0.98, 1 }, pipStyle = "pip_diamond", pipCount = 4, pipPos = "BOTTOM", castSignal = { spell = 400574, perStack = -1, maxStacks = 4 } },
+			{ name = "Fingers of Frost",   query = "400670",  trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_frost",     overlayPos = "SIDES",  color = { 0.35, 0.85, 1.00, 1 }, pipStyle = "pip_shard",   pipCount = 2, pipPos = "BOTTOM" },
+			{ name = "Heating Up",         query = "400625",  trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_flame",     overlayPos = "BOTTOM", color = { 1.00, 0.48, 0.16, 1 }, pipStyle = "pip_flame",   pipCount = 3, pipPos = "BOTTOM" },
+			{ name = "Wake of Fire",       query = "1312934", trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_flame",     overlayPos = "LEFT",   color = { 1.00, 0.38, 0.15, 1 } },
+		},
+		arcane = {
+			{ name = "Arcane Power",       query = "Arcane Power",       trigger = "buff",     unit = "player", display = "bar",  group = "grp_buffs", width = 180, height = 20, color = { 0.56, 0.68, 1.00, 1 } },
+			{ name = "Presence of Mind",   query = "Presence of Mind",   trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "arcane" },
+			{ name = "Arcane Barrage",     query = "400610",             trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "arcane" },
+		},
+		fire = {
+			{ name = "Fireball",           query = "Fireball",           trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, color = { 0.96, 0.44, 0.16, 1 } },
+			{ name = "Combustion",         query = "Combustion",         trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "fire" },
+		},
+		frost = {
+			{ name = "Frostbolt",          query = "Frostbolt",          trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, color = { 0.35, 0.78, 1.00, 1 } },
+			{ name = "Ice Barrier",        query = "Ice Barrier",        trigger = "buff",     unit = "player", display = "icon", group = "grp_buffs", size = 38 },
+		},
 	},
 	WARLOCK = {
-		{ baseID = 706, fallback = "Demon Armor", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 17941, fallback = "Shadow Trance", trigger = "proc", group = "grp_buffs", display = "icon", size = 38, glow = true },
-		{ baseID = 172, fallback = "Corruption", trigger = "debuff", unit = "target", onlyMine = true, group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 5, color = { 0.62, 0.30, 0.88, 1 } },
-		{ baseID = 980, fallback = "Curse of Agony", trigger = "debuff", unit = "target", onlyMine = true, group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 5, color = { 0.85, 0.25, 0.48, 1 } },
+		general = {
+			{ name = "Demon Armor",        query = "Demon Armor",        trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", glow = true },
+			{ name = "Corruption",         query = "Corruption",         trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 20, pandemic = 5, color = { 0.65, 0.30, 0.90, 1 } },
+			{ name = "Curse of Agony",     query = "Curse of Agony",     trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, pandemic = 6, color = { 0.85, 0.45, 0.90, 1 } },
+		},
+		procs = {
+			{ name = "Shadow Trance",      query = "17941",   trigger = "proc", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_shadow", overlayPos = "SIDES", color = { 0.72, 0.32, 0.95, 1 }, sound = true, soundKit = "raidwarning" },
+			{ name = "Decimation",         query = "440873",  trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_flame",  overlayPos = "TOP",   color = { 0.95, 0.35, 0.25, 1 }, glow = true },
+			{ name = "Revelation",         query = "1248808", trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "starburst_top", overlayPos = "RIGHT", color = { 0.80, 0.50, 1.00, 1 } },
+		},
+		affliction = {
+			{ name = "Wrack",              query = "1316697",            trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, specOnly = "affliction", color = { 0.58, 0.22, 0.88, 1 } },
+			{ name = "Siphon Life",        query = "Siphon Life",        trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, specOnly = "affliction" },
+		},
+		demonology = {
+			{ name = "Demonic Pact",       query = "425464",             trigger = "buff",     unit = "player", display = "icon", group = "grp_buffs", specOnly = "demonology" },
+			{ name = "Soul Link",          query = "Soul Link",          trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", specOnly = "demonology" },
+		},
+		destruction = {
+			{ name = "Immolate",           query = "Immolate",           trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 20, pandemic = 4, color = { 0.94, 0.42, 0.16, 1 } },
+			{ name = "Conflagrate",        query = "Conflagrate",        trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Bane of Havoc",      query = "1225228",            trigger = "debuff",   unit = "target", display = "icon", group = "grp_dots", specOnly = "destruction" },
+		},
 	},
 	DRUID = {
-		{ baseID = 1126, fallback = "Mark of the Wild", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 467, fallback = "Thorns", trigger = "missing", unit = "player", group = "grp_missing", display = "icon", size = 36, glow = true },
-		{ baseID = 8921, fallback = "Moonfire", trigger = "debuff", unit = "target", onlyMine = true, group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 4, color = { 0.45, 0.62, 0.95, 1 } },
-		{ baseID = 1822, fallback = "Rake", trigger = "debuff", unit = "target", onlyMine = true, group = "grp_dots", display = "bar", width = 175, height = 20, pandemic = 3, color = { 0.90, 0.26, 0.22, 1 } },
-		{ baseID = 29166, fallback = "Innervate", trigger = "cooldown", group = "grp_cooldowns", display = "icon", size = 34 },
+		general = {
+			{ name = "Mark of the Wild",   query = "Mark of the Wild",   trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", glow = true },
+			{ name = "Moonfire",           query = "Moonfire",           trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 20, pandemic = 4, color = { 0.46, 0.72, 0.98, 1 } },
+			{ name = "Innervate",          query = "Innervate",          trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns" },
+		},
+		procs = {
+			{ name = "Clearcasting",       query = "16870",  trigger = "proc", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "starburst_top", overlayPos = "TOP",   color = { 0.55, 0.95, 0.65, 1 }, glow = true },
+			{ name = "Nature's Grace",     query = "16886",  trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_nature",    overlayPos = "SIDES", color = { 0.40, 0.92, 0.48, 1 } },
+			{ name = "Eclipse",            query = "408255", trigger = "buff", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_nature",    overlayPos = "LEFT",  color = { 0.98, 0.78, 0.25, 1 }, pipStyle = "pip_star", pipCount = 4, pipPos = "BOTTOM" },
+		},
+		balance = {
+			{ name = "Insect Swarm",       query = "Insect Swarm",       trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, specOnly = "balance", color = { 0.58, 0.85, 0.35, 1 } },
+			{ name = "Starfire",           query = "Starfire",           trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "balance" },
+		},
+		feral = {
+			{ name = "Lacerate",           query = "1328617",            trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, specOnly = "feral", color = { 0.88, 0.25, 0.22, 1 } },
+			{ name = "Tiger's Fury",       query = "Tiger's Fury",       trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Shifting Power",     query = "1322605",            trigger = "buff",     unit = "player", display = "icon", group = "grp_buffs", specOnly = "feral" },
+		},
+		restoration = {
+			{ name = "Wild Growth",        query = "408120",             trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
+			{ name = "Swiftmend",          query = "Swiftmend",          trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "restoration" },
+			{ name = "Rejuvenation",       query = "Rejuvenation",       trigger = "buff",     unit = "target", display = "bar",  group = "grp_buffs", onlyMine = true, width = 170, height = 18, color = { 0.38, 0.86, 0.45, 1 } },
+		},
 	},
 }
 
-local VALID_TRIGGERS = { buff = true, debuff = true, missing = true, cooldown = true, proc = true }
-local VALID_UNITS = { player = true, target = true, focus = true, pet = true }
-local VALID_GROW = { RIGHT = true, LEFT = true, UP = true, DOWN = true, CENTER_H = true }
+-- Preserve v1 AE.CLASS_TEMPLATES compatibility (>= 4 curated starter auras per class)
+AE.CLASS_TEMPLATES = {}
+for cls, buckets in pairs(AE.SPEC_TEMPLATES) do
+	local list = {}
+	for _, e in ipairs(buckets.general or {}) do list[#list + 1] = deepCopy(e) end
+	for i, e in ipairs(buckets.procs or {}) do
+		if i <= 2 then list[#list + 1] = deepCopy(e) end
+	end
+	local firstSpec = CLASS_SPECS[cls] and CLASS_SPECS[cls][1]
+	if firstSpec and buckets[firstSpec] and buckets[firstSpec][1] then
+		list[#list + 1] = deepCopy(buckets[firstSpec][1])
+	end
+	AE.CLASS_TEMPLATES[cls] = list
+end
+
+if ns.RegisterDefaults then
+	ns.RegisterDefaults("auraStudio", {
+		enabled = false,
+		groups = deepCopy(AE.DEFAULT_GROUPS),
+		items = {},
+		pos = {},
+		learned = {},
+		schemaVersion = 2,
+	})
+end
 
 local groupFrames = {}
-local nodes = {} -- [id] = node
+local nodes = {}
 local nodeOrder = {}
-local soundHandles = {}
 local activeProcs = {}
-local seqCounter = 0
-local inFight = false
 local previewing = false
 local pendingRebuild = false
-local moversRegistered = {}
+local inFight = false
+local soundHandles = {}
+local runtimeTimer = nil
+local stackTestCounts = {}
+local castBaselines = {}
 
 local function isSecret(v)
-	return issecretvalue and issecretvalue(v) and true or false
+	local cc = CC()
+	if cc and cc.IsSecret then return cc.IsSecret(v) end
+	return _G.issecretvalue and _G.issecretvalue(v) or false
 end
 
 local function readable(v)
@@ -120,127 +350,201 @@ local function readable(v)
 end
 
 local function inCombat()
-	return InCombatLockdown and InCombatLockdown() and true or false
+	return (InCombatLockdown and InCombatLockdown()) or inFight or false
 end
 
 local function playerClass()
-	if UnitClass then
-		local _, cls = UnitClass("player")
-		cls = readable(cls)
-		if type(cls) == "string" and cls ~= "" then return cls end
+	if type(UnitClass) == "function" then
+		local _, tok = UnitClass("player")
+		if type(tok) == "string" and tok ~= "" then return tok end
 	end
 	return "WARRIOR"
 end
 
+function AE.DetectPlayerSpec()
+	local cls = playerClass()
+	local list = CLASS_SPECS[cls] or {}
+	if type(GetPrimaryTalentTree) == "function" then
+		local ok, idx = pcall(GetPrimaryTalentTree)
+		if ok and type(idx) == "number" and idx >= 1 and list[idx] then
+			return list[idx]
+		end
+	end
+	if type(GetSpecialization) == "function" then
+		local ok, idx = pcall(GetSpecialization)
+		if ok and type(idx) == "number" and idx >= 1 and list[idx] then
+			return list[idx]
+		end
+	end
+	if type(GetNumTalentTabs) == "function" and type(GetTalentTabInfo) == "function" then
+		local bestIdx, bestPts = 1, -1
+		local n = GetNumTalentTabs() or 0
+		for i = 1, n do
+			local _, _, _, _, pointsSpent = GetTalentTabInfo(i)
+			if type(pointsSpent) == "number" and pointsSpent > bestPts then
+				bestPts = pointsSpent
+				bestIdx = i
+			end
+		end
+		if bestPts > 0 and list[bestIdx] then return list[bestIdx] end
+	end
+	return list[1] or ""
+end
+
+local function isEnabled()
+	return ns.Get and ns.Get("auraStudio.enabled") == true
+end
+
 function AE.IsEnabled()
-	return ns.Get and ns.Get(PREFIX .. "enabled") and true or false
+	return isEnabled()
 end
 
 function AE.SetEnabled(on)
-	if ns.Set then ns.Set(PREFIX .. "enabled", on and true or false) end
+	if not ns.Set then return end
+	ns.Set("auraStudio.enabled", on and true or false)
 end
 
 local function clamp(v, lo, hi)
+	v = tonumber(v) or lo
 	return max(lo, min(hi, v))
 end
 
 local function nextID(prefix)
-	seqCounter = seqCounter + 1
-	local t = GetTime and floor(GetTime() * 100) or 0
-	return prefix .. "_" .. t .. "_" .. seqCounter
+	return string.format("%s_%d_%d", prefix, math.floor((GetTime and GetTime() or 0) * 1000) % 1000000, math.random(100, 999))
+end
+
+local function copyColor(c, def)
+	if type(c) ~= "table" then return def and deepCopy(def) or nil end
+	return { tonumber(c[1]) or 1, tonumber(c[2]) or 1, tonumber(c[3]) or 1, tonumber(c[4]) or 1 }
 end
 
 function AE.NormalizeGroup(raw)
 	raw = type(raw) == "table" and raw or {}
 	local id = type(raw.id) == "string" and raw.id ~= "" and raw.id or nextID("grp")
-	local name = type(raw.name) == "string" and raw.name ~= "" and raw.name or id
-	local grow = VALID_GROW[raw.grow] and raw.grow or "RIGHT"
-	local spacing = clamp(floor(tonumber(raw.spacing) or 6), 0, 32)
-	local pos = type(raw.pos) == "table" and type(raw.pos[1]) == "string" and {
-		raw.pos[1],
-		raw.pos[2] or raw.pos[1],
-		tonumber(raw.pos[3]) or 0,
-		tonumber(raw.pos[4]) or 0,
-	} or { "CENTER", "CENTER", 0, 0 }
-	return { id = id, name = name, grow = grow, spacing = spacing, pos = pos }
+	local grow = type(raw.grow) == "string" and VALID_GROW[raw.grow] and raw.grow or "RIGHT"
+	local pos = type(raw.pos) == "table" and type(raw.pos[1]) == "string"
+		and { raw.pos[1], raw.pos[2] or raw.pos[1], tonumber(raw.pos[3]) or 0, tonumber(raw.pos[4]) or 0 }
+		or { "CENTER", "CENTER", 0, 0 }
+	local sortBy = (raw.sortBy == "order" or raw.sortBy == "name") and raw.sortBy or "none"
+	return {
+		id = id,
+		name = type(raw.name) == "string" and raw.name ~= "" and raw.name or id,
+		grow = grow,
+		spacing = clamp(raw.spacing or 6, 0, 48),
+		gridCols = floor(clamp(raw.gridCols or 4, 1, 12)),
+		collapse = raw.collapse ~= false,
+		sortBy = sortBy,
+		pos = pos,
+	}
 end
 
 function AE.NormalizeItem(raw)
 	raw = type(raw) == "table" and raw or {}
-	local trig = VALID_TRIGGERS[raw.trigger] and raw.trigger or "buff"
-	local defUnit = (trig == "debuff") and "target" or "player"
-	local unit = VALID_UNITS[raw.unit] and raw.unit or defUnit
-	local display = (raw.display == "bar") and "bar" or "icon"
-	local glow = raw.glow
-	if glow == nil then glow = (trig == "missing" or trig == "proc") end
+	local id = type(raw.id) == "string" and raw.id ~= "" and raw.id or nextID("aura")
+	local trig = type(raw.trigger) == "string" and VALID_TRIGGERS[raw.trigger] and raw.trigger or "buff"
+	local unit = (raw.unit == "target" or raw.unit == "focus" or raw.unit == "pet") and raw.unit or "player"
+	local disp = type(raw.display) == "string" and VALID_DISPLAYS[raw.display] and raw.display or "icon"
+	local query = raw.query ~= nil and tostring(raw.query) or ""
+	local name = type(raw.name) == "string" and raw.name ~= "" and raw.name
+		or (query ~= "" and query or (L["New Aura"] or "New Aura"))
+	local mode = (raw.mode == "missing_or_expiring" or raw.mode == "always") and raw.mode or "normal"
+	local glowStyle = type(raw.glowStyle) == "string" and VALID_GLOW[raw.glowStyle] and raw.glowStyle or "border"
+	local oPos = (raw.overlayPos == "TOP" or raw.overlayPos == "BOTTOM" or raw.overlayPos == "LEFT"
+		or raw.overlayPos == "RIGHT" or raw.overlayPos == "SIDES") and raw.overlayPos or "TOP"
+	local pPos = (raw.pipPos == "TOP" or raw.pipPos == "BOTTOM" or raw.pipPos == "LEFT" or raw.pipPos == "RIGHT")
+		and raw.pipPos or "BOTTOM"
+	local art = Art()
+	local defaultOverlay = art and art.OVERLAYS[1] and art.OVERLAYS[1].key or "arc_flame"
+	local defaultPip = art and art.PIPS[1] and art.PIPS[1].key or "pip_dot"
 
-	local c = type(raw.color) == "table" and raw.color or nil
-	local defCol = (trig == "debuff") and { 0.88, 0.25, 0.22, 1 }
-		or (trig == "missing" and { 0.95, 0.76, 0.24, 1 })
-		or { 0.28, 0.68, 0.96, 1 }
-	local color = c and {
-		tonumber(c[1]) or defCol[1],
-		tonumber(c[2]) or defCol[2],
-		tonumber(c[3]) or defCol[3],
-		tonumber(c[4]) or defCol[4],
-	} or defCol
+	local cs
+	if type(raw.castSignal) == "table" and tonumber(raw.castSignal.spell) then
+		cs = {
+			spell = tonumber(raw.castSignal.spell),
+			perStack = tonumber(raw.castSignal.perStack) or 0.2,
+			maxStacks = floor(clamp(raw.castSignal.maxStacks or 5, 1, 20)),
+		}
+	end
 
-	local pc = type(raw.pandemicColor) == "table" and raw.pandemicColor or { 0.96, 0.28, 0.22, 1 }
-	local queryStr = raw.query ~= nil and tostring(raw.query) or ""
-	local resolved = SI and SI.Resolve and SI.Resolve(queryStr, raw.exactID == true) or nil
-	local fallbackName = (resolved and resolved.name ~= "" and resolved.name) or queryStr
-	local name = type(raw.name) == "string" and raw.name ~= "" and raw.name or fallbackName
-
-	return {
-		id = type(raw.id) == "string" and raw.id ~= "" and raw.id or nextID("aura"),
+	local out = {
+		id = id,
 		name = name,
 		enabled = raw.enabled ~= false,
-		query = queryStr,
+		query = query,
 		exactID = raw.exactID == true,
 		trigger = trig,
 		unit = unit,
 		onlyMine = raw.onlyMine == true,
-		display = display,
-		size = clamp(floor(tonumber(raw.size) or 36), 16, 96),
-		width = clamp(floor(tonumber(raw.width) or 170), 60, 420),
-		height = clamp(floor(tonumber(raw.height) or 20), 10, 48),
+		display = disp,
+		size = clamp(raw.size or 36, 16, 96),
+		width = clamp(raw.width or 170, 60, 420),
+		height = clamp(raw.height or 20, 10, 60),
 		showIcon = raw.showIcon ~= false,
-		color = color,
-		bgColor = type(raw.bgColor) == "table" and deepCopy(raw.bgColor) or { 0.05, 0.05, 0.07, 0.90 },
-		pandemic = max(0, tonumber(raw.pandemic) or 0),
-		pandemicColor = {
-			tonumber(pc[1]) or 0.96,
-			tonumber(pc[2]) or 0.28,
-			tonumber(pc[3]) or 0.22,
-			tonumber(pc[4]) or 1,
-		},
-		glow = glow and true or false,
+		color = copyColor(raw.color),
+		bgColor = copyColor(raw.bgColor),
+		pandemic = clamp(raw.pandemic or 0, 0, 30),
+		pandemicColor = copyColor(raw.pandemicColor, { 1, 0.25, 0.15, 1 }),
+		tenthsThreshold = clamp(raw.tenthsThreshold or 3, 0, 15),
+		glow = raw.glow == true,
+		glowStyle = glowStyle,
+		glowColor = copyColor(raw.glowColor),
 		sound = raw.sound == true,
+		soundKit = AE.SOUND_KITS[raw.soundKit] ~= nil and raw.soundKit or "default",
 		combatOnly = raw.combatOnly == true,
+		outOfCombatOnly = raw.outOfCombatOnly == true,
 		classOnly = type(raw.classOnly) == "string" and raw.classOnly ~= "" and raw.classOnly or nil,
+		specOnly = type(raw.specOnly) == "string" and raw.specOnly ~= "" and raw.specOnly or "",
+		talentSpellID = floor(max(0, tonumber(raw.talentSpellID) or 0)),
+		instanceOnly = (raw.instanceOnly == "any" or raw.instanceOnly == "party"
+			or raw.instanceOnly == "raid" or raw.instanceOnly == "pvp") and raw.instanceOnly or "",
+		stanceOnly = floor(clamp(raw.stanceOnly or 0, 0, 6)),
 		group = type(raw.group) == "string" and raw.group or "",
+		mode = mode,
+		dispelType = (raw.dispelType == "Magic" or raw.dispelType == "Curse"
+			or raw.dispelType == "Disease" or raw.dispelType == "Poison") and raw.dispelType or "",
+		stealable = raw.stealable == true,
+		bossOnly = raw.bossOnly == true,
+		minStacks = floor(clamp(raw.minStacks or 0, 0, 20)),
+		rangeCheck = raw.rangeCheck == true,
+		powerGate = (raw.powerGate == ">=" or raw.powerGate == "<=") and raw.powerGate or "",
+		powerThreshold = clamp(raw.powerThreshold or 50, 1, 100),
+		powerType = floor(clamp(raw.powerType or 0, 0, 3)),
+		healthGate = (raw.healthGate == ">=" or raw.healthGate == "<=") and raw.healthGate or "",
+		healthThreshold = clamp(raw.healthThreshold or 35, 1, 100),
+		desaturateInactive = raw.desaturateInactive ~= false,
+		itemID = floor(max(0, tonumber(raw.itemID) or 0)),
+		castSignal = cs,
+		textFormat = type(raw.textFormat) == "string" and raw.textFormat ~= "" and raw.textFormat or "%p",
+		fontSize = clamp(raw.fontSize or 14, 9, 36),
+		barReverse = raw.barReverse == true,
+		overlayArt = type(raw.overlayArt) == "string" and raw.overlayArt ~= "" and raw.overlayArt or defaultOverlay,
+		overlayPos = oPos,
+		overlayScale = clamp(raw.overlayScale or 1.0, 0.4, 2.0),
+		overlayRotate = (floor(tonumber(raw.overlayRotate) or 0) % 360),
+		overlayPulse = raw.overlayPulse ~= false,
+		overlayTimer = raw.overlayTimer ~= false,
+		pipStyle = type(raw.pipStyle) == "string" and raw.pipStyle ~= "" and raw.pipStyle or defaultPip,
+		pipCount = floor(clamp(raw.pipCount or 0, 0, 5)),
+		pipPos = pPos,
 	}
+	return out
 end
 
 function AE.GetGroups()
-	local raw = ns.Get and ns.Get(PREFIX .. "groups")
-	local list = {}
+	local raw = ns.Get and ns.Get("auraStudio.groups")
+	if type(raw) ~= "table" or #raw == 0 then
+		raw = deepCopy(AE.DEFAULT_GROUPS)
+	end
 	local seen = {}
-	if type(raw) == "table" then
-		for _, g in ipairs(raw) do
-			local ng = AE.NormalizeGroup(g)
-			if not seen[ng.id] then
-				seen[ng.id] = true
-				list[#list + 1] = ng
-			end
+	local out = {}
+	for _, g in ipairs(raw) do
+		local ng = AE.NormalizeGroup(g)
+		if not seen[ng.id] then
+			seen[ng.id] = true
+			out[#out + 1] = ng
 		end
 	end
-	if #list == 0 then
-		for _, g in ipairs(AE.DEFAULT_GROUPS) do
-			list[#list + 1] = AE.NormalizeGroup(g)
-		end
-	end
-	return list
+	return out
 end
 
 function AE.GetGroup(id)
@@ -251,57 +555,52 @@ function AE.GetGroup(id)
 end
 
 function AE.SaveGroup(group)
+	if not ns.Set then return nil end
 	local ng = AE.NormalizeGroup(group)
-	local list = AE.GetGroups()
+	local groups = AE.GetGroups()
 	local replaced = false
-	for i, g in ipairs(list) do
+	for i, g in ipairs(groups) do
 		if g.id == ng.id then
-			list[i] = ng
+			groups[i] = ng
 			replaced = true
 			break
 		end
 	end
-	if not replaced then list[#list + 1] = ng end
-	if ns.Set then ns.Set(PREFIX .. "groups", list) end
+	if not replaced then groups[#groups + 1] = ng end
+	ns.Set("auraStudio.groups", groups)
 	return ng
 end
 
 function AE.DeleteGroup(id)
-	if type(id) ~= "string" or id == "" then return false end
-	local list, removed = {}, false
-	for _, g in ipairs(AE.GetGroups()) do
-		if g.id == id then
-			removed = true
-		else
-			list[#list + 1] = g
-		end
+	if not (ns.Set and id) then return false end
+	local groups = AE.GetGroups()
+	local filtered = {}
+	local removed = false
+	for _, g in ipairs(groups) do
+		if g.id == id then removed = true else filtered[#filtered + 1] = g end
 	end
 	if not removed then return false end
 	local items = AE.GetItems()
+	local itemsChanged = false
 	for _, it in ipairs(items) do
-		if it.group == id then it.group = "" end
+		if it.group == id then
+			it.group = ""
+			itemsChanged = true
+		end
 	end
-	if ns.Batch then
-		ns.Batch(function()
-			ns.Set(PREFIX .. "groups", list)
-			ns.Set(PREFIX .. "items", items)
-		end)
-	elseif ns.Set then
-		ns.Set(PREFIX .. "groups", list)
-		ns.Set(PREFIX .. "items", items)
-	end
+	ns.Set("auraStudio.groups", filtered)
+	if itemsChanged then ns.Set("auraStudio.items", items) end
 	return true
 end
 
 function AE.GetItems()
-	local raw = ns.Get and ns.Get(PREFIX .. "items")
-	local list = {}
-	if type(raw) == "table" then
-		for _, it in ipairs(raw) do
-			list[#list + 1] = AE.NormalizeItem(it)
-		end
+	local raw = ns.Get and ns.Get("auraStudio.items")
+	if type(raw) ~= "table" then return {} end
+	local out = {}
+	for _, item in ipairs(raw) do
+		out[#out + 1] = AE.NormalizeItem(item)
 	end
-	return list
+	return out
 end
 
 function AE.GetItem(id)
@@ -312,683 +611,1265 @@ function AE.GetItem(id)
 end
 
 function AE.SaveItem(item)
+	if not ns.Set then return nil end
 	local ni = AE.NormalizeItem(item)
-	local list = AE.GetItems()
+	local items = AE.GetItems()
 	local replaced = false
-	for i, it in ipairs(list) do
+	for i, it in ipairs(items) do
 		if it.id == ni.id then
-			list[i] = ni
+			items[i] = ni
 			replaced = true
 			break
 		end
 	end
-	if not replaced then list[#list + 1] = ni end
-	if ns.Set then ns.Set(PREFIX .. "items", list) end
+	if not replaced then items[#items + 1] = ni end
+	ns.Set("auraStudio.items", items)
 	return ni
 end
 
 function AE.DuplicateItem(id)
-	local src = AE.GetItem(id)
-	if not src then return nil end
-	local copy = deepCopy(src)
-	copy.id = nextID("aura")
-	copy.name = (src.name ~= "" and src.name or "Aura") .. " (2)"
-	return AE.SaveItem(copy)
+	local orig = AE.GetItem(id)
+	if not orig then return nil end
+	local clone = deepCopy(orig)
+	clone.id = nextID("aura")
+	clone.name = orig.name .. " (" .. (L["Copy"] or "Copy") .. ")"
+	return AE.SaveItem(clone)
 end
 
 function AE.DeleteItem(id)
-	if type(id) ~= "string" or id == "" then return false end
-	local list, removed = {}, false
-	for _, it in ipairs(AE.GetItems()) do
-		if it.id == id then
-			removed = true
-		else
-			list[#list + 1] = it
-		end
+	if not (ns.Set and id) then return false end
+	local items = AE.GetItems()
+	local kept = {}
+	local removed = false
+	for _, it in ipairs(items) do
+		if it.id == id then removed = true else kept[#kept + 1] = it end
 	end
-	if removed and ns.Set then ns.Set(PREFIX .. "items", list) end
+	if removed then ns.Set("auraStudio.items", kept) end
 	return removed
 end
 
 function AE.ToggleItem(id, on)
 	local it = AE.GetItem(id)
-	if not it then return false end
+	if not it then return nil end
 	it.enabled = on and true or false
-	AE.SaveItem(it)
-	return true
+	return AE.SaveItem(it)
+end
+
+local function appendTemplates(list, replaceExisting)
+	if not ns.Set then return 0 end
+	local items = replaceExisting and {} or AE.GetItems()
+	local existing = {}
+	for _, it in ipairs(items) do
+		existing[(it.trigger or "") .. ":" .. tostring(it.query or "")] = true
+	end
+	local added = 0
+	for _, tpl in ipairs(list or {}) do
+		local sig = (tpl.trigger or "") .. ":" .. tostring(tpl.query or "")
+		if not existing[sig] then
+			local row = AE.NormalizeItem(tpl)
+			row.id = nextID("tpl")
+			items[#items + 1] = row
+			existing[sig] = true
+			added = added + 1
+		end
+	end
+	ns.Set("auraStudio.items", items)
+	return added
 end
 
 function AE.LoadClassTemplate(classToken, replaceExisting)
-	local cls = (type(classToken) == "string" and classToken ~= "") and classToken or playerClass()
-	local tmpl = AE.CLASS_TEMPLATES[cls]
-	if not tmpl then return 0 end
-	local list = replaceExisting and {} or AE.GetItems()
-	local count = 0
-	for i, sp in ipairs(tmpl) do
-		local localized = SI and SI.NameForID and SI.NameForID(sp.baseID)
-		local query = localized or sp.fallback
-		local raw = deepCopy(sp)
-		raw.id = "tpl_" .. cls:lower() .. "_" .. i
-		raw.name = query
-		raw.query = query
-		raw.classOnly = cls
-		list[#list + 1] = AE.NormalizeItem(raw)
-		count = count + 1
-	end
-	if ns.Set then ns.Set(PREFIX .. "items", list) end
-	return count
+	local cls = (classToken and classToken ~= "") and classToken or playerClass()
+	local list = AE.CLASS_TEMPLATES[cls] or AE.CLASS_TEMPLATES.WARRIOR
+	return appendTemplates(list, replaceExisting)
 end
 
-local function clearSounds()
-	local ca = rawget(_G, "C_UnitAuras")
-	if ca and type(ca.RemoveAuraSound) == "function" then
-		for _, sid in ipairs(soundHandles) do
-			pcall(ca.RemoveAuraSound, sid)
+function AE.GetTemplateCatalog(classToken)
+	local cls = (classToken and classToken ~= "") and classToken or playerClass()
+	local buckets = AE.SPEC_TEMPLATES[cls] or AE.SPEC_TEMPLATES.WARRIOR
+	local specs = CLASS_SPECS[cls] or {}
+	return {
+		class = cls,
+		specs = specs,
+		buckets = buckets,
+	}
+end
+
+function AE.LoadSpecTemplate(classToken, specKey, replaceExisting)
+	local cls = (classToken and classToken ~= "") and classToken or playerClass()
+	local buckets = AE.SPEC_TEMPLATES[cls] or AE.SPEC_TEMPLATES.WARRIOR
+	local key = (specKey and specKey ~= "") and specKey or "general"
+	local list
+	if key == "all" then
+		list = {}
+		for _, section in ipairs({ "general", "procs", (CLASS_SPECS[cls] or {})[1], (CLASS_SPECS[cls] or {})[2], (CLASS_SPECS[cls] or {})[3] }) do
+			for _, tpl in ipairs(buckets[section] or {}) do list[#list + 1] = tpl end
 		end
+	else
+		list = buckets[key] or buckets.general
+	end
+	return appendTemplates(list, replaceExisting)
+end
+
+function AE.AddTemplateAura(templateEntry)
+	if type(templateEntry) ~= "table" then return nil end
+	local row = AE.NormalizeItem(deepCopy(templateEntry))
+	row.id = nextID("tpl")
+	return AE.SaveItem(row)
+end
+
+function AE.PreviewSound(soundKey)
+	local kit = AE.SOUND_KITS[soundKey or "default"] or AE.SOUND_KITS.default
+	if kit and kit > 0 and type(PlaySound) == "function" then
+		pcall(PlaySound, kit, "Master")
+	end
+	return kit
+end
+
+function AE.StartStackTest(itemID)
+	local it = itemID and AE.GetItem(itemID)
+	if not it then return 0 end
+	local maxS = max(1, tonumber(it.pipCount) or (it.castSignal and it.castSignal.maxStacks) or 5)
+	local nextS = ((stackTestCounts[itemID] or 0) % maxS) + 1
+	stackTestCounts[itemID] = nextS
+	if nodes[itemID] and nodes[itemID]._visual then
+		AE._updatePipState(nodes[itemID], nextS)
+	end
+	return nextS
+end
+
+-- Sound handle management (never persist secret handles)
+local function clearSounds()
+	if not (C_UnitAuras and C_UnitAuras.RemoveAuraSound) then
+		soundHandles = {}
+		return
+	end
+	for _, h in ipairs(soundHandles) do
+		pcall(C_UnitAuras.RemoveAuraSound, h)
 	end
 	soundHandles = {}
 end
 
 local function registerSounds(nodeList)
 	clearSounds()
-	if not AE.IsEnabled() then return end
-	local ca = rawget(_G, "C_UnitAuras")
-	local en = rawget(_G, "Enum")
-	local trig = en and en.UnitAuraSoundTrigger
-	local trigVal = trig and type(trig.AuraApplied) == "number" and trig.AuraApplied or nil
-	if not (ca and type(ca.AddAuraSound) == "function" and trigVal ~= nil) then return end
-
-	for _, node in ipairs(nodeList) do
-		local it = node.item
-		if it.enabled and it.sound and node.activeClass and (it.trigger == "buff" or it.trigger == "debuff" or it.trigger == "missing") then
-			for _, id in ipairs(node.resolved.ids) do
-				local ok, sid = pcall(ca.AddAuraSound, trigVal, {
-					unitToken = it.unit,
-					spellID = id,
-					throttleSeconds = 0.5,
-				})
-				if ok and sid ~= nil then
-					if isSecret(sid) then
-						if ca.RemoveAuraSound then pcall(ca.RemoveAuraSound, sid) end
-					elseif type(sid) == "number" then
-						soundHandles[#soundHandles + 1] = sid
-					end
-				end
+	if not (C_UnitAuras and C_UnitAuras.AddAuraSound) then return end
+	local triggerType = Enum and Enum.AuraSoundTriggerType and Enum.AuraSoundTriggerType.OnAuraApplied or 0
+	for _, nd in ipairs(nodeList) do
+		local it = nd.item
+		local kitID = AE.SOUND_KITS[it.soundKit or "default"]
+		if it.sound and it.soundKit ~= "none" and kitID and kitID > 0
+			and (it.trigger == "buff" or it.trigger == "debuff" or it.trigger == "proc")
+			and #nd.resolved.ids > 0 then
+			local ok, handle = pcall(C_UnitAuras.AddAuraSound, triggerType, {
+				unit = it.unit,
+				filter = it.trigger == "debuff" and (it.onlyMine and "HARMFUL|PLAYER" or "HARMFUL") or "HELPFUL",
+				soundKitID = kitID,
+				candidateFilters = { includeSpellIDs = nd.resolved.ids },
+			})
+			if ok and handle and not isSecret(handle) then
+				soundHandles[#soundHandles + 1] = handle
 			end
 		end
 	end
 end
 
+local function buildCandidateFilters(it, resolved)
+	local f = {}
+	if resolved.ids and #resolved.ids > 0 then
+		f.includeSpellIDs = resolved.ids
+	end
+	if it.dispelType and it.dispelType ~= "" then
+		f.dispelName = it.dispelType
+	end
+	if it.stealable then
+		f.isStealable = true
+	end
+	if it.bossOnly then
+		f.isBossAura = true
+	end
+	if it.minStacks and it.minStacks > 0 then
+		f.minApplications = it.minStacks
+	end
+	return f
+end
+
+local function filterForItem(it)
+	if it.trigger == "debuff" then
+		return it.onlyMine and "HARMFUL|PLAYER" or "HARMFUL"
+	end
+	return it.onlyMine and "HELPFUL|PLAYER" or "HELPFUL"
+end
+
+-- Dimensions & Position persistence
 local function itemDimensions(it)
 	if it.display == "bar" then return it.width, it.height end
+	if it.display == "text" then return max(60, it.width * 0.7), max(22, it.fontSize + 8) end
+	if it.display == "overlay" then
+		local sc = it.overlayScale or 1
+		if it.overlayPos == "LEFT" or it.overlayPos == "RIGHT" or it.overlayPos == "SIDES" then
+			local w = floor(96 * sc + 0.5)
+			return (it.overlayPos == "SIDES" and w * 2 + 12 or w), floor(140 * sc + 0.5)
+		end
+		return floor(160 * sc + 0.5), floor(88 * sc + 0.5)
+	end
 	return it.size, it.size
 end
 
 local function posForGroup(g)
-	local saved = ns.Get and ns.Get(PREFIX .. "pos.grp_" .. g.id)
-	if type(saved) == "table" and type(saved[1]) == "string" and type(saved[3]) == "number" and type(saved[4]) == "number" then
-		return saved[1], saved[2] or saved[1], saved[3], saved[4]
+	local saved = ns.Get and ns.Get("auraStudio.pos." .. g.id)
+	if type(saved) == "table" and type(saved.point) == "string" then
+		return saved.point, saved.relPoint or saved.point, saved.x or 0, saved.y or 0
 	end
-	local p = g.pos or { "CENTER", "CENTER", 0, 0 }
-	return p[1], p[2] or p[1], p[3] or 0, p[4] or 0
+	if type(g.pos) == "table" and type(g.pos[1]) == "string" then
+		return g.pos[1], g.pos[2] or g.pos[1], g.pos[3] or 0, g.pos[4] or 0
+	end
+	return "CENTER", "CENTER", 0, 0
 end
 
 local function posForItem(id)
-	local saved = ns.Get and ns.Get(PREFIX .. "pos.item_" .. id)
-	if type(saved) == "table" and type(saved[1]) == "string" and type(saved[3]) == "number" and type(saved[4]) == "number" then
-		return saved[1], saved[2] or saved[1], saved[3], saved[4]
+	local saved = ns.Get and ns.Get("auraStudio.pos." .. id)
+	if type(saved) == "table" and type(saved.point) == "string" then
+		return saved.point, saved.relPoint or saved.point, saved.x or 0, saved.y or 0
 	end
 	return "CENTER", "CENTER", 0, 0
 end
 
 local function ensureGroupFrame(g)
-	local gf = groupFrames[g.id]
-	if not gf then
-		gf = CreateFrame("Frame", "AzerothRouteAuraGroup_" .. g.id, UIParent)
-		gf:SetSize(40, 40)
-		gf:Hide()
-		groupFrames[g.id] = gf
-	end
-	if not inCombat() then
-		local p, rp, x, y = posForGroup(g)
-		gf:ClearAllPoints()
-		gf:SetPoint(p, UIParent, rp, x, y)
-	end
-	if not moversRegistered["grp_" .. g.id] and ns.Movers and ns.Movers.Register then
-		moversRegistered["grp_" .. g.id] = true
-		ns.Movers.Register({
-			key = "aurastudio_grp_" .. g.id,
-			label = g.name,
-			frame = function() return groupFrames[g.id] end,
-			size = function()
-				local f = groupFrames[g.id]
-				if f and f.GetSize then return f:GetSize() end
-				return 160, 40
-			end,
-			get = function() return posForGroup(AE.GetGroup(g.id) or g) end,
-			set = function(p, rp, x, y)
-				if ns.Set then ns.Set(PREFIX .. "pos.grp_" .. g.id, { p, rp, x, y }) end
-				local f = groupFrames[g.id]
-				if f and not inCombat() then
-					f:ClearAllPoints()
-					f:SetPoint(p, UIParent, rp, x, y)
+	local f = groupFrames[g.id]
+	if f then return f end
+	f = CreateFrame("Frame", nil, UIParent)
+	if f.SetClampedToScreen then f:SetClampedToScreen(true) end
+	if f.SetFrameStrata then f:SetFrameStrata("MEDIUM") end
+	local pt, rel, x, y = posForGroup(g)
+	if f.SetPoint then f:SetPoint(pt, UIParent, rel, x, y) end
+	if f.SetSize then f:SetSize(40, 40) end
+	groupFrames[g.id] = f
+
+	if ns.Movers and ns.Movers.Register then
+		ns.Movers.Register(f, {
+			name = g.name,
+			group = L["Auras"] or "Auras",
+			onSave = function(point, _, relPoint, ox, oy)
+				if ns.Set then
+					ns.Set("auraStudio.pos." .. g.id, {
+						point = point, relPoint = relPoint, x = floor(ox + 0.5), y = floor(oy + 0.5),
+					})
 				end
 			end,
-			reset = function()
-				if ns.Set then ns.Set(PREFIX .. "pos.grp_" .. g.id, nil) end
-				local f = groupFrames[g.id]
-				if f and not inCombat() then
-					local p, rp, x, y = posForGroup(AE.GetGroup(g.id) or g)
+			onReset = function()
+				if ns.Set then ns.Set("auraStudio.pos." .. g.id, nil) end
+				local p, rp, px, py = posForGroup(g)
+				if not inCombat() then
 					f:ClearAllPoints()
-					f:SetPoint(p, UIParent, rp, x, y)
+					f:SetPoint(p, UIParent, rp, px, py)
 				end
 			end,
-			enabled = AE.IsEnabled,
-			keys = { PREFIX .. "pos.grp_" .. g.id },
-			settings = "auraStudio.enabled",
 		})
 	end
-	return gf
+	return f
+end
+
+local function applyOverlayTransform(tex, pos, rotDeg, isRightMirror)
+	if not tex then return end
+	if tex.SetRotation then
+		local r = (rotDeg or 0) * (math.pi / 180)
+		pcall(tex.SetRotation, tex, r)
+	end
+	if tex.SetTexCoord then
+		if isRightMirror or pos == "RIGHT" then
+			tex:SetTexCoord(1, 0, 0, 1)
+		elseif pos == "BOTTOM" then
+			tex:SetTexCoord(0, 1, 1, 0)
+		else
+			tex:SetTexCoord(0, 1, 0, 1)
+		end
+	end
+end
+
+local function layoutOverlayPips(visual, it)
+	if not visual or not visual._pips then return end
+	local n = floor(clamp(it.pipCount or 0, 0, 5))
+	local art = Art()
+	local pipPath = art and art.GetPipPath(it.pipStyle)
+	local pSz = floor(12 * (it.overlayScale or 1) + 0.5)
+	local gap = 3
+	local totalW = n > 0 and (n * pSz + (n - 1) * gap) or 0
+	local startX = -totalW / 2 + pSz / 2
+	for i = 1, 5 do
+		local p = visual._pips[i]
+		if p then
+			if i <= n then
+				if pipPath and p.SetTexture then p:SetTexture(pipPath) end
+				if p.SetSize then p:SetSize(pSz, pSz) end
+				if p.ClearAllPoints then p:ClearAllPoints() end
+				if p.SetPoint then
+					local anchor = it.pipPos == "TOP" and "TOP" or (it.pipPos == "LEFT" and "LEFT" or (it.pipPos == "RIGHT" and "RIGHT" or "BOTTOM"))
+					local ox = (anchor == "LEFT" or anchor == "RIGHT") and (anchor == "LEFT" and -10 or 10) or (startX + (i - 1) * (pSz + gap))
+					local oy = (anchor == "TOP" and 12 or (anchor == "BOTTOM" and -12 or (startX + (i - 1) * (pSz + gap))))
+					if anchor == "LEFT" or anchor == "RIGHT" then
+						p:SetPoint(anchor, visual, anchor, ox, oy)
+					else
+						p:SetPoint(anchor, visual, anchor, ox, oy)
+					end
+				end
+				if p.Show then p:Show() end
+			else
+				if p.Hide then p:Hide() end
+			end
+		end
+	end
+end
+
+function AE._updatePipState(node, activeCount)
+	if not (node and node._visual and node._visual._pips) then return end
+	local c = node.item.color
+	local r, g, b = c and (c[1] or 1) or 1, c and (c[2] or 0.85) or 0.85, c and (c[3] or 0.25) or 0.25
+	local n = node.item.pipCount or 0
+	for i = 1, n do
+		local p = node._visual._pips[i]
+		if p then
+			local lit = type(activeCount) == "number" and i <= activeCount
+			if p.SetVertexColor then
+				if lit then p:SetVertexColor(r, g, b, 1) else p:SetVertexColor(0.35, 0.35, 0.4, 0.35) end
+			end
+			if p.SetAlpha then p:SetAlpha(lit and 1 or 0.35) end
+		end
+	end
 end
 
 local function styleDisplayVisual(visual, it)
+	if not visual then return end
+	local cc = CC()
+	local th = Theme()
 	local w, h = itemDimensions(it)
-	if CC and CC.ApplyFont then
-		if it.display == "bar" then
-			CC.ApplyFont(visual._nameFS, "small", max(0.75, h / 22), "OUTLINE")
-			CC.ApplyFont(visual._durFS, "number", max(0.75, h / 22), "OUTLINE")
-			CC.ApplyFont(visual._countFS, "number", max(0.72, h / 24), "OUTLINE")
-		else
-			CC.ApplyFont(visual._durFS, "number", max(0.75, min(w, h) / 30), "OUTLINE")
-			CC.ApplyFont(visual._countFS, "number", max(0.72, min(w, h) / 32), "OUTLINE")
+	if visual.SetSize then visual:SetSize(w, h) end
+
+	if it.display == "icon" then
+		if visual._bg and visual._bg.SetColorTexture then
+			local bg = it.bgColor or { 0.05, 0.06, 0.08, 0.92 }
+			visual._bg:SetColorTexture(bg[1], bg[2], bg[3], bg[4] or 0.92)
 		end
+		if cc and cc.ApplyFont then
+			if visual._dur then cc.ApplyFont(visual._dur, "number", max(0.7, h / 30), "OUTLINE") end
+			if visual._count then cc.ApplyFont(visual._count, "number", max(0.7, h / 32), "OUTLINE") end
+		end
+	elseif it.display == "bar" then
+		local r, g, b, a = 0.25, 0.65, 0.95, 1
+		if it.color then r, g, b, a = it.color[1] or r, it.color[2] or g, it.color[3] or b, it.color[4] or 1
+		elseif th and th.Accent then r, g, b = th.Accent() end
+		if visual._bg and visual._bg.SetColorTexture then
+			local bg = it.bgColor or { 0.06, 0.07, 0.09, 0.88 }
+			visual._bg:SetColorTexture(bg[1], bg[2], bg[3], bg[4] or 0.88)
+		end
+		if visual._bar then
+			if visual._bar.SetStatusBarTexture and cc and cc.Media then
+				visual._bar:SetStatusBarTexture(cc.Media("white"))
+			end
+			if visual._bar.SetStatusBarColor then visual._bar:SetStatusBarColor(r, g, b, a) end
+			if visual._bar.SetReverseFill then pcall(visual._bar.SetReverseFill, visual._bar, it.barReverse == true) end
+			if visual._bar.ClearAllPoints and visual._bar.SetPoint then
+				visual._bar:ClearAllPoints()
+				local leftOff = it.showIcon and (h + 2) or 1
+				visual._bar:SetPoint("TOPLEFT", leftOff, -1)
+				visual._bar:SetPoint("BOTTOMRIGHT", -1, 1)
+			end
+		end
+		if visual._iconFrame and visual._iconFrame.SetShown then
+			visual._iconFrame:SetShown(it.showIcon)
+			if visual._iconFrame.SetSize then visual._iconFrame:SetSize(h, h) end
+		end
+		if cc and cc.ApplyFont then
+			local scale = max(0.68, h / 22)
+			if visual._name then cc.ApplyFont(visual._name, "label", scale, "OUTLINE") end
+			if visual._dur then cc.ApplyFont(visual._dur, "number", scale, "OUTLINE") end
+			if visual._count then cc.ApplyFont(visual._count, "number", scale * 0.9, "OUTLINE") end
+		end
+	elseif it.display == "text" then
+		local r, g, b, a = 1, 1, 1, 1
+		if it.color then r, g, b, a = it.color[1] or 1, it.color[2] or 1, it.color[3] or 1, it.color[4] or 1 end
+		local fontScale = max(0.65, (it.fontSize or 14) / 14)
+		if cc and cc.ApplyFont then
+			if visual._dur then cc.ApplyFont(visual._dur, "number", fontScale, "OUTLINE") end
+			if visual._name then cc.ApplyFont(visual._name, "label", fontScale, "OUTLINE") end
+			if visual._count then cc.ApplyFont(visual._count, "number", fontScale, "OUTLINE") end
+		end
+		for _, fs in ipairs({ visual._dur, visual._name, visual._count }) do
+			if fs and fs.SetTextColor then fs:SetTextColor(r, g, b, a) end
+		end
+	elseif it.display == "progresstexture" then
+		local r, g, b, a = 0.35, 0.80, 1.0, 0.95
+		if it.color then r, g, b, a = it.color[1] or r, it.color[2] or g, it.color[3] or b, it.color[4] or 0.95 end
+		if visual._icon and visual._icon.SetDesaturated then pcall(visual._icon.SetDesaturated, visual._icon, false) end
+		if visual._bar and visual._bar.SetStatusBarColor then visual._bar:SetStatusBarColor(r, g, b, 0.55) end
+		if cc and cc.ApplyFont then
+			if visual._dur then cc.ApplyFont(visual._dur, "number", max(0.7, h / 28), "OUTLINE") end
+			if visual._count then cc.ApplyFont(visual._count, "number", max(0.7, h / 32), "OUTLINE") end
+		end
+	elseif it.display == "overlay" then
+		local art = Art()
+		local info = art and art.GetOverlay(it.overlayArt)
+		local artPath = art and art.GetOverlayPath(it.overlayArt)
+		local r, g, b, a = 1, 0.82, 0.30, 0.92
+		if it.color then r, g, b, a = it.color[1] or 1, it.color[2] or 1, it.color[3] or 1, it.color[4] or 0.92 end
+		if it.overlayPos == "SIDES" then
+			local eachW = floor((w - 12) / 2)
+			for idx, tex in ipairs({ visual._ovMain, visual._ovMirror }) do
+				if tex then
+					if artPath and tex.SetTexture then tex:SetTexture(artPath) end
+					if tex.SetVertexColor then tex:SetVertexColor(r, g, b, a) end
+					if tex.SetSize then tex:SetSize(eachW, h) end
+					if tex.ClearAllPoints and tex.SetPoint then
+						tex:ClearAllPoints()
+						tex:SetPoint(idx == 1 and "LEFT" or "RIGHT", visual, idx == 1 and "LEFT" or "RIGHT", 0, 0)
+					end
+					applyOverlayTransform(tex, it.overlayPos, it.overlayRotate, idx == 2)
+					if tex.Show then tex:Show() end
+				end
+			end
+		else
+			if visual._ovMain then
+				if artPath and visual._ovMain.SetTexture then visual._ovMain:SetTexture(artPath) end
+				if visual._ovMain.SetVertexColor then visual._ovMain:SetVertexColor(r, g, b, a) end
+				if visual._ovMain.ClearAllPoints and visual._ovMain.SetAllPoints then
+					visual._ovMain:ClearAllPoints()
+					visual._ovMain:SetAllPoints(visual)
+				end
+				applyOverlayTransform(visual._ovMain, it.overlayPos, it.overlayRotate, false)
+				if visual._ovMain.Show then visual._ovMain:Show() end
+			end
+			if visual._ovMirror and visual._ovMirror.Hide then visual._ovMirror:Hide() end
+		end
+		if cc and cc.ApplyFont and visual._dur then
+			cc.ApplyFont(visual._dur, "number", max(0.85, (it.overlayScale or 1) * 1.15), "OUTLINE")
+			if visual._dur.SetAlpha then visual._dur:SetAlpha(it.overlayTimer and 1 or 0) end
+		end
+		if visual._pulseAG then
+			if it.overlayPulse and visual._pulseAG.Play then visual._pulseAG:Play()
+			elseif not it.overlayPulse and visual._pulseAG.Stop then visual._pulseAG:Stop() end
+		end
+		layoutOverlayPips(visual, it)
 	end
-	if CC and CC.Border then CC.Border(visual, it.color[1], it.color[2], it.color[3], 0.90, 1) end
 end
 
 local function createDisplayVisual(parent, it, texPath, labelText)
-	local w, h = itemDimensions(it)
-	local visual = CreateFrame("Frame", nil, parent)
-	visual:SetAllPoints(parent)
-	local ar, ag, ab = it.color[1], it.color[2], it.color[3]
-	local bc = it.bgColor or { 0.05, 0.05, 0.07, 0.90 }
+	local cc = CC()
+	local f = CreateFrame("Frame", nil, parent)
+	if f.SetAllPoints then f:SetAllPoints(parent) end
 
 	if it.display == "bar" then
-		local bg = visual:CreateTexture(nil, "BACKGROUND")
-		bg:SetAllPoints()
-		bg:SetColorTexture(bc[1] or 0.05, bc[2] or 0.05, bc[3] or 0.07, bc[4] or 0.90)
+		local bg = f:CreateTexture(nil, "BACKGROUND")
+		if bg.SetAllPoints then bg:SetAllPoints() end
+		f._bg = bg
 
-		local iconW = it.showIcon and h or 0
-		if it.showIcon then
-			local ic = visual:CreateTexture(nil, "ARTWORK")
-			ic:SetPoint("TOPLEFT", visual, "TOPLEFT", 1, -1)
-			ic:SetPoint("BOTTOMLEFT", visual, "BOTTOMLEFT", 1, 1)
-			ic:SetWidth(max(8, iconW - 2))
-			ic:SetTexture(texPath)
-			ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-			visual._icon = ic
+		local iconFrame = CreateFrame("Frame", nil, f)
+		if iconFrame.SetPoint then iconFrame:SetPoint("LEFT", 0, 0) end
+		local icon = iconFrame:CreateTexture(nil, "ARTWORK")
+		if icon.SetAllPoints then icon:SetAllPoints() end
+		if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+		if icon.SetTexture and texPath then icon:SetTexture(texPath) end
+		f._iconFrame = iconFrame
+		f._icon = icon
+
+		local bar = CreateFrame("StatusBar", nil, f)
+		if bar.SetMinMaxValues then bar:SetMinMaxValues(0, 1) end
+		if bar.SetValue then bar:SetValue(1) end
+		f._bar = bar
+
+		local ov = CreateFrame("Frame", nil, bar)
+		if ov.SetAllPoints then ov:SetAllPoints() end
+		if ov.SetFrameLevel and bar.GetFrameLevel then ov:SetFrameLevel((bar:GetFrameLevel() or 1) + 2) end
+		local nameFS = ov:CreateFontString(nil, "OVERLAY")
+		if nameFS.SetPoint then nameFS:SetPoint("LEFT", 4, 0) end
+		if nameFS.SetJustifyH then nameFS:SetJustifyH("LEFT") end
+		f._name = nameFS
+
+		local durFS = ov:CreateFontString(nil, "OVERLAY")
+		if durFS.SetPoint then durFS:SetPoint("RIGHT", -4, 0) end
+		if durFS.SetJustifyH then durFS:SetJustifyH("RIGHT") end
+		f._dur = durFS
+
+		local countFS = ov:CreateFontString(nil, "OVERLAY")
+		if countFS.SetPoint then countFS:SetPoint("BOTTOMRIGHT", iconFrame, "BOTTOMRIGHT", -1, 1) end
+		f._count = countFS
+
+		styleDisplayVisual(f, it)
+		if nameFS.SetText and labelText then nameFS:SetText(labelText) end
+		return f
+	elseif it.display == "text" then
+		local durFS = f:CreateFontString(nil, "OVERLAY")
+		if durFS.SetPoint then durFS:SetPoint("CENTER", 0, 0) end
+		if durFS.SetJustifyH then durFS:SetJustifyH("CENTER") end
+		f._dur = durFS
+
+		local nameFS = f:CreateFontString(nil, "OVERLAY")
+		if nameFS.SetPoint then nameFS:SetPoint("TOP", durFS, "BOTTOM", 0, -2) end
+		if nameFS.SetJustifyH then nameFS:SetJustifyH("CENTER") end
+		f._name = nameFS
+
+		local countFS = f:CreateFontString(nil, "OVERLAY")
+		if countFS.SetPoint then countFS:SetPoint("LEFT", durFS, "RIGHT", 4, 0) end
+		f._count = countFS
+
+		styleDisplayVisual(f, it)
+		if nameFS.SetText and labelText and it.textFormat:find("%%n") then
+			nameFS:SetText(labelText)
 		end
+		if durFS.SetText and it.trigger ~= "buff" and it.trigger ~= "debuff" then
+			durFS:SetText(labelText or "")
+		end
+		return f
+	elseif it.display == "progresstexture" then
+		local icon = f:CreateTexture(nil, "ARTWORK")
+		if icon.SetAllPoints then icon:SetAllPoints() end
+		if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+		if icon.SetTexture and texPath then icon:SetTexture(texPath) end
+		f._icon = icon
 
-		local bar = CreateFrame("StatusBar", nil, visual)
-		bar:SetPoint("TOPLEFT", visual, "TOPLEFT", iconW + 1, -1)
-		bar:SetPoint("BOTTOMRIGHT", visual, "BOTTOMRIGHT", -1, 1)
-		bar:SetStatusBarTexture(WHITE)
-		bar:SetStatusBarColor(ar, ag, ab, it.color[4] or 1)
-		bar:SetMinMaxValues(0, 1)
-		bar:SetValue(1)
-		visual._bar = bar
+		local bar = CreateFrame("StatusBar", nil, f)
+		if bar.SetAllPoints then bar:SetAllPoints(icon) end
+		if bar.SetOrientation then pcall(bar.SetOrientation, bar, "VERTICAL") end
+		if bar.SetStatusBarTexture and cc and cc.Media then bar:SetStatusBarTexture(cc.Media("white")) end
+		if bar.SetMinMaxValues then bar:SetMinMaxValues(0, 1) end
+		if bar.SetValue then bar:SetValue(1) end
+		f._bar = bar
 
-		local overlay = CreateFrame("Frame", nil, bar)
-		overlay:SetAllPoints(bar)
-		overlay:SetFrameLevel((bar:GetFrameLevel() or 1) + 2)
-
-		local nameFS = overlay:CreateFontString(nil, "OVERLAY")
-		nameFS:SetPoint("LEFT", overlay, "LEFT", 4, 0)
-		nameFS:SetJustifyH("LEFT")
-		visual._nameFS = nameFS
-
-		local durFS = overlay:CreateFontString(nil, "OVERLAY")
-		durFS:SetPoint("RIGHT", overlay, "RIGHT", -4, 0)
-		durFS:SetJustifyH("RIGHT")
-		visual._durFS = durFS
-
-		local countFS = overlay:CreateFontString(nil, "OVERLAY")
-		countFS:SetPoint("RIGHT", durFS, "LEFT", -6, 0)
-		countFS:SetJustifyH("RIGHT")
-		visual._countFS = countFS
-	else
-		local bg = visual:CreateTexture(nil, "BACKGROUND")
-		bg:SetAllPoints()
-		bg:SetColorTexture(bc[1] or 0.05, bc[2] or 0.05, bc[3] or 0.07, bc[4] or 0.90)
-
-		local ic = visual:CreateTexture(nil, "ARTWORK")
-		ic:SetPoint("TOPLEFT", 1, -1)
-		ic:SetPoint("BOTTOMRIGHT", -1, 1)
-		ic:SetTexture(texPath)
-		ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		visual._icon = ic
-
-		local cd = CreateFrame("Cooldown", nil, visual, "CooldownFrameTemplate")
-		cd:SetAllPoints(ic)
-		cd:SetReverse(true)
-		cd:SetDrawEdge(false)
-		cd:SetDrawBling(false)
+		local cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
+		if cd.SetAllPoints then cd:SetAllPoints(icon) end
+		if cd.SetReverse then cd:SetReverse(true) end
 		if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
 		cd.noCooldownCount = true
-		visual._cd = cd
+		f._cd = cd
 
-		local overlay = CreateFrame("Frame", nil, visual)
-		overlay:SetAllPoints()
-		overlay:SetFrameLevel((cd:GetFrameLevel() or 1) + 4)
+		local ov = CreateFrame("Frame", nil, f)
+		if ov.SetAllPoints then ov:SetAllPoints() end
+		if ov.SetFrameLevel and f.GetFrameLevel then ov:SetFrameLevel((f:GetFrameLevel() or 1) + 4) end
 
-		local durFS = overlay:CreateFontString(nil, "OVERLAY")
-		durFS:SetPoint("CENTER", 0, 0)
-		durFS:SetJustifyH("CENTER")
-		visual._durFS = durFS
+		local durFS = ov:CreateFontString(nil, "OVERLAY")
+		if durFS.SetPoint then durFS:SetPoint("CENTER", 0, 0) end
+		f._dur = durFS
+		local countFS = ov:CreateFontString(nil, "OVERLAY")
+		if countFS.SetPoint then countFS:SetPoint("BOTTOMRIGHT", -1, 1) end
+		f._count = countFS
 
-		local countFS = overlay:CreateFontString(nil, "OVERLAY")
-		countFS:SetPoint("BOTTOMRIGHT", -1, 1)
-		countFS:SetJustifyH("RIGHT")
-		visual._countFS = countFS
+		styleDisplayVisual(f, it)
+		return f
+	elseif it.display == "overlay" then
+		local main = f:CreateTexture(nil, "OVERLAY")
+		main:SetBlendMode("ADD")
+		f._ovMain = main
+		local mir = f:CreateTexture(nil, "OVERLAY")
+		mir:SetBlendMode("ADD")
+		mir:Hide()
+		f._ovMirror = mir
+
+		local durFS = f:CreateFontString(nil, "OVERLAY")
+		if durFS.SetPoint then durFS:SetPoint("CENTER", 0, 0) end
+		f._dur = durFS
+
+		local pips = {}
+		for i = 1, 5 do
+			local p = f:CreateTexture(nil, "OVERLAY", nil, 2)
+			if p.Hide then p:Hide() end
+			pips[i] = p
+		end
+		f._pips = pips
+
+		if cc and cc.AttachPulseAnimation then
+			f._pulseAG = cc.AttachPulseAnimation(f, 0.50, 1.0, 0.65)
+		end
+
+		styleDisplayVisual(f, it)
+		return f
 	end
 
-	styleDisplayVisual(visual, it)
-	if visual._nameFS then visual._nameFS:SetText(labelText or "") end
-	visual._durFS:SetText("")
-	visual._countFS:SetText("")
-	return visual
+	-- Default: "icon"
+	local bg = f:CreateTexture(nil, "BACKGROUND")
+	if bg.SetAllPoints then bg:SetAllPoints() end
+	f._bg = bg
+
+	local icon = f:CreateTexture(nil, "ARTWORK")
+	if icon.SetPoint then icon:SetPoint("TOPLEFT", 1, -1); icon:SetPoint("BOTTOMRIGHT", -1, 1) end
+	if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+	if icon.SetTexture and texPath then icon:SetTexture(texPath) end
+	f._icon = icon
+
+	local cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
+	if cd.SetAllPoints then cd:SetAllPoints(icon) end
+	if cd.SetReverse then cd:SetReverse(true) end
+	if cd.SetDrawEdge then cd:SetDrawEdge(false) end
+	if cd.SetDrawBling then cd:SetDrawBling(false) end
+	if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
+	cd.noCooldownCount = true
+	f._cd = cd
+
+	local ov = CreateFrame("Frame", nil, f)
+	if ov.SetAllPoints then ov:SetAllPoints() end
+	if ov.SetFrameLevel and cd.GetFrameLevel then ov:SetFrameLevel((cd:GetFrameLevel() or 1) + 4) end
+
+	local durFS = ov:CreateFontString(nil, "OVERLAY")
+	if durFS.SetPoint then durFS:SetPoint("CENTER", 0, 0) end
+	f._dur = durFS
+
+	local countFS = ov:CreateFontString(nil, "OVERLAY")
+	if countFS.SetPoint then countFS:SetPoint("BOTTOMRIGHT", -1, 1) end
+	f._count = countFS
+
+	styleDisplayVisual(f, it)
+	return f
+end
+
+local function bindSlotVisual(button, node, w, h)
+	local it = node.item
+	if button.SetSize then button:SetSize(w, h) end
+	if button.SetMouseClickEnabled then pcall(button.SetMouseClickEnabled, button, false) end
+	if button.EnableMouseMotion then pcall(button.EnableMouseMotion, button, false) end
+	if button.SetHideTooltipInCombat then pcall(button.SetHideTooltipInCombat, button, true) end
+
+	if not button._arVisual then
+		button._arVisual = createDisplayVisual(button, it, node.resolved.icon, node.resolved.name or it.name)
+		node._nativeVisuals = node._nativeVisuals or {}
+		node._nativeVisuals[#node._nativeVisuals + 1] = button._arVisual
+	else
+		styleDisplayVisual(button._arVisual, it)
+	end
+
+	local vis = button._arVisual
+	if vis._icon and button.SetIcon then pcall(button.SetIcon, button, vis._icon) end
+	if vis._cd and button.SetDurationCooldown then pcall(button.SetDurationCooldown, button, vis._cd) end
+	if vis._bar and button.SetDurationBar then
+		local opt = { reverseFill = it.barReverse == true }
+		pcall(button.SetDurationBar, button, vis._bar, opt)
+	end
+	if vis._count and button.SetApplicationCount then pcall(button.SetApplicationCount, button, vis._count, {}) end
+	if vis._name and button.SetSpellName then pcall(button.SetSpellName, button, vis._name) end
+	if vis._dur and button.SetDurationText then
+		local cc = CC()
+		local panOpts = cc and cc.CreatePandemicDurationOptions
+			and cc.CreatePandemicDurationOptions(it.color, it.pandemic, it.pandemicColor, it.tenthsThreshold)
+			or (cc and cc.CreateCountdownFormatter(0) or nil)
+		pcall(button.SetDurationText, button, vis._dur, panOpts)
+	end
+	if it.glow and CC() and CC().Glow then
+		CC().Glow.Show(button, { color = it.glowColor or it.color, style = it.glowStyle })
+	elseif CC() and CC().Glow then
+		CC().Glow.Hide(button)
+	end
+end
+
+-- Build Forever-safe missing-buff clipper using AddAuraGroup + DisableUntrustedLayoutScriptsTemplate
+local function buildMissingGroupClip(node, w, h)
+	local it = node.item
+	local host = node.frame
+	local cc = CC()
+	local container = cc and cc.CreateAuraContainer and cc.CreateAuraContainer(host, it.unit or "player")
+	if not (container and type(container.AddAuraGroup) == "function") then
+		return nil
+	end
+
+	local okClip, clip = pcall(CreateFrame, "Frame", nil, host, "DisableUntrustedLayoutScriptsTemplate")
+	if not okClip or not clip then clip = CreateFrame("Frame", nil, host) end
+	if clip.SetSize then clip:SetSize(w, h) end
+	if clip.SetPoint then clip:SetPoint("CENTER", host, "CENTER", 0, 0) end
+	if clip.SetClipsChildren then pcall(clip.SetClipsChildren, clip, true) end
+
+	container:SetParent(clip)
+	if container.SetAllPoints then container:SetAllPoints(clip) end
+	if container.SetFlowLayoutAxis then pcall(container.SetFlowLayoutAxis, container, 1) end
+	if container.SetUnit then pcall(container.SetUnit, container, it.unit or "player") end
+
+	-- Hidden dummy slot frame shifts the trailing missing-alert off-clip when the aura is present
+	pcall(container.AddAuraGroup, container, "miss_" .. it.id, filterForItem(it), {
+		candidateFilters = buildCandidateFilters(it, node.resolved),
+		maxFrameCount = 1,
+		layout = { elementWidth = w + 4, elementHeight = h },
+		initializeFrame = function(btn)
+			if btn.SetSize then btn:SetSize(w + 4, h) end
+			if btn.SetMouseClickEnabled then pcall(btn.SetMouseClickEnabled, btn, false) end
+		end,
+	})
+
+	node._missingClip = clip
+	node._missingContainer = container
+	return container
 end
 
 local function buildAuraNode(node)
 	local it = node.item
-	local resolved = node.resolved
+	local cc = CC()
 	local w, h = itemDimensions(it)
-	local host = node.frame
-	host:SetSize(w, h)
+	if node.frame.SetSize then node.frame:SetSize(w, h) end
 
-	local hasNative = CC and CC.HasAuraContainerSupport and CC.HasAuraContainerSupport()
-	local filterStr = (it.trigger == "debuff") and "HARMFUL" or "HELPFUL"
-	if it.onlyMine then filterStr = filterStr .. "|PLAYER" end
+	-- Native aura container path for Buff & Debuff (preserves exact AddAuraSlot contract)
+	if (it.trigger == "buff" or it.trigger == "debuff")
+		and cc and cc.CreateAuraContainer and (#node.resolved.ids > 0 or it.dispelType ~= "" or it.stealable or it.bossOnly) then
+		local cont = cc.CreateAuraContainer(node.frame, it.unit or "player")
+		if cont and cont.AddAuraSlot then
+			if cont.SetAllPoints then cont:SetAllPoints(node.frame) end
+			local en = rawget(_G, "Enum")
+			local axis = en and en.CustomAuraContainerLayoutAxis and en.CustomAuraContainerLayoutAxis.Horizontal or 1
+			if cont.SetFlowLayoutAxis then pcall(cont.SetFlowLayoutAxis, cont, axis) end
+			if cont.SetUnit then pcall(cont.SetUnit, cont, it.unit or "player") end
 
-	if (it.trigger == "buff" or it.trigger == "debuff") and hasNative and #resolved.ids > 0 then
-		local cont = CC.CreateAuraContainer(host, it.unit, (host:GetFrameLevel() or 1) + 1)
-		if cont and (type(cont.AddAuraSlot) == "function" or type(cont.AddAuraGroup) == "function") then
-			cont:SetAllPoints(host)
-			cont:Show()
-			local addFn = cont.AddAuraSlot or cont.AddAuraGroup
-			pcall(addFn, cont, "studio_" .. it.id, filterStr, {
-				candidateFilters = { includeSpellIDs = resolved.ids },
+			local ok = pcall(cont.AddAuraSlot, cont, "studio_" .. it.id, filterForItem(it), {
+				candidateFilters = buildCandidateFilters(it, node.resolved),
 				initializeFrame = function(btn)
-					btn:ClearAllPoints()
-					btn:SetAllPoints(host)
-					btn:SetFrameLevel(cont:GetFrameLevel() or 1)
-					if btn.SetMouseClickEnabled then pcall(btn.SetMouseClickEnabled, btn, false) end
-					if btn.EnableMouseMotion then pcall(btn.EnableMouseMotion, btn, false) end
-					if btn.SetHideTooltipInCombat then pcall(btn.SetHideTooltipInCombat, btn, false) end
-					local vis = createDisplayVisual(btn, it, resolved.icon, resolved.name)
-					node._nativeVisuals = node._nativeVisuals or {}
-					node._nativeVisuals[#node._nativeVisuals + 1] = vis
-					if vis._icon and btn.SetIcon then pcall(btn.SetIcon, btn, vis._icon) end
-					if it.display == "bar" and vis._bar and btn.SetDurationBar then
-						local dirs = rawget(_G, "Enum") and _G.Enum.StatusBarTimerDirection
-						local dir = dirs and type(dirs.RemainingTime) == "number" and dirs.RemainingTime or 1
-						pcall(btn.SetDurationBar, btn, vis._bar, { direction = dir })
-						if vis._nameFS and btn.SetSpellName then pcall(btn.SetSpellName, btn, vis._nameFS) end
-					elseif vis._cd and btn.SetDurationCooldown then
-						pcall(btn.SetDurationCooldown, btn, vis._cd)
-					end
-					if vis._durFS and btn.SetDurationText then
-						pcall(btn.SetDurationText, btn, vis._durFS, CC.CreateCountdownFormatter(0))
-					end
-					if vis._countFS and btn.SetApplicationCount then
-						pcall(btn.SetApplicationCount, btn, vis._countFS, {})
-					end
-					if it.glow and CC.Glow then
-						CC.Glow.Show(btn, { color = it.color })
-					end
+					bindSlotVisual(btn, node, w, h)
 				end,
 			})
-			node._container = cont
-			return
-		end
-	end
-
-	if it.trigger == "missing" then
-		local cont = hasNative and CC.CreateAuraContainer(host, it.unit, (host:GetFrameLevel() or 1) + 1) or nil
-		local clip = CreateFrame("Frame", nil, host)
-		if clip.SetClipsChildren then clip:SetClipsChildren(true) end
-		if cont and (type(cont.AddAuraSlot) == "function" or type(cont.AddAuraGroup) == "function") then
-			cont:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
-			cont:SetHeight(h)
-			cont:Show()
-			local addFn = cont.AddAuraSlot or cont.AddAuraGroup
-			pcall(addFn, cont, "miss_" .. it.id, "HELPFUL", {
-				candidateFilters = { includeSpellIDs = resolved.ids },
-				initializeFrame = function(btn)
-					if btn.SetSize then btn:SetSize(w, h) end
-					if btn.SetAlpha then btn:SetAlpha(0) end
-				end,
-			})
-			clip:SetPoint("TOPLEFT", cont, "TOPRIGHT", 0, 0)
-			clip:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, 0)
-			node._container = cont
-		else
-			clip:SetAllPoints(host)
-		end
-		local vis = createDisplayVisual(clip, it, resolved.icon, resolved.name)
-		if it.glow and CC and CC.Glow then
-			CC.Glow.Show(clip, { color = it.color })
-		end
-		node._clip = clip
-		node._visual = vis
-		return
-	end
-
-	-- Cooldown, Proc, or non-native fallback Buff/Debuff
-	node._visual = createDisplayVisual(host, it, resolved.icon, resolved.name)
-	if it.glow and CC and CC.Glow then
-		CC.Glow.Show(host, { color = it.color })
-	end
-end
-
-local function updateCooldownNode(node)
-	local it = node.item
-	local spellID = node.resolved.primaryID
-	local vis = node._visual
-	if not (spellID and vis) then return end
-
-	local cs = rawget(_G, "C_Spell")
-	local durObj
-	if cs and type(cs.GetSpellChargeDuration) == "function" then
-		local ok, d = pcall(cs.GetSpellChargeDuration, spellID)
-		if ok and d ~= nil then durObj = d end
-	end
-	if not durObj and cs and type(cs.GetSpellCooldownDuration) == "function" then
-		local ok, d = pcall(cs.GetSpellCooldownDuration, spellID)
-		if ok and d ~= nil then durObj = d end
-	end
-
-	if vis._cd and durObj and vis._cd.SetCooldownFromDurationObject then
-		pcall(vis._cd.SetCooldownFromDurationObject, vis._cd, durObj)
-	elseif vis._bar and durObj and vis._bar.SetTimerDuration then
-		local en = rawget(_G, "Enum")
-		local interp = en and en.StatusBarInterpolation and en.StatusBarInterpolation.Immediate or 0
-		local dir = en and en.StatusBarTimerDirection and en.StatusBarTimerDirection.RemainingTime or 1
-		pcall(vis._bar.SetTimerDuration, vis._bar, durObj, interp, dir)
-	end
-
-	if vis._countFS and cs and type(cs.GetSpellDisplayCount) == "function" then
-		local ok, disp = pcall(cs.GetSpellDisplayCount, spellID)
-		if ok and disp ~= nil then
-			pcall(vis._countFS.SetText, vis._countFS, disp)
-		else
-			vis._countFS:SetText("")
-		end
-	end
-
-	local targetTex = vis._icon or (vis._bar and vis._bar.GetStatusBarTexture and vis._bar:GetStatusBarTexture())
-	if targetTex then
-		local atk = UnitExists and readable(UnitExists("target")) ~= false
-			and UnitCanAttack and readable(UnitCanAttack("player", "target")) == true
-		if atk and cs and type(cs.IsSpellInRange) == "function" then
-			local ok, inRange = pcall(cs.IsSpellInRange, spellID, "target")
-			if ok and inRange ~= nil then
-				if CC and CC.SetVertexColorFromBool then
-					CC.SetVertexColorFromBool(targetTex, inRange, { 1, 1, 1, 1 }, { 0.90, 0.25, 0.25, 1 })
+			if ok then
+				node._container = cont
+				-- In "always" mode, keep a desaturated fallback icon behind native container
+				if it.mode == "always" then
+					local bgVis = createDisplayVisual(node.frame, it, node.resolved.icon, node.resolved.name or it.name)
+					if bgVis._icon and bgVis._icon.SetDesaturated then pcall(bgVis._icon.SetDesaturated, bgVis._icon, true) end
+					if bgVis._icon and bgVis._icon.SetVertexColor then bgVis._icon:SetVertexColor(0.55, 0.55, 0.6, 0.75) end
+					if bgVis.SetFrameLevel and cont.GetFrameLevel then
+						pcall(bgVis.SetFrameLevel, bgVis, max(0, (cont:GetFrameLevel() or 2) - 1))
+					end
+					node._alwaysBg = bgVis
 				end
 				return
 			end
 		end
-		if cs and type(cs.IsSpellUsable) == "function" then
-			local ok, usable, noMana = pcall(cs.IsSpellUsable, spellID)
+	end
+
+	-- Fallback & specialized triggers (missing, cooldown, proc, usable, available, item_cd, power, health)
+	local vis = createDisplayVisual(node.frame, it, node.resolved.icon, node.resolved.name or it.name)
+	node._visual = vis
+
+	if (it.trigger == "missing" or it.mode == "missing_or_expiring") and #node.resolved.ids > 0 then
+		buildMissingGroupClip(node, w, h)
+	end
+
+	if it.glow and cc and cc.Glow then
+		cc.Glow.Show(vis, { color = it.glowColor or it.color, style = it.glowStyle })
+	elseif cc and cc.Glow then
+		cc.Glow.Hide(vis)
+	end
+end
+
+-- Non-secret castSignal stack reader (never compares secrets)
+local function readCastSignalStacks(sig)
+	if type(sig) ~= "table" or not sig.spell then return nil end
+	local spell = sig.spell
+	local per = tonumber(sig.perStack) or 0.2
+	local maxS = tonumber(sig.maxStacks) or 5
+
+	if per < 0 and C_Spell and C_Spell.GetSpellPowerCost then
+		local ok, costs = pcall(C_Spell.GetSpellPowerCost, spell)
+		local cost = ok and type(costs) == "table" and costs[1] and readable(costs[1].cost)
+		if type(cost) == "number" and cost > 0 then
+			local base = castBaselines[spell]
+			if not base or cost < base then
+				castBaselines[spell] = cost
+				base = cost
+			end
+			local inc = (cost / base) - 1
+			local s = floor(inc / abs(per) + 0.5)
+			return clamp(s, 0, maxS)
+		end
+	elseif per > 0 and type(GetSpellInfo) == "function" then
+		local _, _, _, castTime = GetSpellInfo(spell)
+		local ct = readable(castTime)
+		if type(ct) == "number" and ct > 0 then
+			local base = castBaselines[spell]
+			if not base or ct > base then
+				castBaselines[spell] = ct
+				base = ct
+			end
+			local red = 1 - (ct / base)
+			local s = floor(red / per + 0.5)
+			return clamp(s, 0, maxS)
+		end
+	end
+	return nil
+end
+
+local function readAuraCountOOC(it, resolved)
+	if inCombat() or not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return nil end
+	for _, sid in ipairs(resolved.ids or {}) do
+		local ok, a = pcall(C_UnitAuras.GetPlayerAuraBySpellID, sid)
+		if ok and type(a) == "table" then
+			local apps = readable(a.applications)
+			return type(apps) == "number" and apps or 1
+		end
+	end
+	return 0
+end
+
+local function updateCooldownNode(node)
+	local vis = node._visual
+	if not vis then return end
+	local it = node.item
+	local cc = CC()
+
+	if it.trigger == "item_cd" and it.itemID > 0 then
+		local start, dur = nil, nil
+		if C_Item and C_Item.GetItemCooldown then
+			local ok, s, d = pcall(C_Item.GetItemCooldown, it.itemID)
+			if ok then start, dur = readable(s), readable(d) end
+		elseif type(GetItemCooldown) == "function" then
+			local ok, s, d = pcall(GetItemCooldown, it.itemID)
+			if ok then start, dur = readable(s), readable(d) end
+		end
+		if vis._cd and vis._cd.SetCooldown and type(start) == "number" and type(dur) == "number" and dur > 0 then
+			pcall(vis._cd.SetCooldown, vis._cd, start, dur)
+		elseif vis._cd and vis._cd.Clear then
+			pcall(vis._cd.Clear, vis._cd)
+		end
+		return
+	end
+
+	local spellID = node.resolved.primaryID or tonumber(it.query)
+	if not spellID then return end
+
+	if (it.trigger == "cooldown" or it.trigger == "available") and C_Spell and C_Spell.GetSpellCooldownDuration then
+		local ok, durObj = pcall(C_Spell.GetSpellCooldownDuration, spellID)
+		if ok and durObj then
+			if vis._cd and vis._cd.SetCooldownFromDurationObject then
+				pcall(vis._cd.SetCooldownFromDurationObject, vis._cd, durObj)
+			end
+			if vis._bar and vis._bar.SetTimerDuration then
+				local en = rawget(_G, "Enum")
+				local interp = en and en.StatusBarInterpolation and en.StatusBarInterpolation.Immediate or 0
+				local dir = en and en.StatusBarTimerDirection and en.StatusBarTimerDirection.RemainingTime or 1
+				pcall(vis._bar.SetTimerDuration, vis._bar, durObj, interp, dir)
+			end
+		end
+	end
+
+	-- Non-secret usability & range check
+	if vis._icon and vis._icon.SetDesaturated and it.desaturateInactive then
+		if C_Spell and C_Spell.IsSpellUsable then
+			local ok, usable = pcall(C_Spell.IsSpellUsable, spellID)
+			local u = ok and readable(usable)
+			if u ~= nil then pcall(vis._icon.SetDesaturated, vis._icon, not u) end
+		end
+	end
+	if it.rangeCheck and vis._icon and vis._icon.SetVertexColor then
+		if C_Spell and C_Spell.IsSpellInRange then
+			local ok, inRange = pcall(C_Spell.IsSpellInRange, spellID, it.unit or "target")
+			local r = ok and readable(inRange)
+			if r == false then
+				vis._icon:SetVertexColor(0.95, 0.25, 0.25, 1)
+			elseif r == true then
+				vis._icon:SetVertexColor(1, 1, 1, 1)
+			end
+		end
+	end
+end
+
+local function isProcActive(node)
+	for _, sid in ipairs(node.resolved.ids or {}) do
+		if activeProcs[sid] then return true end
+	end
+	return false
+end
+
+local function isPlayerSpellKnown(spellID)
+	if not spellID or spellID <= 0 then return true end
+	if type(IsPlayerSpell) == "function" then
+		local ok, k = pcall(IsPlayerSpell, spellID)
+		if ok and readable(k) ~= nil then return readable(k) == true end
+	end
+	if type(IsSpellKnown) == "function" then
+		local ok, k = pcall(IsSpellKnown, spellID)
+		if ok and readable(k) ~= nil then return readable(k) == true end
+	end
+	return false
+end
+
+local function passesLoadConditions(it)
+	if not it.enabled then return false end
+	if it.classOnly and it.classOnly ~= playerClass() then return false end
+	if it.specOnly and it.specOnly ~= "" and it.specOnly ~= AE.DetectPlayerSpec() then return false end
+	if it.talentSpellID and it.talentSpellID > 0 and not isPlayerSpellKnown(it.talentSpellID) then return false end
+	if it.combatOnly and not inCombat() then return false end
+	if it.outOfCombatOnly and inCombat() then return false end
+	if it.stanceOnly and it.stanceOnly > 0 and type(GetShapeshiftForm) == "function" then
+		local ok, form = pcall(GetShapeshiftForm)
+		if ok and readable(form) ~= it.stanceOnly then return false end
+	end
+	if it.instanceOnly and it.instanceOnly ~= "" then
+		if type(IsInInstance) == "function" then
+			local ok, inInst, instType = pcall(IsInInstance)
 			if ok then
-				local rNoMana, rUsable = readable(noMana), readable(usable)
-				if rNoMana == true and targetTex.SetVertexColor then
-					targetTex:SetVertexColor(0.45, 0.55, 1.0, 1)
-				elseif rUsable == false and targetTex.SetVertexColor then
-					targetTex:SetVertexColor(0.55, 0.55, 0.58, 1)
-				elseif targetTex.SetVertexColor then
-					targetTex:SetVertexColor(1, 1, 1, 1)
-				end
+				if not inInst then return false end
+				if it.instanceOnly == "party" and instType ~= "party" then return false end
+				if it.instanceOnly == "raid" and instType ~= "raid" then return false end
+				if it.instanceOnly == "pvp" and instType ~= "pvp" and instType ~= "arena" then return false end
 			end
 		end
-	end
-end
-
-local function updateFallbackVisibility(node)
-	local it = node.item
-	if it.trigger == "missing" and not node._container and node._clip then
-		local present = false
-		local ca = rawget(_G, "C_UnitAuras")
-		if ca and type(ca.GetPlayerAuraBySpellID) == "function" then
-			for _, id in ipairs(node.resolved.ids) do
-				local ok, data = pcall(ca.GetPlayerAuraBySpellID, id)
-				if ok and data ~= nil then present = true; break end
-			end
-		end
-		node._clip:SetShown(previewing or not present)
-	end
-end
-
-local function nodeVisible(node)
-	if not AE.IsEnabled() then return false end
-	local it = node.item
-	if not (it.enabled and node.activeClass) then return false end
-	if previewing then return true end
-	if it.combatOnly and not inFight then return false end
-	if it.trigger == "proc" then
-		for id in pairs(node.resolved.idSet) do
-			if activeProcs[id] then return true end
-		end
-		return false
 	end
 	return true
 end
 
+local function isUsableReady(node)
+	local spellID = node.resolved.primaryID or tonumber(node.item.query)
+	if not spellID then return false end
+	if C_Spell and C_Spell.IsSpellUsable then
+		local ok, usable = pcall(C_Spell.IsSpellUsable, spellID)
+		if ok and readable(usable) == false then return false end
+	end
+	if node.item.trigger == "available" and C_Spell and C_Spell.GetSpellCooldown then
+		local ok, info = pcall(C_Spell.GetSpellCooldown, spellID)
+		if ok and type(info) == "table" then
+			local dur = readable(info.duration)
+			if type(dur) == "number" and dur > 1.5 then return false end
+		end
+	end
+	return true
+end
+
+local function isMissingActiveOOC(node)
+	local it = node.item
+	if inCombat() or not C_UnitAuras or not C_UnitAuras.GetPlayerAuraBySpellID then return true end
+	if (it.unit or "player") ~= "player" then return true end
+	for _, sid in ipairs(node.resolved.ids or {}) do
+		local ok, a = pcall(C_UnitAuras.GetPlayerAuraBySpellID, sid)
+		if ok and a then
+			if it.mode == "missing_or_expiring" and it.pandemic > 0 then
+				local exp = readable(a.expirationTime)
+				local now = GetTime and GetTime() or 0
+				if type(exp) == "number" and exp > 0 and (exp - now) <= it.pandemic then
+					return true
+				end
+			end
+			return false
+		end
+	end
+	return true
+end
+
+local function updateItemGatesAndPips(node)
+	local it = node.item
+	local cc = CC()
+	local vis = node._visual
+	if (it.trigger == "power" or it.trigger == "health") and vis and vis._bar and vis._bar.SetValue then
+		if it.trigger == "power" then
+			local pt = it.powerType or 0
+			if UnitPowerPercent and cc and cc.CreateLinearCurve then
+				local ok, val = pcall(UnitPowerPercent, "player", pt, false, cc.CreateLinearCurve())
+				if ok and val ~= nil then
+					pcall(vis._bar.SetMinMaxValues, vis._bar, 0, 1)
+					pcall(vis._bar.SetValue, vis._bar, val)
+				end
+			elseif type(UnitPower) == "function" and type(UnitPowerMax) == "function" then
+				local c, m = readable(UnitPower("player", pt)), readable(UnitPowerMax("player", pt))
+				if type(c) == "number" and type(m) == "number" and m > 0 then
+					pcall(vis._bar.SetMinMaxValues, vis._bar, 0, m)
+					pcall(vis._bar.SetValue, vis._bar, c)
+				end
+			end
+		else
+			local u = it.unit or "player"
+			if UnitHealthPercent and cc and cc.CreateLinearCurve then
+				local ok, val = pcall(UnitHealthPercent, u, false, cc.CreateLinearCurve())
+				if ok and val ~= nil then
+					pcall(vis._bar.SetMinMaxValues, vis._bar, 0, 1)
+					pcall(vis._bar.SetValue, vis._bar, val)
+				end
+			elseif type(UnitHealth) == "function" and type(UnitHealthMax) == "function" then
+				local c, m = readable(UnitHealth(u)), readable(UnitHealthMax(u))
+				if type(c) == "number" and type(m) == "number" and m > 0 then
+					pcall(vis._bar.SetMinMaxValues, vis._bar, 0, m)
+					pcall(vis._bar.SetValue, vis._bar, c)
+				end
+			end
+		end
+	end
+	if cc then
+		if it.powerGate ~= "" then
+			cc.ApplyPowerGate(node.frame, "player", it.powerType, it.powerGate, it.powerThreshold)
+		elseif it.healthGate ~= "" then
+			cc.ApplyHealthGate(node.frame, it.unit or "player", it.healthGate, it.healthThreshold)
+		elseif node.frame.SetAlpha then
+			node.frame:SetAlpha(1)
+		end
+	end
+	if it.display == "overlay" and it.pipCount > 0 then
+		local count = stackTestCounts[it.id] or readCastSignalStacks(it.castSignal) or readAuraCountOOC(it, node.resolved) or 0
+		AE._updatePipState(node, count)
+	end
+end
+
+local function nodeVisible(node)
+	local it = node.item
+	if not passesLoadConditions(it) then return false end
+	if previewing then return true end
+
+	if it.trigger == "proc" then
+		return isProcActive(node)
+	elseif it.trigger == "usable" or it.trigger == "available" then
+		return isUsableReady(node)
+	elseif it.trigger == "missing" or it.mode == "missing_or_expiring" then
+		return isMissingActiveOOC(node)
+	end
+	return true
+end
+
+local function updateFallbackVisibility(node)
+	if not node.frame then return end
+	local vis = nodeVisible(node)
+	if vis then node.frame:Show() else node.frame:Hide() end
+	if vis then
+		updateCooldownNode(node)
+		updateItemGatesAndPips(node)
+	end
+end
+
 local function hidePreviewTooltip(frame)
-	if GameTooltip and GameTooltip:IsOwned(frame) then GameTooltip:Hide() end
+	local tip = GameTooltip
+	if tip and tip.IsOwned and tip:IsOwned(frame) then tip:Hide() end
 end
 
 local function configurePreviewTooltip(node)
-	local frame = node.frame
-	frame:SetScript("OnEnter", function(self)
-		if not (node.previewHover and not inCombat() and GameTooltip) then return end
-		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		local resolved, item = node.resolved, node.item
-		if resolved.primaryID and GameTooltip.SetSpellByID then
-			GameTooltip:SetSpellByID(resolved.primaryID)
-		else
-			GameTooltip:SetText(item.name ~= "" and item.name or item.id)
-		end
-		GameTooltip:Show()
-	end)
-	frame:SetScript("OnLeave", hidePreviewTooltip)
-	frame:SetScript("OnHide", hidePreviewTooltip)
-end
-
-local function refreshVisibility()
-	local on = AE.IsEnabled()
-	local canHover = previewing and not inFight and not inCombat()
-	for id, gf in pairs(groupFrames) do
-		local anyVisible = false
-		for _, node in pairs(nodes) do
-			if node.item.group == id and nodeVisible(node) then
-				anyVisible = true
-				break
-			end
-		end
-		gf:SetShown(on and (previewing or anyVisible))
-	end
-	for _, id in ipairs(nodeOrder) do
-		local node = nodes[id]
-		if node and node.frame then
-			local vis = nodeVisible(node)
-			local hover = vis and canHover
-			if node.previewHover ~= hover then
-				node.previewHover = hover
-				node.frame:EnableMouseMotion(hover)
-				if not hover then hidePreviewTooltip(node.frame) end
-			end
-			node.frame:SetShown(vis)
-			if vis and node.item.trigger == "cooldown" and not previewing then
-				updateCooldownNode(node)
-			elseif vis and node.item.trigger == "missing" then
-				updateFallbackVisibility(node)
-			end
-		end
+	local f = node.frame
+	local tip = GameTooltip
+	if not (f and tip and tip.SetOwner) then return end
+	if f.EnableMouseMotion then pcall(f.EnableMouseMotion, f, previewing) end
+	if not previewing then hidePreviewTooltip(f) end
+	if not f._arTipBound then
+		f._arTipBound = true
+		f:SetScript("OnEnter", function(self)
+			if inCombat() or not previewing then return end
+			local spellID = node.resolved and node.resolved.primaryID
+			local label = (node.resolved and node.resolved.name) or node.item.name
+			tip:SetOwner(self, "ANCHOR_TOP")
+			if spellID and tip.SetSpellByID then tip:SetSpellByID(spellID)
+			elseif tip.SetText then tip:SetText(label) end
+			if tip.Show then tip:Show() end
+		end)
+		f:SetScript("OnLeave", hidePreviewTooltip)
 	end
 end
 
 local function layoutGroups()
 	if inCombat() then return end
+	local groups = AE.GetGroups()
 	local byGroup = {}
+	for _, g in ipairs(groups) do byGroup[g.id] = {} end
+
 	for _, id in ipairs(nodeOrder) do
-		local node = nodes[id]
-		if node and node.item.group ~= "" then
-			byGroup[node.item.group] = byGroup[node.item.group] or {}
-			byGroup[node.item.group][#byGroup[node.item.group] + 1] = node
-		elseif node and node.frame then
-			node.frame:SetParent(UIParent)
-			local p, rp, x, y = posForItem(node.item.id)
-			node.frame:ClearAllPoints()
-			node.frame:SetPoint(p, UIParent, rp, x, y)
+		local nd = nodes[id]
+		if nd and nd.frame then
+			configurePreviewTooltip(nd)
+			local gID = nd.item.group
+			local include = byGroup[gID] ~= nil
+			if include and groups then
+				local grpObj = AE.GetGroup(gID)
+				if grpObj and grpObj.collapse and not previewing and not nd.frame:IsShown() then
+					include = false
+				end
+			end
+			if include then
+				byGroup[gID][#byGroup[gID] + 1] = nd
+			elseif not byGroup[gID] then
+				if not inCombat() then
+					local pt, rel, x, y = posForItem(nd.item.id)
+					nd.frame:ClearAllPoints()
+					nd.frame:SetPoint(pt, UIParent, rel, x, y)
+				end
+			end
 		end
 	end
 
-	for _, g in ipairs(AE.GetGroups()) do
-		local gf = ensureGroupFrame(g)
-		local members = byGroup[g.id] or {}
-		local grow = g.grow or "RIGHT"
-		local gap = g.spacing or 6
-		local totalW, totalH, maxW, maxH = 0, 0, 0, 0
-		for i, node in ipairs(members) do
-			local w, h = itemDimensions(node.item)
-			maxW = max(maxW, w)
-			maxH = max(maxH, h)
-			totalW = totalW + w + (i > 1 and gap or 0)
-			totalH = totalH + h + (i > 1 and gap or 0)
+	for _, g in ipairs(groups) do
+		local gf = groupFrames[g.id]
+		local list = byGroup[g.id] or {}
+		if g.sortBy == "name" then
+			table.sort(list, function(a, b) return (a.item.name or "") < (b.item.name or "") end)
 		end
-		if grow == "UP" or grow == "DOWN" then
-			gf:SetSize(max(36, maxW), max(36, totalH))
-		else
-			gf:SetSize(max(36, totalW), max(36, maxH))
-		end
+		if gf and #list > 0 then
+			local gap = g.spacing or 6
+			local n = #list
+			local totalW, totalH, maxW, maxH = 0, 0, 0, 0
+			for i, nd in ipairs(list) do
+				local w, h = itemDimensions(nd.item)
+				totalW = totalW + w + (i > 1 and gap or 0)
+				totalH = totalH + h + (i > 1 and gap or 0)
+				maxW = max(maxW, w)
+				maxH = max(maxH, h)
+			end
+			if gf.SetSize then
+				if g.grow == "GRID" then
+					local cols = min(n, g.gridCols or 4)
+					local rows = ceil(n / max(1, cols))
+					gf:SetSize(cols * (maxW + gap) - gap, rows * (maxH + gap) - gap)
+				elseif g.grow == "UP" or g.grow == "DOWN" or g.grow == "CENTER_V" then
+					gf:SetSize(maxW, max(20, totalH))
+				else
+					gf:SetSize(max(20, totalW), maxH)
+				end
+			end
 
-		local offset = (grow == "CENTER_H") and (-totalW / 2) or 0
-		for _, node in ipairs(members) do
-			local w, h = itemDimensions(node.item)
-			node.frame:SetParent(gf)
-			node.frame:ClearAllPoints()
-			if grow == "LEFT" then
-				node.frame:SetPoint("RIGHT", gf, "RIGHT", -offset, 0)
-				offset = offset + w + gap
-			elseif grow == "UP" then
-				node.frame:SetPoint("BOTTOM", gf, "BOTTOM", 0, offset)
-				offset = offset + h + gap
-			elseif grow == "DOWN" then
-				node.frame:SetPoint("TOP", gf, "TOP", 0, -offset)
-				offset = offset + h + gap
-			elseif grow == "CENTER_H" then
-				node.frame:SetPoint("LEFT", gf, "CENTER", offset, 0)
-				offset = offset + w + gap
+			if g.grow == "GRID" then
+				local cols = max(1, g.gridCols or 4)
+				for i, nd in ipairs(list) do
+					local idx = i - 1
+					local col = idx % cols
+					local row = floor(idx / cols)
+					nd.frame:ClearAllPoints()
+					nd.frame:SetPoint("TOPLEFT", gf, "TOPLEFT", col * (maxW + gap), -row * (maxH + gap))
+				end
+			elseif g.grow == "CENTER_H" then
+				local ox = -totalW / 2
+				for _, nd in ipairs(list) do
+					local w = itemDimensions(nd.item)
+					nd.frame:ClearAllPoints()
+					nd.frame:SetPoint("LEFT", gf, "CENTER", ox, 0)
+					ox = ox + w + gap
+				end
+			elseif g.grow == "CENTER_V" then
+				local oy = totalH / 2
+				for _, nd in ipairs(list) do
+					local _, h = itemDimensions(nd.item)
+					nd.frame:ClearAllPoints()
+					nd.frame:SetPoint("TOP", gf, "CENTER", 0, oy)
+					oy = oy - h - gap
+				end
 			else
-				node.frame:SetPoint("LEFT", gf, "LEFT", offset, 0)
-				offset = offset + w + gap
+				local off = 0
+				for _, nd in ipairs(list) do
+					local w, h = itemDimensions(nd.item)
+					nd.frame:ClearAllPoints()
+					if g.grow == "LEFT" then
+						nd.frame:SetPoint("RIGHT", gf, "RIGHT", -off, 0); off = off + w + gap
+					elseif g.grow == "UP" then
+						nd.frame:SetPoint("BOTTOM", gf, "BOTTOM", 0, off); off = off + h + gap
+					elseif g.grow == "DOWN" then
+						nd.frame:SetPoint("TOP", gf, "TOP", 0, -off); off = off + h + gap
+					else
+						nd.frame:SetPoint("LEFT", gf, "LEFT", off, 0); off = off + w + gap
+					end
+				end
 			end
 		end
 	end
 end
 
+local function refreshVisibility()
+	for _, id in ipairs(nodeOrder) do
+		local nd = nodes[id]
+		if nd then
+			updateFallbackVisibility(nd)
+			configurePreviewTooltip(nd)
+		end
+	end
+	layoutGroups()
+end
+
 local function teardownNodes()
 	clearSounds()
-	for _, node in pairs(nodes) do
-		if node.frame then
-			hidePreviewTooltip(node.frame)
-			if CC and CC.Glow then
-				CC.Glow.Hide(node.frame)
-				if node._clip then CC.Glow.Hide(node._clip) end
-			end
-			node.frame:Hide()
+	for _, id in ipairs(nodeOrder) do
+		local nd = nodes[id]
+		if nd and nd.frame then
+			hidePreviewTooltip(nd.frame)
+			nd.frame:Hide()
+			nd.frame:SetParent(nil)
 		end
 	end
 	nodes = {}
 	nodeOrder = {}
+	if runtimeTimer then
+		runtimeTimer:SetScript("OnUpdate", nil)
+		runtimeTimer:Hide()
+	end
+end
+
+local function syncRuntimeDriver()
+	local needTimer = false
+	for _, id in ipairs(nodeOrder) do
+		local it = nodes[id] and nodes[id].item
+		if it and (it.trigger == "power" or it.trigger == "health" or it.powerGate ~= "" or it.healthGate ~= "" or it.castSignal or it.rangeCheck) then
+			needTimer = true
+			break
+		end
+	end
+	if not needTimer then
+		if runtimeTimer then runtimeTimer:SetScript("OnUpdate", nil); runtimeTimer:Hide() end
+		return
+	end
+	if not runtimeTimer then runtimeTimer = CreateFrame("Frame") end
+	local elapsed = 0
+	runtimeTimer:SetScript("OnUpdate", function(_, dt)
+		elapsed = elapsed + (dt or 0.05)
+		if elapsed < 0.12 then return end
+		elapsed = 0
+		for _, id in ipairs(nodeOrder) do
+			local nd = nodes[id]
+			if nd and nd.frame and nd.frame:IsShown() then
+				updateItemGatesAndPips(nd)
+				if nd.item.rangeCheck then updateCooldownNode(nd) end
+			end
+		end
+	end)
+	runtimeTimer:Show()
 end
 
 local function rebuildAll()
 	if inCombat() then
 		pendingRebuild = true
-		refreshVisibility()
-		return
+		return false
 	end
 	pendingRebuild = false
 	teardownNodes()
 
-	if not AE.IsEnabled() then
+	if not isEnabled() then
 		for _, gf in pairs(groupFrames) do gf:Hide() end
-		return
+		return true
 	end
 
-	local cls = playerClass()
-	local list = AE.GetItems()
+	local groups = AE.GetGroups()
+	local validGroup = {}
+	for _, g in ipairs(groups) do
+		validGroup[g.id] = true
+		ensureGroupFrame(g):Show()
+	end
+	for id, gf in pairs(groupFrames) do
+		if not validGroup[id] then gf:Hide() end
+	end
+
+	local si = SI()
 	local builtList = {}
-	for _, g in ipairs(AE.GetGroups()) do ensureGroupFrame(g) end
+	for _, it in ipairs(AE.GetItems()) do
+		if it.enabled then
+			local resolved = si and si.Resolve(it.query ~= "" and it.query or it.name, it.exactID)
+				or { ids = {}, idSet = {}, name = it.name, icon = 134400 }
+			local gf = it.group ~= "" and groupFrames[it.group] or nil
+			local parent = gf or UIParent
+			local f = CreateFrame("Frame", nil, parent)
+			if not gf then
+				local pt, rel, x, y = posForItem(it.id)
+				f:SetPoint(pt, UIParent, rel, x, y)
+				if ns.Movers and ns.Movers.Register then
+					local itemID, itemName = it.id, it.name
+					ns.Movers.Register(f, {
+						name = itemName,
+						group = L["Auras"] or "Auras",
+						onSave = function(point, _, relPoint, ox, oy)
+							if ns.Set then
+								ns.Set("auraStudio.pos." .. itemID, {
+									point = point, relPoint = relPoint, x = floor(ox + 0.5), y = floor(oy + 0.5),
+								})
+							end
+						end,
+					})
+				end
+			end
 
-	for _, it in ipairs(list) do
-		local resolved = SI and SI.Resolve and SI.Resolve(it.query, it.exactID) or { ids = {}, idSet = {}, name = it.name, icon = 134400 }
-		local parent = (it.group ~= "" and groupFrames[it.group]) or UIParent
-		local f = CreateFrame("Frame", "AzerothRouteAuraItem_" .. it.id, parent)
-		f:Hide()
-		local node = {
-			item = it,
-			resolved = resolved,
-			activeClass = (not it.classOnly) or (it.classOnly == cls),
-			frame = f,
-		}
-		nodes[it.id] = node
-		nodeOrder[#nodeOrder + 1] = it.id
-		builtList[#builtList + 1] = node
-		configurePreviewTooltip(node)
-		buildAuraNode(node)
-
-		if it.group == "" and not moversRegistered["item_" .. it.id] and ns.Movers and ns.Movers.Register then
-			moversRegistered["item_" .. it.id] = true
-			ns.Movers.Register({
-				key = "aurastudio_item_" .. it.id,
-				label = it.name ~= "" and it.name or it.id,
-				frame = function() return nodes[it.id] and nodes[it.id].frame end,
-				size = function() return itemDimensions(it) end,
-				get = function() return posForItem(it.id) end,
-				set = function(p, rp, x, y)
-					if ns.Set then ns.Set(PREFIX .. "pos.item_" .. it.id, { p, rp, x, y }) end
-					local nd = nodes[it.id]
-					if nd and nd.frame and not inCombat() then
-						nd.frame:ClearAllPoints()
-						nd.frame:SetPoint(p, UIParent, rp, x, y)
-					end
-				end,
-				reset = function()
-					if ns.Set then ns.Set(PREFIX .. "pos.item_" .. it.id, nil) end
-					local nd = nodes[it.id]
-					if nd and nd.frame and not inCombat() then
-						local p, rp, x, y = posForItem(it.id)
-						nd.frame:ClearAllPoints()
-						nd.frame:SetPoint(p, UIParent, rp, x, y)
-					end
-				end,
-				enabled = function()
-					local cur = AE.GetItem(it.id)
-					return AE.IsEnabled() and cur and cur.enabled and cur.group == ""
-				end,
-				keys = { PREFIX .. "pos.item_" .. it.id },
-				settings = "auraStudio.enabled",
-			})
+			local node = { id = it.id, item = it, resolved = resolved, frame = f }
+			nodes[it.id] = node
+			nodeOrder[#nodeOrder + 1] = it.id
+			builtList[#builtList + 1] = node
+			buildAuraNode(node)
+			updateFallbackVisibility(node)
 		end
 	end
 
-	layoutGroups()
-	refreshVisibility()
 	registerSounds(builtList)
+	layoutGroups()
+	syncRuntimeDriver()
+	return true
 end
 
 function AE.IsPreview()
@@ -996,14 +1877,11 @@ function AE.IsPreview()
 end
 
 function AE.SetPreview(on)
-	if inCombat() then return false end
-	if not on then
+	if on and inCombat() then
 		previewing = false
-		refreshVisibility()
-		return true
+		return false
 	end
-	if not AE.IsEnabled() then return false end
-	previewing = true
+	previewing = on and true or false
 	refreshVisibility()
 	return true
 end
@@ -1019,7 +1897,9 @@ local function onEvent(event, arg1)
 	elseif event == "PLAYER_REGEN_ENABLED" then
 		inFight = false
 		if pendingRebuild then rebuildAll() else refreshVisibility() end
-	elseif event == "SPELLS_CHANGED" or event == "PLAYER_TALENT_UPDATE" then
+	elseif event == "SPELLS_CHANGED" or event == "PLAYER_TALENT_UPDATE"
+		or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "UPDATE_SHAPESHIFT_FORM"
+		or event == "ZONE_CHANGED_NEW_AREA" then
 		rebuildAll()
 	elseif event == "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" then
 		local id = readable(arg1)
@@ -1034,18 +1914,28 @@ local function onEvent(event, arg1)
 			refreshVisibility()
 		end
 	elseif event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_CHARGES"
-		or event == "SPELL_UPDATE_USABLE" or event == "PLAYER_TARGET_CHANGED" then
+		or event == "SPELL_UPDATE_USABLE" or event == "PLAYER_TARGET_CHANGED"
+		or event == "BAG_UPDATE_COOLDOWN" then
 		for _, id in ipairs(nodeOrder) do
 			local nd = nodes[id]
-			if nd and nd.item.trigger == "cooldown" and nd.frame and nd.frame:IsShown() then
-				updateCooldownNode(nd)
+			if nd and (nd.item.trigger == "cooldown" or nd.item.trigger == "available" or nd.item.trigger == "usable" or nd.item.trigger == "item_cd") then
+				updateFallbackVisibility(nd)
 			end
 		end
+		layoutGroups()
 	elseif event == "UNIT_AURA" and arg1 == "player" then
 		for _, id in ipairs(nodeOrder) do
 			local nd = nodes[id]
-			if nd and nd.item.trigger == "missing" and not nd._container then
+			if nd and (nd.item.trigger == "missing" or nd.item.mode == "missing_or_expiring" or nd.item.display == "overlay") and not nd._container then
 				updateFallbackVisibility(nd)
+			end
+		end
+		layoutGroups()
+	elseif (event == "UNIT_POWER_UPDATE" or event == "UNIT_HEALTH") and arg1 == "player" then
+		for _, id in ipairs(nodeOrder) do
+			local nd = nodes[id]
+			if nd and nd.frame and nd.frame:IsShown() then
+				updateItemGatesAndPips(nd)
 			end
 		end
 	end
@@ -1054,19 +1944,20 @@ end
 if ns.RegisterEvent then
 	for _, ev in ipairs({
 		"PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
-		"SPELLS_CHANGED", "PLAYER_TALENT_UPDATE",
+		"SPELLS_CHANGED", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
+		"UPDATE_SHAPESHIFT_FORM", "ZONE_CHANGED_NEW_AREA",
 		"SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE",
 		"SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "SPELL_UPDATE_USABLE",
-		"PLAYER_TARGET_CHANGED", "UNIT_AURA",
+		"BAG_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "UNIT_AURA",
+		"UNIT_POWER_UPDATE", "UNIT_HEALTH",
 	}) do
 		ns.RegisterEvent(ev, onEvent)
 	end
 end
 
-if Theme and Theme.OnChanged then
-	-- Repaint the existing displays: rebuilding would replace native slots,
-	-- active timers, and sound registrations on every theme refresh.
-	Theme.OnChanged(function()
+local th = Theme()
+if th and th.OnChanged then
+	th.OnChanged(function()
 		for _, node in pairs(nodes) do
 			if node._visual then styleDisplayVisual(node._visual, node.item) end
 			for _, visual in ipairs(node._nativeVisuals or {}) do styleDisplayVisual(visual, node.item) end
@@ -1092,3 +1983,4 @@ end
 AE._itemFrame = function(id) return nodes[id] and nodes[id].frame or nil end
 AE._groupFrame = function(id) return groupFrames[id] end
 AE._rebuildAll = rebuildAll
+AE._readCastSignal = readCastSignalStacks
