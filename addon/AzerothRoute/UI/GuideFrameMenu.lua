@@ -42,6 +42,8 @@ ns.UI.GuideFrame.Part(function(GF)
 			{ text = L["Report a problem"], icon = "bug", onClick = function() UI.ShowReport() end },
 			{ separator = true },
 		}
+		-- The notice history (UI/Notices.lua), after Report a problem, with its unread count.
+		if UI.Notices then table.insert(items, 5, UI.Notices.MenuItem()) end
 		-- Pin the shown step's quests in the log as along the way, or unpin them (#644).
 		local pins = GF.PinItems(GF.View())
 		for _, it in ipairs(pins) do items[#items + 1] = it end

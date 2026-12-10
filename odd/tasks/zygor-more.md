@@ -23,8 +23,8 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
 
 ## Tasks
 
-- T1 (S5, S6) explorer: feasibility map (dual spec on Forever, skinnable creatures and fishing pool data). Commit: -
-- T2 (S2, S7) worker, worktree zm-notices. Commit: -
+- T1 (S5, S6) explorer: feasibility map (dual spec on Forever, skinnable creatures and fishing pool data). Commit: c8a73e5
+- T2 (S2, S7) worker, worktree zm-notices. Commit: bc6a064
 - T3 (S3, S7) worker, worktree zm-weapon. Commit: -
 - T4 (S4, S7) worker, worktree zm-bank. Commit: -
 - T5 (S5, S7) worker, after T1. Commit: -
@@ -46,3 +46,9 @@ the old base addon anywhere (odd/tasks/standalone.md S3). Runner: luajit Tests/*
   S5 now: a setting naming the off-spec (one of the class's specs); a tooltip line "Off-spec (<spec>): +N% upgrade"
   for items that upgrade the off-spec but not the main spec; no bag mark; Forever Leveling BiS and talent stats not
   applied to the off-spec. S6 now: fishing routes through pool spawn spots, zones by zone level; skinning left out.
+- L4 (T2, S2, S7): UI/Notices.lua: notices recorded per character (CharState().notices, last 100, the same within
+  60 s once, nothing while qol.noticeHistory is off) by post-hooks only: UI.Toasts.Place (banners, transport
+  countdowns, While you're here, rare and treasure alerts), UI.ClassToast.ShowCard (cards, spell cards), ns.Print
+  (chat notices, not replies to typed /ar commands). Window: newest first by day, filter, Clear asks first, a click
+  points the arrow or reopens the guide. Guide menu "Notices (N new)", /ar notices, Options > Quality of Life >
+  Notices (new tab). Tests/notice_history_check.lua RED then GREEN; suite 39/39.

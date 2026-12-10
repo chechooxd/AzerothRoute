@@ -80,4 +80,5 @@
 	<Script file="QuestieTurnIns.lua"/>
 	<Script file="Movers.lua"/>
 	<Script file="EditMode.lua"/>
+	<Script file="Notices.lua"/>
 </Ui>
