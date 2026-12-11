@@ -96,28 +96,51 @@ function Hooks.ObjectLines(owner, fn) return register("object", owner, fn) end
 function Hooks.ItemClick(owner, fn) return register("click", owner, fn) end
 function Hooks.QuestRows(owner, fn) return register("row", owner, fn) end
 
+local currentOwner
+local lineOwners = setmetatable({}, { __mode = "k" })
+
 -- Runs every callback of a kind; returns how many ran without error.
 local function run(kind, ...)
 	local list = lists[kind]
 	local n = #list
 	if n == 0 then return 0 end
 	-- A snapshot, so a callback that registers or removes one cannot skip another.
-	local fns = {}
-	for i = 1, n do fns[i] = list[i].fn end
+	local fns, owners = {}, {}
+	for i = 1, n do fns[i] = list[i].fn; owners[i] = list[i].owner end
 	local ok = 0
 	for i = 1, n do
+		local prev = currentOwner
+		currentOwner = owners[i]
 		local done, err = pcall(fns[i], ...)
+		currentOwner = prev
 		if done then ok = ok + 1 else report(err) end
 	end
 	return ok
 end
 
+function Hooks.LineOwner(tooltip, index)
+	local t = tooltip and lineOwners[tooltip]
+	return t and index and t[index] or nil
+end
+
 function Hooks.AddLine(tooltip, left, right, r, g, b, rr, rg, rb)
 	if not tooltip or left == nil then return end
+	local before = currentOwner and tooltip.NumLines and (function()
+		local ok, n = pcall(tooltip.NumLines, tooltip)
+		return ok and type(n) == "number" and not secret(n) and n or nil
+	end)()
 	if right ~= nil and tooltip.AddDoubleLine then
 		tooltip:AddDoubleLine(left, right, r, g, b, rr, rg, rb)
 	elseif tooltip.AddLine then
 		tooltip:AddLine(left, r, g, b)
+	end
+	if currentOwner and tooltip.NumLines then
+		local ok, after = pcall(tooltip.NumLines, tooltip)
+		if ok and type(after) == "number" and not secret(after) and after > 0 and (not before or after > before) then
+			local t = lineOwners[tooltip]
+			if not t then t = {}; lineOwners[tooltip] = t end
+			t[after] = currentOwner
+		end
 	end
 end
 
@@ -148,6 +171,7 @@ local clearChecked = setmetatable({}, { __mode = "k" })
 
 local function clearAdded(tooltip)
 	added[tooltip] = nil
+	lineOwners[tooltip] = nil
 end
 
 -- While AzerothRoute is hidden (ns.Hidden) no module adds a line.
@@ -170,6 +194,7 @@ local function decorate(kind, tooltip, key, ...)
 		end
 	end
 	local before = numLines(tooltip)
+	if before == 0 then lineOwners[tooltip] = nil end
 	local last = added[tooltip]
 	if last and last.key == key and last.kind == kind and before and before >= last.lines then return 0 end
 	run(kind, tooltip, ...)

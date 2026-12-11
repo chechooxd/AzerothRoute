@@ -14,6 +14,8 @@
 	<Script file="Locales\zhTW.lua"/>
 	<Script file="Settings.lua"/>
 	<Script file="PlacementPlan.lua"/>
+	<Script file="GameBridge.lua"/>
+	<Script file="TooltipData.lua"/>
 	<Script file="SpellAmounts.lua"/>
 	<Script file="Data\Schools.lua"/>
 	<Script file="Data\Stats.lua"/>
@@ -25,4 +27,6 @@
 	<Script file="Data\Skinning.lua"/>
 	<Script file="Data\SpellParts.lua"/>
 	<Script file="Data\Coefficients.lua"/>
+	<Script file="PanelLayout.lua"/>
+	<Script file="PanelRender.lua"/>
 </Ui>

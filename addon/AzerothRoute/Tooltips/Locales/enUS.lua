@@ -7,7 +7,8 @@ local TT = ns.TT; local locale = TT.Locale
 
 -- This file loads on every client, as the fallback; only the English one is
 -- English throughout.
-if GetLocale() == "enUS" then
+local _loc = GetLocale and GetLocale() or "enUS"
+if _loc == "enUS" or _loc == "enGB" then
     locale.supported = true
     locale.features = { coefficients = true }
 end
