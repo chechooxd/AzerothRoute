@@ -48,3 +48,4 @@ Games\Games.xml
 Rares\Rares.xml
 Talents\Talents.xml
 Alts\Alts.xml
+Tooltips\Tooltips.xml
