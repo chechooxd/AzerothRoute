@@ -34,4 +34,19 @@
 	<Script file="Builders\Unit.lua"/>
 	<Script file="Builders\Spell.lua"/>
 	<Script file="Builders\Object.lua"/>
+	<Script file="Builders\Aura.lua"/>
+	<Script file="Builders\Quest.lua"/>
+	<Script file="Builders\Imbue.lua"/>
+	<Script file="Builders\Macro.lua"/>
+	<Script file="Builders\PetAction.lua"/>
+	<Script file="Builders\Minimap.lua"/>
+	<Script file="Builders\FlightPath.lua"/>
+	<Script file="Builders\Mail.lua"/>
+	<Script file="Integration\Native.lua"/>
+	<Script file="Integration\Placement.lua"/>
+	<Script file="Integration\Hooks.lua"/>
+	<Script file="Integration\Details.lua"/>
+	<Script file="Integration\ItemLite.lua"/>
+	<Script file="Integration\Cursor.lua"/>
+	<Script file="Integration\Bootstrap.lua"/>
 </Ui>

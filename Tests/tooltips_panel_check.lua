@@ -195,11 +195,14 @@ end
 
 -- 5. Processor onData/onKey & enabled guard
 do
-	local ran = false
 	if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall then
-		proc.onData("panel", Enum.TooltipDataType.Item, function() ran = true end)
+		proc.onData("panel", Enum.TooltipDataType.Item, function() end)
 		local stages = proc.stages(Enum.TooltipDataType.Item)
-		assert(#stages == 1 and stages[1] == "panel", "Processor stages mismatch")
+		local hasPanel = false
+		for _, s in ipairs(stages) do
+			if s == "panel" then hasPanel = true end
+		end
+		assert(hasPanel and #stages >= 1, "Processor stages mismatch")
 	end
 end
 

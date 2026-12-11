@@ -691,7 +691,8 @@ local function insert(list, stage, handler)
 end
 
 function processor.available()
-	return TooltipDataProcessor ~= nil and type(TooltipDataProcessor.AddTooltipPostCall) == "function"
+	local tdp = rawget(_G, "TooltipDataProcessor")
+	return type(tdp) == "table" and type(tdp.AddTooltipPostCall) == "function"
 end
 
 function processor.onData(stage, dataType, handler)
@@ -699,8 +700,9 @@ function processor.onData(stage, dataType, handler)
 	if not list then
 		list = {}
 		byType[dataType] = list
-		if TooltipDataProcessor and type(TooltipDataProcessor.AddTooltipPostCall) == "function" then
-			TooltipDataProcessor.AddTooltipPostCall(dataType, function(tooltip, data)
+		local tdp = rawget(_G, "TooltipDataProcessor")
+		if type(tdp) == "table" and type(tdp.AddTooltipPostCall) == "function" then
+			tdp.AddTooltipPostCall(dataType, function(tooltip, data)
 				if profiler.frames or profiler.on then handover(tooltip) end
 				if processor.watcher then processor.watcher(tooltip, data) end
 				if ns.suspended or not ns.option("enabled") then return end

@@ -768,7 +768,8 @@ local function azerothThemeColors()
 	local bgr, bgg, bgb = T.Color("bg")
 	local pr, pg, pb = T.Color("panel")
 	local wr, wg, wb = T.Color("windowBorder")
-	local ar, ag, ab = (T.Accent and T.Accent()) or nil
+	local ar, ag, ab
+	if T.Accent then ar, ag, ab = T.Accent() end
 	-- Keep a rich dark tooltip surface even when the UI theme uses a light parchment/marble canvas.
 	local lum = 0.299 * (bgr or .04) + 0.587 * (bgg or .04) + 0.114 * (bgb or .05)
 	local dim = lum > 0.18 and (0.18 / lum) or 1
@@ -776,7 +777,7 @@ local function azerothThemeColors()
 		bg = { (bgr or .025) * dim, (bgg or .022) * dim, (bgb or .03) * dim },
 		top = { (pr or .05) * dim, (pg or .045) * dim, (pb or .06) * dim },
 		border = { wr or ar or .65, wg or ag or .52, wb or ab or .35 },
-		accent = ar and { ar, ag, ab } or nil,
+		accent = (type(ar) == "number" and type(ag) == "number" and type(ab) == "number") and { ar, ag, ab } or nil,
 	}
 end
 
