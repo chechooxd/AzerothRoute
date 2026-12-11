@@ -180,6 +180,10 @@ _G.CreateFrame = function(kind, name, parent, template)
 		end
 		if origSetParent then return origSetParent(s, newParent) end
 	end
+	f.SetWidth = function(s, w) s._w = w end
+	f.GetWidth = function(s) return s._w or 100 end
+	f.SetHeight = function(s, h) s._h = h end
+	f.GetHeight = function(s) return s._h or 20 end
 	f.SetSize = function(s, w, h) s._w = w; s._h = h end
 	f.GetSize = function(s) return s._w or 100, s._h or 20 end
 	f.SetFrameLevel = function(s, lvl) s._lvl = lvl end
@@ -232,6 +236,10 @@ _G.CreateFrame = function(kind, name, parent, template)
 		fs.SetFormattedText = function(self, fmt, ...)
 			if strictFontGuard and not self._hasFont then error("FontString:SetText(): Font not set") end
 			if origSetFmt then return origSetFmt(self, fmt, ...) end
+		end
+		fs.GetStringWidth = function(self)
+			if type(self._text) == "string" and self._text ~= "" then return #self._text * 7 end
+			return 40
 		end
 		return fs
 	end
@@ -329,6 +337,11 @@ local function loadManifest(toc)
 	end
 	scan(txt, dir)
 end
+_G.UIParent.SetSize = function(s, w, h) s._w = w; s._h = h end
+_G.UIParent.GetWidth = function(s) return s._w or 1920 end
+_G.UIParent.GetHeight = function(s) return s._h or 1080 end
+_G.UIParent:SetSize(1920, 1080)
+
 loadManifest(root .. "/AzerothRoute/AzerothRoute.toc")
 ns.Compat = ns.Compat or {}
 ns.Compat.TalentConfigs = function() return { 9001 } end
@@ -336,6 +349,11 @@ ns.Compat.TalentConfigs = function() return { 9001 } end
 mock:Fire("ADDON_LOADED", "AzerothRoute")
 mock:Fire("PLAYER_LOGIN")
 mock:Fire("PLAYER_ENTERING_WORLD", true, false)
+ns.UI = ns.UI or {}
+ns.UI.LoadOptions = function()
+	if not ns.UI.Options then loadManifest(root .. "/AzerothRoute_Options/AzerothRoute_Options.toc") end
+	return true
+end
 strictFontGuard = true
 
 local AE = assert(ns.AuraEngine)
@@ -346,7 +364,7 @@ local WAI = assert(ns.AuraWAImport)
 
 local function findItemByName(name)
 	for _, it in ipairs(AE.GetItems()) do
-		if it.name == name then
+		if it.name == name and (not it.classOnly or it.classOnly == currentClass.tok) then
 			return AE._itemFrame(it.id), it
 		end
 	end
@@ -363,7 +381,7 @@ local function findVisualTree(rootFrame)
 	return out
 end
 
--- 1. All 9 Class Kits load, auto-enable AuraStudio, populate 6 grp_kit_* groups, preserve custom group/aura
+-- 1. All 9 Class Kits load 7 hierarchical groups (1 parent + 6 child zones), preserve coexistence & custom items
 local customGrp = AE.SaveGroup({ id = "grp_user_custom", name = "My Custom", grow = "RIGHT" })
 local customItem = AE.SaveItem({ name = "My Custom Buff", query = "1459", trigger = "buff", group = customGrp.id })
 assert(customGrp and customItem, "custom fixture creation failed")
@@ -381,21 +399,49 @@ local allClasses = {
 	{ tok = "DRUID",   name = "Druid",   id = 11 },
 }
 
-local expectedGroups = {
-	"grp_kit_buffs", "grp_kit_target", "grp_kit_primary",
-	"grp_kit_bars", "grp_kit_secondary", "grp_kit_procs",
-}
+local subZones = { "buffs", "target", "primary", "bars", "secondary", "procs" }
 for _, cls in ipairs(allClasses) do
 	currentClass = cls
 	local nItems, nGroups = AE.LoadClassKit(cls.tok, true)
 	assert(AE.IsEnabled() == true, cls.tok .. ": LoadClassKit must auto-enable Aura Studio")
-	assert(nGroups == 6 and nItems >= 20, cls.tok .. ": kit must load 6 groups and >= 20 items")
-	for _, gid in ipairs(expectedGroups) do
-		assert(AE.GetGroup(gid), cls.tok .. ": missing kit group " .. gid)
+	assert(nGroups == 7 and nItems >= 20, cls.tok .. ": kit must load 7 hierarchical groups and >= 20 items")
+	local parentID = "grp_kit_" .. cls.tok:lower()
+	local parentGrp = AE.GetGroup(parentID)
+	assert(parentGrp and parentGrp.parent == "" and parentGrp.classOnly == cls.tok, cls.tok .. ": missing parent group " .. parentID)
+	local kids = AE.GetChildGroups(parentID)
+	assert(#kids == 6, cls.tok .. ": expected 6 child subgroups under " .. parentID)
+	for _, z in ipairs(subZones) do
+		local sg = AE.GetGroup(parentID .. "_" .. z)
+		assert(sg and sg.parent == parentID and sg.classOnly == cls.tok, cls.tok .. ": missing child subgroup " .. z)
 	end
 	assert(AE.GetGroup("grp_user_custom"), cls.tok .. ": replaceExisting=true must preserve user custom groups")
 	assert(AE.GetItem(customItem.id), cls.tok .. ": replaceExisting=true must preserve user custom auras")
 end
+
+-- Coexistence: Hunter + Paladin kits coexist, only current class renders active nodes
+assert(AE.GetGroup("grp_kit_hunter") and AE.GetGroup("grp_kit_hunter_primary"), "Hunter kit must coexist after loading other classes")
+assert(AE.GetGroup("grp_kit_paladin") and AE.GetGroup("grp_kit_paladin_primary"), "Paladin kit must coexist")
+currentClass = { tok = "HUNTER", name = "Hunter", id = 3 }
+AE._rebuildAll()
+assert(findItemByName("Aimed Shot") ~= nil and findItemByName("Judgement") == nil,
+	"Hunter character must build Hunter frames and skip Paladin frames")
+
+-- Legacy flat kit cleanup + Cascade DeleteGroup("grp_kit_paladin", true)
+currentClass = { tok = "PALADIN", name = "Paladin", id = 2 }
+AE.SaveGroup({ id = "grp_kit_buffs", name = "Old Flat Buffs" })
+AE.SaveGroup({ id = "grp_kit_primary", name = "Old Flat Primary" })
+AE.SaveItem({ id = "legacy_flat_1", name = "Legacy", query = "20271", group = "grp_kit_buffs" })
+AE.LoadClassKit("PALADIN", true)
+assert(AE.GetGroup("grp_kit_buffs") == nil and AE.GetGroup("grp_kit_primary") == nil and AE.GetItem("legacy_flat_1") == nil,
+	"LoadClassKit must clean up legacy flat grp_kit_* groups without touching other classes")
+assert(AE.GetGroup("grp_kit_hunter") and AE.GetGroup("grp_user_custom"),
+	"legacy cleanup must preserve Hunter kit and custom groups")
+
+assert(AE.DeleteGroup("grp_kit_paladin", true) == true, "cascade delete of parent folder must succeed")
+assert(AE.GetGroup("grp_kit_paladin") == nil and AE.GetGroup("grp_kit_paladin_primary") == nil,
+	"cascade DeleteGroup must remove parent and all 6 child subgroups")
+assert(AE.GetGroup("grp_kit_hunter") and findItemByName("Judgement") == nil,
+	"cascade DeleteGroup(grp_kit_paladin, true) must remove Paladin items while keeping Hunter intact")
 
 -- 2. Paladin Ret vs Prot vs Holy live spec adaptation + multi-rank Exorcism (Rank 6 = 10314 matches knownSpellID = 879)
 currentClass = { tok = "PALADIN", name = "Paladin", id = 2 }
@@ -728,5 +774,107 @@ assert(rM.multiSlot == true and rM.maxSlots == 9, "!AR1: round-trip must preserv
 local rP = assert(byName["RT AutoPower"])
 assert(rP.powerType == -1, "!AR1: round-trip must preserve powerType=-1")
 
+-- 9. Clean Movers sizing/hiding, Category Filter Bar & AuraStudio 3-level Hierarchy Tree UI
+do
+	ns.UI = ns.UI or {}
+	ns.UI.LoadOptions = function()
+		if not ns.UI.Options then loadManifest(root .. "/AzerothRoute_Options/AzerothRoute_Options.toc") end
+		return true
+	end
+	AE.DeleteGroup("grp_kit_hunter", true)
+	AE.DeleteGroup("grp_kit_paladin", true)
+	currentClass = { tok = "HUNTER", name = "Hunter", id = 3 }
+	AE.LoadClassKit("HUNTER", true)
+	currentClass = { tok = "PALADIN", name = "Paladin", id = 2 }
+	AE.LoadClassKit("PALADIN", true)
+
+	ns.UI.LoadOptions()
+	local M = assert(ns.Movers)
+	local palPriMover = assert(M.Spec("aura_grp_grp_kit_paladin_primary"), "missing Paladin primary mover")
+	local palParentMover = assert(M.Spec("aura_grp_grp_kit_paladin"), "missing Paladin parent mover")
+	local hunPriMover = assert(M.Spec("aura_grp_grp_kit_hunter_primary"), "missing Hunter primary mover")
+	local emptyDefMover = M.Spec("aura_grp_grp_buffs")
+	assert(palPriMover.enabled() == true and palPriMover.category == "auras" and palPriMover.settings == "auraStudio.enabled",
+		"Paladin active subgroup mover must be enabled in auras category with valid settings key")
+	assert(palParentMover.enabled() == false, "pure parent kit folder must never appear as a mover box")
+	assert(hunPriMover.enabled() == false, "other class kit movers must stay disabled on Paladin")
+	assert(not emptyDefMover or emptyDefMover.enabled() == false, "empty default group movers must stay disabled")
+	local palBuffSpec = assert(M.Spec("aura_grp_grp_kit_paladin_buffs"))
+	local bw, bh = palBuffSpec.size()
+	assert(bw >= 150 and bh >= 24, ("Active Buffs strip mover size must not be 1x1, got %dx%d"):format(bw, bh))
+
+	-- Movers Category filtering across auras / units / guide / alerts / all
+	ns.Set("unitFrames.mainEnabled", true)
+	ns.Set("nav.arrow", true)
+	M.Unlock()
+	assert(M.Category() == "all", "plain Unlock must default to all category")
+	assert(M.Box("uf_player"):IsShown() and M.Box("arrow"):IsShown() and M.Box("aura_grp_grp_kit_paladin_primary"):IsShown(),
+		"all category must show units, guide arrow and active aura kit movers")
+
+	M.SetCategory("auras")
+	assert(M.Category() == "auras")
+	assert(not M.Box("uf_player"):IsShown() and not M.Box("arrow"):IsShown() and M.Box("aura_grp_grp_kit_paladin_primary"):IsShown(),
+		"auras category must hide unit/guide boxes and keep active aura groups shown")
+	assert(M.Box("aura_grp_grp_kit_paladin") == nil or not M.Box("aura_grp_grp_kit_paladin"):IsShown(),
+		"pure parent folder must stay hidden in Movers")
+	assert(M.Box("aura_grp_grp_kit_hunter_primary") == nil or not M.Box("aura_grp_grp_kit_hunter_primary"):IsShown(),
+		"wrong class kit boxes must stay hidden in Movers")
+
+	M.SetCategory("units")
+	assert(M.Box("uf_player"):IsShown() and not M.Box("aura_grp_grp_kit_paladin_primary"):IsShown(),
+		"units category must show unit frames and hide aura groups")
+
+	M.SetCategory("guide")
+	assert(M.Box("arrow"):IsShown() and not M.Box("uf_player"):IsShown() and not M.Box("aura_grp_grp_kit_paladin_primary"):IsShown(),
+		"guide category must show guide/quest frames only")
+
+	M.SetCategory("alerts")
+	assert(not M.Box("uf_player"):IsShown() and not M.Box("aura_grp_grp_kit_paladin_primary"):IsShown(),
+		"alerts category must filter out non-alert frames")
+	M.Lock()
+	assert(M.Category() == "all", "Lock must reset Movers category back to all")
+
+	-- Open AuraStudio, test Kit reload UI, Hierarchy Tree, MoveBtn & MoveItemBtn
+	ns.RunCommand("auras")
+	local O = assert(ns.UI.Options)
+	local AS = assert(ns.UI.AuraStudio)
+	local v = assert(AS.view)
+	v.TemplateBtn:Click("LeftButton")
+
+	local hunParentHdr, palParentHdr, palPriHdr, palBarsHdr
+	for _, hb in ipairs(v.TreeHeaderBtns or {}) do
+		if hb:IsShown() then
+			if hb._groupID == "grp_kit_hunter" then hunParentHdr = hb
+			elseif hb._groupID == "grp_kit_paladin" then palParentHdr = hb
+			elseif hb._groupID == "grp_kit_paladin_primary" then palPriHdr = hb
+			elseif hb._groupID == "grp_kit_paladin_bars" then palBarsHdr = hb end
+		end
+	end
+	assert(palParentHdr and palParentHdr._isExpanded == true, "Paladin parent kit folder must start expanded")
+	assert(palPriHdr and palPriHdr._isExpanded == true, "Paladin primary subgroup must start expanded")
+	assert(palBarsHdr and palBarsHdr._isExpanded == false, "non-selected Paladin child subgroup must start collapsed")
+	assert(hunParentHdr and hunParentHdr._isExpanded == false, "Hunter parent kit must start collapsed on Paladin")
+	assert(v.TreeRows[1]:IsShown() and v.TreeRows[1]:GetHeight() == 36, "tree rows must use 36px height to prevent text overlap")
+
+	-- Click header to toggle expand/collapse on child subgroup
+	palBarsHdr:Click("LeftButton")
+	assert(palBarsHdr._isExpanded == true, "clicking collapsed child header must expand it")
+
+	-- MoveBtn hides Options and opens Movers filtered to auras; Lock brings Options back
+	assert(O.frame:IsShown(), "Options frame must be visible before clicking MoveBtn")
+	v.MoveBtn:Click("LeftButton")
+	assert(M.IsUnlocked() and M.Category() == "auras" and not O.frame:IsShown(),
+		"AuraStudio MoveBtn must hide Options and open Movers in auras category")
+	M.Lock()
+	assert(O.frame:IsShown(), "closing Movers must restore Options frame")
+
+	-- MoveItemBtn selects and focuses the item's aura_grp_* mover
+	AS.Select(assert(AS.SelectedID()))
+	v.MoveItemBtn:Click("LeftButton")
+	assert(M.IsUnlocked() and M.Category() == "auras" and M.Selected() == "aura_grp_grp_kit_paladin_primary",
+		"MoveItemBtn must select aura_grp_grp_kit_paladin_primary in auras category, got " .. tostring(M.Selected()))
+	M.Lock()
+end
+
 assert(#mock.errors == 0, "unexpected errors: " .. table.concat(mock.errors, " | "))
-print("aura_class_kits_check: 9 Class Kits, C_Traits spec & multi-rank adaptation, OOC/combat stances, Druid forms/auto-power, Pet gating, raceOnly, cooldown_aura, multiSlot, !WA:2! & !AR1: round-trip passed")
+print("aura_class_kits_check: 9 Class Kits (7-group hierarchy + class coexistence), Movers categories, Tree UI, C_Traits & multi-rank, OOC/combat stances, Druid forms/auto-power, Pet gating, raceOnly, cooldown_aura, multiSlot, !WA:2! & !AR1: round-trip passed")

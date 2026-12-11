@@ -153,6 +153,7 @@ local S = {
 	browserClass = nil,
 	browserCat = "procs",
 	testStackPreview = nil,
+	treeExpanded = {},
 }
 
 local function safeVisible(f)
@@ -174,6 +175,13 @@ local function currentItem()
 	if S.selectedID then
 		for _, it in ipairs(items) do
 			if it.id == S.selectedID then return it, items end
+		end
+	end
+	local cls = playerClass()
+	for _, it in ipairs(items) do
+		if not it.classOnly or it.classOnly == cls then
+			S.selectedID = it.id
+			return it, items
 		end
 	end
 	if #items > 0 then
@@ -212,6 +220,14 @@ function AS.Select(id)
 	S.selectedID = id
 	S.showSuggestions = false
 	S.testStackPreview = nil
+	local it = id and AE.GetItem and AE.GetItem(id)
+	if it and it.group and it.group ~= "" then
+		S.treeExpanded[it.group] = true
+		local grp = AE.GetGroup and AE.GetGroup(it.group)
+		if grp and grp.parent and grp.parent ~= "" then
+			S.treeExpanded[grp.parent] = true
+		end
+	end
 	if S.builtView and safeVisible(S.builtView) then relayout() end
 end
 
@@ -666,8 +682,18 @@ local function layoutActiveTab(view, cur, res, groups, activeGrp, ry, pad, inner
 		view.TestSoundBtn:Show(); view.TestSoundBtn:ClearAllPoints(); view.TestSoundBtn:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 30
 
 		view.GroupHeader:Show(); view.GroupHeader:ClearAllPoints(); view.GroupHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
+		local hasChildren = {}
+		for _, g in ipairs(groups) do
+			if g.parent and g.parent ~= "" then hasChildren[g.parent] = true end
+		end
+		local curCls = playerClass()
 		local gKeys = {}
-		for _, g in ipairs(groups) do view.GroupBtns[g.id]:Show(); gKeys[#gKeys + 1] = g.id end
+		for _, g in ipairs(groups) do
+			local allow = (not hasChildren[g.id] and (not g.classOnly or g.classOnly == curCls)) or (cur.group == g.id)
+			if allow then
+				view.GroupBtns[g.id]:Show(); gKeys[#gKeys + 1] = g.id
+			end
+		end
 		view.GroupBtns[""]:Show(); gKeys[#gKeys + 1] = ""
 		ry = layoutPills(rp, view.GroupBtns, gKeys, pad, ry, rightW - pad)
 
@@ -772,17 +798,31 @@ end
 local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 	local lp = view.LeftPanel
 	local emptyPanel = view.EmptyPanel
+	for _, hb in ipairs(view.TreeHeaderBtns or {}) do hb:Hide() end
 	for _, h in ipairs(view.TreeHeaders) do h:Hide() end
 	for _, b in ipairs(view.TreeHeaderDelBtns or {}) do b:Hide() end
 	for _, r in ipairs(view.TreeRows) do r:Hide() end
 
-	local function getHeader(idx)
-		if not view.TreeHeaders[idx] then
-			local h = W.Text(lp, "small", "accent")
-			h:SetJustifyH("LEFT")
-			view.TreeHeaders[idx] = h
-		end
-		return view.TreeHeaders[idx]
+	local function getHeaderBtn(idx)
+		local hb = view.TreeHeaderBtns[idx]
+		if hb then return hb end
+		hb = CreateFrame("Button", nil, lp)
+		hb:SetHeight(22)
+		if W.Hover then W.Hover(hb) end
+		hb.Text = W.Text(hb, "small", "accent")
+		hb.Text:SetJustifyH("LEFT")
+		if hb.Text.SetWordWrap then hb.Text:SetWordWrap(false) end
+		hb.Text:SetPoint("LEFT", hb, "LEFT", 0, 0)
+		hb.Text:SetPoint("RIGHT", hb, "RIGHT", -2, 0)
+		hb:SetScript("OnClick", function(self)
+			if self._groupID and self._groupID ~= "" then
+				S.treeExpanded[self._groupID] = not self._isExpanded
+				relayout()
+			end
+		end)
+		view.TreeHeaderBtns[idx] = hb
+		view.TreeHeaders[idx] = hb.Text
+		return hb
 	end
 	local function getHeaderDelBtn(idx)
 		local b = view.TreeHeaderDelBtns[idx]
@@ -803,16 +843,18 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 		local r = view.TreeRows[idx]
 		if r then return r end
 		r = CreateFrame("Button", nil, lp)
-		r:SetHeight(30); W.Hover(r)
+		r:SetHeight(36); W.Hover(r)
 		r.SelBg = r:CreateTexture(nil, "BACKGROUND"); r.SelBg:SetAllPoints(); r.SelBg:SetTexture(WHITE)
 		W.Painter(r.SelBg, function(t) t:SetVertexColor(Theme.Wash("selected")) end); r.SelBg:Hide()
 		r.SelBar = r:CreateTexture(nil, "ARTWORK"); r.SelBar:SetPoint("TOPLEFT", 0, 0); r.SelBar:SetPoint("BOTTOMLEFT", 0, 0); r.SelBar:SetWidth(3); r.SelBar:SetTexture(WHITE)
 		W.Painter(r.SelBar, function(t) t:SetVertexColor(Theme.Accent()) end); r.SelBar:Hide()
 		r.Check = W.Checkbox(r, function() if r._itemID then local it = AE.GetItem(r._itemID); if it then AE.ToggleItem(r._itemID, not it.enabled); relayout() end end end)
 		r.Check:SetPoint("LEFT", 4, 0)
-		r.Icon = r:CreateTexture(nil, "ARTWORK"); r.Icon:SetSize(20, 20); r.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); r.Icon:SetPoint("LEFT", r.Check, "RIGHT", 6, 0)
-		r.Name = W.Text(r, "small", "text"); r.Name:SetJustifyH("LEFT"); r.Name:SetPoint("TOPLEFT", r.Icon, "TOPRIGHT", 6, -1); r.Name:SetPoint("RIGHT", r, "RIGHT", -6, 0)
-		r.Meta = W.Text(r, "small", "textMuted"); r.Meta:SetJustifyH("LEFT"); r.Meta:SetPoint("BOTTOMLEFT", r.Icon, "BOTTOMRIGHT", 6, 1); r.Meta:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+		r.Icon = r:CreateTexture(nil, "ARTWORK"); r.Icon:SetSize(22, 22); r.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92); r.Icon:SetPoint("LEFT", r.Check, "RIGHT", 6, 0)
+		r.Name = W.Text(r, "small", "text"); r.Name:SetJustifyH("LEFT"); if r.Name.SetWordWrap then r.Name:SetWordWrap(false) end
+		r.Name:SetPoint("TOPLEFT", r.Icon, "TOPRIGHT", 6, 3); r.Name:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, -4)
+		r.Meta = W.Text(r, "small", "textMuted"); r.Meta:SetJustifyH("LEFT"); if r.Meta.SetWordWrap then r.Meta:SetWordWrap(false) end
+		r.Meta:SetPoint("TOPLEFT", r.Name, "BOTTOMLEFT", 0, -2); r.Meta:SetPoint("TOPRIGHT", r.Name, "BOTTOMRIGHT", 0, -2)
 		r:SetScript("OnClick", function() if r._itemID then AS.Select(r._itemID) end end)
 		view.TreeRows[idx] = r
 		return r
@@ -826,43 +868,119 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 		emptyPanel:SetHeight(90); ty = 120
 	else
 		emptyPanel:Hide()
+		local curCls = playerClass()
 		local byGroup = { [""] = {} }
-		for _, g in ipairs(groups) do byGroup[g.id] = {} end
+		local childGroups = {}
+		local groupByID = {}
+		for _, g in ipairs(groups) do
+			byGroup[g.id] = {}
+			childGroups[g.id] = {}
+			groupByID[g.id] = g
+		end
+		for _, g in ipairs(groups) do
+			if g.parent ~= "" and childGroups[g.parent] and g.parent ~= g.id then
+				childGroups[g.parent][#childGroups[g.parent] + 1] = g
+			end
+		end
 		for _, it in ipairs(items) do
 			local bucket = byGroup[it.group] or byGroup[""]
 			bucket[#bucket + 1] = it
 		end
-		local buckets = {}
-		for _, g in ipairs(groups) do
-			if #byGroup[g.id] > 0 then buckets[#buckets + 1] = { id = g.id, label = g.name .. " (" .. #byGroup[g.id] .. ")", list = byGroup[g.id] } end
-		end
-		if #byGroup[""] > 0 then buckets[#buckets + 1] = { id = "", label = L["Standalone"] .. " (" .. #byGroup[""] .. ")", list = byGroup[""] } end
 
-		for _, bk in ipairs(buckets) do
-			hIdx = hIdx + 1
-			local hdr = getHeader(hIdx)
-			local delB = getHeaderDelBtn(hIdx)
-			delB._groupID = bk.id
-			delB:ClearAllPoints(); delB:SetPoint("TOPRIGHT", lp, "TOPRIGHT", -8, -ty + 2); delB:Show()
-			hdr:SetText(bk.label); hdr:ClearAllPoints()
-			hdr:SetPoint("TOPLEFT", lp, "TOPLEFT", 10, -ty)
-			hdr:SetPoint("RIGHT", delB, "LEFT", -6, 0)
-			hdr:Show(); ty = ty + 20
-			for _, it in ipairs(bk.list) do
+		local function countSubtree(gid, seen)
+			seen = seen or {}
+			if seen[gid] then return 0 end
+			seen[gid] = true
+			local n = #(byGroup[gid] or {})
+			for _, cg in ipairs(childGroups[gid] or {}) do
+				n = n + countSubtree(cg.id, seen)
+			end
+			return n
+		end
+
+		local function defaultExpanded(gid, grpObj, isChild, hasKids)
+			if gid == "" then return true end
+			if S.treeExpanded[gid] ~= nil then return S.treeExpanded[gid] end
+			if grpObj and grpObj.classOnly and grpObj.classOnly ~= curCls then return false end
+			if isChild then return (cur ~= nil and cur.group == gid) end
+			return true
+		end
+
+		local function renderRowList(list, indentX)
+			for _, it in ipairs(list) do
 				rIdx = rIdx + 1
 				local row = getRow(rIdx)
 				row._itemID = it.id
-				row:ClearAllPoints(); row:SetPoint("TOPLEFT", lp, "TOPLEFT", 6, -ty); row:SetWidth(leftW - 12)
+				row:ClearAllPoints(); row:SetPoint("TOPLEFT", lp, "TOPLEFT", indentX, -ty); row:SetWidth(leftW - indentX - 6)
 				local sel = cur and cur.id == it.id
 				row.SelBg:SetShown(sel); row.SelBar:SetShown(sel); row.Check:SetChecked(it.enabled)
 				local res = SI and SI.Resolve and SI.Resolve(it.query, it.exactID)
 				row.Icon:SetTexture(it.customIcon or (res and res.icon) or 134400)
 				row.Name:SetText(it.name ~= "" and it.name or L["New aura"])
 				row.Meta:SetText((it.display or "icon") .. " · " .. it.trigger)
-				row:Show(); ty = ty + 32
+				row:Show(); ty = ty + 38
 			end
-			ty = ty + 6
 		end
+
+		local function renderGroup(gid, grpObj, isChild, depth, visited)
+			if depth > 4 then return end
+			visited = visited or {}
+			if gid ~= "" and visited[gid] then return end
+			if gid ~= "" then visited[gid] = true end
+
+			local totalCnt = (gid == "") and #byGroup[""] or countSubtree(gid)
+			if totalCnt == 0 then return end
+
+			local kids = (gid ~= "" and childGroups[gid]) or {}
+			local exp = defaultExpanded(gid, grpObj, isChild, #kids > 0)
+			local otherCls = grpObj and grpObj.classOnly and grpObj.classOnly ~= curCls
+
+			hIdx = hIdx + 1
+			local hb = getHeaderBtn(hIdx)
+			local delB = getHeaderDelBtn(hIdx)
+			hb._groupID = gid
+			hb._isExpanded = exp
+			delB._groupID = gid
+			delB:ClearAllPoints(); delB:SetPoint("TOPRIGHT", lp, "TOPRIGHT", -8, -ty - 2); delB:Show()
+
+			local xLeft = isChild and 16 or 8
+			local arrow = (gid ~= "") and (exp and "[-] " or "[+] ") or ""
+			local label = arrow .. (grpObj and grpObj.name or L["Standalone"]) .. " (" .. totalCnt .. ")"
+			if otherCls and not isChild then
+				label = label .. " · " .. LA("Other class")
+			end
+			if W.Color then W.Color(hb.Text, otherCls and "textMuted" or "accent") end
+			hb.Text:SetText(label)
+			hb.Text:Show()
+			hb:ClearAllPoints()
+			hb:SetPoint("TOPLEFT", lp, "TOPLEFT", xLeft, -ty)
+			hb:SetPoint("TOPRIGHT", delB, "TOPLEFT", -6, 2)
+			hb:Show()
+			ty = ty + 23
+
+			if exp then
+				renderRowList(byGroup[gid] or {}, isChild and 16 or 6)
+				for _, cg in ipairs(kids) do
+					renderGroup(cg.id, cg, true, depth + 1, visited)
+				end
+			end
+			ty = ty + (isChild and 3 or 6)
+		end
+
+		local primaryRoots, otherRoots = {}, {}
+		for _, g in ipairs(groups) do
+			local hasParent = g.parent ~= "" and groupByID[g.parent] ~= nil and g.parent ~= g.id
+			if not hasParent and countSubtree(g.id) > 0 then
+				if g.classOnly and g.classOnly ~= curCls then
+					otherRoots[#otherRoots + 1] = g
+				else
+					primaryRoots[#primaryRoots + 1] = g
+				end
+			end
+		end
+		for _, g in ipairs(primaryRoots) do renderGroup(g.id, g, false, 0) end
+		if #byGroup[""] > 0 then renderGroup("", nil, false, 0) end
+		for _, g in ipairs(otherRoots) do renderGroup(g.id, g, false, 0) end
 	end
 
 	local leftH = max(240, ty + 8)
@@ -919,6 +1037,38 @@ local function formatImportStatus(res)
 	return (L["Imported %d aura(s)."] or "Imported %d aura(s)."):format(res.count or 0)
 end
 
+local function selectPrimaryAfterKit(cls)
+	local p = "grp_kit_" .. tostring(cls or playerClass()):lower()
+	local pri = p .. "_primary"
+	for _, g in ipairs(AE.GetGroups()) do
+		if g.id == p or g.id == pri then
+			S.treeExpanded[g.id] = true
+		elseif g.parent == p or (g.classOnly and g.classOnly ~= playerClass()) then
+			S.treeExpanded[g.id] = false
+		end
+	end
+	S.selectedID = nil
+	for _, it in ipairs(AE.GetItems()) do
+		if it.group == pri then S.selectedID = it.id break end
+	end
+	currentItem()
+end
+
+local function openAuraMovers(targetKey, pulseTarget)
+	local M = ns.Movers
+	if not (M and M.Unlock) then return end
+	local win = O() and O().frame
+	local back
+	if win and win.IsShown and win:IsShown() then
+		win:Hide()
+		back = function()
+			local o = O()
+			if o and o.frame and o.frame.Show then o.frame:Show() end
+		end
+	end
+	M.Unlock(targetKey, { category = "auras", pulse = pulseTarget == true, back = back })
+end
+
 local function buildToolbarAndDrawers(view)
 	local bar = CreateFrame("Frame", nil, view)
 	view.Toolbar = bar
@@ -932,15 +1082,14 @@ local function buildToolbarAndDrawers(view)
 		if created then S.selectedID = created.id; S.showSuggestions = false; S.activeTab = "trigger"; relayout() end
 	end, { height = 28, primary = true })
 	view.TemplateBtn = W.Button(bar, LA("Adaptive Class Kit"), function()
-		AE.LoadClassKit(playerClass(), true)
-		S.selectedID = nil
-		local _, list = currentItem()
-		if #list > 0 then S.selectedID = list[1].id end
+		local cls = playerClass()
+		AE.LoadClassKit(cls, true)
+		selectPrimaryAfterKit(cls)
 		relayout()
 	end, { height = 28 })
 	view.BrowserBtn = W.Button(bar, LA("Templates"), function() S.browserOpen = not S.browserOpen; relayout() end, { height = 28 })
 	view.PreviewBtn = W.Button(bar, L["Preview"], function() AE.SetPreview(not AE.IsPreview()); relayout() end, { height = 28 })
-	view.MoveBtn = W.Button(bar, L["Move frames"], function() if ns.Movers and ns.Movers.Toggle then ns.Movers.Toggle() end; relayout() end, { height = 28 })
+	view.MoveBtn = W.Button(bar, L["Move frames"], function() openAuraMovers(nil, false) end, { height = 28 })
 	view.ShareBtn = W.Button(bar, L["Import / Export"], function() S.shareOpen = not S.shareOpen; relayout() end, { height = 28 })
 
 	local sp = CreateFrame("Frame", nil, view)
@@ -999,10 +1148,9 @@ local function buildToolbarAndDrawers(view)
 	tb:Hide(); stylePanelCard(tb); view.TemplateBrowser = tb
 	view.BrowserTitle = W.Text(tb, "small", "accent"); view.BrowserTitle:SetText(LA("Forever Template Browser"))
 	view.LoadKitBtn = W.Button(tb, LA("Load Adaptive Class Kit"), function()
-		AE.LoadClassKit(S.browserClass or playerClass(), true)
-		S.selectedID = nil
-		local _, list = currentItem()
-		if #list > 0 then S.selectedID = list[1].id end
+		local cls = S.browserClass or playerClass()
+		AE.LoadClassKit(cls, true)
+		selectPrimaryAfterKit(cls)
 		relayout()
 	end, { height = 22, primary = true })
 	view.ClassBtns = {}
@@ -1141,7 +1289,7 @@ local function buildInspectorWidgets(view, rp)
 	view.BossOnlyCheck, view.BossOnlyRow = makeCheckRow(rp, LA("Boss aura"), function() local c = currentItem(); if c then c.bossOnly = not c.bossOnly; AE.SaveItem(c); relayout() end end)
 	view.MinStacksRow = makeStepper(rp, LA("Min stacks"), function(d) local c = currentItem(); if c then c.minStacks = max(0, min(20, (c.minStacks or 0) + d)); AE.SaveItem(c); relayout() end end)
 	view.MultiSlotCheck, view.MultiSlotRow = makeCheckRow(rp, LA("Multi-aura strip"), function() local c = currentItem(); if c then c.multiSlot = not c.multiSlot; if c.multiSlot and (c.maxSlots or 1) < 2 then c.maxSlots = 6 end; AE.SaveItem(c); relayout() end end)
-	view.QueuedCheck, view.QueuedRow = makeCheckRow(rp, LA("Queued swing glow"), function() local c = currentItem(); if c then c.queuedCheck = not c.queuedCheck; AE.SaveItem(c); relayout() end end)
+	view.QueuedCheck, view.QueuedRow = makeCheckRow(rp, LA("Queued highlight"), function() local c = currentItem(); if c then c.queuedCheck = not c.queuedCheck; AE.SaveItem(c); relayout() end end)
 	view.ItemIDHeader = makeHeader(rp, LA("Item ID"))
 	view.ItemIDBox = W.SearchBox(rp, "5512", function(txt, typing) if not S.settingItemIDBox and not typing then local c = currentItem(); if c then c.itemID = tonumber(txt) or 0; AE.SaveItem(c); relayout() end end end)
 	view.ItemIDBox:SetHeight(24)
@@ -1219,7 +1367,7 @@ local function buildInspectorWidgets(view, rp)
 	view.TalentHeader = makeHeader(rp, LA("Talent Spell ID"))
 	view.TalentIDBox = W.SearchBox(rp, "0", function(txt, typing) if not S.settingTalentIDBox and not typing then local c = currentItem(); if c then c.talentSpellID = tonumber(txt) or 0; AE.SaveItem(c); relayout() end end end)
 	view.TalentIDBox:SetHeight(24)
-	view.KnownHeader = makeHeader(rp, LA("Required Known Spell ID"))
+	view.KnownHeader = makeHeader(rp, LA("Known Spell ID"))
 	view.KnownIDBox = W.SearchBox(rp, "0", function(txt, typing) if not S.settingKnownIDBox and not typing then local c = currentItem(); if c then c.knownSpellID = tonumber(txt) or 0; AE.SaveItem(c); relayout() end end end)
 	view.KnownIDBox:SetHeight(24)
 	view.InstanceHeader = makeHeader(rp, LA("Instance")); view.InstanceBtns = {}
@@ -1252,7 +1400,12 @@ local function buildInspectorWidgets(view, rp)
 	view.GridColsRow = makeStepper(rp, LA("Grid columns"), function(d) local c = currentItem(); local grp = c and c.group ~= "" and AE.GetGroup(c.group); if grp then grp.gridCols = max(1, min(12, (grp.gridCols or 4) + d)); AE.SaveGroup(grp); relayout() end end)
 	view.DupBtn = W.Button(rp, L["Duplicate"], function() local c = currentItem(); local copy = c and AE.DuplicateItem(c.id); if copy then S.selectedID = copy.id; relayout() end end, { height = 26 })
 	view.DelBtn = W.Button(rp, L["Delete"], function() local c = currentItem(); if c and AE.DeleteItem(c.id) then S.selectedID = nil; currentItem(); relayout() end end, { height = 26 })
-	view.MoveItemBtn = W.Button(rp, L["Move"], function() local c = currentItem(); if c and ns.Movers and ns.Movers.Unlock then ns.Movers.Unlock(c.group ~= "" and ("aurastudio_grp_" .. c.group) or ("aurastudio_item_" .. c.id)) end end, { height = 26 })
+	view.MoveItemBtn = W.Button(rp, L["Move"], function()
+		local c = currentItem()
+		if c then
+			openAuraMovers(c.group ~= "" and ("aura_grp_" .. c.group) or ("aura_item_" .. c.id), true)
+		end
+	end, { height = 26 })
 end
 
 function AS.Build(view)
@@ -1266,13 +1419,12 @@ function AS.Build(view)
 	local emptyPanel = CreateFrame("Frame", nil, leftPanel)
 	emptyPanel.Text = W.Text(emptyPanel, "small", "textMuted"); emptyPanel.Text:SetText(L["No auras configured yet. Create one or load your class starter pack."]); emptyPanel.Text:SetJustifyH("CENTER")
 	emptyPanel.LoadBtn = W.Button(emptyPanel, LA("Load Adaptive Class Kit"), function()
-		AE.LoadClassKit(playerClass(), true)
-		S.selectedID = nil
-		local _, list = currentItem()
-		if #list > 0 then S.selectedID = list[1].id end
+		local cls = playerClass()
+		AE.LoadClassKit(cls, true)
+		selectPrimaryAfterKit(cls)
 		relayout()
 	end, { height = 28, primary = true })
-	view.EmptyPanel = emptyPanel; view.TreeHeaders = {}; view.TreeHeaderDelBtns = {}; view.TreeRows = {}
+	view.EmptyPanel = emptyPanel; view.TreeHeaderBtns = {}; view.TreeHeaders = {}; view.TreeHeaderDelBtns = {}; view.TreeRows = {}
 
 	local rightPanel = CreateFrame("Frame", nil, view); stylePanelCard(rightPanel); view.RightPanel = rightPanel
 	buildPreviewWidgets(view, rightPanel)

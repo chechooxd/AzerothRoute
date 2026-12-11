@@ -537,9 +537,12 @@ function AE.NormalizeGroup(raw)
 		and { raw.pos[1], raw.pos[2] or raw.pos[1], tonumber(raw.pos[3]) or 0, tonumber(raw.pos[4]) or 0 }
 		or { "CENTER", "CENTER", 0, 0 }
 	local sortBy = (raw.sortBy == "order" or raw.sortBy == "name") and raw.sortBy or "none"
+	local cls = type(raw.classOnly) == "string" and raw.classOnly ~= "" and raw.classOnly:upper() or nil
 	return {
 		id = id,
 		name = type(raw.name) == "string" and raw.name ~= "" and raw.name or id,
+		parent = type(raw.parent) == "string" and raw.parent or "",
+		classOnly = cls,
 		grow = grow,
 		spacing = clamp(raw.spacing or 6, 0, 48),
 		gridCols = floor(clamp(raw.gridCols or 4, 1, 12)),
@@ -741,6 +744,15 @@ function AE.SaveGroups(list)
 	return ids
 end
 
+function AE.GetChildGroups(parentID)
+	local out = {}
+	if type(parentID) ~= "string" or parentID == "" then return out end
+	for _, g in ipairs(AE.GetGroups()) do
+		if g.parent == parentID then out[#out + 1] = g end
+	end
+	return out
+end
+
 function AE.DeleteGroup(id, deleteItems)
 	if not (ns.Set and id ~= nil) then return false end
 	if id == "" then
@@ -760,15 +772,38 @@ function AE.DeleteGroup(id, deleteItems)
 	end
 
 	local groups = AE.GetGroups()
+	local removedSet = { [id] = true }
+	if deleteItems then
+		local added = true
+		while added do
+			added = false
+			for _, g in ipairs(groups) do
+				if not removedSet[g.id] and g.parent ~= "" and removedSet[g.parent] then
+					removedSet[g.id] = true
+					added = true
+				end
+			end
+		end
+	end
+
 	local filtered = {}
-	local removed = false
+	local removed, groupsChanged = false, false
 	for _, g in ipairs(groups) do
-		if g.id == id then removed = true else filtered[#filtered + 1] = g end
+		if removedSet[g.id] then
+			removed = true
+			groupsChanged = true
+		else
+			if not deleteItems and g.parent == id then
+				g.parent = ""
+				groupsChanged = true
+			end
+			filtered[#filtered + 1] = g
+		end
 	end
 	local items = AE.GetItems()
 	local kept, itemsChanged = {}, false
 	for _, it in ipairs(items) do
-		if it.group == id then
+		if removedSet[it.group] then
 			itemsChanged = true
 			if not deleteItems then
 				it.group = ""
@@ -780,7 +815,7 @@ function AE.DeleteGroup(id, deleteItems)
 	end
 	if not removed and not (deleteItems and itemsChanged) then return false end
 	if itemsChanged then ns.Set("auraStudio.items", kept) end
-	if removed then ns.Set("auraStudio.groups", filtered) end
+	if groupsChanged then ns.Set("auraStudio.groups", filtered) end
 	return true
 end
 
@@ -931,6 +966,15 @@ function AE.AddTemplateAura(templateEntry)
 	return AE.SaveItem(row)
 end
 
+local LEGACY_FLAT_KIT_IDS = {
+	grp_kit_buffs = true,
+	grp_kit_target = true,
+	grp_kit_primary = true,
+	grp_kit_bars = true,
+	grp_kit_secondary = true,
+	grp_kit_procs = true,
+}
+
 function AE.LoadClassKit(classToken, replaceExisting)
 	local K = ns.AuraClassKits
 	if not (K and K.Build and ns.Set) then return 0, 0 end
@@ -938,18 +982,36 @@ function AE.LoadClassKit(classToken, replaceExisting)
 	local kit = K.Build(cls)
 	if not (kit and kit.groups and kit.items) then return 0, 0 end
 
+	local slug = cls:lower()
+	local prefix = "grp_kit_" .. slug
+	local function isTargetClassGroup(gid)
+		if type(gid) ~= "string" then return false end
+		return gid == prefix or gid:sub(1, #prefix + 1) == (prefix .. "_") or LEGACY_FLAT_KIT_IDS[gid] == true
+	end
+
 	if replaceExisting then
+		local existingGroups = AE.GetGroups()
+		local removedSet = {}
+		for _, g in ipairs(existingGroups) do
+			if isTargetClassGroup(g.id) or isTargetClassGroup(g.parent) then
+				removedSet[g.id] = true
+			end
+		end
 		local keptGroups = {}
-		for _, g in ipairs(AE.GetGroups()) do
-			if not (type(g.id) == "string" and g.id:match("^grp_kit_")) then
+		for _, g in ipairs(existingGroups) do
+			if not removedSet[g.id] then
 				keptGroups[#keptGroups + 1] = g
 			end
 		end
 		ns.Set("auraStudio.groups", keptGroups)
 
+		local itemPrefix = "kit_" .. slug .. "_"
 		local keptItems = {}
 		for _, it in ipairs(AE.GetItems()) do
-			if not (type(it.group) == "string" and it.group:match("^grp_kit_")) then
+			local gid = it.group
+			local isOldTargetItem = removedSet[gid] or LEGACY_FLAT_KIT_IDS[gid]
+				or (type(it.id) == "string" and it.id:sub(1, #itemPrefix) == itemPrefix)
+			if not isOldTargetItem then
 				keptItems[#keptItems + 1] = it
 			end
 		end
@@ -957,6 +1019,9 @@ function AE.LoadClassKit(classToken, replaceExisting)
 	end
 
 	AE.SaveGroups(kit.groups)
+	for _, it in ipairs(kit.items) do
+		it.classOnly = cls
+	end
 	local itemIDs = AE.SaveItems(kit.items)
 	if not AE.IsEnabled() then
 		AE.SetEnabled(true)
@@ -1093,9 +1158,51 @@ local function posForItem(id)
 end
 
 local function registerAuraMover(spec)
-	if registeredMovers[spec.key] or not (ns.Movers and ns.Movers.Register) then return end
-	registeredMovers[spec.key] = true
+	if not (ns.Movers and ns.Movers.Register) then return end
+	local tag = tostring(spec.label or "") .. "|" .. tostring(spec.category or "")
+	if registeredMovers[spec.key] == tag then return end
+	registeredMovers[spec.key] = tag
 	ns.Movers.Register(spec)
+end
+
+local function groupHasActiveClassItems(gid)
+	local g = AE.GetGroup(gid)
+	if not g then return false end
+	local curCls = playerClass()
+	if g.classOnly and g.classOnly ~= curCls then return false end
+	for _, cg in ipairs(AE.GetGroups()) do
+		if cg.parent == gid then return false end
+	end
+	for _, it in ipairs(AE.GetItems()) do
+		if it.enabled and it.group == gid and (not it.classOnly or it.classOnly == curCls) then
+			return true
+		end
+	end
+	return false
+end
+
+local function groupFallbackSize(g, gid)
+	local maxW, maxH, totalW = 0, 0, 0
+	local curCls = playerClass()
+	local count = 0
+	local gap = g and g.spacing or 4
+	for _, it in ipairs(AE.GetItems()) do
+		if it.enabled and it.group == gid and (not it.classOnly or it.classOnly == curCls) then
+			local iw, ih = itemDimensions(it)
+			if it.multiSlot then
+				local slots = it.maxSlots or 6
+				iw = iw * slots + 3 * max(0, slots - 1)
+			end
+			count = count + 1
+			totalW = totalW + iw + (count > 1 and gap or 0)
+			maxW = max(maxW, iw)
+			maxH = max(maxH, ih)
+		end
+	end
+	if g and (g.grow == "RIGHT" or g.grow == "LEFT" or g.grow == "CENTER_H") then
+		return max(80, totalW), max(32, maxH)
+	end
+	return max(80, maxW), max(32, maxH)
 end
 
 local function ensureGroupFrame(g)
@@ -1107,23 +1214,27 @@ local function ensureGroupFrame(g)
 			f:ClearAllPoints()
 			f:SetPoint(pt, UIParent, rel, x, y)
 		end
-		return f
+	else
+		f = CreateFrame("Frame", nil, UIParent)
+		if f.SetClampedToScreen then f:SetClampedToScreen(true) end
+		if f.SetFrameStrata then f:SetFrameStrata("MEDIUM") end
+		local pt, rel, x, y = posForGroup(g)
+		if f.SetPoint then f:SetPoint(pt, UIParent, rel, x, y) end
+		if f.SetSize then f:SetSize(40, 40) end
+		groupFrames[gid] = f
 	end
-	f = CreateFrame("Frame", nil, UIParent)
-	if f.SetClampedToScreen then f:SetClampedToScreen(true) end
-	if f.SetFrameStrata then f:SetFrameStrata("MEDIUM") end
-	local pt, rel, x, y = posForGroup(g)
-	if f.SetPoint then f:SetPoint(pt, UIParent, rel, x, y) end
-	if f.SetSize then f:SetSize(40, 40) end
-	groupFrames[gid] = f
 
 	registerAuraMover({
 		key = "aura_grp_" .. gid,
 		label = g.name or gid,
+		category = "auras",
 		frame = function() return groupFrames[gid] end,
 		size = function()
 			local gf = groupFrames[gid]
-			return (gf and gf.GetWidth and gf:GetWidth()) or 40, (gf and gf.GetHeight and gf:GetHeight()) or 40
+			local gw = gf and gf.GetWidth and gf:GetWidth() or 0
+			local gh = gf and gf.GetHeight and gf:GetHeight() or 0
+			if gw > 4 and gh > 4 then return gw, gh end
+			return groupFallbackSize(AE.GetGroup(gid) or g, gid)
 		end,
 		get = function()
 			local cg = AE.GetGroup(gid)
@@ -1152,9 +1263,9 @@ local function ensureGroupFrame(g)
 				gf:SetPoint(p, UIParent, rp, px, py)
 			end
 		end,
-		enabled = function() return isEnabled() and AE.GetGroup(gid) ~= nil end,
+		enabled = function() return isEnabled() and groupHasActiveClassItems(gid) end,
 		keys = { "auraStudio.pos." .. gid },
-		settings = "aurastudio",
+		settings = "auraStudio.enabled",
 	})
 	return f
 end
@@ -2819,9 +2930,14 @@ local function layoutGroups()
 			local totalW, totalH, maxW, maxH = 0, 0, 0, 0
 			for i, nd in ipairs(list) do
 				local w, h = itemDimensions(nd.item)
-				totalW = totalW + w + (i > 1 and gap or 0)
+				local effW = w
+				if nd.item.multiSlot then
+					local slots = nd.item.maxSlots or 6
+					effW = w * slots + 3 * max(0, slots - 1)
+				end
+				totalW = totalW + effW + (i > 1 and gap or 0)
 				totalH = totalH + h + (i > 1 and gap or 0)
-				maxW = max(maxW, w)
+				maxW = max(maxW, effW)
 				maxH = max(maxH, h)
 			end
 			if gf.SetSize then
@@ -3041,11 +3157,17 @@ local function rebuildAll()
 		return true
 	end
 
+	local curCls = playerClass()
 	local groups = AE.GetGroups()
 	local validGroup = {}
 	for _, g in ipairs(groups) do
 		validGroup[g.id] = true
-		ensureGroupFrame(g):Show()
+		local gf = ensureGroupFrame(g)
+		if g.classOnly and g.classOnly ~= curCls then
+			gf:Hide()
+		else
+			gf:Show()
+		end
 	end
 	for id, gf in pairs(groupFrames) do
 		if not validGroup[id] then gf:Hide() end
@@ -3054,7 +3176,7 @@ local function rebuildAll()
 	local si = SI()
 	local builtList = {}
 	for _, it in ipairs(AE.GetItems()) do
-		if it.enabled then
+		if it.enabled and (not it.classOnly or it.classOnly == curCls) then
 			local resolved = si and si.Resolve(it.query ~= "" and it.query or it.name, it.exactID)
 				or { ids = {}, idSet = {}, name = it.name, icon = 134400 }
 			local gf = it.group ~= "" and groupFrames[it.group] or nil
@@ -3070,6 +3192,7 @@ local function rebuildAll()
 				registerAuraMover({
 					key = "aura_item_" .. itemID,
 					label = itemName or itemID,
+					category = "auras",
 					frame = function() return nodes[itemID] and nodes[itemID].frame or nil end,
 					size = function()
 						local nd = nodes[itemID]
@@ -3098,9 +3221,14 @@ local function rebuildAll()
 							nd.frame:SetPoint(p, UIParent, rp, px, py)
 						end
 					end,
-					enabled = function() return isEnabled() and nodes[itemID] ~= nil end,
+					enabled = function()
+						local cur = AE.GetItem(itemID)
+						return isEnabled() and cur ~= nil and cur.enabled
+							and (not cur.classOnly or cur.classOnly == playerClass())
+							and nodes[itemID] ~= nil
+					end,
 					keys = { "auraStudio.pos." .. itemID },
-					settings = "aurastudio",
+					settings = "auraStudio.enabled",
 				})
 			end
 

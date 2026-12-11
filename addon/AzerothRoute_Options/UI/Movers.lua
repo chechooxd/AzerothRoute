@@ -58,6 +58,7 @@
 local ns = AzerothRoute
 local L = ns.L
 local Theme, W, Anim = ns.Theme, ns.Widgets, ns.Anim
+local function LM(k) return (ns.L_Aura and ns.L_Aura(k)) or L[k] or k end
 
 local type, pairs, ipairs, floor, ceil, abs, max, min = type, pairs, ipairs, math.floor, math.ceil, math.abs, math.max, math.min
 local format, sort = string.format, table.sort
@@ -296,6 +297,54 @@ end
 local function enabled(spec)
 	if not spec.enabled then return true end
 	return spec.enabled() and true or false
+end
+
+M.CATEGORIES = {
+	{ key = "all",    label = "All frames" },
+	{ key = "auras",  label = "Auras" },
+	{ key = "units",  label = "Unit frames" },
+	{ key = "guide",  label = "Quests & guide" },
+	{ key = "alerts", label = "Alerts" },
+}
+local VALID_CATEGORIES = { all = true, auras = true, units = true, guide = true, alerts = true }
+local activeCategory = "all"
+
+local function categoryOf(spec)
+	if not spec then return "guide" end
+	if type(spec.category) == "string" and VALID_CATEGORIES[spec.category] and spec.category ~= "all" then
+		return spec.category
+	end
+	local k = tostring(spec.key or "")
+	if k:match("^aura_") or k:match("^auras_") or k:match("^combat_") then return "auras" end
+	if k:match("^uf_") then return "units" end
+	if k:match("Alert$") or k == "whileHere" or k == "headsUp" or k == "toastLine" then return "alerts" end
+	return "guide"
+end
+
+function M.CategoryOf(key)
+	return categoryOf(specs[key])
+end
+
+function M.Category()
+	return activeCategory
+end
+
+local function matchesCategory(spec)
+	return activeCategory == "all" or categoryOf(spec) == activeCategory
+end
+
+function M.SetCategory(cat)
+	cat = VALID_CATEGORIES[cat] and cat or "all"
+	if activeCategory == cat then return activeCategory end
+	activeCategory = cat
+	if selected and not matchesCategory(specs[selected.psKey]) then
+		selected = nil
+	end
+	if unlocked then
+		refresh(true)
+		if ns.Fire then ns.Fire("MOVERS_CATEGORY_CHANGED", cat) end
+	end
+	return activeCategory
 end
 
 -- The box that stands for key's frame: its own, or the one its spec's via()
@@ -854,7 +903,7 @@ M.GridLines = function() return gridFrame and gridFrame.lines or {} end
 -- The bar: Grid, its size, Snap, Revert, Reset all positions, Exit, Save and exit
 ---------------------------------------------------------------------------
 
-local BAR_H, PAD = 56, 16
+local BAR_H, PAD, TOP_Y, CAT_Y = 92, 16, -28, -74
 
 local function labelled(parent, text, get, set, tip)
 	local s = W.Switch(parent, get, function(v) set(v) end, tip)
@@ -886,39 +935,71 @@ local function layoutBar()
 	local x = PAD
 	local tw = max(bar.Title:GetStringWidth() + 6 + bar.Info:GetWidth(), bar.Hint:GetStringWidth())
 	x = x + ceil(tw) + 20
+	bar.Rule1:ClearAllPoints()
 	bar.Rule1:SetPoint("TOPLEFT", bar, "TOPLEFT", x - 10, -12)
-	bar.Rule1:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", x - 10, 12)
-	bar.Grid:SetPoint("LEFT", bar, "LEFT", x, 0)
+	bar.Rule1:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", x - 10, -44)
+	bar.Grid:ClearAllPoints()
+	bar.Grid:SetPoint("LEFT", bar, "TOPLEFT", x, TOP_Y)
 	x = x + bar.Grid:GetWidth() + 2 + ceil(bar.Grid.Text:GetStringWidth()) + 10
 	for _, seg in ipairs(bar.Segs) do
 		local w = ceil(seg.Label:GetStringWidth()) + 16
 		seg:SetSize(w, 28)
-		seg:SetPoint("LEFT", bar, "LEFT", x, 0)
+		seg:ClearAllPoints()
+		seg:SetPoint("LEFT", bar, "TOPLEFT", x, TOP_Y)
 		x = x + w
 	end
 	x = x + 14
-	bar.Snap:SetPoint("LEFT", bar, "LEFT", x, 0)
+	bar.Snap:ClearAllPoints()
+	bar.Snap:SetPoint("LEFT", bar, "TOPLEFT", x, TOP_Y)
 	x = x + bar.Snap:GetWidth() + 2 + ceil(bar.Snap.Text:GetStringWidth()) + 20
+	bar.Rule2:ClearAllPoints()
 	bar.Rule2:SetPoint("TOPLEFT", bar, "TOPLEFT", x - 10, -12)
-	bar.Rule2:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", x - 10, 12)
+	bar.Rule2:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", x - 10, -44)
 	if bar.Unhide:IsShown() then
-		bar.Unhide:SetPoint("LEFT", bar, "LEFT", x, 0)
+		bar.Unhide:ClearAllPoints()
+		bar.Unhide:SetPoint("LEFT", bar, "TOPLEFT", x, TOP_Y)
 		x = x + bar.Unhide:GetWidth() + 8
 	end
-	bar.Revert:SetPoint("LEFT", bar, "LEFT", x, 0)
+	bar.Revert:ClearAllPoints()
+	bar.Revert:SetPoint("LEFT", bar, "TOPLEFT", x, TOP_Y)
 	x = x + bar.Revert:GetWidth() + 8
-	bar.ResetAll:SetPoint("LEFT", bar, "LEFT", x, 0)
+	bar.ResetAll:ClearAllPoints()
+	bar.ResetAll:SetPoint("LEFT", bar, "TOPLEFT", x, TOP_Y)
 	x = x + bar.ResetAll:GetWidth() + 20
+	bar.Rule3:ClearAllPoints()
 	bar.Rule3:SetPoint("TOPLEFT", bar, "TOPLEFT", x - 10, -12)
-	bar.Rule3:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", x - 10, 12)
-	bar.Exit:SetPoint("LEFT", bar, "LEFT", x, 0)
+	bar.Rule3:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", x - 10, -44)
+	bar.Exit:ClearAllPoints()
+	bar.Exit:SetPoint("LEFT", bar, "TOPLEFT", x, TOP_Y)
 	x = x + bar.Exit:GetWidth() + 8
-	bar.Save:SetPoint("LEFT", bar, "LEFT", x, 0)
+	bar.Save:ClearAllPoints()
+	bar.Save:SetPoint("LEFT", bar, "TOPLEFT", x, TOP_Y)
 	x = x + bar.Save:GetWidth() + PAD
-	bar:SetWidth(x)
+
+	local catW = 0
+	local catWidths = {}
+	for i, cat in ipairs(M.CATEGORIES) do
+		local btn = bar.CatBtns and bar.CatBtns[cat.key]
+		local cw = btn and (ceil(btn.Label:GetStringWidth()) + 22) or 60
+		catWidths[i] = cw
+		catW = catW + cw + (i > 1 and 6 or 0)
+	end
+	local barW = max(x, catW + 2 * PAD)
+	local cx = floor((barW - catW) / 2)
+	for i, cat in ipairs(M.CATEGORIES) do
+		local btn = bar.CatBtns and bar.CatBtns[cat.key]
+		if btn then
+			btn:SetSize(catWidths[i], 26)
+			btn:ClearAllPoints()
+			btn:SetPoint("LEFT", bar, "TOPLEFT", cx, CAT_Y)
+			cx = cx + catWidths[i] + 6
+		end
+	end
+
+	bar:SetWidth(barW)
 	-- Wider than the screen (a big UI scale, a long translation): smaller.
 	local sw = UIParent:GetWidth()
-	bar:SetScale((sw and sw > 0 and x > sw - 24) and (sw - 24) / x or 1)
+	bar:SetScale((sw and sw > 0 and barW > sw - 24) and (sw - 24) / barW or 1)
 end
 
 -- A typed centre: the field's number on its axis, the other axis kept;
@@ -1038,6 +1119,23 @@ local function buildBar()
 	bar.Exit.psTip, bar.Exit.psTipLines = L["Exit"], { L["Also Escape. When something moved, it asks whether to keep it."] }
 	bar.Save = W.Button(bar, L["Save and exit"], function() M.Save() end, { primary = true, icon = "check" })
 	bar.Save.psTip, bar.Save.psTipLines = L["Save and exit"], { L["Every frame stays where it is now."] }
+	bar.CatRule = W.Divider(bar)
+	bar.CatRule:SetPoint("TOPLEFT", bar, "TOPLEFT", 12, -56)
+	bar.CatRule:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -12, -56)
+	bar.CatBtns = {}
+	for _, cat in ipairs(M.CATEGORIES) do
+		local cb = CreateFrame("Button", nil, bar)
+		cb.psCategory = cat.key
+		cb.Label = W.Text(cb, "label", "textDim")
+		cb.Label:SetPoint("CENTER", cb, "CENTER", 0, 0)
+		cb.Label:SetText(LM(cat.label) .. " (0)")
+		cb.Bar = W.Tex(cb, "ARTWORK", nil, "accent")
+		cb.Bar:SetHeight(2)
+		cb.Bar:SetPoint("BOTTOMLEFT", cb, "BOTTOMLEFT", 6, 2)
+		cb.Bar:SetPoint("BOTTOMRIGHT", cb, "BOTTOMRIGHT", -6, 2)
+		cb:SetScript("OnClick", function(self) M.SetCategory(self.psCategory) end)
+		bar.CatBtns[cat.key] = cb
+	end
 	-- The selected frame's centre to type: X and Y from the screen's centre
 	-- (what its box shows), under the bar while a box is selected.
 	local pick = CreateFrame("Frame", nil, bar)
@@ -1065,6 +1163,25 @@ local function refreshBar()
 	bar.Snap:Refresh()
 	paintSegments()
 	paintRevert()
+	local counts = { all = 0, auras = 0, units = 0, guide = 0, alerts = 0 }
+	local hidden = session and session.hidden or NONE
+	for _, key in ipairs(order) do
+		local spec = specs[key]
+		if enabled(spec) and not hidden[key] then
+			counts.all = counts.all + 1
+			local c = categoryOf(spec)
+			counts[c] = (counts[c] or 0) + 1
+		end
+	end
+	for _, cat in ipairs(M.CATEGORIES) do
+		local cb = bar.CatBtns and bar.CatBtns[cat.key]
+		if cb then
+			local cur = (activeCategory == cat.key)
+			cb.Label:SetText(LM(cat.label) .. " (" .. tostring(counts[cat.key] or 0) .. ")")
+			W.Color(cb.Label, cur and "text" or "textDim")
+			cb.Bar:SetShown(cur)
+		end
+	end
 	-- Show hidden (n) while boxes are hidden: the bar lays out anew as it
 	-- comes, goes or its count changes.
 	local n = hiddenCount()
@@ -1072,8 +1189,8 @@ local function refreshBar()
 	if (n > 0) ~= bar.Unhide:IsShown() or bar.Unhide.Label:GetText() ~= text then
 		bar.Unhide:SetShown(n > 0)
 		W.SetButtonText(bar.Unhide, text)
-		layoutBar()
 	end
+	layoutBar()
 end
 
 function sessionChanged()
@@ -1139,7 +1256,7 @@ function refresh(withGrid)
 	for _, key in ipairs(order) do
 		local spec = specs[key]
 		local b = boxes[key]
-		if enabled(spec) and not hidden[key] then
+		if enabled(spec) and matchesCategory(spec) and not hidden[key] then
 			b = b or newBox(key)
 			b.Label:SetText(spec.label or key)
 			placeBox(key)
@@ -1241,7 +1358,7 @@ end
 
 -- key: that frame's box selected (or the box standing in for it, M.Movable).
 -- opts: { pulse = true (the box pulses: a settings row's Move), back = fn
--- (runs when the session ends) }.
+-- (runs when the session ends), category = "all"|"auras"|"units"|"guide"|"alerts" }.
 function M.Unlock(key, opts)
 	if combat() then
 		ns.Print(L["You can't move frames in combat."])
@@ -1249,6 +1366,19 @@ function M.Unlock(key, opts)
 	end
 	if not root then build() end
 	if suspended then onCombatEnd() end
+	local catChanged = false
+	if opts and opts.category and VALID_CATEGORIES[opts.category] then
+		if activeCategory ~= opts.category then
+			activeCategory = opts.category
+			catChanged = true
+		end
+	elseif key then
+		local resolvedKey = standIn(key)
+		if resolvedKey and specs[resolvedKey] and not matchesCategory(specs[resolvedKey]) then
+			activeCategory = "all"
+			catChanged = true
+		end
+	end
 	if not unlocked then
 		unlocked = true
 		if not session then
@@ -1261,6 +1391,11 @@ function M.Unlock(key, opts)
 		refresh(true)
 		if ns.Fire then ns.Fire("MOVERS_UNLOCKED") end
 		firstCallout()
+	elseif catChanged then
+		if selected and not matchesCategory(specs[selected.psKey]) then
+			selected = nil
+		end
+		refresh(true)
 	end
 	if opts and opts.back then session.back = opts.back end
 	key = key and standIn(key)
@@ -1281,6 +1416,7 @@ function M.Lock()
 	if not (unlocked or suspended) then return end
 	if unlocked then standDown() end
 	unlocked, suspended = false, false
+	activeCategory = "all"
 	if ns.Fire then ns.Fire("MOVERS_LOCKED") end
 	selectBox(nil)
 	watch(false)
@@ -1311,12 +1447,17 @@ function M.Exit()
 		end })
 end
 
-function M.Toggle()
+function M.Toggle(opts)
+	local wantCat = opts and opts.category and VALID_CATEGORIES[opts.category] and opts.category or nil
 	if unlocked or suspended then
+		if wantCat and activeCategory ~= wantCat then
+			M.SetCategory(wantCat)
+			return true
+		end
 		M.Lock()
 		return true
 	end
-	return M.Unlock()
+	return M.Unlock(nil, opts)
 end
 
 -- A position changed elsewhere (a reset in Options, a profile switch), or a

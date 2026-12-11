@@ -277,6 +277,8 @@ local function sanitizeGroup(raw)
 		spacing = tonumber(raw.spacing) or 6,
 		pos = pos,
 	}
+	if type(raw.parent) == "string" and raw.parent ~= "" then out.parent = raw.parent end
+	if type(raw.classOnly) == "string" and raw.classOnly ~= "" then out.classOnly = raw.classOnly end
 	local cols = tonumber(raw.gridCols)
 	if cols and cols ~= 4 then out.gridCols = cols end
 	if raw.collapse == false then out.collapse = false end

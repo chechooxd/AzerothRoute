@@ -978,6 +978,7 @@ function WAI.Translate(payload)
 					nextStatic = true
 				elseif #groups < MAX_GROUPS then
 					local sub = translateGroup(node, insideStatic and accX or 0, insideStatic and accY or 0)
+					sub.parent = targetGroupID or ""
 					groups[#groups + 1] = sub
 					grpID = sub.id
 					nextX, nextY = 0, 0

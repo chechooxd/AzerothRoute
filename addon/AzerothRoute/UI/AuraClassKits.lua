@@ -16,14 +16,30 @@ local EXTERNALS_QUERY = table.concat({
 
 local DARK_BORDER = { 0, 0, 0, 1 }
 
+local CLASS_DISPLAY = {
+	WARRIOR = "Warrior",
+	PALADIN = "Paladin",
+	HUNTER  = "Hunter",
+	ROGUE   = "Rogue",
+	PRIEST  = "Priest",
+	SHAMAN  = "Shaman",
+	MAGE    = "Mage",
+	WARLOCK = "Warlock",
+	DRUID   = "Druid",
+}
+
 local function kitGroups(classToken)
+	local slug = classToken:lower()
+	local parentID = "grp_kit_" .. slug
+	local classLabel = CLASS_DISPLAY[classToken] or classToken
 	return {
-		{ id = "grp_kit_buffs",     name = classToken .. ": Active Buffs",      grow = "STATIC",   spacing = 3, gridCols = 8, collapse = false, sortBy = "none", pos = { "CENTER", "CENTER", -150, -96 } },
-		{ id = "grp_kit_target",    name = classToken .. ": Target Debuffs",    grow = "STATIC",   spacing = 3, gridCols = 6, collapse = false, sortBy = "none", pos = { "CENTER", "CENTER", 12, -96 } },
-		{ id = "grp_kit_primary",   name = classToken .. ": Primary Rotation",  grow = "CENTER_H", spacing = 2, gridCols = 8, collapse = true,  sortBy = "none", pos = { "CENTER", "CENTER", 0, -138 } },
-		{ id = "grp_kit_bars",      name = classToken .. ": Resource & Timers", grow = "DOWN",     spacing = 1, gridCols = 1, collapse = true,  sortBy = "none", pos = { "CENTER", "CENTER", 0, -162 } },
-		{ id = "grp_kit_secondary", name = classToken .. ": Utility & Racials", grow = "CENTER_H", spacing = 2, gridCols = 8, collapse = true,  sortBy = "none", pos = { "CENTER", "CENTER", 0, -214 } },
-		{ id = "grp_kit_procs",     name = classToken .. ": Class Procs",       grow = "CENTER_H", spacing = 6, gridCols = 6, collapse = true,  sortBy = "none", pos = { "CENTER", "CENTER", 0, -22 } },
+		{ id = parentID,                  name = classLabel .. " Kit",  parent = "",       classOnly = classToken, grow = "STATIC",   spacing = 4, gridCols = 1, collapse = false, sortBy = "none", pos = { "CENTER", "CENTER", 0, -145 } },
+		{ id = parentID .. "_buffs",      name = "Active Buffs",        parent = parentID, classOnly = classToken, grow = "RIGHT",    spacing = 3, gridCols = 8, collapse = false, sortBy = "none", pos = { "CENTER", "CENTER", -150, -96 } },
+		{ id = parentID .. "_target",     name = "Target Debuffs",      parent = parentID, classOnly = classToken, grow = "RIGHT",    spacing = 3, gridCols = 6, collapse = false, sortBy = "none", pos = { "CENTER", "CENTER", 12, -96 } },
+		{ id = parentID .. "_primary",    name = "Primary Rotation",    parent = parentID, classOnly = classToken, grow = "CENTER_H", spacing = 2, gridCols = 8, collapse = true,  sortBy = "none", pos = { "CENTER", "CENTER", 0, -138 } },
+		{ id = parentID .. "_bars",       name = "Resource & Timers",   parent = parentID, classOnly = classToken, grow = "DOWN",     spacing = 1, gridCols = 1, collapse = true,  sortBy = "none", pos = { "CENTER", "CENTER", 0, -162 } },
+		{ id = parentID .. "_secondary",  name = "Utility & Racials",   parent = parentID, classOnly = classToken, grow = "CENTER_H", spacing = 2, gridCols = 8, collapse = true,  sortBy = "none", pos = { "CENTER", "CENTER", 0, -214 } },
+		{ id = parentID .. "_procs",      name = "Class Procs",         parent = parentID, classOnly = classToken, grow = "CENTER_H", spacing = 6, gridCols = 6, collapse = true,  sortBy = "none", pos = { "CENTER", "CENTER", 0, -22 } },
 	}
 end
 
@@ -726,11 +742,23 @@ function Kits.Build(classToken)
 	local cls = type(classToken) == "string" and classToken:upper() or "WARRIOR"
 	local fn = BUILDERS[cls] or BUILDERS.WARRIOR
 	local groups = kitGroups(cls)
+	local parentID = "grp_kit_" .. cls:lower()
+	local zoneMap = {
+		grp_kit_buffs     = parentID .. "_buffs",
+		grp_kit_target    = parentID .. "_target",
+		grp_kit_primary   = parentID .. "_primary",
+		grp_kit_bars      = parentID .. "_bars",
+		grp_kit_secondary = parentID .. "_secondary",
+		grp_kit_procs     = parentID .. "_procs",
+	}
 	local items = {}
 	fn(items)
 	for i, it in ipairs(items) do
 		it.id = string.format("kit_%s_%02d", cls:lower(), i)
 		it.classOnly = cls
+		if zoneMap[it.group] then
+			it.group = zoneMap[it.group]
+		end
 	end
 	return {
 		class = cls,

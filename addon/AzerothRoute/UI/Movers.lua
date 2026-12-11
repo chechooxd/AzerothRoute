@@ -35,7 +35,7 @@ function M.Changed() return 0 end
 local function combat() return InCombatLockdown and InCombatLockdown() and true or false end
 
 -- The mode's functions, each loading it first; it puts its own in their place.
-local LOADS = { "Unlock", "Toggle", "Rect", "MoveTo", "Reset", "ResetAll", "Keys", "Box", "Selected", "Snap",
+local LOADS = { "Unlock", "Toggle", "SetCategory", "Category", "CategoryOf", "Rect", "MoveTo", "Reset", "ResetAll", "Keys", "Box", "Selected", "Snap",
 	"RectOf", "OffsetOf", "Ratio", "DragTo", "EndDrag", "Nudge", "GridLines", "Refresh" }
 for _, name in ipairs(LOADS) do
 	local stub
