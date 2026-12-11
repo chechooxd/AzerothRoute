@@ -44,6 +44,75 @@ local function zone(id, english)
 	return ns.Compat.GetMapName(id) or english
 end
 
+local LOCALES_100 = {
+	es = {
+		["Pretty Tooltips and Tooltip Studio"] = "Pretty Tooltips y estudio de tooltips",
+		["Structured tooltips for items, pets/minions, units, spells, objects, buffs, quests, macros and mail with Auction House tables, GearScore/off-spec, durability bar and /ar tooltips."] = "Tooltips estructurados para objetos, mascotas/esbirros, unidades, hechizos, objetos del mundo, beneficios, misiones, macros y correo con tablas de subasta, GearScore/segunda especialización, barra de durabilidad y /ar tooltips.",
+		["Aura Studio v2 and Adaptive Class Kits"] = "Aura Studio v2 y kits adaptativos de clase",
+		["Adaptive class kits for all nine classes, 11 triggers including swing timer, floating proc overlays and stack pips, WeakAuras/EverAuras import, and /ar auras."] = "Kits adaptativos para las nueve clases, 11 disparadores incluyendo temporizador de golpe, superposiciones de proc y marcas de acumulación, importación de WeakAuras/EverAuras y /ar auras.",
+		["First stable release (1.0.0)"] = "Primera versión estable (1.0.0)",
+		["AzerothRoute graduates from Beta with full WoW Forever 16001 secret-safe combat and UI support across four skins and ten languages."] = "AzerothRoute sale de Beta con soporte completo y seguro en combate para WoW Forever 16001 en cuatro estilos visuales y diez idiomas.",
+	},
+	deDE = {
+		["Pretty Tooltips and Tooltip Studio"] = "Pretty Tooltips und Tooltip-Studio",
+		["Structured tooltips for items, pets/minions, units, spells, objects, buffs, quests, macros and mail with Auction House tables, GearScore/off-spec, durability bar and /ar tooltips."] = "Strukturierte Tooltips für Gegenstände, Begleiter/Diener, Einheiten, Zauber, Objekte, Buffs, Quests, Makros und Post mit Auktionshaus-Tabellen, GearScore/Nebenspez., Haltbarkeitsleiste und /ar tooltips.",
+		["Aura Studio v2 and Adaptive Class Kits"] = "Aura Studio v2 und adaptive Klassen-Kits",
+		["Adaptive class kits for all nine classes, 11 triggers including swing timer, floating proc overlays and stack pips, WeakAuras/EverAuras import, and /ar auras."] = "Adaptive Klassen-Kits für alle neun Klassen, 11 Auslöser inklusive Schwungtimer, Proc-Overlays und Stapelpunkten, WeakAuras/EverAuras-Import und /ar auras.",
+		["First stable release (1.0.0)"] = "Erste stabile Version (1.0.0)",
+		["AzerothRoute graduates from Beta with full WoW Forever 16001 secret-safe combat and UI support across four skins and ten languages."] = "AzerothRoute verlässt die Beta-Phase mit vollständiger WoW Forever 16001 Kampf- und UI-Unterstützung in vier Designs und zehn Sprachen.",
+	},
+	frFR = {
+		["Pretty Tooltips and Tooltip Studio"] = "Pretty Tooltips et studio d'infobulles",
+		["Structured tooltips for items, pets/minions, units, spells, objects, buffs, quests, macros and mail with Auction House tables, GearScore/off-spec, durability bar and /ar tooltips."] = "Infobulles structurées pour objets, familiers/serviteurs, unités, sorts, objets du monde, améliorations, quêtes, macros et courrier avec tableaux d'hôtel des ventes, GearScore/spé secondaire, barre de durabilité et /ar tooltips.",
+		["Aura Studio v2 and Adaptive Class Kits"] = "Aura Studio v2 et kits adaptatifs de classe",
+		["Adaptive class kits for all nine classes, 11 triggers including swing timer, floating proc overlays and stack pips, WeakAuras/EverAuras import, and /ar auras."] = "Kits adaptatifs pour les neuf classes, 11 déclencheurs dont le timer d'attaque, overlays de proc et points d'accumulation, import WeakAuras/EverAuras et /ar auras.",
+		["First stable release (1.0.0)"] = "Première version stable (1.0.0)",
+		["AzerothRoute graduates from Beta with full WoW Forever 16001 secret-safe combat and UI support across four skins and ten languages."] = "AzerothRoute quitte la phase Bêta avec une prise en charge complète et sécurisée en combat pour WoW Forever 16001, quatre thèmes et dix langues.",
+	},
+	ptBR = {
+		["Pretty Tooltips and Tooltip Studio"] = "Pretty Tooltips e Estúdio de Tooltips",
+		["Structured tooltips for items, pets/minions, units, spells, objects, buffs, quests, macros and mail with Auction House tables, GearScore/off-spec, durability bar and /ar tooltips."] = "Tooltips estruturados para itens, ajudantes/lacaios, unidades, feitiços, objetos, bônus, missões, macros e correio com tabelas da Casa de Leilões, GearScore/segunda especialização, barra de durabilidade e /ar tooltips.",
+		["Aura Studio v2 and Adaptive Class Kits"] = "Aura Studio v2 e kits adaptativos de classe",
+		["Adaptive class kits for all nine classes, 11 triggers including swing timer, floating proc overlays and stack pips, WeakAuras/EverAuras import, and /ar auras."] = "Kits adaptativos para todas as nove classes, 11 gatilhos incluindo temporizador de ataque, sobreposições de proc e marcadores de carga, importação WeakAuras/EverAuras e /ar auras.",
+		["First stable release (1.0.0)"] = "Primeira versão estável (1.0.0)",
+		["AzerothRoute graduates from Beta with full WoW Forever 16001 secret-safe combat and UI support across four skins and ten languages."] = "AzerothRoute sai da fase Beta com suporte completo e seguro em combate para WoW Forever 16001 em quatro visuais e dez idiomas.",
+	},
+	ruRU = {
+		["Pretty Tooltips and Tooltip Studio"] = "Pretty Tooltips и студия подсказок",
+		["Structured tooltips for items, pets/minions, units, spells, objects, buffs, quests, macros and mail with Auction House tables, GearScore/off-spec, durability bar and /ar tooltips."] = "Структурированные подсказки для предметов, питомцев, существ, заклинаний, объектов, эффектов, заданий, макросов и почты с таблицами аукциона, GearScore/второй специализацией, полосой прочности и /ar tooltips.",
+		["Aura Studio v2 and Adaptive Class Kits"] = "Aura Studio v2 и адаптивные наборы классов",
+		["Adaptive class kits for all nine classes, 11 triggers including swing timer, floating proc overlays and stack pips, WeakAuras/EverAuras import, and /ar auras."] = "Адаптивные наборы для всех девяти классов, 11 триггеров включая таймер взмаха, оверлеи проков и индикаторы стаков, импорт WeakAuras/EverAuras и /ar auras.",
+		["First stable release (1.0.0)"] = "Первый стабильный выпуск (1.0.0)",
+		["AzerothRoute graduates from Beta with full WoW Forever 16001 secret-safe combat and UI support across four skins and ten languages."] = "AzerothRoute выходит из беты с полной безопасной поддержкой боя и интерфейса WoW Forever 16001 в четырёх темах и на десяти языках.",
+	},
+	koKR = {
+		["Pretty Tooltips and Tooltip Studio"] = "Pretty Tooltips 및 툴팁 스튜디오",
+		["Structured tooltips for items, pets/minions, units, spells, objects, buffs, quests, macros and mail with Auction House tables, GearScore/off-spec, durability bar and /ar tooltips."] = "아이템, 소환수/하수인, 대상, 주문, 오브젝트, 강화/약화 효과, 퀘스트, 매크로 및 우편용 구조화된 툴팁과 경매장 표, GearScore/보조 특성, 내구도 바 및 /ar tooltips를 제공합니다.",
+		["Aura Studio v2 and Adaptive Class Kits"] = "Aura Studio v2 및 적응형 직업 키트",
+		["Adaptive class kits for all nine classes, 11 triggers including swing timer, floating proc overlays and stack pips, WeakAuras/EverAuras import, and /ar auras."] = "9개 직업 전체용 적응형 키트, 스윙 타이머를 포함한 11가지 트리거, 발동 오버레이 및 중첩 표시기, WeakAuras/EverAuras 가져오기 및 /ar auras를 지원합니다.",
+		["First stable release (1.0.0)"] = "첫 정식 출시 (1.0.0)",
+		["AzerothRoute graduates from Beta with full WoW Forever 16001 secret-safe combat and UI support across four skins and ten languages."] = "AzerothRoute가 베타를 졸업하고 4가지 스킨과 10개 언어로 WoW Forever 16001 전투 및 UI를 완전하게 지원합니다.",
+	},
+	zhCN = {
+		["Pretty Tooltips and Tooltip Studio"] = "Pretty Tooltips 与鼠标提示工作室",
+		["Structured tooltips for items, pets/minions, units, spells, objects, buffs, quests, macros and mail with Auction House tables, GearScore/off-spec, durability bar and /ar tooltips."] = "为物品、宠物/仆从、单位、法术、世界物件、增益、任务、宏与邮件提供结构化提示，包含拍卖行价格表、GearScore/副专精、耐久条及 /ar tooltips。",
+		["Aura Studio v2 and Adaptive Class Kits"] = "Aura Studio v2 与自适应职业套装",
+		["Adaptive class kits for all nine classes, 11 triggers including swing timer, floating proc overlays and stack pips, WeakAuras/EverAuras import, and /ar auras."] = "全九大职业自适应光环套装、含平砍计时器的 11 种触发器、浮动触发光效与层数标记、WeakAuras/EverAuras 导入及 /ar auras。",
+		["First stable release (1.0.0)"] = "首个稳定版本 (1.0.0)",
+		["AzerothRoute graduates from Beta with full WoW Forever 16001 secret-safe combat and UI support across four skins and ten languages."] = "AzerothRoute 正式脱离测试阶段，全面安全支持 WoW Forever 16001 战斗与界面、四套皮肤及十种语言。",
+	},
+	zhTW = {
+		["Pretty Tooltips and Tooltip Studio"] = "Pretty Tooltips 與滑鼠提示工作室",
+		["Structured tooltips for items, pets/minions, units, spells, objects, buffs, quests, macros and mail with Auction House tables, GearScore/off-spec, durability bar and /ar tooltips."] = "為物品、寵物/僕從、單位、法術、世界物件、增益、任務、巨集與郵件提供結構化提示，包含拍賣場價格表、GearScore/副專精、耐久條與 /ar tooltips。",
+		["Aura Studio v2 and Adaptive Class Kits"] = "Aura Studio v2 與自適應職業組合",
+		["Adaptive class kits for all nine classes, 11 triggers including swing timer, floating proc overlays and stack pips, WeakAuras/EverAuras import, and /ar auras."] = "全九大職業自適應光環組合、含揮擊計時器的 11 種觸發器、浮動觸發特效與層數標記、WeakAuras/EverAuras 匯入與 /ar auras。",
+		["First stable release (1.0.0)"] = "首個穩定版本 (1.0.0)",
+		["AzerothRoute graduates from Beta with full WoW Forever 16001 secret-safe combat and UI support across four skins and ten languages."] = "AzerothRoute 正式脫離測試階段，完整安全支援 WoW Forever 16001 戰鬥與介面、四種外觀與十種語言。",
+	},
+}
+LOCALES_100.esES = LOCALES_100.es
+LOCALES_100.esMX = LOCALES_100.es
+
 local LOCALES_090 = {
 	es = {
 		["Auction tools and Gold Guide"] = "Subasta y Guía de oro",
@@ -145,8 +214,9 @@ local LOCALES_090 = {
 LOCALES_090.esES = LOCALES_090.es
 LOCALES_090.esMX = LOCALES_090.es
 local loc090 = GetLocale and GetLocale()
-if L and loc090 and LOCALES_090[loc090] then
-	for k, v in pairs(LOCALES_090[loc090]) do L[k] = v end
+if L and loc090 then
+	if LOCALES_090[loc090] then for k, v in pairs(LOCALES_090[loc090]) do L[k] = v end end
+	if LOCALES_100[loc090] then for k, v in pairs(LOCALES_100[loc090]) do L[k] = v end end
 end
 
 -- The releases' notes, newest first. Each note: its glyph and colour, its
@@ -154,8 +224,22 @@ end
 -- theme's colours when shown), and the setting it is about when it has one
 -- (`setting`, a settings key: the note opens the settings on it).
 -- AzerothRoute's own release notes.
--- The newest release says 0.9.0 (from VERSION); older ones keep their number.
+-- The newest release says 1.0.0 (from VERSION); older ones keep their number.
 local NOTES = {
+	{
+		version = "1.0.0",
+		notes = {
+			{ glyph = "palette", color = "accent", head = L["Pretty Tooltips and Tooltip Studio"], setting = "tooltips.enabled", text = function()
+				return L["Structured tooltips for items, pets/minions, units, spells, objects, buffs, quests, macros and mail with Auction House tables, GearScore/off-spec, durability bar and /ar tooltips."]
+			end },
+			{ glyph = "bolt", color = "accent", head = L["Aura Studio v2 and Adaptive Class Kits"], setting = "auraStudio.enabled", text = function()
+				return L["Adaptive class kits for all nine classes, 11 triggers including swing timer, floating proc overlays and stack pips, WeakAuras/EverAuras import, and /ar auras."]
+			end },
+			{ glyph = "check", color = "success", head = L["First stable release (1.0.0)"], text = function()
+				return L["AzerothRoute graduates from Beta with full WoW Forever 16001 secret-safe combat and UI support across four skins and ten languages."]
+			end },
+		},
+	},
 	{
 		version = "0.9.0",
 		notes = {

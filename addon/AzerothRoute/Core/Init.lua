@@ -14,7 +14,7 @@ ns.name = ADDON
 ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
 -- The release stage, the one place it is set: shown as a chip beside the
 -- version (the shell sidebar, About). nil once AzerothRoute is released.
-ns.stage = "Beta"
+ns.stage = nil
 -- The leveling routes are planned and played in the simulator but not yet
 -- followed through the live game: the welcome (UI/Welcome.lua) says so on
 -- its own page while this is true. The owner turns it off once they have

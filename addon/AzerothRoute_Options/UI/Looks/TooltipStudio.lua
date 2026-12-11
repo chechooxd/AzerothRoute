@@ -856,7 +856,7 @@ end
 ns.RegisterOptions({
 	page = L["Tooltips"],
 	key = "tooltips",
-	icon = "book",
+	icon = "icon-note",
 	order = 40,
 	group = "interface",
 	subtitle = L["Customize game tooltips with structured item, unit, pet, spell, quest and Auction House layouts."],

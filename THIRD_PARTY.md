@@ -33,3 +33,16 @@ the Forever TrinityCore world database (GPL-2.0), CMaNGOS classic-db (GPL-3.0), 
 QuestieDB facts (in the guide, QuestDB, Codex and Experimental packs; its
 maintainers ask that QuestieDB be treated as all rights reserved), and Blizzard client tables.
 AzerothRoute would remove any of them on a rights holder's request.
+
+## PrettyTooltip
+
+- Source: PrettyTooltip 1.5.2. Copyright (c) 2026 FallenShard. Licence: MIT (see [addon/AzerothRoute/Media/Tooltips/LICENSE-PrettyTooltip-MIT.txt](addon/AzerothRoute/Media/Tooltips/LICENSE-PrettyTooltip-MIT.txt)).
+- Adapted natively into `addon/AzerothRoute/Tooltips/`, `addon/AzerothRoute/Media/Tooltips/`, and `addon/AzerothRoute_Options/UI/Looks/Tooltip{Samples,Studio}.lua`.
+
+## Vendored Libraries
+
+Bundled under `addon/AzerothRoute/Libs/` (listed in `addon/AzerothRoute/NOTICE.txt`):
+- **LibStub** — Public Domain (Kaelten, Cladhaire, ckknight, Mikk, Ammo, Nevcairiel, joshborke).
+- **LibDeflate 1.0.2** — zlib License, Copyright (C) 2018-2021 Haoqian He (`addon/AzerothRoute/Libs/LibDeflate/LICENSE.txt`).
+- **LibSerialize** — MIT License, Copyright (c) 2020 Ross Nichols.
+- **AceSerializer-3.0** — BSD License, Ace3 Development Team.

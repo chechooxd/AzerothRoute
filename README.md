@@ -41,14 +41,21 @@ minimap button settings carry over on the first login.
   `DamageMeterSessionWindow` frames (dark backdrop, clean header, satin bars, bar borders, and
   active skin accents) with live preview (`/ar options meters`).
 - **Settings > Game interface > Aura Studio:** opt-in Forever `16001` secret-safe aura tracker
-  (`/ar auras`) with 10 triggers (`buff`, `debuff`, `missing`, `cooldown`, `proc`, `usable`,
-  `available`, `item_cd`, `power`, `health`), 5 displays (Icons, Progress Bars, Dynamic Text,
-  Progress Textures, and floating Proc Overlays with stack pips), Pandemic ColorCurves with tenths
-  breakpoints, `AddAuraGroup` native missing-buff clipping, `castSignal` stack tracking,
-  resource/health/range gates, 4 animated glow styles, load conditions, dynamic collapse/`GRID`
-  groups, `!AR1:` sharing, WeakAuras / EverAuras / ForeverAuras (`!WA:2!` and legacy `!`)
-  best-effort import (never executing custom Lua), 9 non-English locales, and a Forever Template
-  Browser covering all 9 classes across general, procs, and all 27 specializations.
+  (`/ar auras`) with 12 triggers (`buff`, `debuff`, `missing`, `cooldown`, `cooldown_aura`, `proc`,
+  `usable`, `available`, `item_cd`, `power`, `health`, `swing`), 5 displays (Icons, Progress Bars,
+  Dynamic Text, Progress Textures, and floating Proc Overlays with stack pips), 9 **Adaptive Class
+  Kits** generated from live Forever DB2 data with class-scoped hierarchical groups, Pandemic
+  ColorCurves with tenths breakpoints, `AddAuraGroup` native missing-buff clipping, `castSignal`
+  stack tracking, resource/health/range gates, 4 animated glow styles, load conditions, dynamic
+  collapse/`GRID` groups, `!AR1:` sharing, WeakAuras / EverAuras / ForeverAuras (`!WA:2!` and
+  legacy `!`) best-effort import (never executing custom Lua), Movers category filter, 10 locales,
+  and a Forever Template Browser covering all 9 classes across general, procs, and all 27 specs.
+- **Settings > Game interface > Tooltips:** opt-in structured tooltip engine and interactive
+  **Tooltip Studio** (`/ar tooltips`) adapted from PrettyTooltip (MIT) across all 12 tooltip types
+  (`Item`, `Unit`, `Spell`, `Object`, `UnitAura`, `Quest`, `Imbue`, `Macro`, `PetAction`, `Minimap`,
+  `Taxi`, `Mail`), featuring clickable live preview elements, dedicated Pet/Minion layout, visual
+  durability bar, dynamic `AzerothRoute Theme` backdrop, 2-column Auction House prices, GearScore &
+  Off-Spec comparisons, Codex sources/mounts, Quest objectives, and 10 locales.
 - **Settings > Theme > Colour:** edit colors beside the live preview. In a narrow window, the
   preview stays above the settings.
 - **Settings > Questing > Buttons > Targeting > Target list style > Target cards:** show larger

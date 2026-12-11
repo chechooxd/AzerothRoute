@@ -12,6 +12,20 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
+### Added
+- **Pretty Tooltips & interactive Tooltip Studio (`/ar tooltips`, Options > Game interface > Tooltips):** structured panels for all 12 game tooltip types (`Item`, `Unit`, `Spell`, `Object`, `UnitAura`, `Quest`, `Imbue`, `Macro`, `PetAction`, `MinimapMouseover`, `Taxi`, and `Mail`) with dynamic theme backdrop (`AzerothRoute Theme`), dedicated **Pet & Minion** layout (happiness, loyalty, diet, owner, teal accent), visual **Durability Bar** (`Bar` / `Text` / `Icon`), 2-column **Auction House** pricing table, **GearScore / Off-Spec / Marks** badges, Codex sources & unit mounts, QuestDB objectives with `GatherData` fallback, live ID preview lookup, clickable element restyling, and 10 languages.
+- **Aura Studio v2 (`/ar auras`):** 9 **Adaptive Class Kits** generated from live WoW Forever DB2 spell/proc data with class-scoped hierarchical groups (coexisting across alts), 11 triggers (including `PLAYER_SWING` swing timer and `cooldown_aura`), 5 display modes with procedural floating **Proc Overlays & Stack Pips**, 5-tab inspector, Forever Template Browser, `!WA:2!` WeakAuras/EverAuras and `!AR1:` import/export (never executing custom Lua), one-click group + auras deletion, and **Movers category filtering** (Auras, Questing, Unit Frames, etc.).
+
+### Changed
+- **First stable release (`1.0.0`):** graduated AzerothRoute from Beta (`ns.stage = nil`) across all four built-in skins (`AzerothRoute`, `Classic`, `Marble`, `Terminal`) and ten client languages.
+
+### Fixed
+- Replaced removed `LEARNED_SPELL_IN_TAB` event with `LEARNED_SPELL_IN_SKILL_LINE`.
+- Prevented untrusted reparenting taint inside `DisableUntrustedLayoutScriptsTemplate` frames and guarded `AE.SetPreview` when AuraEngine is disabled.
+- Aligned WoW Forever `16001` `AuraContainer` slot contracts, native filters, and batched bulk aura imports with fonts initialized before `SetText`.
+
 ## [0.9.0] - 2026-12-09
 
 ### Added
