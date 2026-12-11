@@ -29,4 +29,9 @@
 	<Script file="Data\Coefficients.lua"/>
 	<Script file="PanelLayout.lua"/>
 	<Script file="PanelRender.lua"/>
+	<Script file="AzerothSections.lua"/>
+	<Script file="Builders\Item.lua"/>
+	<Script file="Builders\Unit.lua"/>
+	<Script file="Builders\Spell.lua"/>
+	<Script file="Builders\Object.lua"/>
 </Ui>

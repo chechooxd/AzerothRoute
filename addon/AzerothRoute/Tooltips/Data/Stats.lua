@@ -296,7 +296,7 @@ end
 function stats.styleDamage(text, colors)
     local trimmed = util.trim(text)
     local low, high, word = unformat(trimmed, (gstr("DAMAGE_TEMPLATE_WITH_SCHOOL") or "%s - %s %s Damage"))
-    if not low then low, high, word = unformat(trimmed, PLUS_(gstr("DAMAGE_TEMPLATE_WITH_SCHOOL") or "%s - %s %s Damage")) end
+    if not low then low, high, word = unformat(trimmed, (gstr("PLUS_DAMAGE_TEMPLATE_WITH_SCHOOL") or "+%s - %s %s Damage")) end
     local color, label = ns.Palette.schoolStatColors(SCHOOL_KEYS[word])
     if not color or not colors or not isNumber(low) or not isNumber(high) then return text end
     local first = trimmed:find(low, 1, true)
