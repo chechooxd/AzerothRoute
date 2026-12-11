@@ -14,4 +14,15 @@
 	<Script file="Locales\zhTW.lua"/>
 	<Script file="Settings.lua"/>
 	<Script file="PlacementPlan.lua"/>
+	<Script file="SpellAmounts.lua"/>
+	<Script file="Data\Schools.lua"/>
+	<Script file="Data\Stats.lua"/>
+	<Script file="Data\Imbues.lua"/>
+	<Script file="Data\Disenchant.lua"/>
+	<Script file="Data\NodeSkills.lua"/>
+	<Script file="Data\Nodes.lua"/>
+	<Script file="Data\NodeNames.lua"/>
+	<Script file="Data\Skinning.lua"/>
+	<Script file="Data\SpellParts.lua"/>
+	<Script file="Data\Coefficients.lua"/>
 </Ui>

@@ -181,4 +181,115 @@ for _, loc in ipairs({ "esES", "esMX" }) do
 end
 mock.player.locale = "enUS"
 
-print("tooltips_core_check: Util, Palette, Settings, PlacementPlan, Assets, and Locales passed")
+-- 8. Data tables loaded via Tooltips.xml
+for _, set in ipairs({ "disenchant", "coefficients", "nodeLoot", "nodeNames", "nodeSkills", "skinningLoot" }) do
+	assert(TT.hasData(set) == true, "Missing provided data set: " .. set)
+end
+assert(TT.spellSchool("Fireball", 133) == "Fire", "Schools.lua Fireball lookup failed")
+assert(TT.imbues[2685] and TT.imbues[2685][1] == 28898, "Imbues.lua lookup failed")
+assert(TT.nodeSkills["Copper Vein"][2] == 1 and TT.nodeLoot["Copper Vein"].taps[2] == 4, "Node data lookup failed")
+local _, gdReq = TT.nodeSkillLookup("Copper Vein", "Filón de cobre")
+assert(gdReq == 1, "nodeSkillLookup failed")
+local gdSk = TT.skinningLoot(10184)
+assert(gdSk and #gdSk > 0, "Skinning lookup failed")
+assert(TT.spellParts[133], "SpellParts Fireball lookup failed")
+
+local deRes = TT.disenchantFor(4, 2, 30, "INVTYPE_CHEST", 99999, {
+	skill = function() return 150 end,
+	itemName = function(id) return TT.disenchantMaterials[id] end,
+	itemIcon = function() return 134400 end,
+	auctionPrice = function(id)
+		if id == 11083 then return 500 end
+		if id == 11082 then return 2000 end
+		if id == 11084 then return 4000 end
+		return nil
+	end,
+})
+assert(deRes and deRes.skill == 50 and deRes.player == 150 and deRes.value > 0, "Disenchant calculation failed")
+
+-- 9. Stats.itemWording (enUS) + SpellAmounts + Coefficients with realistic WoW GlobalStrings
+do
+	local savedGlobals = {}
+	local testGlobals = {
+		TOOLTIP_ITEM_STAT_FORMAT = "%c%s %s",
+		ITEM_MOD_STRENGTH_SHORT = "Strength",
+		ITEM_MOD_STAMINA_SHORT = "Stamina",
+		ITEM_MOD_INTELLECT_SHORT = "Intellect",
+		ITEM_MOD_SPIRIT_SHORT = "Spirit",
+		ITEM_MOD_SPELL_POWER_SHORT = "Spell Power",
+		ITEM_MOD_MANA_SHORT = "Mana",
+		DAMAGE_SCHOOL2 = "Holy", DAMAGE_SCHOOL3 = "Fire", DAMAGE_SCHOOL4 = "Nature",
+		DAMAGE_SCHOOL5 = "Frost", DAMAGE_SCHOOL6 = "Shadow", DAMAGE_SCHOOL7 = "Arcane",
+		RESISTANCE0_NAME = "Armor", RESISTANCE1_NAME = "Holy Resistance", RESISTANCE2_NAME = "Fire Resistance",
+		RESISTANCE3_NAME = "Nature Resistance", RESISTANCE4_NAME = "Frost Resistance",
+		RESISTANCE5_NAME = "Shadow Resistance", RESISTANCE6_NAME = "Arcane Resistance",
+		ITEM_RESIST_ALL = "%c%d All Resistances",
+		ITEM_RESIST_SINGLE = "%c%d %s",
+		ITEM_SPELL_TRIGGER_ONEQUIP = "Equip:",
+		ITEM_SPELL_TRIGGER_ONPROC = "Chance on hit:",
+		SPELL_CAST_TIME_INSTANT = "Instant",
+		SPELL_CAST_TIME_INSTANT_NO_MANA = "Instant",
+		SPELL_CAST_CHANNELED = "Channeled",
+		SPELL_DURATION_SEC = "%s sec",
+		DAMAGE_PER_SECOND = "Damage per Second",
+		MANA = "Mana",
+		LARGE_NUMBER_SEPERATOR = ",",
+		DECIMAL_SEPERATOR = ".",
+		DAMAGE_TEMPLATE_WITH_SCHOOL = "%s - %s %s Damage",
+		PLUS_DAMAGE_TEMPLATE_WITH_SCHOOL = "+%s - %s %s Damage",
+	}
+	for k, v in pairs(testGlobals) do savedGlobals[k] = rawget(_G, k); rawset(_G, k, v) end
+
+	local stNs = { L = {}, Compat = ns.Compat, TT = {} }
+	for _, path in ipairs({
+		"addon/AzerothRoute/Tooltips/Util.lua",
+		"addon/AzerothRoute/Tooltips/Palette.lua",
+		"addon/AzerothRoute/Tooltips/Locale.lua",
+		"addon/AzerothRoute/Tooltips/Locales/enUS.lua",
+		"addon/AzerothRoute/Tooltips/SpellAmounts.lua",
+		"addon/AzerothRoute/Tooltips/Data/Schools.lua",
+		"addon/AzerothRoute/Tooltips/Data/Stats.lua",
+		"addon/AzerothRoute/Tooltips/Data/SpellParts.lua",
+		"addon/AzerothRoute/Tooltips/Data/Coefficients.lua",
+	}) do
+		assert(loadfile(path))("AzerothRoute", stNs)
+	end
+
+	local wording = stNs.TT.Stats.itemWording("Equip: Increases healing done by spells and effects by up to 59.", false, true, true)
+	assert(wording and wording.display:find("Healing Power", 1, true), "Stats.itemWording failed: " .. tostring(wording and wording.display))
+	assert(wording.display:find("Media\\Tooltips\\stat-marker", 1, true), "Stats marker path wrong")
+
+	local parsed = stNs.TT.Stats.read("+12 Intellect")
+	assert(parsed and parsed.key == "INTELLECT" and parsed.amount == "12", "Stats.read failed")
+
+	local dmgStyled = stNs.TT.Stats.styleDamage("30 - 57 Shadow Damage", true)
+	assert(dmgStyled:find("|cffC174FF", 1, true), "styleDamage Shadow failed: " .. tostring(dmgStyled))
+
+	local coeffRows, rateRows = stNs.TT.spellPowerRows({
+		name = "Fireball",
+		spellID = 133,
+		cost = { "30", "Mana" },
+		cast = { "1.5 sec" },
+		description = { "Hurls a fiery ball that causes 32 to 46 Fire damage and an additional 2 Fire damage over 4 sec." },
+		spellPower = 100,
+	}, "FF6D1B", {
+		globalCooldown = function() return 1.5 end,
+		spellDamage = function() return 100 end,
+		spellHealing = function() return 0 end,
+	})
+	assert(coeffRows and #coeffRows >= 1, "Coefficients.spellPowerRows returned no rows")
+	assert(rateRows and #rateRows >= 1, "Coefficients.spellPowerRows returned no rateRows")
+
+	for k, v in pairs(savedGlobals) do rawset(_G, k, v) end
+end
+
+-- 10. NodeNames esES localization check
+do
+	mock.player.locale = "esES"
+	local nnNs = { TT = { provideData = function() end } }
+	assert(loadfile("addon/AzerothRoute/Tooltips/Data/NodeNames.lua"))("AzerothRoute", nnNs)
+	assert(nnNs.TT.nodeNames["Filón de cobre"] == "Copper Vein", "NodeNames esES lookup failed")
+	mock.player.locale = "enUS"
+end
+
+print("tooltips_core_check: Util, Palette, Settings, PlacementPlan, Data, Assets, and Locales passed")
