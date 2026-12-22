@@ -78,6 +78,25 @@ local function rankDungeon(d, plevel)
 	return { dungeon = d, gain = gain, items = items }
 end
 
+-- The upgrades boss b of dungeon d drops for you, best first; {} with none.
+-- Second value: why nothing could be read ("gear", "itemdb").
+function Upgrades.OfBoss(b, d, plevel)
+	local G, DB = ns.Gear, ns.ItemDB
+	if not (G and type(G.CompareToEquipped) == "function") or (type(G.IsEnabled) == "function" and not G.IsEnabled()) then return {}, "gear" end
+	if not (DB and type(DB.Load) == "function" and DB.Load()) then return {}, "itemdb" end
+	plevel = level(plevel)
+	local out = {}
+	for _, id in ipairs(b.loot or {}) do
+		local it = upgrade(id, math.max(d and d.maxLevel or plevel, plevel), plevel)
+		if it then out[#out + 1] = it end
+	end
+	table.sort(out, function(x, y)
+		if x.gain ~= y.gain then return x.gain > y.gain end
+		return x.id < y.id
+	end)
+	return out
+end
+
 function Upgrades.Rank(dungeons, plevel)
 	local G = ns.Gear
 	if not (G and type(G.CompareToEquipped) == "function") or (type(G.IsEnabled) == "function" and not G.IsEnabled()) then

@@ -1662,6 +1662,11 @@ if ns.Maps then
 		enabled = function() return ns.Get("maps.instances") ~= false end,
 		size = function() return 230, 30 end }, "maps.trackerPos", { "TOPRIGHT", -220, -220 })
 end
+if ns.Dungeons and ns.Maps then
+	pointFormat({ key = "dungeonPanel", label = L["Dungeon panel"], frame = G("AzerothRouteDungeonPanel"), settings = "trackers.dungeon.scale",
+		enabled = function() return ns.Get("dungeons.panel") ~= false end,
+		size = function() return 230, 180 end }, "dungeons.panelPos", { "TOPRIGHT", -220, -270 })
+end
 if ns.Party then
 	pointFormat({ key = "party", label = L["Party panel"], frame = G("AzerothRoutePartyPanel"), settings = "trackers.party.scale",
 		enabled = function() return ns.Get("party.panel") ~= false end,

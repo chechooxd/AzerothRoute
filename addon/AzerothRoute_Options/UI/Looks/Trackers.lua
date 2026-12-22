@@ -51,6 +51,22 @@ local BUILD = {
 		end
 		return f
 	end,
+	dungeon = function(parent)
+		local DP = UI.DungeonPanel
+		if not (DP and DP.NewPanel) then return nil end
+		local f = DP.NewPanel(parent)
+		f.Fill = function(self)
+			local N = ns.Names
+			local function boss(npc, name, more)
+				local e = { boss = { name = N.Or("npc", npc, name), role = more and more.role }, down = more and more.down, upgrades = more and more.upgrades }
+				return e
+			end
+			DP.Fill(self, { name = N.Or("map", 36, "The Deadmines"), down = 2, total = 4, inside = {}, quests = {}, bosses = {
+				boss(644, "Rhahk'Zor", { down = true }), boss(643, "Sneed", { down = true }),
+				boss(1763, "Gilnid", { upgrades = { {} } }), boss(639, "Edwin VanCleef") } })
+		end
+		return f
+	end,
 	party = function(parent)
 		local PP = UI.PartyPanel
 		if not (PP and PP.NewPanel) then return nil end
@@ -234,7 +250,7 @@ end
 -- What lights each tracker with a setting's row: its whole panel, its bar,
 -- its main line, its other lines; its switch's own.
 local PANEL_KEYS = { "scale", "width", "alpha", "bgAlpha", "bg", "borderSize", "border", "combat", "instance" }
-local SWITCH = { flight = { "maps.flightTimer" }, instances = { "maps.instances", "maps.instanceDisplay" }, party = { "party.panel" } }
+local SWITCH = { flight = { "maps.flightTimer" }, instances = { "maps.instances", "maps.instanceDisplay" }, party = { "party.panel" }, dungeon = { "dungeons.panel" } }
 local function lightTracker(s, kind, f, fight)
 	local t, k = f.psTracker, "trackers." .. kind .. "."
 	for _, key in ipairs(PANEL_KEYS) do s:Light(k .. key, f) end
@@ -263,11 +279,11 @@ end
 -- one its setting draws. A tab's own tracker with a fight rule has "In a
 -- fight" in Play's place: its fight look, faded or gone, for a moment.
 -- s.Tracker, s.Journey, s.XP: its parts, for the tests.
-local NAMES = { flight = L["Flight timer"], instances = L["Instance tracker"], party = L["Party panel"] }
-local WATCH = { "trackers.", "maps.flightTimer", "maps.instances", "party.panel", "nav.journeySteps", "qol.xpTargetMark", "ui." }
+local NAMES = { flight = L["Flight timer"], instances = L["Instance tracker"], party = L["Party panel"], dungeon = L["Dungeon panel"] }
+local WATCH = { "trackers.", "maps.flightTimer", "maps.instances", "party.panel", "dungeons.panel", "nav.journeySteps", "qol.xpTargetMark", "ui." }
 -- The choice a setting draws, where its key does not say (trackers.<kind>.*).
 local OWNER = { ["nav.journeySteps"] = "journey", ["qol.xpTargetMark"] = "xp", ["maps.flightTimer"] = "flight",
-	["maps.instances"] = "instances", ["maps.instanceDisplay"] = "instances", ["party.panel"] = "party" }
+	["maps.instances"] = "instances", ["maps.instanceDisplay"] = "instances", ["party.panel"] = "party", ["dungeons.panel"] = "dungeon" }
 
 local function trackerBand(view, kinds, opts)
 	local first, pick = kinds[1], kinds[1]
@@ -562,6 +578,14 @@ register({ tab = INST, section = L["Level mark"],
 					search = "outline, shadow, legible, readable, xp bar" },
 			} },
 	} })
+
+-- Dungeon panel
+panelPage(L["Dungeon panel"], "dungeon", L["dungeon panel"], {
+	section = L["Dungeon panel"], preview = function(view) return TR.Preview(view, "dungeon") end, move = "dungeonPanel",
+	toggle = { kind = "toggle", key = "dungeons.panel", label = L["Dungeon panel"], new = NEW, search = "dungeon, raid, instance, boss, bosses, loot, quests, progress",
+		needs = function() return ns.Dungeons end,
+		help = L["Inside a dungeon or raid: its bosses in order, which ones are down, what they drop and your quests there. Opens by itself on the way in."] },
+}, { minW = 180, maxW = 420 })
 
 -- Party panel
 local PARTY = L["Party panel"]
