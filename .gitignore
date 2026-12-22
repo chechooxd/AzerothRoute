@@ -9,6 +9,9 @@
 # CurseForge listing assets (kept locally)
 /docs/curseforge/
 
+# Aura source notes (kept locally)
+/docs/auras/
+
 # tools/gamedata: build output and the downloaded WoWDBDefs cache
 /tools/gamedata/bin/
 /tools/gamedata/obj/
