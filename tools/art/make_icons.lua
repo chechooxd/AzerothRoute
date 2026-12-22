@@ -346,6 +346,8 @@ G.sell = D(rot(grow(poly({ { 16, 2.5 }, { 22, 8.5 }, { 22, 29 }, { 10, 29 }, { 1
 
 G.house = D(U(poly({ { 16, 3 }, { 29.5, 15.5 }, { 26, 15.5 }, { 26, 28.5 }, { 6, 28.5 }, { 6, 15.5 }, { 2.5, 15.5 } }), box(23, 7.5, 1.9, 4.5)),
     U(box(16, 25, 3.2, 3.6), circle(16, 21.4, 3.2)))
+-- A person: head and shoulders (the Characters section).
+G.user = U(circle(16, 9.5, 6), I(ellipse(16, 29, 12, 11.5), box(16, 22, 13, 6.5, 1.5)))
 G.tankard = D(U(box(13.5, 19, 8, 10, 2), line(arc(21.5, 18.5, 5.2, -80, 80), 3),
     circle(8.5, 8.5, 3.6), circle(13.5, 7.2, 4.2), circle(18.5, 8.5, 3.6)), box(10.8, 20, 0.9, 6), box(16.2, 20, 0.9, 6))
 
@@ -430,7 +432,8 @@ local UI_ICONS = {
     fly = "wingboot", gate = "gate", getfp = "getfp", ["goto"] = "goto", hearth = "hearth", interact = "interact",
     kill = "sword", learn = "scroll", level = "level", lift = "lift", mount = "horseshoe", note = "note",
     pass = "pass", rep = "rep", repair = "repair", sell = "sell", sethome = "house", skill = "skill", talk = "talk",
-    train = "book", treasure = "chest", turnin = "question", use = "potion", vendor = "coins",
+    train = "book", treasure = "chest", turnin = "question", use = "potion", user = "user",
+    vendor = "coins",
 }
 
 local MAP_ICONS = {

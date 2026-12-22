@@ -138,6 +138,7 @@ end
 B.TOP = 52      -- the top bar's height
 B.HEADER = 80   -- the header under it (the house's is 112)
 local TAB_GAP, TAB_PAD, ICON = 4, 12, 16
+local NAME_W = 140 -- the addon's name in the hub's bar
 
 local metric = Theme.Metric
 function Theme.Metric(key, house)
@@ -301,8 +302,9 @@ local function tabLabel(item) return SHORT[item.key] and L[SHORT[item.key]] or i
 B.TabLabel = tabLabel
 
 -- The sections as tabs from the name's right; the foot items as icons left of the window's tools. Every
--- tab is named while all fit, else the open one alone (the others an icon with its tip), so the bar
--- always says where you are. -> the number of sections shown.
+-- tab is named: with its icon while there is room, else the names alone, else the names over the room of
+-- the addon's own name. Only in a bar too narrow for that is the open one named alone (the others an
+-- icon with its tip). -> the number of sections shown.
 local function topRail(f, items, bottom, active, onSelect)
 	-- The bar's search is the global one (UI/Picker.lua opens Lookup with it): no Lookup tab.
 	local kept = {}
@@ -310,7 +312,7 @@ local function topRail(f, items, bottom, active, onSelect)
 	items = kept
 	local bar = f.Rail
 	local i = 0
-	local function setup(item, labelled)
+	local function setup(item, labelled, bare)
 		i = i + 1
 		local b = tab(f, i)
 		b.psKey, b.psOnClick = item.key, item.onClick or onSelect
@@ -318,6 +320,7 @@ local function topRail(f, items, bottom, active, onSelect)
 		b.Icon:SetTexture(Theme.Media(item.icon or "compact"))
 		b.Label:SetText(labelled and tabLabel(item) or "")
 		b.Label:SetShown(labelled)
+		b.Icon:SetShown(not bare)
 		b.Icon:ClearAllPoints()
 		b.Label:ClearAllPoints()
 		local on = item.key == active
@@ -325,7 +328,10 @@ local function topRail(f, items, bottom, active, onSelect)
 		b.psTopSelected = on
 		paintTopTab(b)
 		local w
-		if labelled then
+		if bare then
+			b.Label:SetPoint("LEFT", b, "LEFT", TAB_PAD, 0)
+			w = TAB_PAD * 2 + math.ceil(b.Label:GetStringWidth() or 0)
+		elseif labelled then
 			b.Icon:SetPoint("LEFT", b, "LEFT", TAB_PAD, 0)
 			b.Label:SetPoint("LEFT", b.Icon, "RIGHT", 6, 0)
 			w = TAB_PAD * 2 + ICON + 6 + math.ceil(b.Label:GetStringWidth() or 0)
@@ -339,7 +345,7 @@ local function topRail(f, items, bottom, active, onSelect)
 		return b, w
 	end
 	-- The room between the name and the foot icons.
-	local left = 10 + 32 + 4 + 140 + 16
+	local left = 10 + 32 + 4 + NAME_W + 16
 	local footW = #(bottom or {}) * (ICON + 16 + TAB_GAP)
 	local room = (f:GetWidth() - 2) - left - footW - 24 - (rawget(f, "psToolsW") or 0)
 	local need = 0
@@ -350,10 +356,18 @@ local function topRail(f, items, bottom, active, onSelect)
 		probe:Hide()
 		need = need + TAB_PAD * 2 + ICON + 6 + math.ceil(probe:GetStringWidth() or 0) + TAB_GAP
 	end
-	local all = need <= room
-	local x = left
+	local all, bare = need <= room, false
+	local noName = false
+	if not all then
+		need = need - (ICON + 6) * #items
+		noName = need > room
+		all = need <= room + (noName and NAME_W or 0)
+		bare, noName = all, all and noName
+	end
+	if rawget(f, "Wordmark") then f.Wordmark:SetShown(not noName) end
+	local x = noName and left - NAME_W or left
 	for _, item in ipairs(items) do
-		local b, w = setup(item, all or item.key == active)
+		local b, w = setup(item, all or item.key == active, bare)
 		b:SetPoint("LEFT", bar, "LEFT", x, 0)
 		x = x + w + TAB_GAP
 	end

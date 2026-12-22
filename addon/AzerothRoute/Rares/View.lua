@@ -747,6 +747,26 @@ local function renderEntity(key, w)
 	renderSeen(entry, w, now)
 end
 
+-- How many a kind's list holds, the one number its title and the sidebar show: every one with a place on
+-- a map, and the rares without (instances, unknown places). nil: no Codex. Kept per list.
+local listed = {}
+local function listedCount(kind)
+	local all = Rares.ListOf(kind)
+	if not all then return nil end
+	local known = listed[kind]
+	if known and known.list == all then return known.n end
+	local n = #all
+	local C = kind == "rare" and Rares.Codex(false)
+	if C then
+		C.Each("rare", function(id)
+			local rec = Rares.Info("rare", id)
+			if rec and #rec.spawns == 0 then n = n + 1 end
+		end)
+	end
+	listed[kind] = { list = all, n = n }
+	return n
+end
+
 local function subtitle()
 	if tab == "seen" then
 		local n = 0
@@ -762,13 +782,15 @@ local function subtitle()
 	end
 	local nz = 0
 	for _ in pairs(zones) do nz = nz + 1 end
-	local nr, nt = r and #r or 0, t and #t or 0
+	local nr, nt = listedCount("rare") or 0, listedCount("treasure") or 0
 	return concat({
 		nr == 1 and L["1 rare"] or format(L["%d rares"], nr),
 		nt == 1 and L["1 treasure"] or format(L["%d treasures"], nt),
 		nz == 1 and L["1 zone"] or format(L["%d zones"], nz),
 	}, DOT)
 end
+
+RV.Subtitle = subtitle
 
 -- The hub's search is this section's filter (name or zone).
 local function syncFilter()
@@ -857,11 +879,7 @@ function RV.Nav()
 	local seen = 0
 	for _ in pairs(Rares.History()) do seen = seen + 1 end
 	local r, t
-	if C then
-		r, t = 0, 0
-		C.Each("rare", function() r = r + 1 end)
-		C.Each("treasure", function() t = t + 1 end)
-	end
+	if C and filter == "" then r, t = listedCount("rare"), listedCount("treasure") end
 	if filter ~= "" then
 		if C then r, t = select(2, entries("rare")), select(2, entries("treasure")) end
 		seen = select(2, entries("seen"))

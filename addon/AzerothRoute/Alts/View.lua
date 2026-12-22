@@ -443,7 +443,7 @@ ns.On("ALTS_UPDATED", function() if root and root:IsVisible() then repaint() end
 
 if UI.RegisterSection then
 	UI.RegisterSection({
-		key = "Characters", label = L["Characters"], icon = "house", order = 60,
+		key = "Characters", label = L["Characters"], icon = "icon-user", order = 60,
 		build = AV.Build, render = AV.Render,
 		nav = AV.Nav, onNav = AV.OnNav,
 	})

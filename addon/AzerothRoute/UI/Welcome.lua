@@ -11,7 +11,7 @@
 -- and shows it where it can (the window re-skins, the previews redraw), so
 -- nothing waits for the last page and nothing needs a reload; Skip install
 -- (the ✕, Escape) leaves every setting as it is. Each choice page ends on
--- "Skip install keeps these as they are."
+-- "Your choices apply at once. Skip install keeps what you have picked so far."
 --   1. welcome: a 208px hero with the start zone's painting engraved faintly
 --      into the night, the Little Dipper leading to the emblem in its glow
 --      and beam, the wordmark and tagline centred under it; Hello, <name>,
@@ -925,7 +925,7 @@ end
 -- The line every choice page ends on.
 local function keepLine(p)
 	local fs = para(p, "note", "textMuted", CW, 3)
-	fs:SetText(L["Skip install keeps these as they are."])
+	fs:SetText(L["Your choices apply at once. Skip install keeps what you have picked so far."])
 	return fs
 end
 
@@ -3261,8 +3261,8 @@ end
 -- current one; `from`: the page left, faded out. Every page's body starts
 -- right under its hero; a shorter page hands what it has spare to its
 -- preview (layout's `extra`: the stage grows and its picture stays centred
--- in it), and a page with no preview keeps its last line ("Skip install
--- keeps these as they are.") on the footer's edge, so no blank band opens
+-- in it), and a page with no preview keeps its last line (what
+-- Skip install keeps) on the footer's edge, so no blank band opens
 -- under the hero. The look page's looks load as it first shows.
 function render(from)
 	local list = pageList()

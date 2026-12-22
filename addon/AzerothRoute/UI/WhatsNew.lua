@@ -647,10 +647,12 @@ function WN.IsShown()
 	return F ~= nil and F:IsShown()
 end
 
--- A fresh install marks the newest notes seen: it gets the welcome instead.
+-- A fresh install marks the newest notes seen: it gets the welcome instead. Its settings up to this
+-- release are not new either (optionsSince, read by the settings window's New badges).
 ns.OnInit(function()
 	local db = ns.DB()
 	if db.whatsNewSeen == nil and ns.IsNewAccount() then db.whatsNewSeen = WN.LATEST end
+	if db.optionsSince == nil and ns.IsNewAccount() then db.optionsSince = tostring(ns.version or "") end
 end)
 
 ns.OnLogin(function()

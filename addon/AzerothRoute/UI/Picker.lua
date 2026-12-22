@@ -537,6 +537,15 @@ end
 
 local mapName = ns.Compat.MapName
 
+-- How many steps guide g has as the player counts them (those hidden from the character left out, as in
+-- "step 1 of 16"); its own count when it can't be read.
+function P.StepCount(g)
+	local G, E = ns.Guides, ns.Engine
+	local full = G and G.Get and G.Get(g.id)
+	local n = full and E and E.StepTotalOf and E.StepTotalOf(full) or 0
+	return n > 0 and n or g.stepCount or (type(g.steps) == "table" and #g.steps) or nil
+end
+
 -- What a guide's steps hold for this character: the quests it accepts
 -- (steps and goals filtered by `only`, as the route choice counts them) and
 -- the zones its goals visit, in step order (its own zone without any).
@@ -698,8 +707,8 @@ function P.LoadSelected()
 end
 
 -- "Suggested for you": every leveling guide for the player's level, best
--- first (Guides.Suggestions), open ones included (their row says "Tab N"),
--- so the list always answers "what fits me now"; then where the open tabs
+-- first (Guides.Suggestions), but the open ones: they are right above, under
+-- Continue; then where the open tabs
 -- lead (`next` and route choices) once the player is one level below them
 -- (2026-11-10: suggestions come one level early, not several; a level
 -- 10 player in a 1-12 guide is not sent on to a 12-19 one).
@@ -712,8 +721,8 @@ local function suggestions(byId, tabs, openIndex)
 	local level = player and player.level
 	local out, seen = {}, {}
 	local function add(id, followUp)
-		if #out >= SUGGEST_MAX or not id or seen[id] or not byId[id] or not ownSide(byId[id], player) then return end
-		if followUp and (openIndex[id] or (level and level + FOLLOW_REACH < (G.Levels(byId[id], player and player.faction) or 1))) then return end
+		if #out >= SUGGEST_MAX or not id or seen[id] or openIndex[id] or not byId[id] or not ownSide(byId[id], player) then return end
+		if followUp and ((level and level + FOLLOW_REACH < (G.Levels(byId[id], player and player.faction) or 1))) then return end
 		seen[id] = true
 		if guideState(id) == "done" then return end
 		out[#out + 1] = byId[id]
@@ -730,6 +739,7 @@ local function suggestions(byId, tabs, openIndex)
 	end
 	return out
 end
+P.SuggestionsFor = suggestions
 
 ---------------------------------------------------------------------------
 -- Middle pane: folders, guide lines, Continue cards
@@ -1554,7 +1564,8 @@ local function renderDetails(byId, tabs, active)
 		local heads = CQ.HeadsLine(CQ.Heads(full, okP and type(player) == "table" and player or {}), full)
 		if heads then facts[#facts + 1] = { L["Heads-up"], heads } end
 	end
-	if g.stepCount then facts[#facts + 1] = { L["Steps"], tostring(g.stepCount) } end
+	local steps = P.StepCount(g)
+	if steps then facts[#facts + 1] = { L["Steps"], tostring(steps) } end
 	if info.quests > 0 then facts[#facts + 1] = { L["Quests"], tostring(info.quests) } end
 	if #info.zones > 0 then facts[#facts + 1] = { L["Zones"], info.zones, "textDim" } end
 	local nextText = nextFact(g, byId)
@@ -1717,7 +1728,8 @@ local function renderDetails(byId, tabs, active)
 	else
 		d.NewTab:Hide()
 		setButtonWidth(d.Load, inner)
-		setPrimary(d.Load, true)
+		-- The guide on screen already has the accent button at the foot of the menu (Continue guide).
+		setPrimary(d.Load, not (tab and tabIndex == active))
 	end
 	P.detail = { id = g.id, art = d.psArt, state = state, tab = tabIndex, label = label, frac = frac, facts = shownFacts,
 		reward = #shownRewards > 0 and shownRewards or nil, credits = credits, source = source }

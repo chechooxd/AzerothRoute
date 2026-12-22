@@ -805,7 +805,8 @@ local function factsFor(s, entity, list, chain)
 		add(L["Category"], g and UI.Category and L[UI.Category(g)])
 		add(L["Levels"], UI.GuideLevels(g))
 		add(L["Faction"], ns.FactionName(g.faction) or L["Both factions"])
-		if g.stepCount or g.steps then add(L["Steps"], tostring(g.stepCount or #g.steps)) end
+		local steps = UI.Picker and UI.Picker.StepCount and UI.Picker.StepCount(g)
+		if steps then add(L["Steps"], tostring(steps)) end
 		return out
 	end
 	if KIND[k] and KIND[k].item then
@@ -919,7 +920,7 @@ local function renderDetails(loaded, reason)
 			local title = reason == "off" and L["Lookup is turned off"] or L["The Codex is not loaded"]
 			emptyDetails(title, LK.ReasonText(reason) .. "\n\n" .. L["Guides are still searched; their results open from here."])
 		else
-			emptyDetails(L["Look something up"], L["Type a name: a mount, an item, a pet, an NPC, a quest, a dungeon or a zone. Select a result to see where to get it, best for you first."])
+			emptyDetails(L["Look something up"], L["What you pick shows here: where to get it, best for you first."])
 		end
 		return
 	end
