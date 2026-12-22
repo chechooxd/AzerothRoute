@@ -1,4 +1,4 @@
--- Every guide text one language has, the others have too: Texts.lua, then what fills its gaps
+-- Every step text of the guides, and every guide text one language has, is in every language: Texts.lua, then what fills its gaps
 -- (TextsFallback.lua, TextsExtra.lua). A translation only
 -- names what every guide with that text declares (else the token itself would show). LEFT holds the texts a
 -- language still shows in English: it may only go down.
@@ -31,16 +31,32 @@ local function pack(locale)
 	end
 	return out
 end
--- The names each guide declares.
-local declared = {}
-local quiet = setmetatable({ RegisterGuide = function(def) if type(def) == "table" and def.id then declared[def.id] = def.names or {} end end },
+-- The names each guide declares, and the step texts the player reads (one of tokens alone needs no translation).
+local declared, written = {}, {}
+local function read(def)
+	declared[def.id] = def.names or {}
+	local list = {}
+	local function add(text)
+		if type(text) == "string" and text:gsub("{[^}]*}", ""):find("%a") then list[text] = true end
+	end
+	for _, step in ipairs(def.steps or {}) do
+		add(step.title)
+		add(step.note)
+		for _, goal in ipairs(step.goals or {}) do
+			add(goal.note)
+			add(goal.text)
+		end
+	end
+	written[def.id] = list
+end
+local quiet = setmetatable({ RegisterGuide = function(def) if type(def) == "table" and def.id then read(def) end end },
 	{ __index = function() return function() end end })
 for _, addon in ipairs({ "AzerothRoute_Guides", "AzerothRoute_Guides_Alliance", "AzerothRoute_Guides_Horde" }) do
 	_G.AzerothRoute = quiet
 	assert(loadfile("addon/" .. addon .. "/Guides.lua"))(addon, {})
 end
 
-local packs, all = {}, { guides = {}, pack = {} }
+local packs, all = {}, { guides = written, pack = {} }
 for _, locale in ipairs(LOCALES) do
 	local p = pack(locale)
 	packs[locale] = p

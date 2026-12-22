@@ -17,6 +17,7 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 - Aura Studio: a switch to turn your auras on or off, actions grouped in the toolbar, and help on hover.
 
 ### Changed
+- Horde 30-40: eleven more quests that lie on the route, from Thousand Needles to the Riverglades.
 - Flight games: a click starts a game or goes on, Rune Fall shows the level and the next piece beside the well, the keys take a line each, and the window opens where you left it.
 - The guide menu names every section in every language (icons, then the addon's name, make room), and Characters has its own icon.
 - Deleting auras, replacing an edited class kit and resetting tooltip styles take a second click.

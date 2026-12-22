@@ -34,3 +34,4 @@ Interface.lua
 Names.lua
 Subzones.lua
 Texts.lua
+TextsExtra.lua
