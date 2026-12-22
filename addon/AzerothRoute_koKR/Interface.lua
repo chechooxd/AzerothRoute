@@ -5271,3 +5271,11 @@ L["The dungeon panel shows inside the dungeons and raids AzerothRoute knows."] =
 L["Show or hide the dungeon panel"] = "던전 창 표시/숨기기"
 L["Upgrade here"] = "향상 장비"
 L["Inside a dungeon or raid: its bosses in order, which ones are down, what they drop and your quests there. Opens by itself on the way in."] = "던전이나 공격대 안에서: 순서대로 나열한 우두머리, 처치 여부, 전리품, 그곳의 내 퀘스트를 보여 줍니다. 들어가면 저절로 열립니다."
+
+-- UI/DungeonMap.lua
+L["Floor plan"] = "평면도"
+L["Put together from the game's minimap pictures. North is up."] = "게임의 미니맵 그림으로 만들었습니다. 위쪽이 북쪽입니다."
+L["The game has no picture of this part."] = "게임에 이 부분의 그림이 없습니다."
+L["There is no floor plan for this place yet. The Deadmines have one, on the Map tab of their page."] = "이곳의 평면도는 아직 없습니다. 죽음의 폐광은 해당 페이지의 지도 탭에 있습니다."
+L["Show or hide the dungeon's floor plan"] = "던전 평면도 표시/숨기기"
+L["The cove with the ship"] = "배가 있는 만"

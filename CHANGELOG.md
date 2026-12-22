@@ -13,6 +13,7 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- A floor plan of The Deadmines with its entrance and bosses, from the dungeon panel, the Map tab of its page or `/ar dungeonmap`.
 - A dungeon panel: inside a dungeon or raid it lists the bosses in order, which ones are down, what they drop, the upgrades for you, and your quests there with their progress. `/ar bosses` shows or hides it.
 - A large search box over the results in Lookup; every other section keeps it in the top bar.
 - Aura Studio: a switch to turn your auras on or off, actions grouped in the toolbar, and help on hover.

@@ -7,4 +7,5 @@
 	<Script file="XP.lua"/>
 	<Script file="Art.lua"/>
 	<Script file="Upgrades.lua"/>
+	<Script file="Floors.lua"/>
 </Ui>

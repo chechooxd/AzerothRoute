@@ -84,6 +84,7 @@
 	<Script file="Toasts.lua"/>
 	<Script file="Trackers.lua"/>
 	<Script file="DungeonPanel.lua"/>
+	<Script file="DungeonMap.lua"/>
 	<Script file="QuestieTurnIns.lua"/>
 	<Script file="Movers.lua"/>
 	<Script file="EditMode.lua"/>

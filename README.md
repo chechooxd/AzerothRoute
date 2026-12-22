@@ -151,6 +151,7 @@ shown the creature, or the existing action icon otherwise.
   dotnet run --project tools/gamedata -- auras
   dotnet run --project tools/gamedata -- professions
   dotnet run --project tools/gamedata -- items
+  dotnet run --project tools/gamedata -- floors                          # dungeon floor plans
   dotnet run --project tools/gamedata -- dump TraitNode trait_nodes.csv   # any table, to look at
   ```
 

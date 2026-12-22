@@ -124,4 +124,48 @@ for _, d in ipairs(D.List()) do
 	end
 end
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
+-- The floor plan (UI/DungeonMap.lua, Dungeons/Floors.lua): from the panel, with the run's bosses on it.
+local DM = ns.UI.DungeonMap
+C.IsOnQuest = function() return false end
+C.IsInInstance = function() return map ~= nil, kind end
+map, run, now = 36, { id = 36, entered = 9000 }, now + 9000
+fire("PLAYER_ENTERING_WORLD", false, false)
+assert(DP.Frame().Plan:IsShown(), "the panel offers the plan of a dungeon that has one")
+DP.Frame().Plan:Click()
+local f, d = DM.Frame(), ns.DungeonFloors.deadmines
+assert(f and f:IsShown() and f:GetWidth() <= 720, "the plan opens")
+for i, t in ipairs(d.tiles) do
+	assert(f.tiles[i]:IsShown() and f.tiles[i]:GetTexture() == t[1], "picture " .. i)
+	assert(t[2] > -10 and t[3] > -10 and t[2] < d.width and t[3] < d.height, "picture " .. i .. " is on the plan")
+end
+local function pinOf(npc)
+	for _, b in ipairs(D.Bosses("deadmines")) do
+		if b.npc == npc then for _, p in ipairs(f.pins) do if p:IsShown() and p.psTitle == b.name then return p, b end end end
+	end
+end
+for npc in pairs(d.bosses) do assert(pinOf(npc), "boss " .. npc .. " is on the plan") end
+for _, a in ipairs(d.blanks) do for _, npc in ipairs(a.npcs) do
+	local known = false
+	for _, b in ipairs(D.Bosses("deadmines")) do known = known or b.npc == npc end
+	assert(known, "boss " .. npc .. " of a blank part is one of the dungeon's")
+end end
+local _, rhahk = pinOf(644)
+assert(not DP.IsDown("deadmines", rhahk), "up on the way in")
+C.GetNpcID, dead = function() return 644 end, true
+fire("PLAYER_TARGET_CHANGED")
+assert(DP.IsDown("deadmines", rhahk) and table.concat(pinOf(644).psLines, " "):find("Defeated", 1, true), "a boss down is ticked on the plan")
+-- World coordinates: the entrance, just inside the portal; you, only where the client says so.
+local x, y = DM.Place("deadmines", -16.4, -383.1)
+assert(math.abs(x - d.entrance[1]) < 0.2 and math.abs(y - d.entrance[2]) < 0.2, "a world position lands where the tool put it")
+assert(not f.You:IsShown(), "no position, no dot")
+C.GetPlayerUnitPosition = function() return -16.4, -383.1, nil, 36 end
+DM.Refresh()
+assert(f.You:IsShown(), "you, where the client gives a position")
+DP.Frame().Plan:Click()
+assert(not f:IsShown(), "a second click closes it")
+map = 230
+fire("PLAYER_ENTERING_WORLD", false, false)
+assert(not DP.Frame().Plan:IsShown(), "no button where there is no plan")
+assert(not DM.Open("blackrock-depths"), "and nothing opens")
+assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("dungeon panel: checked")

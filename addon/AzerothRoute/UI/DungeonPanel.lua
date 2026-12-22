@@ -16,6 +16,7 @@
 --   UI.DungeonPanel.Model(key) -> { name, bosses = { { boss, down, upgrades } }, down, total, quests, inside }
 --       quests: yours in the log for this dungeon, { quest, ready, failed, lines = { { text, done } } };
 --       inside: quests that start in here and you may take, { quest, ... }
+--   UI.DungeonPanel.IsDown(key, boss)   -- in the run the player is in
 --   UI.DungeonPanel.Sync() / .Toggle() / .Frame()
 --   UI.DungeonPanel.NewPanel(parent), .Fill(panel, model)   -- a sandbox one for the settings' preview
 -- Settings: dungeons.panel, dungeons.panelPos, trackers.dungeon.* (UI/Trackers.lua).
@@ -85,6 +86,11 @@ local function setDown(b, on)
 	if (s.down[k] and true or false) == on then return false end
 	s.down[k] = on or nil
 	return true
+end
+
+function DP.IsDown(key, b)
+	local s = key == cur and runState()
+	return s and s.down[markOf(b)] and true or false
 end
 
 local function markWhere(field, value)
@@ -277,7 +283,11 @@ local function dress(p, sandbox)
 	end, 12)
 	p.Page:SetPoint("RIGHT", p.Close, "LEFT", -2, 0)
 	p.Count = W.Text(p, "small", "textMuted")
-	p.Count:SetPoint("RIGHT", p.Page, "LEFT", -4, 0)
+	p.Plan = W.IconButton(p, "icon-explore", 18, L["Floor plan"], function()
+		if not sandbox and cur then UI.DungeonMap.Toggle(cur) end
+	end, 12)
+	p.Plan:SetPoint("RIGHT", p.Page, "LEFT", -2, 0)
+	p.Plan:Hide()
 	p.Title = W.Text(p, "label", "text")
 	p.Title:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, -8)
 	p.Title:SetPoint("RIGHT", p.Count, "LEFT", -6, 0)
@@ -335,6 +345,10 @@ function DP.Fill(p, m)
 		return r
 	end
 	p.Title:SetText(m.name or "")
+	local plan = not p.psSandbox and UI.DungeonMap and UI.DungeonMap.Has(cur) or false
+	p.Plan:SetShown(plan)
+	p.Count:ClearAllPoints()
+	p.Count:SetPoint("RIGHT", plan and p.Plan or p.Page, "LEFT", -4, 0)
 	p.Count:SetText(m.total > 0 and (m.down .. "/" .. m.total) or "")
 	local first, last = shownBosses(m.bosses)
 	for i = first, last do
@@ -376,6 +390,7 @@ local function wanted()
 end
 
 function DP.Sync()
+	if UI.DungeonMap then UI.DungeonMap.Refresh() end
 	local m = wanted() and DP.Model(cur)
 	if not m or #m.bosses + #m.quests + #m.inside == 0 then
 		if F then F:Hide() end

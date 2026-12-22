@@ -5261,3 +5261,11 @@ L["The dungeon panel shows inside the dungeons and raids AzerothRoute knows."] =
 L["Show or hide the dungeon panel"] = "Показать или скрыть панель подземелья"
 L["Upgrade here"] = "Улучшение"
 L["Inside a dungeon or raid: its bosses in order, which ones are down, what they drop and your quests there. Opens by itself on the way in."] = "В подземелье или рейде: боссы по порядку, кто уже побежден, что с них падает и ваши задания там. Открывается сама при входе."
+
+-- UI/DungeonMap.lua
+L["Floor plan"] = "План"
+L["Put together from the game's minimap pictures. North is up."] = "Составлен из изображений миникарты игры. Север сверху."
+L["The game has no picture of this part."] = "В игре нет изображения этой части."
+L["There is no floor plan for this place yet. The Deadmines have one, on the Map tab of their page."] = "Для этого места плана пока нет. Он есть у Мертвых копей, на вкладке карты на их странице."
+L["Show or hide the dungeon's floor plan"] = "Показать или скрыть план подземелья"
+L["The cove with the ship"] = "Бухта с кораблем"

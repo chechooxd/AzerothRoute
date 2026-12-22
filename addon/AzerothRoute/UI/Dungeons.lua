@@ -1113,6 +1113,10 @@ function DS.Build(parent, shell)
 	pg.MapArt:SetPoint("TOPLEFT", pg.Body, "TOPLEFT", PAD, -24)
 	pg.MapArt.Entrance = entranceMarker(pg.MapArt)
 	pg.MapArt.Entrance:SetFrameLevel(pg.MapArt.Over:GetFrameLevel() + 3)
+	-- Where the dungeon has one (UI/DungeonMap.lua).
+	pg.PlanBtn = W.Button(pg.MapArt, L["Floor plan"], function(self) UI.DungeonMap.Open(self.psKey) end, { primary = true, height = 28, icon = "icon-explore" })
+	pg.PlanBtn:SetFrameLevel(pg.MapArt.Over:GetFrameLevel() + 4)
+	pg.PlanBtn:SetPoint("BOTTOMRIGHT", pg.MapArt, "BOTTOMRIGHT", -12, 12)
 	pg.MapNote = W.Text(pg.Body, "note", "textDim")
 	pg.MapNote:SetWordWrap(true)
 	pg.MapNote:SetJustifyV("TOP")
@@ -2278,6 +2282,8 @@ end
 
 local function renderMap(key, d, f)
 	local art = pg.MapArt
+	pg.PlanBtn.psKey = d.key
+	pg.PlanBtn:SetShown(UI.DungeonMap ~= nil and UI.DungeonMap.Has(d.key))
 	local e = d.entrance
 	local side = SIDE[f]
 	local painted = paintDungeon(art, d, 1)

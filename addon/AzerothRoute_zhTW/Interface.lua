@@ -5271,3 +5271,11 @@ L["The dungeon panel shows inside the dungeons and raids AzerothRoute knows."] =
 L["Show or hide the dungeon panel"] = "顯示或隱藏地城面板"
 L["Upgrade here"] = "有裝備提升"
 L["Inside a dungeon or raid: its bosses in order, which ones are down, what they drop and your quests there. Opens by itself on the way in."] = "在地城或團隊副本中：依序列出首領、哪些已被擊敗、掉落什麼，以及你在那裡的任務。進入時自動打開。"
+
+-- UI/DungeonMap.lua
+L["Floor plan"] = "平面圖"
+L["Put together from the game's minimap pictures. North is up."] = "由遊戲的小地圖圖片拼成，上方為北。"
+L["The game has no picture of this part."] = "遊戲沒有這部分的圖片。"
+L["There is no floor plan for this place yet. The Deadmines have one, on the Map tab of their page."] = "這裡還沒有平面圖。死亡礦坑有一張，在其頁面的地圖標籤中。"
+L["Show or hide the dungeon's floor plan"] = "顯示或隱藏地城平面圖"
+L["The cove with the ship"] = "停船的海灣"

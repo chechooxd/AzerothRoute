@@ -5216,3 +5216,11 @@ L["The dungeon panel shows inside the dungeons and raids AzerothRoute knows."] =
 L["Show or hide the dungeon panel"] = "Mostrar ou ocultar o painel da masmorra"
 L["Upgrade here"] = "Melhoria aqui"
 L["Inside a dungeon or raid: its bosses in order, which ones are down, what they drop and your quests there. Opens by itself on the way in."] = "Dentro de uma masmorra ou raide: os chefes em ordem, quais já caíram, o que largam e suas missões ali. Abre sozinho na entrada."
+
+-- UI/DungeonMap.lua
+L["Floor plan"] = "Planta"
+L["Put together from the game's minimap pictures. North is up."] = "Montada com as imagens do minimapa do jogo. O norte fica em cima."
+L["The game has no picture of this part."] = "O jogo não tem imagem desta parte."
+L["There is no floor plan for this place yet. The Deadmines have one, on the Map tab of their page."] = "Este lugar ainda não tem planta. As Minas Mortas têm uma, na aba Mapa da página delas."
+L["Show or hide the dungeon's floor plan"] = "Mostrar ou ocultar a planta da masmorra"
+L["The cove with the ship"] = "A enseada com o navio"
