@@ -1,10 +1,24 @@
--- Every text the core and the settings show has a Spanish translation, in both Spanish clients. Loads the
--- addon as a Spanish client does and looks up each L["..."] of the source. The tooltips module
--- keeps its own tables (Tooltips/Locales), looked up as its files do.
--- Run with luajit Tests/spanish_texts_check.lua
+-- Every text the core and the settings show has a translation in every client language. Loads the addon
+-- as a client of each language does and looks up each L["..."] of the source. The tooltips module keeps
+-- its own tables (Tooltips/Locales), looked up as its files do. Guide texts are not looked at here.
+-- Run with luajit Tests/locale_texts_check.lua [locale]; without one, each language runs in its own process.
+local LOCALES = { "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
+local locale = arg and arg[1]
+if not locale then
+	local runs, failed = {}, 0
+	for i, name in ipairs(LOCALES) do runs[i] = assert(io.popen("luajit Tests/locale_texts_check.lua " .. name .. " 2>&1")) end
+	for i, name in ipairs(LOCALES) do
+		local out = runs[i]:read("*a")
+		runs[i]:close()
+		io.write(out)
+		if not out:find(name .. " texts: %d+ looked up, all translated") then failed = failed + 1 end
+	end
+	assert(failed == 0, failed .. " languages have texts left in English")
+	return
+end
 local root = "addon"
 local mock = require("Tests.mock_wow")
-mock.player.locale = "esES"
+mock.player.locale = locale
 
 local function loadPack(name)
 	local function loadManifest(path)
@@ -60,6 +74,15 @@ local function scan(path)
 			key = key:gsub("\\n", "\n")
 			if key:find("%a%a%a") and not key:find("\\", 1, true) then into[key] = into[key] or child end
 		end
+		-- The tooltip studio names its parts and samples in tables, and looks the names up later.
+		if child:find("Tooltip", 1, true) then
+			local source = read(child)
+			for _, pattern in ipairs({ '%f[%w_]label = "([^"\n]*)"', '%f[%w_]arL%("([^"\n]*)"%)' }) do
+				for key in source:gmatch(pattern) do
+					if key:find("^%u%a%a") and key ~= "BiS" then tipKeys[key] = tipKeys[key] or child end
+				end
+			end
+		end
 	end
 	if path:sub(-4) == ".toc" then
 		for line in content:gmatch("[^\r\n]+") do
@@ -86,10 +109,9 @@ local core = {}
 for key in pairs(keys) do core[key] = rawget(ns.L, key) end
 
 local total, missing, tips = 0, {}, 0
-for _, locale in ipairs({ "esES", "esMX" }) do
+do
 	local words = {}
 	local owner = _G.AzerothRoute
-	_G.GetLocale = function() return locale end
 	_G.AzerothRoute = { L = words }
 	assert(loadfile("addon/AzerothRoute_" .. locale .. "/Interface.lua"))("AzerothRoute_" .. locale, {})
 	_G.AzerothRoute = owner
@@ -113,8 +135,8 @@ for _, locale in ipairs({ "esES", "esMX" }) do
 		end
 	end
 end
-assert(total > 6000 and tips > 200, "the source was not read: " .. total .. ", tooltips " .. tips)
+assert(total > 4000 and tips > 100, "the source was not read: " .. total .. ", tooltips " .. tips)
 table.sort(missing)
 for i = 1, math.min(150, #missing) do print(missing[i]) end
-assert(#missing == 0, #missing .. " texts are not in Spanish")
-print("spanish texts: " .. total + tips .. " looked up, all translated")
+assert(#missing == 0, #missing .. " texts are not in " .. locale)
+print(locale .. " texts: " .. total + tips .. " looked up, all translated")

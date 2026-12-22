@@ -162,7 +162,7 @@ local ES = {
 	["Terminal"] = "Terminal",
 	["A neon code terminal: phosphor green text on black under scanlines, cyan edges and HUD corners."] =
 		"Una terminal de código de neón: texto verde fósforo sobre negro con líneas de escaneo, bordes cian y esquinas de HUD.",
-	-- Guide steps, Lookup, XP and settings (Tests/spanish_texts_check.lua finds what is missing).
+	-- Guide steps, Lookup, XP and settings (Tests/locale_texts_check.lua finds what is missing).
 	["Ride to %s"] = "Cabalga hasta %s",
 	["Ride to the %s cave mouth"] = "Cabalga hasta la boca de la cueva de %s",
 	["Ride to the %s entrance"] = "Cabalga hasta la entrada de %s",
