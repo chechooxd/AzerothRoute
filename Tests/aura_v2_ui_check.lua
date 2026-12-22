@@ -189,6 +189,8 @@ local grpAllID = AE.GetItem(sel).group
 local extraID = AE.SaveItem({ name = "Extra In Group", query = "1459", group = grpAllID }).id
 AS.Select(sel)
 v.DeleteGroupAllBtn:Click("LeftButton")
+assert(AE.GetGroup(grpAllID) and AE.GetItem(extraID), "one click must not delete a group and its auras")
+v.DeleteGroupAllBtn:Click("LeftButton")
 assert(AE.GetGroup(grpAllID) == nil and AE.GetItem(sel) == nil and AE.GetItem(extraID) == nil,
 	"DeleteGroupAllBtn must delete group AND every aura inside it")
 
@@ -202,6 +204,8 @@ for _, b in ipairs(v.TreeHeaderDelBtns or {}) do
 	if b:IsShown() and b._groupID == treeGrp.id then headerBtn = b break end
 end
 assert(headerBtn, "left tree must render per-group Delete all header button")
+headerBtn:Click("LeftButton")
+assert(AE.GetGroup(treeGrp.id) and AE.GetItem(t1), "one click on a group's delete must not delete it")
 headerBtn:Click("LeftButton")
 assert(AE.GetGroup(treeGrp.id) == nil and AE.GetItem(t1) == nil and AE.GetItem(t2) == nil and AE.GetItem(otherKeep) ~= nil,
 	"left-tree Delete all button must wipe target group and its auras while preserving other groups")

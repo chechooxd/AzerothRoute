@@ -211,6 +211,43 @@ local function relayout()
 	v.psDirty = true
 end
 
+-- Buttons that delete or replace auras act on a second click (W.Confirm), only on what the first one
+-- was for: target(b) names it, and picking something else meanwhile cancels it (settle, on every
+-- layout). needs(target), when given, says whether there is anything to lose; if not, one click does it.
+local guarded = {}
+local function settle(b)
+	if b.psArmed and b.armedFor ~= b.target(b) then
+		b.psArmed, b.armedFor = nil, nil
+		b.paintArmed(b, b.psConfirmText)
+	end
+end
+local function confirmOn(b, target, fn, needs)
+	b.target = target
+	b.paintArmed = function(self, text)
+		W.SetButtonText(self, text)
+		if not self.psPrimary then W.Color(self.Label, (self.psArmed or self.psDanger) and "danger" or "buttonText") end
+	end
+	b.psSetText = function(self, text)
+		self.armedFor = self.psArmed and target(self) or nil
+		self.paintArmed(self, text)
+		-- The label's width changed: what sits beside it moves.
+		if S.builtView and safeVisible(S.builtView) then relayout() end
+	end
+	W.Confirm(b, b.Label:GetText() or "", function() fn(target(b)) end)
+	local confirm = b:GetScript("OnClick")
+	b:SetScript("OnClick", function(self, ...)
+		if needs and not needs(target(self)) then return fn(target(self)) end
+		return confirm(self, ...)
+	end)
+	guarded[#guarded + 1] = b
+	return b
+end
+
+local function tip(b, title, line)
+	b.psTip, b.psTipLines = title, { line }
+	return b
+end
+
 function AS.SelectTab(tab)
 	S.activeTab = tab or "trigger"
 	if S.builtView and safeVisible(S.builtView) then relayout() end
@@ -842,15 +879,18 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 	local function getHeaderDelBtn(idx)
 		local b = view.TreeHeaderDelBtns[idx]
 		if b then return b end
-		local btn
-		btn = W.Button(lp, LA("Delete all"), function()
-			if btn and btn._groupID ~= nil then
-				AE.DeleteGroup(btn._groupID, true)
-				S.selectedID = nil
-				currentItem()
-				relayout()
-			end
-		end, { height = 18, danger = true })
+		-- A quiet cross: a red button on every header outweighed the auras.
+		local btn = W.Button(lp, "", nil, { height = 18, ghost = true, icon = "close" })
+		btn.psTight = true
+		W.SetButtonText(btn, "")
+		confirmOn(btn, function(self) return self._groupID end, function(gid)
+			if gid == nil then return end
+			AE.DeleteGroup(gid, true)
+			S.selectedID = nil
+			currentItem()
+			relayout()
+		end)
+		tip(btn, LA("Delete all"), LA("Deletes this group and every aura in it. This can't be undone."))
 		view.TreeHeaderDelBtns[idx] = btn
 		return btn
 	end
@@ -956,6 +996,7 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 			hb._groupID = gid
 			hb._isExpanded = exp
 			delB._groupID = gid
+			settle(delB)
 			delB:ClearAllPoints(); delB:SetPoint("TOPRIGHT", lp, "TOPRIGHT", -8, -ty - 2); delB:Show()
 
 			local xLeft = isChild and 16 or 8
@@ -966,7 +1007,7 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 			end
 			if W.Color then W.Color(hb.Text, otherCls and "textMuted" or "accent") end
 			hb.Text:SetText(label)
-			hb.Text:Show()
+			hb.Text:SetShown(not delB.psArmed) -- its question takes the header's room
 			hb:ClearAllPoints()
 			hb:SetPoint("TOPLEFT", lp, "TOPLEFT", xLeft, -ty)
 			hb:SetPoint("TOPRIGHT", delB, "TOPLEFT", -6, 2)
@@ -1084,10 +1125,19 @@ local function openAuraMovers(targetKey, pulseTarget)
 	M.Unlock(targetKey, { category = "auras", pulse = pulseTarget == true, back = back })
 end
 
+local function loadKit(cls)
+	AE.LoadClassKit(cls, true)
+	selectPrimaryAfterKit(cls)
+	relayout()
+end
+
 local function buildToolbarAndDrawers(view)
 	local bar = CreateFrame("Frame", nil, view)
 	view.Toolbar = bar
-	view.EnableBtn = W.Button(bar, L["Aura Studio: Off"], function() AE.SetEnabled(not AE.IsEnabled()); relayout() end, { height = 28 })
+	view.EnableLabel = W.Text(bar, "label", "text")
+	view.EnableLabel:SetText(L["Enable Aura Studio"])
+	view.EnableBtn = W.Switch(bar, AE.IsEnabled, function(on) AE.SetEnabled(on); relayout() end, L["Enable Aura Studio"])
+	tip(view.EnableBtn, L["Enable Aura Studio"], LA("Turns every aura you made here on or off."))
 	view.NewBtn = W.Button(bar, L["+ New aura"], function()
 		local groups = AE.GetGroups()
 		local created = AE.SaveItem({
@@ -1096,16 +1146,14 @@ local function buildToolbarAndDrawers(view)
 		})
 		if created then S.selectedID = created.id; S.showSuggestions = false; S.activeTab = "trigger"; relayout() end
 	end, { height = 28, primary = true })
-	view.TemplateBtn = W.Button(bar, LA("Adaptive Class Kit"), function()
-		local cls = playerClass()
-		AE.LoadClassKit(cls, true)
-		selectPrimaryAfterKit(cls)
-		relayout()
-	end, { height = 28 })
 	view.BrowserBtn = W.Button(bar, LA("Templates"), function() S.browserOpen = not S.browserOpen; relayout() end, { height = 28 })
 	view.PreviewBtn = W.Button(bar, LA("Preview"), function() AE.SetPreview(not AE.IsPreview()); relayout() end, { height = 28 })
 	view.MoveBtn = W.Button(bar, L["Move frames"], function() openAuraMovers(nil, false) end, { height = 28 })
 	view.ShareBtn = W.Button(bar, L["Import / Export"], function() S.shareOpen = not S.shareOpen; relayout() end, { height = 28 })
+	tip(view.BrowserBtn, LA("Templates"), LA("Ready-made auras for each class, and the full class kit."))
+	tip(view.PreviewBtn, LA("Preview"), LA("Shows your auras on screen as if they were active."))
+	tip(view.MoveBtn, L["Move frames"], LA("Drag your auras to where you want them."))
+	tip(view.ShareBtn, L["Import / Export"], LA("Copy your auras to share them, or paste a code from someone else (WeakAuras too)."))
 
 	local sp = CreateFrame("Frame", nil, view)
 	sp:Hide(); stylePanelCard(sp); view.SharePanel = sp
@@ -1162,12 +1210,9 @@ local function buildToolbarAndDrawers(view)
 	local tb = CreateFrame("Frame", nil, view)
 	tb:Hide(); stylePanelCard(tb); view.TemplateBrowser = tb
 	view.BrowserTitle = W.Text(tb, "small", "accent"); view.BrowserTitle:SetText(LA("Forever Template Browser"))
-	view.LoadKitBtn = W.Button(tb, LA("Load Adaptive Class Kit"), function()
-		local cls = S.browserClass or playerClass()
-		AE.LoadClassKit(cls, true)
-		selectPrimaryAfterKit(cls)
-		relayout()
-	end, { height = 22, primary = true })
+	view.LoadKitBtn = W.Button(tb, LA("Load Adaptive Class Kit"), nil, { height = 22, primary = true })
+	confirmOn(view.LoadKitBtn, function() return S.browserClass or playerClass() end, loadKit, AE.HasClassKit)
+	tip(view.LoadKitBtn, LA("Load Adaptive Class Kit"), LA("Adds ready-made auras for the class. If you already have its kit, this replaces it and your changes to it are lost."))
 	view.ClassBtns = {}
 	for _, cls in ipairs(CFG.classes) do
 		view.ClassBtns[cls] = makePill(tb, ns.UI.ClassName(cls), function()
@@ -1408,13 +1453,22 @@ local function buildInspectorWidgets(view, rp)
 		if grp and type(txt) == "string" and txt ~= "" and txt ~= groupLabel(grp) then grp.name = txt; AE.SaveGroup(grp); relayout() end
 	end, { height = 24 })
 	view.DeleteGroupBtn = W.Button(rp, LA("Delete group"), function() local c = currentItem(); if c and c.group ~= "" then AE.DeleteGroup(c.group); relayout() end end, { height = 24 })
-	view.DeleteGroupAllBtn = W.Button(rp, LA("Delete group + auras"), function() local c = currentItem(); if c and c.group ~= "" then AE.DeleteGroup(c.group, true); S.selectedID = nil; currentItem(); relayout() end end, { height = 24, danger = true })
+	view.DeleteGroupAllBtn = W.Button(rp, LA("Delete group + auras"), nil, { height = 24, danger = true })
+	confirmOn(view.DeleteGroupAllBtn, function() local c = currentItem(); return c and c.group end, function(gid)
+		if gid and gid ~= "" then AE.DeleteGroup(gid, true); S.selectedID = nil; currentItem(); relayout() end
+	end)
+	tip(view.DeleteGroupBtn, LA("Delete group"), LA("Deletes only the group: its auras stay, on their own."))
+	tip(view.DeleteGroupAllBtn, LA("Delete group + auras"), LA("Deletes this group and every aura in it. This can't be undone."))
 	view.CollapseGroupCheck, view.CollapseGroupRow = makeCheckRow(rp, LA("Collapse empty"), function() local c = currentItem(); local grp = c and c.group ~= "" and AE.GetGroup(c.group); if grp then grp.collapse = not grp.collapse; AE.SaveGroup(grp); relayout() end end)
 	view.GrowHeader = makeHeader(rp, L["Growth"]); view.GrowBtns = {}
 	for _, sp2 in ipairs(CFG.grows) do view.GrowBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c and c.group ~= "" then local grp = AE.GetGroup(c.group); if grp then grp.grow = sp2.key; AE.SaveGroup(grp); relayout() end end end) end
 	view.GridColsRow = makeStepper(rp, LA("Grid columns"), function(d) local c = currentItem(); local grp = c and c.group ~= "" and AE.GetGroup(c.group); if grp then grp.gridCols = max(1, min(12, (grp.gridCols or 4) + d)); AE.SaveGroup(grp); relayout() end end)
 	view.DupBtn = W.Button(rp, L["Duplicate"], function() local c = currentItem(); local copy = c and AE.DuplicateItem(c.id); if copy then S.selectedID = copy.id; relayout() end end, { height = 26 })
-	view.DelBtn = W.Button(rp, L["Delete"], function() local c = currentItem(); if c and AE.DeleteItem(c.id) then S.selectedID = nil; currentItem(); relayout() end end, { height = 26 })
+	view.DelBtn = W.Button(rp, L["Delete"], nil, { height = 26 })
+	confirmOn(view.DelBtn, function() local c = currentItem(); return c and c.id end, function(id)
+		if id and AE.DeleteItem(id) then S.selectedID = nil; currentItem(); relayout() end
+	end)
+	tip(view.DelBtn, L["Delete"], LA("Deletes this aura. This can't be undone."))
 	view.MoveItemBtn = W.Button(rp, L["Move"], function()
 		local c = currentItem()
 		if c then
@@ -1427,18 +1481,14 @@ function AS.Build(view)
 	AS.view = view
 	S.builtView = view
 	S.browserClass = S.browserClass or playerClass()
+	guarded = {}
 
 	buildToolbarAndDrawers(view)
 
 	local leftPanel = CreateFrame("Frame", nil, view); stylePanelCard(leftPanel); view.LeftPanel = leftPanel
 	local emptyPanel = CreateFrame("Frame", nil, leftPanel)
 	emptyPanel.Text = W.Text(emptyPanel, "small", "textMuted"); emptyPanel.Text:SetText(L["No auras configured yet. Create one or load your class starter pack."]); emptyPanel.Text:SetJustifyH("CENTER")
-	emptyPanel.LoadBtn = W.Button(emptyPanel, LA("Load Adaptive Class Kit"), function()
-		local cls = playerClass()
-		AE.LoadClassKit(cls, true)
-		selectPrimaryAfterKit(cls)
-		relayout()
-	end, { height = 28, primary = true })
+	emptyPanel.LoadBtn = W.Button(emptyPanel, LA("Load Adaptive Class Kit"), function() loadKit(playerClass()) end, { height = 28, primary = true })
 	view.EmptyPanel = emptyPanel; view.TreeHeaderBtns = {}; view.TreeHeaders = {}; view.TreeHeaderDelBtns = {}; view.TreeRows = {}
 
 	local rightPanel = CreateFrame("Frame", nil, view); stylePanelCard(rightPanel); view.RightPanel = rightPanel
@@ -1477,13 +1527,21 @@ function AS.Build(view)
 		local padX = (W.SHELL and W.SHELL.pad) or 32
 		local w = max(360, (win and win.BodyWidth) or 640)
 
-		W.SetButtonText(view.EnableBtn, AE.IsEnabled() and L["Aura Studio: On"] or L["Aura Studio: Off"])
-		stylePill(view.EnableBtn, AE.IsEnabled()); stylePill(view.PreviewBtn, AE.IsPreview())
-		stylePill(view.BrowserBtn, S.browserOpen); stylePill(view.ShareBtn, S.shareOpen)
-		local bx, by = 0, 2
-		for _, b in ipairs({ view.EnableBtn, view.NewBtn, view.TemplateBtn, view.BrowserBtn, view.PreviewBtn, view.MoveBtn, view.ShareBtn }) do
+		for _, b in ipairs(guarded) do settle(b) end
+		-- First its on/off, a switch; under it, what to do. Only New aura wears the accent fill: what is
+		-- open or running has its name in the accent.
+		view.EnableBtn:Refresh()
+		view.EnableBtn:ClearAllPoints(); view.EnableBtn:SetPoint("TOPLEFT", view.Toolbar, "TOPLEFT", -4, -2)
+		view.EnableLabel:ClearAllPoints(); view.EnableLabel:SetPoint("LEFT", view.EnableBtn, "RIGHT", 6, 0)
+		W.Color(view.PreviewBtn.Label, AE.IsPreview() and "accent" or "buttonText")
+		W.Color(view.BrowserBtn.Label, S.browserOpen and "accent" or "buttonText")
+		W.Color(view.ShareBtn.Label, S.shareOpen and "accent" or "buttonText")
+		local bx, by = 0, 34
+		for _, b in ipairs({ view.NewBtn, view.BrowserBtn, view.PreviewBtn, view.MoveBtn, view.ShareBtn }) do
 			local bw = max(78, b:GetWidth() or 92)
 			if bx > 0 and bx + bw > w then bx = 0; by = by + 32 end
+			-- Making auras | seeing and placing them | sharing them.
+			if bx > 0 and (b == view.PreviewBtn or b == view.ShareBtn) then bx = bx + 14 end
 			b:ClearAllPoints(); b:SetPoint("TOPLEFT", view.Toolbar, "TOPLEFT", bx, -by); bx = bx + bw + 6
 		end
 		local barH = by + 30

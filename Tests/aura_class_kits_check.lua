@@ -839,7 +839,8 @@ do
 	local O = assert(ns.UI.Options)
 	local AS = assert(ns.UI.AuraStudio)
 	local v = assert(AS.view)
-	v.TemplateBtn:Click("LeftButton")
+	v.LoadKitBtn:Click("LeftButton")
+	if v.LoadKitBtn.psArmed then v.LoadKitBtn:Click("LeftButton") end -- the kit is loaded already: it asks
 
 	local hunParentHdr, palParentHdr, palPriHdr, palBarsHdr
 	for _, hb in ipairs(v.TreeHeaderBtns or {}) do

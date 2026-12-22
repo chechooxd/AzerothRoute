@@ -6,10 +6,15 @@ if not (TT and TT.ui and TT.Game) then return end
 
 local ui = TT.ui
 local game = TT.Game
-local L = ns.L or setmetatable({}, { __index = function(_, k) return k end })
+-- The addon's words first, then the tooltips' own table (the names of their rows).
+local L = setmetatable({}, { __index = function(_, k)
+	local own = ns.L and ns.L[k]
+	if own and own ~= k then return own end
+	return (TT.L and TT.L[k]) or k
+end })
 local dt = (Enum and Enum.TooltipDataType) or {}
 
-local Samples = {}
+local Samples = { L = L }
 ns.UI = ns.UI or {}
 ns.UI.TooltipSamples = Samples
 TT.Samples = Samples
@@ -46,10 +51,11 @@ local function makeAuctionGearItem()
 		},
 		arMark = { label = "BiS", color = { 0.95, 0.78, 0.25 } },
 		arAuction = {
-			{ left = "Min Buyout", right = moneyText(4850000), rightColor = { 0.96, 0.84, 0.34 } },
-			{ left = "Market Value (14d)", right = moneyText(5240000), rightColor = { 0.86, 0.86, 0.80 } },
-			{ left = "Disenchant Value", right = moneyText(142500), rightColor = { 0.62, 0.78, 0.96 } },
-			{ left = "Auctions seen", right = "14" },
+			-- The rows the real tooltip shows (Tooltips/AzerothSections.lua).
+			{ left = L["Auction"], right = moneyText(4850000) },
+			{ left = L["Suggested"], right = moneyText(4840000), rightColor = { .95, .84, .46 } },
+			{ left = L["Price status"], right = L["Cheap"], rightColor = { 0.36, 0.90, 0.44 } },
+			{ left = L["Updated"], right = "2 min", rightColor = { .90, .88, .82 } },
 		},
 		arGear = {
 			{ left = "GearScore", right = "428", rightColor = { 0.45, 0.88, 0.52 } },
@@ -423,7 +429,7 @@ local function makeMailSample()
 				count = 2,
 				icon = "Interface\\Icons\\INV_Misc_Herb_BlackLotus",
 				prices = {
-					{ left = "Market Value", right = moneyText(425000) },
+					{ left = L["Auction"], right = moneyText(425000) },
 				},
 			},
 		},

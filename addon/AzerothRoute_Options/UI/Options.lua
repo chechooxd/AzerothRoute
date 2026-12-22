@@ -1490,7 +1490,8 @@ local function disabledOf(c)
 end
 
 -- Why a setting is off, for its tooltip: its section's toggle, or the
--- on/off it depends on (the parent a child follows, the row an extra is on).
+-- on/off it depends on (the parent a child follows, the row an extra is on,
+-- or `master` = { key, label }, a switch of another section).
 local function whyOff(c)
 	local s = c.psSection
 	if s and s.toggle ~= c and sectionOff(s) then return string.format(L["Turn on %s first."], labelOf(s.toggle) or "") end
@@ -1498,8 +1499,10 @@ local function whyOff(c)
 	if parent and parent.kind == "toggle" and parent.key and not ns.Get(parent.key) then
 		return string.format(L["Turn on %s first."], labelOf(parent) or "")
 	end
+	if c.master and not ns.Get(c.master.key) then return string.format(L["Turn on %s first."], c.master.label) end
 	return nil
 end
+O.WhyOff = whyOff
 
 -- Where a setting lives: "Page · Tab · Section" (a search result's tooltip).
 local function pathOf(c)

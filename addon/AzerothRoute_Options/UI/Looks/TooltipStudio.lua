@@ -8,8 +8,8 @@ local TT = ns.TT
 local Samples = ns.UI and ns.UI.TooltipSamples
 local W = ns.Widgets
 local Theme = ns.Theme
-local L = ns.L or setmetatable({}, { __index = function(_, k) return k end })
 if not (TT and Samples and W and Theme) then return end
+local L = Samples.L
 
 local floor, max, min = math.floor, math.max, math.min
 local WHITE = (Theme.Media and Theme.Media("white")) or "Interface\\Buttons\\WHITE8x8"
@@ -303,10 +303,12 @@ end
 local function buildToolbarAndPreview(view)
 	local bar = CreateFrame("Frame", nil, view)
 	view.Toolbar = bar
-	view.EnableBtn = W.Button(bar, L["Pretty Tooltips: On"], function()
-		TT.setOption("enabled", not TT.option("enabled"))
+	view.EnableLabel = W.Text(bar, "label", "text")
+	view.EnableLabel:SetText(L["Enable Pretty Tooltips"])
+	view.EnableBtn = W.Switch(bar, function() return TT.option("enabled") end, function(on)
+		TT.setOption("enabled", on)
 		TS.Relayout()
-	end, { height = 28 })
+	end, L["Enable Pretty Tooltips"])
 	view.CategoryBtns = {}
 	for _, cat in ipairs(Samples.categories) do
 		local cKey = cat.key
@@ -726,21 +728,18 @@ function TS.Build(view)
 		local win = O() and O().frame
 		local padX = (W.SHELL and W.SHELL.pad) or 32
 		local w = max(380, (win and win.BodyWidth) or 680)
-		local enabled = TT.option("enabled")
-		if W.SetButtonText then
-			W.SetButtonText(view.EnableBtn, enabled and L["Pretty Tooltips: On"] or L["Pretty Tooltips: Off"])
-		end
-		stylePill(view.EnableBtn, enabled)
-
-		local bx, by = 0, 2
+		-- The page's on/off (a switch) and its reset on one row; the kinds of tooltip, as tabs, under it.
+		view.EnableBtn:Refresh()
 		view.EnableBtn:ClearAllPoints()
-		view.EnableBtn:SetPoint("TOPLEFT", view.Toolbar, "TOPLEFT", 0, -by)
-		bx = max(120, view.EnableBtn:GetWidth() or 140) + 10
+		view.EnableBtn:SetPoint("TOPLEFT", view.Toolbar, "TOPLEFT", -4, -4)
+		view.EnableLabel:ClearAllPoints()
+		view.EnableLabel:SetPoint("LEFT", view.EnableBtn, "RIGHT", 6, 0)
+		local bx, by = 0, 38
 		for _, cat in ipairs(Samples.categories) do
 			local b = view.CategoryBtns[cat.key]
 			stylePill(b, S.category == cat.key)
 			local bw = max(62, b:GetWidth() or 74)
-			if bx > 0 and bx + bw > w - 110 then bx = 0; by = by + 30 end
+			if bx > 0 and bx + bw > w then bx = 0; by = by + 30 end
 			b:ClearAllPoints()
 			b:SetPoint("TOPLEFT", view.Toolbar, "TOPLEFT", bx, -by)
 			bx = bx + bw + 6

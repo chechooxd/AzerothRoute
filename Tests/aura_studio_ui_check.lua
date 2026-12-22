@@ -211,8 +211,8 @@ assert(not AE.IsEnabled(), "Aura Studio must start disabled")
 v.EnableBtn:Click("LeftButton")
 assert(AE.IsEnabled() == true, "EnableBtn must enable AuraStudio")
 
-v.TemplateBtn:Click("LeftButton")
-assert(#AE.GetItems() >= 4, "TemplateBtn must seed MAGE starter auras")
+v.LoadKitBtn:Click("LeftButton")
+assert(#AE.GetItems() >= 4, "LoadKitBtn must seed MAGE starter auras")
 local shownTree = 0
 for _, row in ipairs(v.TreeRows or {}) do
 	if row:IsShown() then shownTree = shownTree + 1 end
@@ -300,7 +300,31 @@ assert(#AE.GetItems() == beforeDup + 1, "DupBtn must duplicate selected aura")
 local dupID = AS.SelectedID()
 assert(dupID ~= selID, "duplicate must become selected")
 v.DelBtn:Click("LeftButton")
-assert(#AE.GetItems() == beforeDup, "DelBtn must delete selected duplicate")
+assert(#AE.GetItems() == beforeDup + 1 and AE.GetItem(dupID), "one click on Delete must not delete the aura")
+-- Armed for one aura, it never deletes another picked meanwhile.
+AS.Select(selID)
+v.DelBtn:Click("LeftButton")
+assert(#AE.GetItems() == beforeDup + 1, "picking another aura must cancel the pending delete")
+AS.Select(dupID)
+v.DelBtn:Click("LeftButton")
+v.DelBtn:Click("LeftButton")
+assert(#AE.GetItems() == beforeDup and not AE.GetItem(dupID), "DelBtn must delete selected duplicate on the second click")
+
+-- Loading the class kit again replaces it, so it asks first; the first load (above) does not.
+do
+	local kitItem
+	for _, it in ipairs(AE.GetItems()) do if it.id:match("^kit_") then kitItem = it break end end
+	assert(kitItem, "the class kit has auras")
+	kitItem.name = "My tweak"
+	AE.SaveItem(kitItem)
+	v.LoadKitBtn:Click("LeftButton")
+	assert(AE.GetItem(kitItem.id).name == "My tweak", "one click must not replace an edited class kit")
+	v.LoadKitBtn:Click("LeftButton")
+	assert(AE.GetItem(kitItem.id).name ~= "My tweak", "the second click replaces the class kit")
+end
+for _, k in ipairs({ "EnableBtn", "BrowserBtn", "PreviewBtn", "MoveBtn", "ShareBtn", "LoadKitBtn", "DelBtn", "DeleteGroupBtn", "DeleteGroupAllBtn" }) do
+	assert(v[k].psTip and v[k].psTip ~= "", k .. " must explain itself on hover")
+end
 
 -- 6. Responsive Refresh layout at wide & narrow widths
 O.frame.BodyWidth = 780

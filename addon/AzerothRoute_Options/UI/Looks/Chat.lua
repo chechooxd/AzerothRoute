@@ -8,6 +8,10 @@ local floor = math.floor
 local PAGE = L["Chat"]
 local KEY = "chat"
 
+-- Everything on the page works through the styled chat window.
+local MASTER = { key = "chat.enabled", label = L["Style chat window"] }
+local function chatOff() return not ns.Get(MASTER.key) end
+
 local function buildPreview(host)
 	local panel = CreateFrame("Frame", nil, host)
 	Theme.Skin(panel, "panel")
@@ -151,11 +155,11 @@ local specs = {
 			{ kind = "toggle", key = "chat.enabled", label = L["Style chat window"],
 				search = "chat window frame tabs scroll hide buttons clean",
 				help = L["Dark framed chat window with clean flat tabs, mousewheel scroll, and hidden button clutter."] },
-			{ kind = "slider", key = "chat.bgAlpha", label = L["Backdrop opacity"],
+			{ kind = "slider", key = "chat.bgAlpha", label = L["Backdrop opacity"], disabled = chatOff, master = MASTER,
 				min = 0.2, max = 1.0, step = 0.05, format = percent,
 				search = "chat backdrop opacity alpha dark background",
 				help = L["Opacity of the dark panel behind the window."] },
-			{ kind = "slider", key = "chat.fontSize", label = L["Chat font size"],
+			{ kind = "slider", key = "chat.fontSize", label = L["Chat font size"], disabled = chatOff, master = MASTER,
 				min = 10, max = 18, step = 1, format = px,
 				search = "chat font size text size",
 				help = L["Text size inside the chat window."] },
@@ -165,19 +169,19 @@ local specs = {
 		key = KEY, page = PAGE, group = "interface", order = 32, icon = "icon-talk",
 		tab = PAGE, section = L["Message formatting"],
 		controls = {
-			{ kind = "toggle", key = "chat.timestamps", label = L["Timestamps"],
+			{ kind = "toggle", key = "chat.timestamps", label = L["Timestamps"], disabled = chatOff, master = MASTER,
 				search = "chat timestamps time hh mm",
 				help = L["Show <HH:MM> timestamps before chat messages."] },
-			{ kind = "toggle", key = "chat.shortChannels", label = L["Short channel names"],
+			{ kind = "toggle", key = "chat.shortChannels", label = L["Short channel names"], disabled = chatOff, master = MASTER,
 				search = "chat short channels guild party raid whisper",
 				help = L["Replace verbose channel labels with short tags like [S], [G], [P], [R], [W]."] },
-			{ kind = "toggle", key = "chat.classIcons", label = L["Class icons & colours"],
+			{ kind = "toggle", key = "chat.classIcons", label = L["Class icons & colours"], disabled = chatOff, master = MASTER,
 				search = "chat class icons colors colours names",
 				help = L["Show class icons and class-coloured names for players in chat."] },
-			{ kind = "toggle", key = "chat.linkTooltips", label = L["Hover link tooltips"],
+			{ kind = "toggle", key = "chat.linkTooltips", label = L["Hover link tooltips"], disabled = chatOff, master = MASTER,
 				search = "chat hover link tooltips item spell quest",
 				help = L["Show item, spell, quest and achievement tooltips when hovering chat links."] },
-			{ kind = "toggle", key = "chat.whisperMarkers", label = L["Whisper markers"],
+			{ kind = "toggle", key = "chat.whisperMarkers", label = L["Whisper markers"], disabled = chatOff, master = MASTER,
 				search = "chat whisper markers incoming outgoing",
 				help = L["Highlight incoming and outgoing whispers cleanly."] },
 		},

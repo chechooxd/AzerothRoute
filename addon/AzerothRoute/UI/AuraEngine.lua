@@ -980,6 +980,26 @@ local LEGACY_FLAT_KIT_IDS = {
 	grp_kit_procs = true,
 }
 
+-- Whether a group belongs to the kit of the class with this slug ("paladin").
+local function isKitGroup(gid, slug)
+	if type(gid) ~= "string" then return false end
+	local prefix = "grp_kit_" .. slug
+	return gid == prefix or gid:sub(1, #prefix + 1) == (prefix .. "_") or LEGACY_FLAT_KIT_IDS[gid] == true
+end
+
+-- Does the player already have (part of) this class's kit, which LoadClassKit(class, true) replaces?
+function AE.HasClassKit(classToken)
+	local slug = ((classToken and classToken ~= "") and classToken or playerClass()):lower()
+	for _, g in ipairs(AE.GetGroups()) do
+		if isKitGroup(g.id, slug) or isKitGroup(g.parent, slug) then return true end
+	end
+	local itemPrefix = "kit_" .. slug .. "_"
+	for _, it in ipairs(AE.GetItems()) do
+		if LEGACY_FLAT_KIT_IDS[it.group] or (type(it.id) == "string" and it.id:sub(1, #itemPrefix) == itemPrefix) then return true end
+	end
+	return false
+end
+
 function AE.LoadClassKit(classToken, replaceExisting)
 	local K = ns.AuraClassKits
 	if not (K and K.Build and ns.Set) then return 0, 0 end
@@ -988,11 +1008,7 @@ function AE.LoadClassKit(classToken, replaceExisting)
 	if not (kit and kit.groups and kit.items) then return 0, 0 end
 
 	local slug = cls:lower()
-	local prefix = "grp_kit_" .. slug
-	local function isTargetClassGroup(gid)
-		if type(gid) ~= "string" then return false end
-		return gid == prefix or gid:sub(1, #prefix + 1) == (prefix .. "_") or LEGACY_FLAT_KIT_IDS[gid] == true
-	end
+	local function isTargetClassGroup(gid) return isKitGroup(gid, slug) end
 
 	if replaceExisting then
 		local existingGroups = AE.GetGroups()
