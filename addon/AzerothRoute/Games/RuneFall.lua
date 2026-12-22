@@ -140,7 +140,7 @@ local function New(view, host)
         levelText:SetPoint("TOP", side, "TOP", 0, -10)
         local nextText = ns.Widgets.Text(view, "note", "textDim")
         nextText:SetPoint("BOTTOM", nextBack, "TOP", 0, 5)
-        nextText:SetText(L["Next"])
+        nextText:SetText(L["Next piece"])
     end
 
     -- want/drawn hold kind * 4 + style per cell (style 1 a stone, 2 the landing shadow; 0 empty).

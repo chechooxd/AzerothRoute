@@ -102,6 +102,7 @@ local ES = {
 	["Fit the falling runestones into full rows to dissolve them."] = "Encaja las runas que caen en filas completas para disolverlas.",
 	["Arrows or WASD: move, turn (up), drop (down)   Space: slam"] = "Flechas o WASD: mover, girar (arriba), bajar (abajo)   Espacio: soltar",
 	["Level %d"] = "Nivel %d",
+	["Next piece"] = "Siguiente",
 	["Sky Patrol"] = "Sky Patrol",
 	["Hold off the bats and harpies from your gryphon."] = "Detén a los murciélagos y arpías desde tu grifo.",
 	["Arrows or A/D: fly   Space: throw"] = "Flechas o A/D: volar   Espacio: lanzar",

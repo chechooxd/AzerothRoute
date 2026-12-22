@@ -28,6 +28,7 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 
 ### Fixed
 - Aura Studio labels, aura names, the Tooltips page and its samples follow the client's language.
+- The flight games are translated into every client language.
 - Rares, treasures and a guide's steps show the same count everywhere.
 - Two tooltip samples had another item's or spell's ID, and samples showed their ID twice.
 - The guide window counts one done goal in the singular, and an auction price just read says so in every language.
