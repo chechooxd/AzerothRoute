@@ -3,6 +3,7 @@ using GameData;
 
 // AzerothRoute's game-data tool: reads the installed WoW Forever client and writes the addon's data.
 //   dotnet run --project tools/gamedata -- dump <Table> [<file.csv>]   a table as CSV (to look at)
+//   dotnet run --project tools/gamedata -- file <folder> <FileDataID>...   raw game files, as <folder>/<FileDataID>
 //   dotnet run --project tools/gamedata -- talents                     Talents/GameTree.lua
 //   dotnet run --project tools/gamedata -- items                       AzerothRoute_ItemDB/Game.lua: items as the
 //                                                                       game has them, over the Era table and its overlay
@@ -21,7 +22,7 @@ for (int i = 0; i < args.Length; i++)
     else rest.Add(args[i]);
 }
 var repo = Repo.Root();
-if (rest.Count == 0) { Console.WriteLine("usage: dump <Table> [file.csv] | talents | professions | items | auras"); return 1; }
+if (rest.Count == 0) { Console.WriteLine("usage: dump <Table> [file.csv] | file <folder> <FileDataID>... | talents | professions | items | auras"); return 1; }
 
 var hotfix = opts.GetValueOrDefault("hotfix") is { } h ? (h == "none" ? null : h) : Game.FindHotfix(opts["wow"], opts["product"]);
 var game = new Game(opts["wow"], opts["product"], Path.Combine(repo, "tools", "gamedata", "cache"), hotfix);
@@ -35,6 +36,14 @@ switch (rest[0])
         foreach (var row in table.Values)
             sb.Append(string.Join(",", cols.Select(c => Csv(row[c])))).Append('\n');
         if (rest.Count > 2) File.WriteAllText(rest[2], sb.ToString()); else Console.Write(sb);
+        return 0;
+    case "file":
+        Directory.CreateDirectory(rest[1]);
+        foreach (var id in rest.Skip(2))
+        {
+            try { File.WriteAllBytes(Path.Combine(rest[1], id), game.File(uint.Parse(id))); }
+            catch (Exception e) { Console.WriteLine($"{id}: {e.Message}"); }
+        }
         return 0;
     case "talents":
         return Talents.Write(game, repo);

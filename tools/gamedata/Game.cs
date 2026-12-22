@@ -14,6 +14,7 @@ sealed class Game
     readonly DBCD.IO.HotfixReader? hotfixes;
     public string Product { get; }
     readonly DBCD.DBCD dbcd;
+    readonly BuildInstance build;
     readonly Dictionary<string, IDBCDStorage> tables = new(StringComparer.OrdinalIgnoreCase);
 
     public Game(string wowDir, string product, string cacheDir, string? hotfix)
@@ -25,7 +26,7 @@ sealed class Game
         // all of it goes in the tool's own cache.
         Directory.CreateDirectory(cacheDir);
         Directory.SetCurrentDirectory(cacheDir);
-        var build = new BuildInstance();
+        build = new BuildInstance();
         build.LoadLocal(wowDir, product);
         build.Load();
         Version = VersionOf(wowDir, product);
@@ -44,12 +45,14 @@ sealed class Game
         return t;
     }
 
+    public byte[] File(uint fdid) => build.OpenFileByFDID(fdid);
+
     public IEnumerable<DBCDRow> Rows(string table) => Table(table).Values;
 
     // The installed product's version, from .build.info (e.g. 1.60.1.71309).
     static string VersionOf(string wowDir, string product)
     {
-        var lines = File.ReadAllLines(Path.Combine(wowDir, ".build.info"));
+        var lines = System.IO.File.ReadAllLines(Path.Combine(wowDir, ".build.info"));
         var head = lines[0].Split('|').Select(h => h.Split('!')[0]).ToList();
         int pi = head.IndexOf("Product"), vi = head.IndexOf("Version");
         foreach (var line in lines.Skip(1))
@@ -68,7 +71,7 @@ sealed class Game
         {
             var flavor = Path.Combine(dir, ".flavor.info");
             var cache = Path.Combine(dir, "Cache", "ADB", "enUS", "DBCache.bin");
-            if (File.Exists(flavor) && File.ReadAllLines(flavor).Any(l => l.Trim() == product) && File.Exists(cache)) return cache;
+            if (System.IO.File.Exists(flavor) && System.IO.File.ReadAllLines(flavor).Any(l => l.Trim() == product) && System.IO.File.Exists(cache)) return cache;
         }
         return null;
     }
@@ -78,10 +81,10 @@ sealed class Game
     {
         Directory.CreateDirectory(cacheDir);
         var path = Path.Combine(cacheDir, "manifest.json");
-        if (!File.Exists(path))
-            File.WriteAllText(path, new HttpClient().GetStringAsync("https://raw.githubusercontent.com/wowdev/WoWDBDefs/master/manifest.json").Result);
+        if (!System.IO.File.Exists(path))
+            System.IO.File.WriteAllText(path, new HttpClient().GetStringAsync("https://raw.githubusercontent.com/wowdev/WoWDBDefs/master/manifest.json").Result);
         var fdids = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
-        foreach (var e in JsonDocument.Parse(File.ReadAllText(path)).RootElement.EnumerateArray())
+        foreach (var e in JsonDocument.Parse(System.IO.File.ReadAllText(path)).RootElement.EnumerateArray())
             if (e.TryGetProperty("db2FileDataID", out var id) && id.ValueKind == JsonValueKind.Number)
                 fdids[e.GetProperty("tableName").GetString()!] = id.GetUInt32();
         return fdids;
