@@ -199,6 +199,14 @@ local function frameSetClipsChildren(self, v) self._clips = v end
 _G.CreateFrame = function(kind, name, parent, template)
 	local f = origCreateFrame(kind, name, parent, template)
 	f.SetClipsChildren = frameSetClipsChildren
+	-- The client turns the mouse on, clicks included, for a frame given a mouse script.
+	local setScript = f.SetScript
+	f.SetScript = function(self, k, fn)
+		if fn and (k == "OnEnter" or k == "OnLeave") then self._mouseClick, self._mouseMotion = true, true end
+		return setScript(self, k, fn)
+	end
+	f.EnableMouse = function(self, on) self._mouseClick, self._mouseMotion = on, on end
+	f.SetMouseClickEnabled = function(self, on) self._mouseClick = on end
 	f.EnableMouseMotion = function(self, enabled) self._mouseMotion = enabled end
 	local origFS = f.CreateFontString
 	f.CreateFontString = function(self, ...)
@@ -459,11 +467,11 @@ check(fontCalls > 0 and AE._itemFrame("t_cd_icon") == cdFrame
 	"theme changes repaint aura fonts without replacing nodes, native slots, or sounds")
 ns.CombatCore.ApplyFont = originalApplyFont
 
-local enter = cdFrame:GetScript("OnEnter")
-local leave = cdFrame:GetScript("OnLeave")
-if enter then enter(cdFrame) end
-check(not cdFrame._mouseMotion and not tip:IsShown(), "live aura nodes must remain click-through with no preview tooltip")
+check(not cdFrame._mouseClick, "a click passes through an aura on screen")
+check(not cdFrame:GetScript("OnEnter") and not cdFrame:GetScript("OnLeave") and not cdFrame._mouseMotion and not tip:IsShown(), "live aura nodes must remain click-through with no preview tooltip")
 assert(AE.SetPreview(true) == true and AE.IsPreview() == true, "SetPreview(true) must activate out of combat when enabled")
+local enter, leave = cdFrame:GetScript("OnEnter"), cdFrame:GetScript("OnLeave")
+check(not cdFrame._mouseClick, "a click passes through a previewed aura")
 check(cdFrame._mouseMotion and enter and leave, "preview enables hover and installs tooltip handlers")
 if enter and leave then
 	enter(cdFrame)

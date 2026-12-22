@@ -1836,6 +1836,16 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 	return f
 end
 
+-- An aura on screen never takes the mouse: a click on it turns the camera, as
+-- on the bare world. hover: it still answers a tooltip (the preview). Set after
+-- any SetScript: a mouse script may turn the mouse on by itself.
+local function passMouse(f, hover)
+	if not f then return end
+	if f.EnableMouse then pcall(f.EnableMouse, f, false) end
+	if f.SetMouseClickEnabled then pcall(f.SetMouseClickEnabled, f, false) end
+	if f.EnableMouseMotion then pcall(f.EnableMouseMotion, f, hover and true or false) end
+end
+
 local function bindSlotVisual(button, node, w, h, cont, host, isMulti)
 	local it = node.item
 	if button.ClearAllPoints then button:ClearAllPoints() end
@@ -1847,8 +1857,7 @@ local function bindSlotVisual(button, node, w, h, cont, host, isMulti)
 	if button.SetFrameLevel and cont and cont.GetFrameLevel then
 		button:SetFrameLevel(cont:GetFrameLevel())
 	end
-	if button.SetMouseClickEnabled then pcall(button.SetMouseClickEnabled, button, false) end
-	if button.EnableMouseMotion then pcall(button.EnableMouseMotion, button, false) end
+	passMouse(button)
 	if button.SetHideTooltipInCombat then pcall(button.SetHideTooltipInCombat, button, true) end
 
 	if not button._arVisual then
@@ -1910,6 +1919,7 @@ local function buildMissingGroupClip(node, host, w, h, resolvedOverride, marginO
 	end
 
 	-- TOPLEFT only: Blizzard sets AuraContainer dimensions secretly
+	passMouse(container)
 	if container.ClearAllPoints and container.SetPoint then
 		container:ClearAllPoints()
 		container:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
@@ -1939,7 +1949,7 @@ local function buildMissingGroupClip(node, host, w, h, resolvedOverride, marginO
 		layout = { elementWidth = elemW, elementHeight = h },
 		initializeFrame = function(btn)
 			if btn.SetSize then btn:SetSize(elemW, h) end
-			if btn.SetMouseClickEnabled then pcall(btn.SetMouseClickEnabled, btn, false) end
+			passMouse(btn)
 		end,
 	})
 	if container.Show then container:Show() end
@@ -1968,6 +1978,7 @@ local function buildAuraNode(node)
 		and cc and cc.CreateAuraContainer and (#node.resolved.ids > 0 or it.dispelType ~= "" or it.stealable or it.bossOnly) then
 		local cont = cc.CreateAuraContainer(host, it.unit or "player")
 		if cont and cont.AddAuraGroup then
+			passMouse(cont)
 			-- TOPLEFT only: container size is secretly managed by Forever's engine
 			if cont.ClearAllPoints and cont.SetPoint then
 				cont:ClearAllPoints()
@@ -2037,6 +2048,7 @@ local function buildAuraNode(node)
 
 		local cont = cc.CreateAuraContainer(contParent, it.unit or "player")
 		if cont and cont.AddAuraSlot then
+			passMouse(cont)
 			-- TOPLEFT only: container size is secretly managed by Forever's engine
 			if cont.ClearAllPoints and cont.SetPoint then
 				cont:ClearAllPoints()
@@ -2069,8 +2081,7 @@ local function buildAuraNode(node)
 								btn:SetSize(1, 1)
 							end
 							if btn.SetFrameLevel and cont.GetFrameLevel then btn:SetFrameLevel(cont:GetFrameLevel()) end
-							if btn.SetMouseClickEnabled then pcall(btn.SetMouseClickEnabled, btn, false) end
-							if btn.EnableMouseMotion then pcall(btn.EnableMouseMotion, btn, false) end
+							passMouse(btn)
 							if btn.SetHideTooltipInCombat then pcall(btn.SetHideTooltipInCombat, btn, true) end
 							if type(btn.SetApplicationBar) == "function" then
 								local sb = CreateFrame("StatusBar", nil, btn)
@@ -2150,6 +2161,7 @@ local function buildAuraNode(node)
 		if cc and cc.CreateAuraContainer and auraIDSet then
 			local cont = cc.CreateAuraContainer(host, it.auraUnit or "player")
 			if cont and cont.AddAuraSlot then
+				passMouse(cont)
 				-- TOPLEFT only: container size is secretly managed by Forever's engine
 				if cont.ClearAllPoints and cont.SetPoint then
 					cont:ClearAllPoints()
@@ -2892,9 +2904,13 @@ local function configurePreviewTooltip(node)
 	local f = node.frame
 	local tip = GameTooltip
 	if not (f and tip and tip.SetOwner) then return end
-	if f.EnableMouseMotion then pcall(f.EnableMouseMotion, f, previewing) end
 	if not previewing then hidePreviewTooltip(f) end
-	if not f._arTipBound then
+	-- The scripts are there only while previewing.
+	if not previewing and f._arTipBound then
+		f._arTipBound = nil
+		f:SetScript("OnEnter", nil)
+		f:SetScript("OnLeave", nil)
+	elseif previewing and not f._arTipBound then
 		f._arTipBound = true
 		f:SetScript("OnEnter", function(self)
 			if inCombat() or not previewing then return end
@@ -2907,6 +2923,7 @@ local function configurePreviewTooltip(node)
 		end)
 		f:SetScript("OnLeave", hidePreviewTooltip)
 	end
+	passMouse(f, previewing)
 end
 
 local function layoutGroups()

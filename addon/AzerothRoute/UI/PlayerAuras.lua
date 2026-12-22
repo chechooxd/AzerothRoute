@@ -233,11 +233,12 @@ local function updateWeaponEnchants()
 		local btn = enchantButtons[i]
 		if not btn then
 			btn = CreateFrame("Button", nil, buffHolder)
-			if btn.SetMouseClickEnabled then btn:SetMouseClickEnabled(false) end
-			if btn.EnableMouseMotion then btn:EnableMouseMotion(true) else btn:EnableMouse(true) end
 			btn:SetScript("OnEnter", showEnchantTooltip)
 			btn:SetScript("OnLeave", hideEnchantTooltip)
 			btn:SetScript("OnHide", hideEnchantTooltip)
+			-- After the scripts, which may turn the mouse on: a hover shows the tooltip, a click goes to the camera.
+			if btn.EnableMouseMotion then btn:EnableMouseMotion(true) else btn:EnableMouse(true) end
+			if btn.SetMouseClickEnabled then btn:SetMouseClickEnabled(false) end
 			styleIconFrame(btn, sz)
 			btn._arCooldown:SetDrawSwipe(true)
 			enchantButtons[i] = btn
