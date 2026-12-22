@@ -38,7 +38,8 @@
 --   GuideTexts.GUIDE_FIELDS   -- the guide-level fields it rewrites
 --   AzerothRoute.RegisterGuideTexts(locale, packId, { pack = {...}, guides = {
 --     [guideId] = {...} } })   -- a texts addon's one call; each table maps
---     the English (with its tokens) to the translation
+--     the English (with its tokens) to the translation. A fourth argument,
+--     true, only fills what the pack's texts lack (AzerothRoute_esES)
 
 local ADDON, ns = ...
 local L = ns.L
@@ -65,17 +66,17 @@ local tried = {} -- pack addon -> its texts addon's "loaded" | "combat" | "missi
 
 local function valid(s) return type(s) == "string" and s ~= "" end
 
-function ns.RegisterGuideTexts(loc, packId, t)
+function ns.RegisterGuideTexts(loc, packId, t, fill)
 	if loc ~= locale or english or type(packId) ~= "string" or type(t) ~= "table" then return false end
-	local into = { pack = {}, guides = {} }
+	local into = fill and texts[packId] or { pack = {}, guides = {} }
 	if type(t.pack) == "table" then
-		for k, v in pairs(t.pack) do if valid(k) and valid(v) then into.pack[k] = v end end
+		for k, v in pairs(t.pack) do if valid(k) and valid(v) and into.pack[k] == nil then into.pack[k] = v end end
 	end
 	if type(t.guides) == "table" then
 		for id, list in pairs(t.guides) do
 			if valid(id) and type(list) == "table" then
-				local g = {}
-				for k, v in pairs(list) do if valid(k) and valid(v) then g[k] = v end end
+				local g = into.guides[id] or {}
+				for k, v in pairs(list) do if valid(k) and valid(v) and g[k] == nil then g[k] = v end end
 				into.guides[id] = g
 			end
 		end
