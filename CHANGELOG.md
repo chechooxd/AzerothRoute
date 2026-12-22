@@ -12,6 +12,26 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- A large search box over the results in Lookup; every other section keeps it in the top bar.
+- Aura Studio: a switch to turn your auras on or off, actions grouped in the toolbar, and help on hover.
+
+### Changed
+- The guide menu names every section in every language (icons, then the addon's name, make room), and Characters has its own icon.
+- Deleting auras, replacing an edited class kit and resetting tooltip styles take a second click.
+- A fresh install shows no *New* badges in the settings; existing players still see what is new.
+- Guides > Home no longer suggests a guide that is already open.
+- Setup says that choices apply at once and that skipping keeps what you have picked.
+- Chat settings that need the styled chat window are dimmed and say which switch to turn on.
+- The *Default* unit frame style says that it uses the game's own frames, and the style cards show your character.
+
+### Fixed
+- Aura Studio labels, aura names, the Tooltips page and its samples follow the client's language.
+- Rares, treasures and a guide's steps show the same count everywhere.
+- Two tooltip samples had another item's or spell's ID, and samples showed their ID twice.
+- The guide window counts one done goal in the singular, and an auction price just read says so in every language.
+- Removed the pale wash over Aura Studio's panels.
+
 ## [1.0.0] - 2026-12-10
 
 ### Added
