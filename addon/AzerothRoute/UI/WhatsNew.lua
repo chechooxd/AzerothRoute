@@ -224,8 +224,25 @@ end
 -- theme's colours when shown), and the setting it is about when it has one
 -- (`setting`, a settings key: the note opens the settings on it).
 -- AzerothRoute's own release notes.
--- The newest release says 1.0.0 (from VERSION); older ones keep their number.
+-- The newest release says 1.1.0 (from VERSION); older ones keep their number.
 local NOTES = {
+	{
+		version = "1.1.0",
+		notes = {
+			{ glyph = "icon-dungeon", color = "accent", head = L["Dungeon panel"], text = function()
+				return L["Inside a dungeon: the bosses in order, which ones are down, their loot, the upgrades for you and your quests there. /ar bosses shows or hides it."]
+			end },
+			{ glyph = "icon-explore", color = "accent", head = L["Dungeon floor plans"], text = function()
+				return L["Maps of 30 dungeons and raids with zoom, floors, bosses and your group, from the dungeon panel or /ar dungeonmap."]
+			end },
+			{ glyph = "guides", color = "accent", head = L["Every client language"], text = function()
+				return L["The guides, the settings, the tooltips and the flight games are translated into every client language."]
+			end },
+			{ glyph = "check", color = "success", head = L["Clearer arrow, target list and auras"], text = function()
+				return L["The arrow no longer points the wrong way, the target list names only creatures nearby, and auras on screen let the mouse through."]
+			end },
+		},
+	},
 	{
 		version = "1.0.0",
 		notes = {

@@ -12,6 +12,8 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
 ### Added
 - Floor plans of 30 dungeons and raids (all but The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and The Shaper's Terrace, which the game has no pictures of) with zoom, their floors or wings apart, their entrances and bosses, and the part where you and the group members who run AzerothRoute are, from the dungeon panel, the Map tab of its page or `/ar dungeonmap`.
 - A dungeon panel: inside a dungeon or raid it lists the bosses in order, which ones are down, what they drop, the upgrades for you, and your quests there with their progress. `/ar bosses` shows or hides it.

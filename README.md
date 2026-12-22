@@ -50,6 +50,9 @@ minimap button settings carry over on the first login.
   collapse/`GRID` groups, `!AR1:` sharing, WeakAuras / EverAuras / ForeverAuras (`!WA:2!` and
   legacy `!`) best-effort import (never executing custom Lua), Movers category filter, 10 locales,
   and a Forever Template Browser covering all 9 classes across general, procs, and all 27 specs.
+- **Dungeon panel** (`/ar bosses`) inside dungeons and raids: bosses in order, what is down, loot, upgrades and
+  quest progress; and **floor plans** (`/ar dungeonmap`) of 30 of them, drawn from the client's own minimap pictures,
+  with zoom, floors, boss spots and the area you and group members who run AzerothRoute are in.
 - **Settings > Game interface > Tooltips:** opt-in structured tooltip engine and interactive
   **Tooltip Studio** (`/ar tooltips`) adapted from PrettyTooltip (MIT) across all 12 tooltip types
   (`Item`, `Unit`, `Spell`, `Object`, `UnitAura`, `Quest`, `Imbue`, `Macro`, `PetAction`, `Minimap`,
