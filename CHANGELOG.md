@@ -29,7 +29,7 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 ### Fixed
 - Aura Studio labels, aura names, the Tooltips page and its samples follow the client's language.
 - The Spain client shows the Latin American translation of the guide texts it has none of, instead of English.
-- Guide steps, Lookup, the XP bar and the target list settings no longer show English texts in Spanish clients.
+- Guide steps, Lookup, the XP bar, the target list settings and a few tooltip labels no longer show English texts in Spanish clients.
 - The flight games are translated into every client language.
 - Rares, treasures and a guide's steps show the same count everywhere.
 - Two tooltip samples had another item's or spell's ID, and samples showed their ID twice.
