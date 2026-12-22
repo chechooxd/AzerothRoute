@@ -144,5 +144,40 @@ for _, key in ipairs({ "Your choices apply at once. Skip install keeps what you 
 	end
 end
 
+-- 6. The search box in Lookup: big, over its results; in the bar everywhere else --------
+do
+	local P = ns.UI.Picker
+	ns.UI.ShowPicker()
+	local win, box = P.frame, P.search
+	local width, height, rel
+	local setW, setH, setP = box.SetWidth, box.SetHeight, box.SetPoint
+	box.SetWidth = function(self, w) width = w return setW(self, w) end
+	box.SetHeight = function(self, h) height = h return setH(self, h) end
+	box.SetPoint = function(self, point, to, ...) rel = to return setP(self, point, to, ...) end
+	-- The mock keeps no frame levels.
+	local start = box:GetFrameLevel()
+	local level = start
+	box.SetFrameLevel = function(_, n) level = n end
+	box.GetFrameLevel = function() return level end
+	-- The section at the width the client gives it (the mock measures no layout).
+	local host = CreateFrame("Frame", nil, win)
+	host.GetWidth = function() return 878 end
+	ns.UI.Lookup.Build(host, win)
+	P.ShowSection("Talents")
+	P.ShowSection("Lookup")
+	local root = ns.UI.Lookup.root
+	assert(rel == root and width >= 400 and height >= 36, "a big box over the results: " .. tostring(width) .. "x" .. tostring(height))
+	assert(level > root:GetFrameLevel(), "above the section it sits on")
+	win.HeaderTools.Place()
+	assert(rel == root and width >= 400, "placing the bar's tools again leaves it there")
+	P.ShowSection("Talents")
+	assert(rel ~= root and width == 160 and height == 30, "back in the bar in another section: " .. tostring(width))
+	assert(level == start, "at its own level")
+	P.ShowSection("Lookup")
+	P.ShowSection(nil)
+	assert(rel ~= root and width == 160, "and in the guide list")
+	win:Hide()
+end
+
 assert(#mock.errors == 0, table.concat(mock.errors, " | "))
 print("hub_clarity_check: named sections, one count per list, Home without repeats, no badges on a fresh install")

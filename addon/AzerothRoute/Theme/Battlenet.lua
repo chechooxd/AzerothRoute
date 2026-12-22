@@ -214,7 +214,39 @@ B.TopBar = topBar
 
 -- The hub's tools right to left from the bar's close button: the menu scale (its slider and value; the
 -- label is its tip) and the search. f.psToolsW: the room they take from the bar's right.
-local SEARCH_W = 160
+local SEARCH_W, SEARCH_H = 160, 30
+
+-- The hub's search in its place: f.psSearchDock (a section's own, see B.DockSearch), else the bar, left of
+-- f.psSearchNext. It stays the bar's child in both, so moving it while typing keeps the cursor in it.
+local function placeSearch(f)
+	local search, dock, next = rawget(f, "Search"), rawget(f, "psSearchDock"), rawget(f, "psSearchNext")
+	if not (search and next) then return end
+	search:ClearAllPoints()
+	if dock then
+		f.psSearchLevel = rawget(f, "psSearchLevel") or search:GetFrameLevel()
+		search:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", dock.x, dock.y)
+		search:SetWidth(dock.width)
+		search:SetHeight(dock.height)
+		search:SetFrameLevel(math.max(f.psSearchLevel, dock.frame:GetFrameLevel() + 10))
+	else
+		search:SetPoint("RIGHT", next, "LEFT", -16, 0)
+		search:SetWidth(SEARCH_W)
+		search:SetHeight(SEARCH_H)
+		if rawget(f, "psSearchLevel") then
+			search:SetFrameLevel(f.psSearchLevel)
+			f.psSearchLevel = nil
+		end
+	end
+end
+
+-- Moves the hub's search onto a section, or back to the bar (dock nil). dock: { frame, x, y, width, height },
+-- its top left corner from the frame's. The bar keeps the box's room: its tabs and tools don't move.
+function B.DockSearch(f, dock)
+	if rawget(f, "psSearchDock") == dock then return end
+	f.psSearchDock = dock
+	placeSearch(f)
+end
+
 function B.HubTools(f)
 	local bar, close = rawget(f, "Rail"), rawget(f, "BarClose")
 	if not (bar and close) then return end
@@ -236,9 +268,8 @@ function B.HubTools(f)
 	local search = rawget(f, "Search")
 	if search then
 		search:SetParent(bar)
-		search:ClearAllPoints()
-		search:SetPoint("RIGHT", left, "LEFT", -16, 0)
-		search:SetWidth(SEARCH_W)
+		f.psSearchNext = left
+		placeSearch(f)
 		used = used + 16 + SEARCH_W
 	end
 	f.psToolsW = used

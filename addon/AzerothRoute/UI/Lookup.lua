@@ -46,6 +46,7 @@ local floor, max, min, type, ipairs, pairs, tostring, format = math.floor, math.
 local ZoneArt = UI.ZoneArt
 
 local SH = W.SHELL
+local SEARCH_TOP, SEARCH_H = 12, 40 -- the search box over the results
 local DETAIL_W = 372 -- the details pane, right (the guide menu's)
 local MID_W = 1120 - SH.sidebar - 2 - DETAIL_W -- the results pane, left; measured from the hub on build
 local ROW_X = 12 -- where list rows' grounds start in the middle pane
@@ -1648,7 +1649,9 @@ function LK.Build(parent, hub)
 	-- Rows are drawn for what is in view: scrolling draws the rest.
 	results:HookScript("OnMouseWheel", function() paintVisible() end)
 	results:HookScript("OnVerticalScroll", function() paintVisible() end)
-	results:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -4)
+	-- The hub's search sits over them, as wide as they are.
+	LK.searchDock = { frame = root, x = SH.pad, y = -SEARCH_TOP, width = MID_W - SH.pad * 2, height = SEARCH_H }
+	results:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -(SEARCH_TOP + SEARCH_H + 4))
 	results:SetPoint("BOTTOMRIGHT", root, "BOTTOMRIGHT", -(DETAIL_W + 4), 4)
 	LK.results = results
 	-- The emblem engraving, behind an empty list only.
@@ -1704,6 +1707,7 @@ if UI.RegisterSection then
 		key = "Lookup", label = L["Lookup"], icon = "search", order = 20,
 		build = LK.Build, render = sectionRender,
 		nav = LK.Nav, onNav = LK.SetKind,
+		searchDock = function() return LK.searchDock end,
 		search = onSearch, enter = onEnter, step = LK.Step,
 		searchPlaceholder = { L["Search items, mounts, NPCs"], L["Search items, mounts"], L["Search"] },
 	})

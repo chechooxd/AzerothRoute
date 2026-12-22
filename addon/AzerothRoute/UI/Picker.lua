@@ -1802,6 +1802,7 @@ end
 --     nav = fn() -> items, activeKey,  -- optional: its index ({ key, label, icon, count })
 --     onNav = fn(key),                 -- with nav: set the state, then UI.Picker.Render()
 --     search = fn(text), enter = fn(), step = fn(delta), -- optional: the hub search drives it
+--     searchDock = fn() -> dock,      -- optional: the search box on the section itself (Battlenet.DockSearch)
 --     searchPlaceholder = "...",       -- optional; or a list of wordings, longest first (the first that fits shows)
 --     group = "<key>",                 -- optional: lives inside that section (Guides too): no rail entry of
 --                                      -- its own, an entry in its sidebar after the section's own
@@ -1918,6 +1919,7 @@ local function sectionLayout(s)
 	if win.PlaceThanks then win.PlaceThanks() end
 	W.SetSearchPlaceholder(win.Search, (s and s.searchPlaceholder) or (s and s.search and L["Search"]) or HUB_SEARCH)
 	win.Search:Show() -- AzerothRoute: the global search is there in every section
+	Theme.Battlenet.DockSearch(win, s and s.searchDock and s.searchDock() or nil)
 end
 
 local function renderSection(s)
@@ -1937,6 +1939,8 @@ local function renderSection(s)
 	f:ClearAllPoints()
 	f:SetPoint("TOPLEFT", win.TabRow:IsShown() and win.TabRow or win.Header, "BOTTOMLEFT", 0, 0)
 	f:SetPoint("BOTTOMRIGHT", win.Main, "BOTTOMRIGHT", 0, 0)
+	-- Its first render just built it.
+	if s.searchDock then Theme.Battlenet.DockSearch(win, s.searchDock()) end
 end
 
 -- The hub's sections as rail items (the settings window shows the same rail);
