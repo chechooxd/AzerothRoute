@@ -5,7 +5,8 @@
 -- panel keeps them) and the parts the game has no picture of.
 -- A dungeon with floors shows one at a time, the others as a faint ground;
 -- the numbered buttons change it (a dot marks the one you are on) and it
--- follows you when the game names a room of another floor.
+-- follows you when the game names a room of another floor. Wings that are
+-- places apart are floors too, with their name on the button.
 -- The wheel zooms on the pointer, a drag moves the plan, the title moves the
 -- window.
 --
@@ -71,7 +72,7 @@ function DM.Floor() return level end
 
 function DM.Place(key, north, west)
 	local d = floors(key)
-	if not d then return nil end
+	if not (d and d.north) then return nil end -- (several buildings: which one is not known)
 	local e, n, s = d.west - west, north - d.north, rad(d.slant)
 	return e * cos(s) - n * sin(s) - d.left, d.top - (e * sin(s) + n * cos(s))
 end
@@ -85,6 +86,11 @@ local function bossDown(key, npc)
 		if b.npc == npc then return UI.DungeonPanel.IsDown(key, b) end
 	end
 	return false
+end
+
+-- Where a boss stands: { x, y, floor }, or nil. By its creature, or its encounter where that is several.
+local function spotOf(d, b)
+	return b.npc and d.bosses[b.npc] or b.encounter and d.bosses["e" .. b.encounter] or nil
 end
 
 -- The stretch the game's zone text names, or nil.
@@ -114,7 +120,7 @@ local function findStretch(key, d)
 		if at ~= lastNamed then keepRoom(at) end
 		return at
 	end
-	if not lastNamed then return 1 end
+	if not lastNamed then return d.start end
 	-- Rooms round a middle: an unnamed one says no more than the last named.
 	if not d.ordered then return lastNamed end
 	-- Out of a named room: on past it once its boss is down, else back.
@@ -330,7 +336,7 @@ local function setPin(i, at, icon, color, label, muted, lines)
 	W.Color(p.Ring, color)
 	p.Label:SetText(label or "")
 	W.Color(p.Label, muted and "textMuted" or "text")
-	p.psTitle, p.psLines = label, lines
+	p.psTitle, p.psLines, p.at = label, lines, at
 	p:ClearAllPoints()
 	p:SetPoint("CENTER", F.Plan, "TOPLEFT", at[1] * k, -at[2] * k)
 	p:Show()
@@ -369,13 +375,13 @@ local function exactSpot(unit, d)
 	north, west, map = R(north), R(west), R(map)
 	if type(north) ~= "number" or type(west) ~= "number" or map ~= d.map then return nil end
 	local x, y = DM.Place(cur, north, west)
-	if x >= 0 and y >= 0 and x <= d.width and y <= d.height then return x, y end
+	if x and x >= 0 and y >= 0 and x <= d.width and y <= d.height then return x, y end
 end
 
 local function drawPeople()
 	local d, k = floors(cur), scale()
 	local n, rows, unknown, exact = 0, {}, {}, false
-	local inside = here ~= nil and hereMap == d.map
+	local inside = hereMap == d.map
 	local crowd = {} -- floor -> whether someone is on it, "me" for the player's
 	local function put(unit, name, stretch, me)
 		local x, y = exactSpot(unit, d)
@@ -415,8 +421,8 @@ local function drawPeople()
 		end
 	end
 	for i = n + 1, #F.people do F.people[i]:Hide() end
-	F.Center:SetShown(inside)
-	F.Tools:SetWidth(inside and 154 or 128)
+	F.Center:SetShown(inside and here ~= nil)
+	F.Tools:SetWidth(inside and here and 154 or 128)
 	for i = 1, d.floors do
 		local b = F.floors[i]
 		if b then
@@ -428,6 +434,8 @@ local function drawPeople()
 		F.Note:SetText(L["You appear here once you are inside."])
 	elseif exact then
 		F.Note:SetText("")
+	elseif not here then
+		F.Note:SetText(L["The game does not say which room you are in."])
 	elseif #unknown > 0 then
 		F.Note:SetText(format(L["You: the lit part, approximate. Without AzerothRoute: %s"], table.concat(unknown, ", ")))
 	else
@@ -471,7 +479,7 @@ local function drawTiles(d)
 			F.tiles[i] = tex
 		end
 		tex:SetTexture(t[1])
-		local c = TURN[d.turn]
+		local c = TURN[t[8]]
 		tex:SetTexCoord(c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
 		tex:Show()
 	end
@@ -492,6 +500,7 @@ local function lightTiles(d, lit)
 		local steps = on and 32 or 16
 		local step = count[on] > steps and floor(at[on] * steps / count[on]) or at[on]
 		tex:SetDrawLayer(on and LAYERS[floor(step / 16) + 1] or "BACKGROUND", step % 16 - 8)
+		tex:SetShown(on or not d.wings)
 		local v = not on and GHOST or (not lit or t[6] == lit) and 1 or DIM
 		tex:SetVertexColor(v, v, v, 1)
 	end
@@ -503,14 +512,12 @@ local function floorButton(i)
 	if b then return b end
 	b = CreateFrame("Button", nil, F.Levels)
 	b:SetSize(30, 26)
-	b:SetPoint("BOTTOM", F.Levels, "BOTTOM", 0, 2 + (i - 1) * 26)
 	W.Hover(b)
 	b.On = b:CreateTexture(nil, "BACKGROUND", nil, 1)
 	b.On:SetAllPoints(b)
 	b.On:SetColorTexture(0.24, 0.25, 0.33, 1)
 	b.Label = W.Text(b, "label", "text")
 	b.Label:SetPoint("CENTER", b, "CENTER", 0, 0)
-	b.Label:SetText(tostring(i))
 	b.Dot = W.Tex(b, "OVERLAY", "circle", "accent")
 	b.Dot:SetSize(6, 6)
 	b.Dot:SetPoint("TOPRIGHT", b, "TOPRIGHT", -3, -3)
@@ -519,10 +526,11 @@ local function floorButton(i)
 	b:SetScript("OnEnter", function(self)
 		local lines = {}
 		for _, who in ipairs(ns.Dungeons.Bosses(cur)) do
-			local at = floors(cur).bosses[who.npc]
+			local at = spotOf(floors(cur), who)
 			if at and at[3] == i then lines[#lines + 1] = who.name end
 		end
-		W.Tooltip(self, "ANCHOR_LEFT", format(L["Floor %d of %d, from the bottom"], i, floors(cur).floors), lines)
+		local wings = floors(cur).wings
+		W.Tooltip(self, "ANCHOR_LEFT", wings and L[wings[i]] or format(L["Floor %d of %d, from the bottom"], i, floors(cur).floors), lines)
 	end)
 	b:SetScript("OnLeave", pinLeave)
 	F.floors[i] = b
@@ -532,13 +540,42 @@ end
 local function drawFloors(d)
 	F.Levels:SetShown(d.floors > 1)
 	F.Levels:SetHeight(d.floors * 26 + 4)
+	F.Levels:SetWidth(d.wings and 124 or 34)
 	for i = 1, d.floors do
 		local b = floorButton(i)
+		b:SetWidth(d.wings and 120 or 30)
+		b.Label:SetText(d.wings and L[d.wings[i]] or tostring(i))
+		-- Floors from the bottom up, wings from the top down.
+		b:ClearAllPoints()
+		b:SetPoint("BOTTOM", F.Levels, "BOTTOM", 0, 2 + (d.wings and d.floors - i or i - 1) * 26)
 		b.On:SetShown(i == level)
 		W.Color(b.Label, i == level and "text" or "textMuted")
 		b:Show()
 	end
 	rest(F.floors, d.floors + 1)
+end
+
+-- Names that would run into another's, or over its icon, wait for the pointer
+-- or a closer look; the first ones win.
+local function spaceLabels(n)
+	local k, taken = scale(), {}
+	local function clear(l, t, r, b, own)
+		for _, o in ipairs(taken) do
+			if o[5] ~= own and l < o[3] and r > o[1] and t < o[4] and b > o[2] then return false end
+		end
+		return true
+	end
+	for i = 1, n do
+		local at = F.pins[i].at
+		taken[i] = { at[1] * k - 10, at[2] * k - 10, at[1] * k + 10, at[2] * k + 10, i }
+	end
+	for i = 1, n do
+		local p = F.pins[i]
+		local x, y, half = p.at[1] * k, p.at[2] * k + 15, (p.Label:GetStringWidth() or 0) / 2 + 2
+		local free = clear(x - half, y, x + half, y + 12, i)
+		p.Label:SetShown(free)
+		if free then taken[#taken + 1] = { x - half, y, x + half, y + 12 } end
+	end
 end
 
 function DM.Refresh()
@@ -549,14 +586,16 @@ function DM.Refresh()
 	lightTiles(d, lit)
 	drawFloors(d)
 	local n = 0
-	if d.entrance and d.entrance[3] == level then
-		n = 1
-		setPin(1, d.entrance, "icon-gate", "success", L["Entrance"])
+	for _, at in ipairs(d.entrances) do
+		if at[3] == level then
+			n = n + 1
+			setPin(n, at, "icon-gate", "success", L["Entrance"])
+		end
 	end
 	local boss = {}
 	for _, b in ipairs(ns.Dungeons.Bosses(cur)) do
 		if b.npc then boss[b.npc] = b end
-		local at = d.bosses[b.npc]
+		local at = spotOf(d, b)
 		if at and at[3] == level then
 			n = n + 1
 			local down = isDown(cur, b)
@@ -565,6 +604,7 @@ function DM.Refresh()
 		end
 	end
 	rest(F.pins, n + 1)
+	spaceLabels(n)
 	for i, a in ipairs(d.blanks) do
 		local b = blank(i)
 		b:ClearAllPoints()
@@ -704,7 +744,7 @@ function DM.Open(key)
 	if cur ~= key then
 		zoom, moved = 1, false
 		cx, cy = d.width / 2, d.height / 2
-		level = d.entrance and d.entrance[3] or 1
+		level = d.entrances[1] and d.entrances[1][3] or 1
 	end
 	cur = key
 	local at = select(2, UI.DungeonPanel.Locate()) == d.map and here

@@ -32,6 +32,8 @@ output for World of Warcraft: Forever (data from Efficient Games, https://effici
 the Forever TrinityCore world database (GPL-2.0), CMaNGOS classic-db (GPL-3.0), pfQuest (MIT),
 QuestieDB facts (in the guide, QuestDB, Codex and Experimental packs; its
 maintainers ask that QuestieDB be treated as all rights reserved), and Blizzard client tables.
+Where bosses stand on the dungeon floor plans follows the spawn points and portals of the AzerothCore
+world database (https://github.com/azerothcore/azerothcore-wotlk, GPL-2.0); only those numbers are used.
 AzerothRoute would remove any of them on a rights holder's request.
 
 ## PrettyTooltip

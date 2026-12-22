@@ -156,7 +156,7 @@ fire("PLAYER_TARGET_CHANGED")
 assert(DP.IsDown("deadmines", rhahk) and table.concat(pinOf(644).psLines, " "):find("Defeated", 1, true), "a boss down is ticked on the plan")
 -- World coordinates: the entrance, just inside the portal; you, only where the client says so.
 local x, y = DM.Place("deadmines", -16.4, -383.1)
-assert(math.abs(x - d.entrance[1]) < 0.2 and math.abs(y - d.entrance[2]) < 0.2, "a world position lands where the tool put it")
+assert(math.abs(x - d.entrances[1][1]) < 0.2 and math.abs(y - d.entrances[1][2]) < 0.2, "a world position lands where the tool put it")
 -- Where you are: the stretch the game's zone text names, or the one beside the last named, by its boss.
 local sub, sent, roster = nil, {}, {}
 C.GetZoneText = function() return "The Deadmines", sub end
@@ -221,7 +221,7 @@ _G.UnitPosition = function() return -16.4, -383.1, 0, 36 end
 DM.Fit()
 local px, py = at[f.people[1]][1], at[f.people[1]][2]
 local k = f.Plan:GetWidth() / d.width
-assert(math.abs(px - d.entrance[1] * k) < 1 and math.abs(py + d.entrance[2] * k) < 1, "drawn where the client says")
+assert(math.abs(px - d.entrances[1][1] * k) < 1 and math.abs(py + d.entrances[1][2] * k) < 1, "drawn where the client says")
 _G.UnitPosition = nil
 
 -- Zoom: on the pointer's spot, within its limits; a drag cannot lose the plan; back to all of it.
@@ -251,7 +251,7 @@ roster, map, sub = {}, nil, nil
 fire("PLAYER_ENTERING_WORLD", false, false)
 assert(DM.Open("sunken-temple"), "Sunken Temple has a plan, from outside too")
 local st = ns.DungeonFloors["sunken-temple"]
-assert(f.Levels:IsShown() and f.floors[3]:IsShown() and DM.Floor() == st.entrance[3], "its floors, from the entrance's")
+assert(f.Levels:IsShown() and f.floors[3]:IsShown() and DM.Floor() == st.entrances[1][3], "its floors, from the entrance's")
 local function shownBosses()
 	local out = {}
 	for _, p in ipairs(f.pins) do if p:IsShown() then out[p.psTitle] = true end end
@@ -263,10 +263,33 @@ assert(DM.Floor() == 2 and shownBosses()["Avatar of Hakkar"] and not shownBosses
 for i, t in ipairs(st.tiles) do
 	assert(t[7] >= 1 and t[7] <= 3 and (f.tiles[i]:GetVertexColor() == 1) == (t[7] == 2), "only the floor shown is lit: " .. t[1])
 end
-for npc in pairs(st.bosses) do
-	local known = false
-	for _, b in ipairs(D.Bosses("sunken-temple")) do known = known or b.npc == npc end
-	assert(known, "boss " .. npc .. " is one of the temple's")
+-- Every plan: its pictures, spots and stretches are on it, and its bosses are the dungeon's.
+for key, plan in pairs(ns.DungeonFloors) do
+	assert(D.Get(key) and D.Get(key).map == plan.map, key .. " is a dungeon, by its map")
+	local known = {}
+	for _, b in ipairs(D.Bosses(key)) do
+		if b.npc then known[b.npc] = true end
+		if b.encounter then known["e" .. b.encounter] = true end
+	end
+	local function on(at, what)
+		assert(at[1] >= 0 and at[2] >= 0 and at[1] <= plan.width and at[2] <= plan.height, key .. ": " .. what .. " is on the plan")
+		assert(at[3] >= 1 and at[3] <= plan.floors, key .. ": " .. what .. " is on a floor")
+	end
+	for id, at in pairs(plan.bosses) do
+		on(at, "boss " .. id)
+		assert(known[id], key .. ": boss " .. id .. " is one of its own")
+	end
+	for i, at in ipairs(plan.entrances) do on(at, "entrance " .. i) end
+	for i, at in ipairs(plan.stretches) do on(at, "stretch " .. i) end
+	assert(plan.start == nil or plan.stretches[plan.start], key .. ": it starts on a stretch")
+	assert(plan.wings == nil or #plan.wings == plan.floors, key .. ": a name for each wing")
+	local used = {}
+	for _, t in ipairs(plan.tiles) do
+		used[t[7]] = true
+		assert(t[6] == 0 or plan.stretches[t[6]], key .. ": picture " .. t[1] .. " has a stretch it knows")
+		assert(t[8] >= 0 and t[8] <= 3, key .. ": picture " .. t[1] .. " has its turn")
+	end
+	for i = 1, plan.floors do assert(used[i], key .. ": floor " .. i .. " has pictures") end
 end
 map, run = 109, { id = 109, entered = 20000 }
 fire("PLAYER_ENTERING_WORLD", false, false)
@@ -279,15 +302,64 @@ go("Lair of the Chosen")
 assert(DM.Floor() == 1 and f.floors[2].Dot:IsShown(), "it does not pull you back")
 DM.Me()
 assert(DM.Floor() == 2 and people() == "You", "until you ask for yourself")
+-- Wings are places apart: named, none under another, and nobody is anywhere until the game names a room.
+map, run = 189, { id = 189, entered = 30000 }
+fire("PLAYER_ENTERING_WORLD", false, false)
+go("")
+assert(DM.Open("scarlet-monastery") and DM.Stretch() == nil and people() == "" and not f.Center:IsShown(), "four ways in: which one is not known")
+assert(f.Note:GetText() == ns.L["The game does not say which room you are in."], "and it says so")
+assert(f.floors[1].Label:GetText() == ns.L["Graveyard"] and f.floors[4].Label:GetText() == ns.L["Cathedral"], "the wings by name")
+f.floors[4]:Click()
+for i, t in ipairs(ns.DungeonFloors["scarlet-monastery"].tiles) do
+	assert(f.tiles[i]:IsShown() == (t[7] == 4), "only this wing's pictures: " .. t[1])
+end
+DM.Fit()
+go("Athenaeum")
+assert(DM.Floor() == 2 and people() == "You", "a named room says which wing")
+-- An event of several enemies has its pin by its encounter; two ways in, two pins.
+map, run = 230, { id = 230, entered = 40000 }
+fire("PLAYER_ENTERING_WORLD", false, false)
+DM.Open("blackrock-depths")
+DM.SetFloor(2)
+assert(shownBosses()["Ring of Law"], "the Ring of Law is on the plan")
+assert(DM.Open("gnomeregan"))
+local ways = 0
+for floor_ = 1, 3 do
+	DM.SetFloor(floor_)
+	for _, p in ipairs(f.pins) do if p:IsShown() and p.psTitle == "Entrance" then ways = ways + 1 end end
+end
+assert(ways == 2, "both ways into Gnomeregan: " .. ways)
+-- Names never run into each other, on any plan: the first keeps its place, the rest wait for the pointer.
+local hidden = 0
+for key, plan in pairs(ns.DungeonFloors) do
+	DM.Open(key)
+	for n = 1, plan.floors do
+		DM.SetFloor(n)
+		local k, shown = f.Plan:GetWidth() / plan.width, {}
+		for _, p in ipairs(f.pins) do
+			if p:IsShown() then
+				if p.Label:IsShown() then shown[#shown + 1] = p else hidden = hidden + 1 end
+			end
+		end
+		for i = 1, #shown do
+			for j = i + 1, #shown do
+				local a, b = shown[i], shown[j]
+				assert(math.abs(a.at[1] - b.at[1]) * k >= a.Label:GetStringWidth() or math.abs(a.at[2] - b.at[2]) * k >= 12,
+					key .. ": " .. a.psTitle .. " and " .. b.psTitle .. " are both readable")
+			end
+		end
+	end
+end
+assert(hidden > 0, "some have to wait")
 map = 36
 fire("PLAYER_ENTERING_WORLD", false, false)
 DM.Open("deadmines")
 assert(not f.Levels:IsShown() and DM.Floor() == 1, "back to a plan of one floor")
 DP.Frame().Plan:Click()
 assert(not f:IsShown(), "a second click closes it")
-map = 230
+map = 209
 fire("PLAYER_ENTERING_WORLD", false, false)
 assert(not DP.Frame().Plan:IsShown(), "no button where there is no plan")
-assert(not DM.Open("blackrock-depths"), "and nothing opens")
+assert(not DM.Open("zulfarrak"), "and nothing opens")
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("dungeon panel: checked")
