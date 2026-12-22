@@ -162,6 +162,123 @@ local ES = {
 	["Terminal"] = "Terminal",
 	["A neon code terminal: phosphor green text on black under scanlines, cyan edges and HUD corners."] =
 		"Una terminal de código de neón: texto verde fósforo sobre negro con líneas de escaneo, bordes cian y esquinas de HUD.",
+	-- Guide steps, Lookup, XP and settings (Tests/spanish_texts_check.lua finds what is missing).
+	["Ride to %s"] = "Cabalga hasta %s",
+	["Ride to the %s cave mouth"] = "Cabalga hasta la boca de la cueva de %s",
+	["Ride to the %s entrance"] = "Cabalga hasta la entrada de %s",
+	["Ride to the Deeprun Tram"] = "Cabalga hasta el Tranvía Subterráneo",
+	["Ride to the airship dock"] = "Cabalga hasta el muelle de la aeronave",
+	["Ride to the boat"] = "Cabalga hasta el barco",
+	["Ride to the cave mouth"] = "Cabalga hasta la boca de la cueva",
+	["Ride to the cave mouth in %s"] = "Cabalga hasta la boca de la cueva en %s",
+	["Ride to the entrance"] = "Cabalga hasta la entrada",
+	["Ride to the entrance in %s"] = "Cabalga hasta la entrada en %s",
+	["Ride to the flight master"] = "Cabalga hasta el maestro de vuelo",
+	["Ride to the portal"] = "Cabalga hasta el portal",
+	["Ride to the zeppelin tower"] = "Cabalga hasta la torre del zepelín",
+	["Hearthstone ready in %s: ride to the inn, or wait for it"] = "Piedra de hogar lista en %s: ve cabalgando a la posada o espérala",
+	["No Hearthstone in your bags: ride to the inn"] = "No hay piedra de hogar en tus bolsas: ve cabalgando a la posada",
+	["Your Hearthstone is bound to %s, not %s: ride to the inn"] =
+		"Tu piedra de hogar está vinculada a %s, no a %s: ve cabalgando a la posada",
+	["Equip"] = "Equipa",
+	["Take off"] = "Quítate",
+	["Gain"] = "Obtén",
+	["Lose"] = "Pierde",
+	["Put in the bank"] = "Guarda en el banco",
+	["Reach %d points into %s with"] = "Consigue %d puntos dentro de %s con",
+	["Not offered by %s: you can take %s without it"] = "%s no la ofrece: puedes aceptar %s sin ella",
+	["%s is an escort: it starts as soon as it is taken. Accept it yourself when your group is ready."] =
+		"%s es una escolta: empieza en cuanto se acepta. Acéptala tú cuando tu grupo esté listo.",
+	["Hides this line until more quests are off your route."] = "Oculta esta línea hasta que haya más misiones fuera de tu ruta.",
+	["Equip it"] = "Equipar",
+	["Equipped %s."] = "Has equipado %s.",
+	["Press to equip"] = "Pulsa para equipar",
+	["Press to equip it."] = "Pulsa para equiparlo.",
+	["Spare bag: %s"] = "Bolsa de sobra: %s",
+	["Dragging the AzerothRoute mark in combat places the buttons after the fight."] =
+		"Si arrastras la marca de AzerothRoute en combate, los botones se colocan después.",
+	["AzerothRoute quest leftovers"] = "Restos de misiones de AzerothRoute",
+	["Related quests completed (likely safe to delete)"] = "Misiones relacionadas completadas (probablemente se puede borrar)",
+	["Your ranged damage uses this weapon's stats, not its damage"] =
+		"Tu daño a distancia usa las estadísticas de esta arma, no su daño",
+	["No boss drops known"] = "No se conoce ningún botín de jefes",
+	["Transmogrifier"] = "Transfigurador",
+	["Transmogrifiers"] = "Transfiguradores",
+
+	["After an earlier quest"] = "Después de una misión anterior",
+	["Chain: %d of %d"] = "Cadena: %d de %d",
+	["Chain: all %d done"] = "Cadena: las %d completadas",
+	["Chain: finished, %d skipped"] = "Cadena: terminada (saltadas: %d)",
+	["All %d done"] = "Las %d completadas",
+	["Finished, %d skipped"] = "Terminada (saltadas: %d)",
+	["Click to open its page."] = "Haz clic para abrir su página.",
+	["In your quest log"] = "En tu registro de misiones",
+	["Not yet"] = "Todavía no",
+	["Skipped"] = "Saltada",
+	["Then any of: %s"] = "Después, cualquiera de estas: %s",
+	["You can take it now"] = "Ya puedes aceptarla",
+
+	["Current XP"] = "XP actual",
+	["Rested XP"] = "XP por descanso",
+	["Completed quests"] = "Misiones completadas",
+	["Pending quest XP"] = "XP de misiones por entregar",
+	["XP after turn-ins"] = "XP después de entregar",
+	["XP remaining after turn-ins"] = "XP restante después de entregar",
+	["+1 level"] = "+1 nivel",
+	["After turn-ins: at least +1 level"] = "Después de entregar: al menos +1 nivel",
+	["Shows XP from completed quests you can turn in on the game's XP bar and in its tooltip."] =
+		"Muestra en la barra de XP del juego y en su tooltip la XP de las misiones completadas que puedes entregar.",
+
+	["Target list style"] = "Estilo de la lista de objetivos",
+	["Full"] = "Completa",
+	["Slim"] = "Compacta",
+	["Names only"] = "Solo nombres",
+	["Portraits"] = "Retratos",
+	["Portraits in a column"] = "Retratos en columna",
+	["Portraits in a row"] = "Retratos en fila",
+	["2D portraits"] = "Retratos 2D",
+	["3D models"] = "Modelos 3D",
+	["Full rows show each name, what it drops and the goal's count. Cards show a larger round 2D portrait and guide progress. Slim rows are shorter; names only leaves the face out. Portraits show the faces alone, in a column or a row, each with how many are left."] =
+		"Las filas completas muestran cada nombre, qué suelta y el recuento del objetivo. Las tarjetas muestran un retrato 2D redondo más grande y el progreso de la guía. Las filas compactas son más bajas; «Solo nombres» quita la cara. Los retratos muestran solo las caras, en columna o en fila, cada una con cuántos quedan.",
+	["3D draws each creature's model. 2D shows the game's flat portrait once you have seen that one (your target, or its nameplate up), and an icon for what you do with it until then."] =
+		"3D dibuja el modelo de cada criatura. 2D muestra el retrato plano del juego cuando ya la has visto (como objetivo o con su placa de nombre visible) y, hasta entonces, un icono de lo que haces con ella.",
+	["Name the one that's close"] = "Mostrar el nombre del que esté cerca",
+	["With portraits, the name of the one close enough to target shows beside its face in a column, under it in a row (above it when the list goes up over the buttons)."] =
+		"Con los retratos, el nombre del que esté lo bastante cerca como para seleccionarlo aparece junto a su cara en columna y debajo en fila (encima cuando la lista sube sobre los botones).",
+	["On a mob that drops a quest item you still need, or an object it comes out of, show how often."] =
+		"En un monstruo que suelta un objeto de misión que aún necesitas, o en un objeto del que sale, muestra con qué frecuencia.",
+	["On an NPC, name the quests it has for you now and the finished quests you can hand in to it."] =
+		"En un PNJ, muestra las misiones que tiene ahora para ti y las terminadas que puedes entregarle.",
+	["On mobs and objects, leave out the game's own lines for the quests these tooltips name, so each quest shows once. In a group the game's lines stay: they show your party's progress."] =
+		"En monstruos y objetos, quita las líneas del juego de las misiones que estos tooltips ya nombran, para que cada misión salga una sola vez. En grupo, las líneas del juego se quedan: muestran el progreso de tus compañeros.",
+	["Equip a spare bag first"] = "Equipar primero una bolsa de sobra",
+	["When your bags are nearly full and a bag sits in them while a bag slot is empty, the bag button and the guide window offer to put it on before any junk. Nothing happens until you press."] =
+		"Cuando tus bolsas están casi llenas, llevas otra bolsa dentro y tienes un hueco de bolsa libre, el botón de bolsas y la ventana de la guía te ofrecen ponértela antes que tirar basura. No pasa nada hasta que pulsas.",
+	["The size of the guide window's text, apart from its scale and the rest of AzerothRoute's text (Theme > Text). The class quest card keeps that general size. Changes at once. Right-click to reset."] =
+		"El tamaño del texto de la ventana de la guía, aparte de su escala y del resto del texto de AzerothRoute (Apariencia > Texto). La tarjeta de misión de clase mantiene ese tamaño general. Cambia al momento. Clic derecho para restablecer.",
+	["The size of AzerothRoute's text, apart from the window scale. The guide window has its own, on its page. Changes at once. Right-click to reset."] =
+		"El tamaño del texto de AzerothRoute, aparte de la escala de las ventanas. La ventana de la guía tiene el suyo, en su página. Cambia al momento. Clic derecho para restablecer.",
+	["Part of AzerothRoute is turned off in the AddOns list (%s), so its settings cannot open. Turn it on for all your characters and reload?"] =
+		"Una parte de AzerothRoute está desactivada en la lista de AddOns (%s), así que sus ajustes no se pueden abrir. ¿Activarla para todos tus personajes y recargar?",
+	["Check which modern atlases the Classic look draws with this game has"] =
+		"Comprobar cuáles de los atlas modernos que usa el aspecto Clásico tiene este juego",
+	["Classic atlases found:"] = "Atlas del aspecto Clásico encontrados:",
+	["Missing:"] = "Faltan:",
+
+	["Debuffs / DoTs"] = "Debuffs / DoT",
+	["Missing Buffs"] = "Beneficios que faltan",
+	["New Aura"] = "Aura nueva",
+	["Proc Overlays"] = "Avisos de procs",
+
+	["Unit frames in combat"] = "Marcos de unidad en combate",
+	["Target and focus buffs, debuffs and cast bars stay visible in combat, and the ones you cast are larger."] =
+		"Los beneficios, perjuicios y barras de lanzamiento del objetivo y del foco siguen visibles en combate, y los que lanzas tú son más grandes.",
+	["Copy chat fix"] = "Arreglo de copiar el chat",
+	["The copy window keeps long chat inside its frame and scrolls."] =
+		"La ventana de copiar mantiene los chats largos dentro de su marco y se puede desplazar.",
+	["More in the installer"] = "Más opciones en el instalador",
+	["A new Interface page, plus switches for object glow, loot sparkles and flight games."] =
+		"Una página nueva, Interfaz, y ajustes para el brillo de objetos, los destellos de botín y los juegos en vuelo.",
 }
 
 -- Unit frames (UI/UnitFrameSkin.lua, UI/UnitFrames.lua, UI/Looks/UnitFrames.lua)

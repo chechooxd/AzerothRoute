@@ -6,6 +6,19 @@ local ns = AzerothRoute
 if not (ns and GetLocale and GetLocale() == "esMX") then return end
 local L = ns.L
 
+-- Core/Engine.lua, Lookup/Guide.lua, Quests/QuestLogLink.lua and the settings
+L["Artisan %s"] = "%s de artesano"
+L["Expert %s"] = "%s de experto"
+L["Journeyman %s"] = "%s de oficial"
+L["%s: use %s to call it up."] = "%s: usa %s para invocarlo."
+L["Use %s to learn it."] = "Usa %s para aprenderlo."
+L["Completed quest XP"] = "Experiencia de misiones completadas"
+L["Quest givers and turn-ins"] = "Dadores de misiones y entregas"
+L["Replace the game's quest lines"] = "Sustituir las líneas de misión del juego"
+L["Link in chat"] = "Enlazar en el chat"
+L["Middle-click: show in quest log. Shift-click: link in chat."] = "Clic central: mostrar en el registro de misiones. Mayús+clic: enlazar en el chat."
+L["Shift-click: link in chat."] = "Mayús+clic: enlazar en el chat."
+
 -- Core/Automation.lua
 L["Choose a reward to finish the turn-in."] = "Elige una recompensa para terminar la entrega."
 -- L["%s is an escort: it starts as soon as it is taken. Accept it yourself when your group is ready."] = ""
