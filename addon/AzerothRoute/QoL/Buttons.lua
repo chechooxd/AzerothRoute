@@ -19,7 +19,8 @@
 --     items: the ones the guide sends you to for that goal (`fromNpcs`; where
 --     the goal's spots hold other mobs, `fromNpcsAt`, those at the spot the
 --     arrow takes alone, #1616), then the item's own droppers
---     (AzerothRoute.QuestDB when loaded), passing over corpses; on a step with no
+--     (AzerothRoute.QuestDB when loaded), only the ones in the player's zone
+--     (TL.inReach), passing over corpses; on a step with no
 --     such mob, its NPC goals' NPCs (talk, accept, turn in, train...). The
 --     arrow's goal comes first. After the step's own mobs (or with none), the
 --     mobs of the While you're here rows, nearest row first (#1441). After the
@@ -1329,6 +1330,8 @@ end
 
 local function addName(n, id, special, chance)
 	if not Buttons.MacroSafeName(n) then return end
+	-- A creature the guide names at a place in reach stands there, whatever the spawn data says.
+	if TL.zone and not TL.inReach(id) and not (TL.atIn and chance == nil) then return end
 	local list = goalNames[goalCount]
 	local k = #list + 1
 	list[k] = n
@@ -1354,18 +1357,92 @@ local function rankedSource(rg, id)
 	return id ~= nil and (tonumber(rg.fromRank) or 0) > 0 and rg.fromId == id
 end
 
+-- What the target list leaves out: a creature that is nowhere around (the
+-- drop data knows every creature in the world that carries an item). In reach
+-- is the player's zone, or within TL.AROUND yards of them over its border; a
+-- dropper must also live within TL.AROUND yards of the place the goal leads
+-- to, when any of them does. What nothing says the place of is kept.
+-- TL.zone: the player's zone while the list is read, else nil; TL.at, TL.atIn:
+-- the goal's place { c, wx, wy } and whether it is in reach (nil: no place).
+-- In an instance, and where the client gives no position, nothing is left out.
+TL.AROUND = 300
+TL.zones, TL.homes = {}, {} -- map -> its zone; creature id -> its spawns { zone, c, wx, wy, ... }
+
+function TL.zoneOf(map)
+	local zone = TL.zones[map]
+	if zone then return zone end
+	zone = map
+	for _ = 1, 12 do
+		local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
+		if not info or (info.mapType or 3) <= 3 or not info.parentMapID or info.parentMapID == 0 then break end
+		zone = info.parentMapID
+	end
+	TL.zones[map] = zone
+	return zone
+end
+
+function TL.onSpawn(out, _, map, f, x, y)
+	local c, wx, wy = ns.Compat.MapToWorld(map, x, y, f)
+	local n = #out
+	out[n + 1], out[n + 2], out[n + 3], out[n + 4] = TL.zoneOf(map), c or false, wx or 0, wy or 0
+end
+
+function TL.homesOf(id)
+	local homes = TL.homes[id]
+	if homes then return homes end
+	local Q = ns.QuestDB
+	if not (Q and Q.IsLoaded and Q.IsLoaded() and Q.HasSpawns(id)) then return nil end
+	homes = {}
+	Q.EachSpawn(id, TL.onSpawn, homes)
+	TL.homes[id] = homes
+	return homes
+end
+
+function TL.close(c, wx, wy, to)
+	return c and to and c == to[1] and (wx - to[2]) ^ 2 + (wy - to[3]) ^ 2 <= TL.AROUND * TL.AROUND or false
+end
+
+-- The goal being read's place: TL.at, TL.atIn.
+function TL.setPlace(gv, rg)
+	TL.at, TL.atIn = nil, nil
+	if not TL.zone then return end
+	local p = gv.map and gv or rg
+	if not (p.map and p.x and p.y) then return end
+	local c, wx, wy = ns.Compat.MapToWorld(p.map, p.x, p.y, p.f)
+	if c then TL.at = { c, wx, wy } end
+	TL.atIn = TL.zoneOf(p.map) == TL.zone or TL.close(c, wx, wy, TL.me)
+end
+
+-- -> in reach, near the goal's place
+function TL.inReach(id)
+	if not TL.zone then return true, true end
+	local homes = id and TL.homesOf(id)
+	if not homes then return TL.atIn ~= false, true end
+	local here, near = false, false
+	for i = 1, #homes, 4 do
+		local c, wx, wy = homes[i + 1], homes[i + 2], homes[i + 3]
+		here = here or homes[i] == TL.zone or TL.close(c, wx, wy, TL.me)
+		near = near or TL.close(c, wx, wy, TL.at)
+	end
+	return here, near
+end
+
 -- Droppers as { id, name, chance } records, or as names with the records
 -- beside them in meta (QuestDB.GetObjectiveMobs).
 local function addDroppers(list, rg, meta)
 	if type(list) ~= "table" then return end
+	local some = false -- one of them lives by the goal's place: only those are named
+	for i = 1, TL.zone and TL.at and #list or 0 do
+		local e, m = list[i], type(meta) == "table" and meta[i] or nil
+		local here, near = TL.inReach(type(e) == "table" and e.id or m and m.id)
+		if here and near then some = true break end
+	end
 	for i = 1, #list do
 		local e = list[i]
-		if type(e) == "table" then
-			addName(e.name, e.id, rankedSource(rg, e.id), e.chance)
-		else
-			local m = type(meta) == "table" and meta[i] or nil
-			addName(e, m and m.id, rankedSource(rg, m and m.id), m and m.chance)
-		end
+		local m = type(e) == "table" and e or type(meta) == "table" and meta[i] or nil
+		local id = m and m.id
+		local _, near = TL.inReach(id)
+		if near or not some then addName(m == e and e.name or e, id, rankedSource(rg, id), m and m.chance) end
 	end
 end
 
@@ -1427,6 +1504,7 @@ end
 -- The mobs of one open kill, collect or use goal (view gv, raw rg) into the
 -- goal newGoal started last. qdb: AzerothRoute.QuestDB when it is loaded.
 local function addGoalNames(gv, rg, qdb)
+	TL.setPlace(gv, rg)
 	local N = ns.Names
 	local src = rg.fromNpcs or gv.fromNpcs
 	local p = gv.progress
@@ -1621,10 +1699,12 @@ end
 -- verbs, npc ids (nil: not known), marks (true: elite, rare or boss by the
 -- guide's data), all by index. info: the target list's own call (the
 -- refresh); only it sets what Buttons.TargetInfo has for each name, so the
--- step key's and the interact stage's calls leave the rows' records be.
+-- step key's and the interact stage's calls leave the rows' records be. That
+-- call also names only what is in reach (TL.inReach).
 function Buttons.TargetNames(view, raw, npcs, here, cap, info)
 	TL.cap = math.max(1, math.min(TL.MAX, math.floor(tonumber(cap) or MAX_NAMES)))
 	TL.keep = info and true or false
+	TL.zone, TL.me = nil, nil
 	wipe(names)
 	wipe(nameVerb)
 	wipe(nameNpc)
@@ -1638,6 +1718,12 @@ function Buttons.TargetNames(view, raw, npcs, here, cap, info)
 		return names, nameVerb, nameNpc, nameSpecial
 	end
 	local qdb = loadedQuestDB()
+	if TL.keep then
+		local C = ns.Compat
+		local c, wx, wy = C.GetPlayerWorldPosition()
+		local map = not C.IsInInstance() and C.GetPlayerMapPosition()
+		TL.zone, TL.me = map and TL.zoneOf(map) or nil, c and { c, wx, wy } or nil
+	end
 	local E = ns.Engine
 	local stepIndex = view.index or (E and E.GetStepIndex and E.GetStepIndex())
 	-- The step's goals, then the Along the way list's (along steps and
@@ -1689,6 +1775,7 @@ function Buttons.TargetNames(view, raw, npcs, here, cap, info)
 			if QoL.Open(gv) and NPC_VERBS[gv.t] then
 				newGoal(gv.t, stepIndex, g)
 				local id = gv.npc or rg.npc
+				TL.setPlace(gv, rg)
 				addName((id and N and N.Npc(id)) or gv.npcName or rg.npcName, id)
 				npcNamed = npcNamed or #goalNames[goalCount] > 0
 			end
@@ -1707,7 +1794,7 @@ function Buttons.TargetNames(view, raw, npcs, here, cap, info)
 			if farWatch then moveBehind(before, #names, names, nameVerb, nameNpc, nameSpecial) end
 		end
 	end
-	TL.keep = false
+	TL.keep, TL.zone = false, nil
 	return names, nameVerb, nameNpc, nameSpecial
 end
 
@@ -3801,6 +3888,8 @@ ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
 	refreshSoon()
 end)
 ns.RegisterEvent("QUEST_LOG_UPDATE", refreshOnLog)
+-- The target list names what is in the zone (TL.inReach).
+for _, event in ipairs({ "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS" }) do ns.RegisterEvent(event, refreshSoon) end
 ns.RegisterEvent("BAG_UPDATE_COOLDOWN", repaintItems)
 -- Who may mark (Buttons.MarkRight) follows the group.
 ns.RegisterEvent("GROUP_ROSTER_UPDATE", refreshSoon)

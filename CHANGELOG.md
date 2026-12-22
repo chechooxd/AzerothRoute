@@ -17,6 +17,7 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 - Aura Studio: a switch to turn your auras on or off, actions grouped in the toolbar, and help on hover.
 
 ### Changed
+- The target list names only creatures in your zone, and for an item the ones near the place the step leads to, instead of every creature in the world that drops it.
 - Horde 30-40: eleven more quests that lie on the route, from Thousand Needles to the Riverglades.
 - Flight games: a click starts a game or goes on, Rune Fall shows the level and the next piece beside the well, the keys take a line each, and the window opens where you left it.
 - The guide menu names every section in every language (icons, then the addon's name, make room), and Characters has its own icon.
@@ -28,6 +29,8 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 - The *Default* unit frame style says that it uses the game's own frames, and the style cards show your character.
 
 ### Fixed
+- The arrow no longer points the wrong way when the game does not tell which way you face, and it looks for a new path when you leave a point of the old one behind.
+- Auras on screen, visible or not, no longer block the mouse from turning the camera.
 - Aura Studio labels, aura names, the Tooltips page and its samples follow the client's language.
 - The Spain client shows the Latin American translation of the guide texts it has none of, instead of English.
 - Guide steps, Lookup, the XP bar, the target list settings and a few tooltip labels no longer show English texts in Spanish clients.
