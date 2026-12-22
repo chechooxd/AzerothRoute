@@ -7,7 +7,7 @@ local L = ns.L
 local def = G.defs and G.defs.runefall
 if not def then fail("rune fall: not registered") return end
 if def.name ~= L["Rune Fall"] then fail("rune fall: wrong name " .. tostring(def.name)) end
-if def.width ~= 9 * 22 or def.height ~= 16 * 22 then fail("rune fall: wrong size") end
+if def.width <= 9 * 22 or def.height ~= 16 * 22 then fail("rune fall: wrong size") end
 
 if not G.Open("runefall") then fail("rune fall: does not open") return end
 local game = G.Game("runefall")
@@ -73,6 +73,8 @@ end
 if G.State() ~= "over" then fail("rune fall: the stack at the top does not end the game") end
 
 -- Play again starts on an empty board.
+up(win, "SPACE")
+for _ = 1, 20 do G.Step(0.05) end -- the result holds for a moment
 down(win, "SPACE")
 local empty = true
 for c = 1, 9 do for r = 1, 16 do if game:Cell(c, r) ~= 0 then empty = false end end end

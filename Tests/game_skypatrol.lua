@@ -77,6 +77,7 @@ if game.lives ~= 0 or G.State() ~= "over" then fail("sky patrol does not end at 
 if G.Best("skypatrol") ~= game.score then fail("sky patrol's score does not reach the host: " .. tostring(G.Best("skypatrol"))) end
 
 -- Play again: a real game with waves, dives and stones runs for a minute without an error.
+steps(60, 0.05) -- the result holds for a moment before Space plays again
 down(win, "SPACE")
 up(win, "SPACE")
 if G.State() ~= "run" or game.lives ~= 3 or game.score ~= 0 then fail("Space after game over does not start sky patrol again") end

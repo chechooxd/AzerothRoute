@@ -2,11 +2,12 @@
 -- the guide window's menu open it any time). It holds AzerothRoute's own light games, one at a time, with
 -- a tab for each in its top bar, the score and best, pause and game over. While it is open it takes the
 -- keyboard (Esc closes it, P pauses); closing it pauses the game, which goes on where it was when it opens
--- again. Original AzerothRoute code (GPL-3.0-only).
+-- again. A fight closes it too, so the keys are the character's. Original AzerothRoute code (GPL-3.0-only).
 --
 -- A game registers itself:
 --   Games.Register({ id, name, blurb, keys, width, height, order, New = function(view, host) return game end })
 --     view: the frame the game draws in (width x height, origin top left); host: see below.
+--     keys: what the keys do, three spaces between actions (each gets a line under the game).
 --   game:Reset()          a new game in its start state, drawn (called before the first start and on play again)
 --   game:Update(dt)       one frame while running (dt in seconds, at most 0.05)
 --   game:Key(key, down)   a key went down (down = true) or up: WoW key names ("LEFT", "RIGHT", "UP", "DOWN",
@@ -29,15 +30,17 @@ local Games = { defs = {}, order = {} }
 ns.Games = Games
 
 -- The window: the bar (tabs, sound, close), a line for the score, the game centred in a column at least
--- MIN_W wide, the keys under it (two lines at most).
-local PAD, BAR_H, INFO_H, FOOT_H, GAP = 14, 38, 26, 40, 8
+-- MIN_W wide, the keys under it (a line per action, the window's own last).
+local PAD, BAR_H, INFO_H, KEYS_GAP, KEYS_H = 14, 38, 26, 12, 48
 local MIN_W = 340
 local MAX_DT = 0.05
+local OVER_WAIT = 0.8 -- seconds the result stays up before a key or click plays again
 local MEDIA = "Interface\\AddOns\\" .. ADDON .. "\\Media\\Arcade\\"
 
 local win -- the window
 local slots = {} -- id -> { game, view, state, score }
 local current -- id of the game shown
+local pressed = {} -- keys held down: a held key repeats, and must not start a game
 
 -- The game sounds: the client's own sound kits by name (SOUNDKIT), with their ids when the table lacks
 -- one. A sound plays at most once in GAP seconds (a burst of hits stays one sound).
@@ -126,7 +129,9 @@ end
 -- The window
 ---------------------------------------------------------------------------
 
-local paint, keyDown, keyUp
+local paint, keyDown, keyUp, start
+
+local CARD_PAD = 14
 
 local function overlay(parent)
     local o = CreateFrame("Frame", nil, parent)
@@ -135,19 +140,45 @@ local function overlay(parent)
     o.Shade = o:CreateTexture(nil, "BACKGROUND")
     o.Shade:SetAllPoints(o)
     o.Shade:SetColorTexture(0, 0, 0, 0.62)
+    -- It covers the game: a click starts it or goes on, and never reaches the board behind.
+    o:EnableMouse(true)
+    o:SetScript("OnMouseUp", function(_, button) if button == "LeftButton" then start() end end)
+    -- The words sit on a card, so the pieces behind do not run through them.
     local W = ns.Widgets
-    o.Title = W.Text(o, "display", "accent")
-    o.Title:SetPoint("CENTER", o, "CENTER", 0, 18)
+    local card = CreateFrame("Frame", nil, o)
+    card:SetPoint("CENTER", o, "CENTER", 0, 0)
+    ns.Theme.Skin(card, "panel")
+    o.Card = card
+    o.Title = W.Text(card, "display", "accent")
+    o.Title:SetPoint("TOP", card, "TOP", 0, -CARD_PAD)
     o.Title:SetJustifyH("CENTER")
-    o.Line = W.Text(o, "body", "text")
+    o.Line = W.Text(card, "body", "text")
     o.Line:SetPoint("TOP", o.Title, "BOTTOM", 0, -10)
     o.Line:SetJustifyH("CENTER")
     o.Line:SetWordWrap(true)
-    o.Hint = W.Text(o, "note", "textDim")
+    o.Hint = W.Text(card, "note", "textDim")
     o.Hint:SetPoint("TOP", o.Line, "BOTTOM", 0, -8)
     o.Hint:SetJustifyH("CENTER")
     o.Hint:SetWordWrap(true)
     return o
+end
+
+-- Where the player left the window, kept for the account.
+local function savePlace(f)
+    local s = store()
+    local point, _, rel, x, y = f:GetPoint(1)
+    if s and point then s.place = { point, rel or point, x or 0, y or 0 } end
+end
+
+local function setPlace(f)
+    local s = store()
+    local p = s and s.place
+    f:ClearAllPoints()
+    if type(p) == "table" and type(p[1]) == "string" and type(p[2]) == "string" and tonumber(p[3]) and tonumber(p[4]) then
+        f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
+    else
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+    end
 end
 
 local function build()
@@ -169,7 +200,7 @@ local function build()
     bar:EnableMouse(true)
     bar:RegisterForDrag("LeftButton")
     bar:SetScript("OnDragStart", function() f:StartMoving() end)
-    bar:SetScript("OnDragStop", function() f:StopMovingOrSizing() end)
+    bar:SetScript("OnDragStop", function() f:StopMovingOrSizing() savePlace(f) end)
     f.Bar = bar
     f.Close = W.IconButton(bar, "close", 22, L["Close"], function() Games.Close() end)
     f.Close:SetPoint("RIGHT", bar, "RIGHT", -6, 0)
@@ -189,13 +220,11 @@ local function build()
     f.BodyBack:SetColorTexture(0.02, 0.05, 0.1, 1)
 
     f.Keys = W.Text(f, "note", "textDim")
-    f.Keys:SetPoint("TOPLEFT", f.Body, "BOTTOMLEFT", 0, -GAP)
-    f.Keys:SetPoint("LEFT", f, "LEFT", PAD, 0)
-    f.Keys:SetPoint("RIGHT", f, "RIGHT", -PAD, 0)
+    f.Keys:SetPoint("TOP", f.Body, "BOTTOM", 0, -KEYS_GAP)
     f.Keys:SetJustifyH("CENTER")
     f.Keys:SetJustifyV("TOP")
     f.Keys:SetWordWrap(true)
-    f.Keys:SetHeight(FOOT_H - GAP)
+    if f.Keys.SetSpacing then f.Keys:SetSpacing(3) end
 
     f.Over = overlay(f.Body)
 
@@ -246,7 +275,7 @@ local function slot(id)
         Over = function(score)
             s.score = score or s.score
             s.newBest = setBest(id, s.score)
-            s.state = "over"
+            s.state, s.wait = "over", OVER_WAIT
             Games.Sound(s.newBest and "best" or "over")
             if current == id then paint() end
         end,
@@ -268,14 +297,18 @@ end
 function paint()
     if not (win and current) then return end
     local def, s = Games.defs[current], slots[current]
-    win:SetSize(math.max(def.width, MIN_W) + 2 * PAD, BAR_H + INFO_H + def.height + FOOT_H + PAD / 2)
+    local width = math.max(def.width, MIN_W)
+    win.Keys:SetWidth(width)
+    win.Keys:SetText((((def.keys or "") .. "   "):gsub("   ", "\n")) .. L["P: pause   Esc: close"])
+    local keysH = math.max(KEYS_H, math.ceil(win.Keys:GetStringHeight() or 0))
+    win:SetSize(width + 2 * PAD, BAR_H + INFO_H + def.height + KEYS_GAP + keysH + PAD)
     win.Body:SetSize(def.width, def.height)
-    win.Over.Line:SetWidth(def.width - 20)
-    win.Over.Hint:SetWidth(def.width - 20)
+    local cardW = def.width - 24
+    win.Over.Line:SetWidth(cardW - 2 * CARD_PAD)
+    win.Over.Hint:SetWidth(cardW - 2 * CARD_PAD)
     for id, other in pairs(slots) do other.view:SetShown(id == current) end
     tabs()
     win.Score:SetText(L["Score %d   Best %d"]:format(s.score or 0, math.max(Games.Best(current), s.score or 0)))
-    win.Keys:SetText((def.keys or "") .. "   " .. L["P: pause   Esc: close"])
     local o = win.Over
     if s.state == "run" then
         o:Hide()
@@ -284,16 +317,19 @@ function paint()
         if s.state == "ready" then
             o.Title:SetText(def.name)
             o.Line:SetText(def.blurb or "")
-            o.Hint:SetText(L["Space to start"])
+            o.Hint:SetText(L["Space or click to start"])
         elseif s.state == "pause" then
             o.Title:SetText(L["Paused"])
             o.Line:SetText(L["Score %d"]:format(s.score or 0))
-            o.Hint:SetText(L["Space or P to go on"])
+            o.Hint:SetText(L["Space, P or click to go on"])
         else
             o.Title:SetText(L["Game over"])
             o.Line:SetText(s.newBest and L["New best: %d"]:format(s.score or 0) or L["Score %d   Best %d"]:format(s.score or 0, Games.Best(current)))
-            o.Hint:SetText(L["Space to play again"])
+            o.Hint:SetText(L["Space or click to play again"])
         end
+        o.Hint:SetAlpha((s.wait or 0) > 0 and 0 or 1)
+        o.Card:SetSize(cardW, math.ceil(2 * CARD_PAD + 10 + 8
+            + o.Title:GetStringHeight() + o.Line:GetStringHeight() + o.Hint:GetStringHeight()))
     end
 end
 
@@ -306,9 +342,24 @@ end
 
 local START = { SPACE = true, ENTER = true }
 
+-- Starts the shown game, goes on after a pause, or plays again once the result has been up a moment.
+function start()
+    local s = current and slots[current]
+    if not s or s.state == "run" or (s.wait or 0) > 0 then return end
+    if s.state == "over" then
+        s.score, s.newBest = 0, nil
+        if s.game.Reset then s.game:Reset() end
+    end
+    s.state = "run"
+    Games.Sound("start")
+    paint()
+end
+
 function keyDown(key)
     local s = current and slots[current]
     if not s then return end
+    local repeated = pressed[key]
+    pressed[key] = true
     if key == "ESCAPE" then Games.Close() return end
     if key == "P" and (s.state == "run" or s.state == "pause") then
         s.state = s.state == "run" and "pause" or "run"
@@ -317,15 +368,7 @@ function keyDown(key)
         return
     end
     if s.state ~= "run" then
-        if START[key] then
-            if s.state == "over" then
-                s.score, s.newBest = 0, nil
-                if s.game.Reset then s.game:Reset() end
-            end
-            s.state = "run"
-            Games.Sound("start")
-            paint()
-        end
+        if START[key] and not repeated then start() end
         return
     end
     if s.game.Key then s.game:Key(key, true) end
@@ -333,15 +376,30 @@ end
 
 -- A key going up always reaches the game, paused or not, so it never keeps a key held that was let go.
 function keyUp(key)
+    pressed[key] = nil
     local s = current and slots[current]
     if s and s.game.Key then s.game:Key(key, false) end
 end
 
--- One frame: the shown game moves while it runs.
+-- One frame: the shown game moves while it runs; after its end the wait to play again runs down.
 function Games.Step(dt)
     local s = current and slots[current]
+    if s and s.state == "over" and s.wait then
+        s.wait = s.wait - (dt or 0)
+        if s.wait <= 0 then
+            s.wait = nil
+            paint()
+        end
+    end
     if not (s and s.state == "run" and s.game.Update) then return end
     s.game:Update(math.min(dt or 0, MAX_DT))
+end
+
+-- A fight: the window goes, on a flight or not, before the game locks the keyboard setting.
+local function onFight()
+    if Games.Close() then
+        ns.Print(L["Your game is paused for the fight: type %s to go on."]:format("/ar arcade"))
+    end
 end
 
 function Games.Open(id)
@@ -359,10 +417,11 @@ function Games.Open(id)
     slot(id)
     paint()
     if not win:IsShown() then
-        win:ClearAllPoints()
-        win:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+        for key in pairs(pressed) do pressed[key] = nil end
+        setPlace(win)
         win:Show()
     end
+    ns.RegisterEvent("PLAYER_REGEN_DISABLED", onFight)
     takeKeys(true)
     Games.SetMuted(Games.Muted())
     Games.last = id
@@ -375,6 +434,7 @@ function Games.Close()
     local s = current and slots[current]
     if s and s.state == "run" then s.state = "pause" end
     takeKeys(false)
+    ns.UnregisterEvent("PLAYER_REGEN_DISABLED", onFight)
     win:Hide()
     return true
 end

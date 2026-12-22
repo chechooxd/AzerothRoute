@@ -659,7 +659,7 @@ G.Register({
     id = "gembazaar",
     name = L["Gem Bazaar"],
     blurb = L["Swap neighbouring gems to line up three or more. Reach the level's target before your moves run out."],
-    keys = L["Click two gems, or arrows or WASD and Space: pick, then an arrow swaps"],
+    keys = L["Mouse: click two gems   Arrows or WASD: move, Space and an arrow: swap"],
     width = WIDTH,
     height = HEIGHT,
     order = 3,

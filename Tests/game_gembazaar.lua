@@ -145,6 +145,8 @@ settled()
 if G.State() ~= "over" then fail("gem bazaar: no moves left does not end the game: " .. tostring(G.State())) end
 
 -- Play again: a fresh board and score.
+win:GetScript("OnKeyUp")(win, "SPACE")
+for _ = 1, 20 do G.Step(0.05) end -- the result holds for a moment
 down(win, "SPACE")
 if G.State() ~= "run" or game:Score() ~= 0 or game:Level() ~= 1 then fail("gem bazaar: play again is not a fresh game") end
 for _ = 1, 20 do G.Step(0.05) end

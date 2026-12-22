@@ -10,6 +10,7 @@ if not G then return end
 
 local COLS, ROWS, CELL = 9, 16, 22
 local WIDTH, HEIGHT = COLS * CELL, ROWS * CELL
+local SIDE_GAP, SIDE_W = 10, 90 -- the column beside the well: the level and the next piece
 local REPEAT_DELAY, REPEAT_EVERY = 0.17, 0.05
 local ROWS_PER_LEVEL = 8
 local LINE_SCORE = { 100, 300, 500, 800 }
@@ -76,7 +77,8 @@ local function New(view, host)
 
     -- Drawing: every texture is made here, once.
     local back = view:CreateTexture(nil, "BACKGROUND")
-    back:SetAllPoints(view)
+    back:SetPoint("TOPLEFT", view, "TOPLEFT", 0, 0)
+    back:SetSize(WIDTH, HEIGHT)
     back:SetColorTexture(0.03, 0.06, 0.12, 1)
     local ar, ag, ab = host.Color("accent")
     for c = 1, COLS - 1 do
@@ -115,11 +117,15 @@ local function New(view, host)
         end
     end
 
-    -- The next piece, small and see-through in the top right corner.
-    local NEXT_CELL = 9
+    -- The column on the right: the level, then the next piece under its name.
+    local side = view:CreateTexture(nil, "BACKGROUND")
+    side:SetPoint("TOPLEFT", view, "TOPLEFT", WIDTH + SIDE_GAP, 0)
+    side:SetSize(SIDE_W, HEIGHT)
+    side:SetColorTexture(0.03, 0.06, 0.12, 1)
+    local NEXT_CELL = 16
     local nextBack = view:CreateTexture(nil, "OVERLAY", nil, 1)
     nextBack:SetSize(4 * NEXT_CELL + 6, 4 * NEXT_CELL + 6)
-    nextBack:SetPoint("TOPRIGHT", view, "TOPRIGHT", -3, -3)
+    nextBack:SetPoint("TOP", side, "TOP", 0, -56)
     nextBack:SetColorTexture(0, 0, 0, 0.35)
     local nextCells = {}
     for i = 1, 4 do
@@ -131,8 +137,10 @@ local function New(view, host)
     local levelText
     if ns.Widgets and ns.Widgets.Text then
         levelText = ns.Widgets.Text(view, "note", "textDim")
-        levelText:SetPoint("TOPLEFT", view, "TOPLEFT", 4, -3)
-        if levelText.SetDrawLayer then levelText:SetDrawLayer("OVERLAY", 3) end
+        levelText:SetPoint("TOP", side, "TOP", 0, -10)
+        local nextText = ns.Widgets.Text(view, "note", "textDim")
+        nextText:SetPoint("BOTTOM", nextBack, "TOP", 0, 5)
+        nextText:SetText(L["Next"])
     end
 
     -- want/drawn hold kind * 4 + style per cell (style 1 a stone, 2 the landing shadow; 0 empty).
@@ -165,7 +173,7 @@ local function New(view, host)
             if x then
                 t:ClearAllPoints()
                 t:SetPoint("TOPLEFT", nextBack, "TOPLEFT", 3 + (x - mx) * NEXT_CELL, -3 - (y - my) * NEXT_CELL)
-                t:SetColorTexture(s[1], s[2], s[3], 0.6)
+                t:SetColorTexture(s[1], s[2], s[3], 1)
                 t:Show()
             else
                 t:Hide()
@@ -433,7 +441,7 @@ G.Register({
     name = L["Rune Fall"],
     blurb = L["Fit the falling runestones into full rows to dissolve them."],
     keys = L["Arrows or WASD: move, turn (up), drop (down)   Space: slam"],
-    width = WIDTH,
+    width = WIDTH + SIDE_GAP + SIDE_W,
     height = HEIGHT,
     order = 1,
     New = New,

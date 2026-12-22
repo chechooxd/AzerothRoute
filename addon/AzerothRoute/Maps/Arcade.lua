@@ -339,13 +339,10 @@ end
 
 local stopTrip
 
--- A fight on the way: the game is paused and closed.
+-- A fight on the way: the offer goes (the game window closes itself, Games/Host.lua).
 local function onFight()
     if not trip then return end
     hide()
-    if Arcade.IsOpen() and Arcade.PutAway() then
-        ns.Print(L["Your game is paused for the fight: type %s to go on."]:format(Arcade.ResumeCommand()))
-    end
     Arcade.UpdateLauncher()
 end
 

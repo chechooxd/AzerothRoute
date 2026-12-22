@@ -1587,6 +1587,8 @@ do
         down(win, "SPACE")
         for _ = 1, 3 do G.Step(0.016) end
         if G.State() ~= "over" or G.Best("zz_test") ~= 7 then fail("game over does not keep the best: " .. tostring(G.Best("zz_test"))) end
+        win:GetScript("OnKeyUp")(win, "SPACE")
+        for _ = 1, 60 do G.Step(0.016) end -- the result holds for a moment
         down(win, "SPACE")
         if game.resets ~= 2 or G.State() ~= "run" then fail("Space after game over does not play again") end
         local closed = A.PutAway()

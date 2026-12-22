@@ -12,6 +12,7 @@ _G.UnitAffectingCombat = function() return inCombat end
 -- Track SetPoint calls so we can verify anchoring beside AzerothRouteFlightTimer.
 local origCreateFrame = _G.CreateFrame
 local framePoints = setmetatable({}, { __mode = "k" })
+local takesMouse = setmetatable({}, { __mode = "k" })
 _G.CreateFrame = function(kind, name, parent, ...)
 	local f = origCreateFrame(kind, name, parent, ...)
 	local origSetPoint = f.SetPoint
@@ -21,6 +22,8 @@ _G.CreateFrame = function(kind, name, parent, ...)
 		pts[#pts + 1] = { ... }
 		if origSetPoint then return origSetPoint(self, ...) end
 	end
+	local origMouse = f.EnableMouse
+	f.EnableMouse = function(self, on, ...) takesMouse[self] = on and true or false if origMouse then return origMouse(self, on, ...) end end
 	local origClear = f.ClearAllPoints
 	f.ClearAllPoints = function(self, ...)
 		framePoints[self] = {}
@@ -189,7 +192,75 @@ assert(not launcher.Lock:IsShown(), "lock badge must hide after combat")
 endFlight()
 assert(not launcher:IsShown(), "launcher must hide when flight ends")
 
--- 8. Hygiene checks.
+-- 8. The game window. A fight on the ground closes it too, and says how to go on.
+local win = assert(Games.Window(), "no game window")
+local function key(k, down) win:GetScript(down and "OnKeyDown" or "OnKeyUp")(win, k) end
+local function tap(k) key(k, true) key(k, false) end
+local function step(seconds) for _ = 1, math.ceil(seconds / 0.05) do Games.Step(0.05) end end
+local said = {}
+local origPrint = ns.Print
+ns.Print = function(text, ...) said[#said + 1] = tostring(text) return origPrint(text, ...) end
+assert(Arcade.Open("skypatrol") and not Arcade.Trip(), "the games open on the ground")
+if Games.State() ~= "run" then tap("SPACE") end
+assert(Games.State() == "run", "Space starts the game")
+inCombat = true
+mock:Fire("PLAYER_REGEN_DISABLED")
+assert(not Games.IsOpen(), "a fight on the ground must give the keyboard back")
+assert(Games.State() == "pause", "the game waits, paused")
+assert(#said == 1 and said[1]:find("/ar arcade", 1, true), "it says once how to go on: " .. #said)
+inCombat = false
+mock:Fire("PLAYER_REGEN_ENABLED")
+ns.Print = origPrint
+
+-- 9. Game over: the key that was firing does not skip the result.
+Arcade.Open("skypatrol")
+local function click(button) win.Over:GetScript("OnMouseUp")(win.Over, button or "LeftButton") end
+click()
+assert(Games.State() == "run", "a click goes on after a pause")
+local sky = Games.Game("skypatrol")
+sky:Points(5000)
+key("SPACE", true)
+while Games.State() == "run" do sky:Hurt() end
+key("SPACE", false)
+tap("SPACE")
+click()
+assert(Games.State() == "over", "the result stays up when Space is tapped right after it")
+key("SPACE", true) -- held down from before the wait ends
+step(2)
+key("SPACE", true) -- the client repeats a held key
+assert(Games.State() == "over", "a held Space does not start a new game")
+key("SPACE", false)
+tap("SPACE")
+assert(Games.State() == "run", "a new press plays again")
+
+-- 10. The paused board is covered: a click goes to the card, which starts or goes on.
+Arcade.Open("gembazaar")
+assert(win.Over:IsShown() and takesMouse[win.Over], "the card must take the clicks over the gems")
+click("RightButton")
+assert(Games.State() == "ready", "only the left button starts a game")
+click()
+assert(Games.State() == "run" and not win.Over:IsShown(), "a click starts the game")
+
+-- 11. The window opens where it was left.
+win.GetPoint = function() return "TOPLEFT", UIParent, "TOPLEFT", 120, -80 end
+win.Bar:GetScript("OnDragStop")(win.Bar)
+Games.Close()
+Arcade.Open()
+local at = framePoints[win][1]
+assert(at and at[1] == "TOPLEFT" and at[4] == 120 and at[5] == -80, "the window must reopen where it was left")
+
+-- 12. The keys: one line per action, the common ones last.
+for _, def in ipairs(Games.List()) do
+	Arcade.Open(def.id)
+	local text = win.Keys:GetText()
+	assert(not text:find("   ", 1, true) or text:match("\n([^\n]*)$") == L["P: pause   Esc: close"], "keys run together: " .. text)
+	assert(select(2, text:gsub("\n", "")) == 2, "keys must take three lines: " .. text)
+end
+-- 13. Rune Fall's well is clear: the level and the next piece have a column beside it.
+assert(Games.defs.runefall.width > 9 * 22 + 60, "Rune Fall needs a side column")
+Games.Close()
+
+-- 14. Hygiene checks.
 local function readAll(path)
 	local f = assert(io.open(path, "rb"))
 	local data = f:read("*a")

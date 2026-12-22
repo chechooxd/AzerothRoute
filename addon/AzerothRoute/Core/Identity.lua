@@ -92,12 +92,12 @@ local ES = {
 	["Score %d   Best %d"] = "Puntos %d   Récord %d",
 	["Score %d"] = "Puntos %d",
 	["P: pause   Esc: close"] = "P: pausa   Esc: cerrar",
-	["Space to start"] = "Espacio para empezar",
+	["Space or click to start"] = "Espacio o clic para empezar",
 	["Paused"] = "En pausa",
-	["Space or P to go on"] = "Espacio o P para seguir",
+	["Space, P or click to go on"] = "Espacio, P o clic para seguir",
 	["Game over"] = "Fin del juego",
 	["New best: %d"] = "¡Nuevo récord: %d!",
-	["Space to play again"] = "Espacio para jugar otra vez",
+	["Space or click to play again"] = "Espacio o clic para jugar otra vez",
 	["Rune Fall"] = "Rune Fall",
 	["Fit the falling runestones into full rows to dissolve them."] = "Encaja las runas que caen en filas completas para disolverlas.",
 	["Arrows or WASD: move, turn (up), drop (down)   Space: slam"] = "Flechas o WASD: mover, girar (arriba), bajar (abajo)   Espacio: soltar",
@@ -109,8 +109,8 @@ local ES = {
 	["Gem Bazaar"] = "Gem Bazaar",
 	["Swap neighbouring gems to line up three or more. Reach the level's target before your moves run out."] =
 		"Intercambia gemas vecinas para alinear tres o más. Alcanza el objetivo del nivel antes de quedarte sin movimientos.",
-	["Click two gems, or arrows or WASD and Space: pick, then an arrow swaps"] =
-		"Haz clic en dos gemas, o flechas o WASD y Espacio: elige, y una flecha intercambia",
+	["Mouse: click two gems   Arrows or WASD: move, Space and an arrow: swap"] =
+		"Ratón: clic en dos gemas   Flechas o WASD: mover; Espacio y una flecha: intercambiar",
 	["Level %d   Target %d   Moves %d"] = "Nivel %d   Objetivo %d   Movimientos %d",
 	["Cascade x%d"] = "¡Cascada x%d!",
 	["No moves: new gems"] = "Sin jugadas: gemas nuevas",

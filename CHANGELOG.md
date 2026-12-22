@@ -17,6 +17,7 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 - Aura Studio: a switch to turn your auras on or off, actions grouped in the toolbar, and help on hover.
 
 ### Changed
+- Flight games: a click starts a game or goes on, Rune Fall shows the level and the next piece beside the well, the keys take a line each, and the window opens where you left it.
 - The guide menu names every section in every language (icons, then the addon's name, make room), and Characters has its own icon.
 - Deleting auras, replacing an edited class kit and resetting tooltip styles take a second click.
 - A fresh install shows no *New* badges in the settings; existing players still see what is new.
@@ -30,6 +31,7 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 - Rares, treasures and a guide's steps show the same count everywhere.
 - Two tooltip samples had another item's or spell's ID, and samples showed their ID twice.
 - The guide window counts one done goal in the singular, and an auction price just read says so in every language.
+- Flight games: a fight closes the game window even when you are not flying, the keys that play no longer skip the result, and the gems of a paused board cannot be clicked.
 - Removed the pale wash over Aura Studio's panels.
 
 ## [1.0.0] - 2026-12-10
