@@ -1,3 +1,4 @@
+using DBCD;
 using System.Globalization;
 using System.Text;
 
@@ -7,6 +8,9 @@ namespace GameData;
 // the pictures its minimap shows indoors: one per room (group) of the dungeon's building (WMO), two pixels a yard
 // from the room's lower corner, cut in blocks of 128 yards. This writes where each one goes, north up; the addon
 // draws them by FileDataID, so it ships no art.
+//
+// A dungeon under the open sky has the minimap pictures of its terrain instead, one per map tile, cut to the part that
+// is the dungeon; its stretches are the areas painted on that ground.
 //
 // The building's placement is in the map's WDT (one building, no terrain) or its _obj0 tiles. Its turn is rounded
 // to a quarter, which textures can take; `slant` keeps the rest for what comes in world coordinates.
@@ -48,6 +52,28 @@ static class Floors
         public bool Ordered;
         public string[]? Wings;
     }
+
+    // Under the open sky: the part of the map that is the dungeon (world coordinates).
+    sealed record Ground(int Map, string Key, double North, double South, double West, double East, Boss[] Entrances, Boss[] Bosses);
+
+    static readonly Ground[] Open =
+    [
+        new(209, "zulfarrak", 1990, 1150, 1370, 560, [In(1213.5, 841.6, 9)],
+            [new(7795, 1698, 1211, 9), new(7273, 1660, 1187, 9), new(8127, 1816, 670, 15), new(7272, 1778, 860, 9), new(7271, 1912, 1016, 12),
+             new(7796, 1881, 1200, 9), new(7275, 1886, 1200, 9), new(7267, 1727, 1017, 55), new(10080, 1546, 1015, 9), new(10081, 1864, 1152, 13),
+             new(10082, 1674, 905, 9), new(7274, 1887, 1290, 46)]),
+        new(309, "zulgurub", -11430, -12440, -1150, -2080, [In(-11916.1, -1230.5, 92.5)],
+            [new(14517, -12292, -1380, 145), new(14507, -12030, -1708, 39), new(14510, -12326, -1577, 134), new(11382, -12168, -1927, 154),
+             new(14509, -11701, -1999, 62), new(14515, -11562, -1628, 41), new(11380, -11516, -1275, 80), new(14834, -11787, -1649, 54),
+             new(15114, -11688, -1737, 10), new(-788, -11901, -1906, 65)]),
+        new(509, "ruins-of-ahnqiraj", -8380, -9950, 2420, 1000, [In(-8429.7, 1512.1, 32)],
+            [new(15348, -8822, 1626, 20), new(15341, -9130, 1603, 27), new(15340, -8846, 2260, 21), new(15370, -9236, 1234, -64),
+             new(15369, -9720, 1515, 28), new(15339, -9503, 2043, 105)]),
+        // New in WoW Forever: nobody has recorded their portals or their bosses.
+        new(2998, "excavation-site-wetlands", -3500, -4230, -1430, -2530, [], []),
+        new(2999, "ruins-of-lordaeron", 1900, 1300, 500, -40, [], []),
+        new(2959, "city-of-dalaran", 520, -150, 650, -60, [], []),
+    ];
 
     static Boss In(double north, double west, double up, int floor = 0) => new(0, north, west, up, floor);
 
@@ -237,7 +263,8 @@ static class Floors
         lua.Append("-- Floor plans of dungeons, north up, in yards from the plan's top left corner (UI/DungeonMap.lua draws them):\n");
         lua.Append("--   width, height; floors: how many, 1 the lowest; wings: their names, where they are places apart instead;\n");
         lua.Append("--   tiles = { { FileDataID, left, top, width, height, stretch (0: none), floor, the picture's quarter turns,\n");
-        lua.Append("--     counterclockwise }, ... }, the lowest room first; entrances = { { x, y, floor }, ... };\n");
+        lua.Append("--     counterclockwise, the part of the picture shown where not all, { left, right, top, bottom }) }, ... },\n");
+        lua.Append("--     the lowest room first; entrances = { { x, y, floor }, ... };\n");
         lua.Append("--   bosses = { [npc, or \"e\" and the encounter's id] = { x, y, floor } };\n");
         lua.Append("--   blanks: parts the game has no picture of, { left, top, width, height, text, npcs };\n");
         lua.Append("--   stretches: parts of the way, { x, y (where to draw who is in it), floor, boss = the one it ends with,\n");
@@ -377,9 +404,63 @@ static class Floors
             lua.Append("\t\t},\n\t},\n");
             Console.WriteLine($"{d.Key}: {tiles.Count} pictures, {floors} floors, {stretches.Count} stretches, {width:0}x{height:0} yd" + (missing > 0 ? $", {missing} pictures missing" : ""));
         }
+        foreach (var g in Open) WriteGround(game, lua, g, maps[g.Map]);
         lua.Append("}\n");
         File.WriteAllText(Path.Combine(repo, "addon", "AzerothRoute", "Dungeons", "Floors.lua"), lua.ToString());
         return 0;
+    }
+
+    const double MapTile = 1600.0 / 3, Chunk = MapTile / 16; // yards
+
+    static void WriteGround(Game game, StringBuilder lua, Ground g, DBCDRow map)
+    {
+        double width = g.West - g.East, height = g.North - g.South;
+        var areas = Locales.ToDictionary(l => l, l => game.Table("AreaTable", l));
+        string whole = map.Str("MapName_lang");
+        var own = areas["enUS"].Values.Where(a => a.Str("AreaName_lang") == whole).Select(a => a.Int("ID")).ToHashSet();
+        var tiles = new List<string>();
+        var ground = new SortedDictionary<int, List<(double X, double Y)>>(); // an area -> the middles of its chunks
+        var wdt = game.File((uint)map.Int("WdtFileDataID"));
+        int maid = Chunks(wdt).First(c => c.Tag == "MAID").At;
+        for (int i = 0; i < 4096; i++)
+        {
+            // The tile's corner on the plan, and what of it is inside.
+            double left = g.West - (32 - i % 64) * MapTile, top = g.North - (32 - i / 64) * MapTile;
+            double l = Math.Max(0, left), t = Math.Max(0, top), r = Math.Min(width, left + MapTile), b = Math.Min(height, top + MapTile);
+            uint adt = BitConverter.ToUInt32(wdt, maid + i * 32), picture = BitConverter.ToUInt32(wdt, maid + i * 32 + 28);
+            if (l >= r || t >= b || adt == 0 || picture == 0) continue;
+            string Part(double v) => Math.Round(v / MapTile, 4).ToString(CultureInfo.InvariantCulture);
+            tiles.Add($"{{ {picture}, {N(l)}, {N(t)}, {N(r - l)}, {N(b - t)}, 0, 1, 0, {{ {Part(l - left)}, {Part(r - left)}, {Part(t - top)}, {Part(b - top)} }} }}");
+            var terrain = game.File(adt);
+            foreach (var (tag, at, _) in Chunks(terrain))
+            {
+                if (tag != "MCNK") continue;
+                int area = BitConverter.ToInt32(terrain, at + 0x34);
+                double x = left + (BitConverter.ToInt32(terrain, at + 4) + 0.5) * Chunk, y = top + (BitConverter.ToInt32(terrain, at + 8) + 0.5) * Chunk;
+                if (x < 0 || y < 0 || x > width || y > height || !areas["enUS"].TryGetValue(area, out var row) || !own.Contains(row.Int("ParentAreaID"))) continue;
+                if (whole.Contains(row.Str("AreaName_lang"))) continue; // (called as the whole dungeon: it says nothing)
+                if (!ground.TryGetValue(area, out var list)) ground[area] = list = [];
+                list.Add((x, y));
+            }
+        }
+        string At(Boss b) => $"{{ {N(g.West - b.West)}, {N(g.North - b.North)}, 1 }}";
+        lua.Append($"\t[\"{g.Key}\"] = {{\n\t\tmap = {g.Map}, width = {N(width)}, height = {N(height)}, floors = 1, ordered = false,\n");
+        lua.Append($"\t\tnorth = {N(g.North)}, west = {N(g.West)}, left = 0, top = 0, slant = 0,\n");
+        lua.Append($"\t\tentrances = {{ {string.Join(", ", g.Entrances.Select(At))} }},\n\t\tbosses = {{\n");
+        foreach (var b in g.Bosses) lua.Append($"\t\t\t{(b.Key < 0 ? $"e{-b.Key}" : $"[{b.Key}]")} = {At(b)},\n");
+        lua.Append("\t\t},\n\t\tblanks = {\n\t\t},\n\t\tstretches = {\n");
+        foreach (var (area, spots) in ground)
+        {
+            // Drawn on the area's own ground, the nearest to its middle.
+            double mx = spots.Average(s => s.X), my = spots.Average(s => s.Y);
+            var (x, y) = spots.OrderBy(s => (s.X - mx) * (s.X - mx) + (s.Y - my) * (s.Y - my)).First();
+            var called = Locales.Where(l => areas[l].ContainsKey(area)).Select(l => areas[l][area].Str("AreaName_lang")).SelectMany(n => new[] { n, n.Trim() }).Where(n => n != "").Distinct();
+            lua.Append($"\t\t\t{{ {N(x)}, {N(y)}, 1, names = {{ {string.Join(", ", called.Select(n => $"\"{n.Replace("\"", "\\\"")}\""))} }} }},\n");
+        }
+        lua.Append("\t\t},\n\t\ttiles = {\n");
+        foreach (var t in tiles) lua.Append($"\t\t\t{t},\n");
+        lua.Append("\t\t},\n\t},\n");
+        Console.WriteLine($"{g.Key}: {tiles.Count} pictures of terrain, {ground.Count} stretches, {width:0}x{height:0} yd");
     }
 
     static string N(double v) => Math.Round(v, 1).ToString(CultureInfo.InvariantCulture);

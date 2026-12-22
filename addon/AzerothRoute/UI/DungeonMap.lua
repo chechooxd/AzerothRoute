@@ -480,7 +480,11 @@ local function drawTiles(d)
 		end
 		tex:SetTexture(t[1])
 		local c = TURN[t[8]]
-		tex:SetTexCoord(c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
+		if t[9] then
+			tex:SetTexCoord(t[9][1], t[9][2], t[9][3], t[9][4])
+		else
+			tex:SetTexCoord(c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
+		end
 		tex:Show()
 	end
 	rest(F.tiles, #d.tiles + 1)
@@ -501,7 +505,7 @@ local function lightTiles(d, lit)
 		local step = count[on] > steps and floor(at[on] * steps / count[on]) or at[on]
 		tex:SetDrawLayer(on and LAYERS[floor(step / 16) + 1] or "BACKGROUND", step % 16 - 8)
 		tex:SetShown(on or not d.wings)
-		local v = not on and GHOST or (not lit or t[6] == lit) and 1 or DIM
+		local v = not on and GHOST or (not lit or t[6] == lit or t[9]) and 1 or DIM -- (open ground is one picture for many areas)
 		tex:SetVertexColor(v, v, v, 1)
 	end
 end

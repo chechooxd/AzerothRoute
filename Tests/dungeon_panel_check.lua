@@ -288,6 +288,9 @@ for key, plan in pairs(ns.DungeonFloors) do
 		used[t[7]] = true
 		assert(t[6] == 0 or plan.stretches[t[6]], key .. ": picture " .. t[1] .. " has a stretch it knows")
 		assert(t[8] >= 0 and t[8] <= 3, key .. ": picture " .. t[1] .. " has its turn")
+		local part = t[9]
+		assert(not part or part[1] >= 0 and part[1] < part[2] and part[2] <= 1 and part[3] >= 0 and part[3] < part[4] and part[4] <= 1
+			and math.abs((part[2] - part[1]) * t[5] - (part[4] - part[3]) * t[4]) < 1, key .. ": picture " .. t[1] .. " is cut in proportion")
 	end
 	for i = 1, plan.floors do assert(used[i], key .. ": floor " .. i .. " has pictures") end
 end
@@ -329,6 +332,16 @@ for floor_ = 1, 3 do
 	for _, p in ipairs(f.pins) do if p:IsShown() and p.psTitle == "Entrance" then ways = ways + 1 end end
 end
 assert(ways == 2, "both ways into Gnomeregan: " .. ways)
+-- Under the open sky: the terrain's pictures, all lit, with you at the area the game names.
+map, run = 309, { id = 309, entered = 50000 }
+fire("PLAYER_ENTERING_WORLD", false, false)
+assert(DM.Open("zulgurub") and shownBosses()["Entrance"], "Zul'Gurub has a plan")
+go("Naze of Shirvallah")
+local zg = ns.DungeonFloors.zulgurub
+assert(people() == "You" and zg.stretches[DM.Stretch()].names[1] == "Naze of Shirvallah", "at the tiger's place")
+for i in ipairs(zg.tiles) do assert(f.tiles[i]:GetVertexColor() == 1, "the ground is not dimmed") end
+local zx, zy = DM.Place("zulgurub", -11701, -1999)
+assert(math.abs(zx - zg.bosses[14509][1]) < 1 and math.abs(zy - zg.bosses[14509][2]) < 1, "world positions land on it")
 -- Names never run into each other, on any plan: the first keeps its place, the rest wait for the pointer.
 local hidden = 0
 for key, plan in pairs(ns.DungeonFloors) do
@@ -357,9 +370,9 @@ DM.Open("deadmines")
 assert(not f.Levels:IsShown() and DM.Floor() == 1, "back to a plan of one floor")
 DP.Frame().Plan:Click()
 assert(not f:IsShown(), "a second click closes it")
-map = 209
+map = 2970
 fire("PLAYER_ENTERING_WORLD", false, false)
 assert(not DP.Frame().Plan:IsShown(), "no button where there is no plan")
-assert(not DM.Open("zulfarrak"), "and nothing opens")
+assert(not DM.Open("alcaz-prison"), "and nothing opens")
 assert(#mock.errors == 0, table.concat(mock.errors, "\n"))
 print("dungeon panel: checked")

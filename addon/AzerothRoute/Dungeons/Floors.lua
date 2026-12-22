@@ -3,7 +3,8 @@
 -- Floor plans of dungeons, north up, in yards from the plan's top left corner (UI/DungeonMap.lua draws them):
 --   width, height; floors: how many, 1 the lowest; wings: their names, where they are places apart instead;
 --   tiles = { { FileDataID, left, top, width, height, stretch (0: none), floor, the picture's quarter turns,
---     counterclockwise }, ... }, the lowest room first; entrances = { { x, y, floor }, ... };
+--     counterclockwise, the part of the picture shown where not all, { left, right, top, bottom }) }, ... },
+--     the lowest room first; entrances = { { x, y, floor }, ... };
 --   bosses = { [npc, or "e" and the encounter's id] = { x, y, floor } };
 --   blanks: parts the game has no picture of, { left, top, width, height, text, npcs };
 --   stretches: parts of the way, { x, y (where to draw who is in it), floor, boss = the one it ends with,
@@ -2266,6 +2267,179 @@ ns.DungeonFloors = {
 			{ 247193, 505.8, 592.6, 128, 128, 4, 1, 3 },
 			{ 247194, 377.8, 720.6, 128, 128, 4, 1, 3 },
 			{ 247195, 505.8, 720.6, 128, 128, 4, 1, 3 },
+		},
+	},
+	["zulfarrak"] = {
+		map = 209, width = 810, height = 840, floors = 1, ordered = false,
+		north = 1990, west = 1370, left = 0, top = 0, slant = 0,
+		entrances = { { 528.4, 776.5, 1 } },
+		bosses = {
+			[7795] = { 159, 292, 1 },
+			[7273] = { 183, 330, 1 },
+			[8127] = { 700, 174, 1 },
+			[7272] = { 510, 212, 1 },
+			[7271] = { 354, 78, 1 },
+			[7796] = { 170, 109, 1 },
+			[7275] = { 170, 104, 1 },
+			[7267] = { 353, 263, 1 },
+			[10080] = { 355, 444, 1 },
+			[10081] = { 218, 126, 1 },
+			[10082] = { 465, 316, 1 },
+			[7274] = { 80, 103, 1 },
+		},
+		blanks = {
+		},
+		stretches = {
+		},
+		tiles = {
+			{ 209803, 0, 0, 303.3, 390, 0, 1, 0, { 0.4312, 1, 0.2688, 1 } },
+			{ 209810, 303.3, 0, 506.7, 390, 0, 1, 0, { 0, 0.95, 0.2688, 1 } },
+			{ 209804, 0, 390, 303.3, 450, 0, 1, 0, { 0.4312, 1, 0, 0.8437 } },
+			{ 209811, 303.3, 390, 506.7, 450, 0, 1, 0, { 0, 0.95, 0, 0.8437 } },
+		},
+	},
+	["zulgurub"] = {
+		map = 309, width = 930, height = 1010, floors = 1, ordered = false,
+		north = -11430, west = -1150, left = 0, top = 0, slant = 0,
+		entrances = { { 80.5, 486.1, 1 } },
+		bosses = {
+			[14517] = { 230, 862, 1 },
+			[14507] = { 558, 600, 1 },
+			[14510] = { 427, 896, 1 },
+			[11382] = { 777, 738, 1 },
+			[14509] = { 849, 271, 1 },
+			[14515] = { 478, 132, 1 },
+			[11380] = { 125, 86, 1 },
+			[14834] = { 499, 357, 1 },
+			[15114] = { 587, 258, 1 },
+			e788 = { 756, 471, 1 },
+		},
+		blanks = {
+		},
+		stretches = {
+			{ 533.3, 586.7, 1, names = { "The Coil", "Die Windung", "El Serpenteo", "L'Anneau", "증오의 또아리", "A Espiral", "Серпантин", "毒蛇小径", "毒蛇小徑" } },
+			{ 300, 753.3, 1, names = { "Altar of Hir'eek", "Altar von Hir'eek", "Altar de Hir'eek", "Autel d'Hir'eek", "히리크의 제단", "Алтарь Хир'ика", "希里克祭坛", "希爾雷克祭壇" } },
+			{ 466.7, 886.7, 1, names = { "Shadra'zaar", "샤드라자르", "Шадра'заар", "沙德拉扎尔", "沙德拉札爾" } },
+			{ 733.3, 853.3, 1, names = { "Hakkari Grounds", "Hakkarigründe", "Dominios Hakkari", "Tierras Hakkari", "Terres hakkari", "학카리 광장", "Terras Hakkari", "Земли Хаккари", "哈卡莱猎场", "哈卡萊獵場" } },
+			{ 766.7, 286.7, 1, names = { "Naze of Shirvallah", "Landspitze Shirvallahs", "Saliente de Shirvallah", "Promontoire de Shirvallah", "시르밸라의 절벽", "Cerne de Shirvallah", "Холм Ширвалла", "希瓦拉尔之角", "希瓦拉爾之角" } },
+			{ 466.7, 120, 1, names = { "Temple of Bethekk", "Tempel von Bethekk", "Templo de Bethekk", "Temple de Bethekk", "베데크 신전", "Храм Бетекк", "贝瑟克神庙", "比塞克神廟" } },
+			{ 133.3, 120, 1, names = { "The Bloodfire Pit", "Die Blutfeuergrube", "Foso de las Llamas de Sangre", "Fosse du Sang igné", "혈화의 구덩이", "Fossa Rubrofogo", "Алтарь Кипящей Крови", "血火之池" } },
+			{ 466.7, 353.3, 1, names = { "Altar of the Blood God", "Altar des Blutgottes", "Altar del Dios de la Sangre", "Autel du Dieu sanglant", "혈신의 제단", "Altar do Deus Sangrento", "Алтарь Бога Крови", "血神祭坛", "血神祭壇" } },
+			{ 633.3, 586.7, 1, names = { "Zanza's Rise", "Zanzas Anhöhe", "Alto de Zanza", "Cime de Zanza", "잔자의 언덕", "Terraço de Zanza", "Пирамида Занзы", "赞扎高地", "贊札高地" } },
+			{ 700, 453.3, 1, names = { "Edge of Madness", "Rand des Wahnsinns", "Extremo de la Locura", "Cabo de la Locura", "Frontière de la folie", "광란의 경계", "Beira da Loucura", "Грань Безумия", "疯狂之缘", "瘋狂之緣" } },
+			{ 633.3, 253.3, 1, names = { "Pagle's Pointe", "Pagles Spitze", "Punta de Pagle", "Pointe de Pagle", "페이글의 낚시터", "Pontal do Pagle", "Стоянка Пэгла", "帕格渔点", "帕格漁場" } },
+		},
+		tiles = {
+			{ 250216, 0, 0, 450, 303.3, 0, 1, 0, { 0.1562, 1, 0.4312, 1 } },
+			{ 250221, 450, 0, 480, 303.3, 0, 1, 0, { 0, 0.9, 0.4312, 1 } },
+			{ 250217, 0, 303.3, 450, 533.3, 0, 1, 0, { 0.1562, 1, 0, 1 } },
+			{ 250222, 450, 303.3, 480, 533.3, 0, 1, 0, { 0, 0.9, 0, 1 } },
+			{ 250218, 0, 836.7, 450, 173.3, 0, 1, 0, { 0.1562, 1, 0, 0.325 } },
+			{ 250223, 450, 836.7, 480, 173.3, 0, 1, 0, { 0, 0.9, 0, 0.325 } },
+		},
+	},
+	["ruins-of-ahnqiraj"] = {
+		map = 509, width = 1420, height = 1570, floors = 1, ordered = false,
+		north = -8380, west = 2420, left = 0, top = 0, slant = 0,
+		entrances = { { 907.9, 49.7, 1 } },
+		bosses = {
+			[15348] = { 794, 442, 1 },
+			[15341] = { 817, 750, 1 },
+			[15340] = { 160, 466, 1 },
+			[15370] = { 1186, 856, 1 },
+			[15369] = { 905, 1340, 1 },
+			[15339] = { 377, 1123, 1 },
+		},
+		blanks = {
+		},
+		stretches = {
+			{ 970, 236.7, 1, names = { "Scarab Terrace", "Skarabäusterrasse", "Bancal del Escarabajo", "Terrasse du scarabée", "스카라베 정원", "Terraço dos Escaravelhos", "Терраса Скарабея", "甲虫平台", "甲蟲工匠區" } },
+			{ 870, 703.3, 1, names = { "General's Terrace", "Terrasse des Generals", "Bancal del General", "Terrasse du général", "장군의 정원", "Terraço do General", "Терраса Генерала", "将军平台", "將軍工匠區" } },
+			{ 403.3, 570, 1, names = { "The Reservoir", "Das Reservoir", "Embalse", "La Presa", "Le réservoir", "안퀴라즈 저장실", "O Reservatório", "Резервуар", "蓄水池", "倉庫" } },
+			{ 1103.3, 970, 1, names = { "The Hatchery", "Die Brutstätte", "El Criadero", "La chambre des œufs", "안퀴라즈 부화장", "Incubadora", "Инкубатор", "孵化间", "孵化室" } },
+			{ 903.3, 1336.7, 1, names = { "The Comb", "Die Wabenkammer", "Panal", "El Panal", "Les rayons", "안퀴라즈 둥지", "O Cortiço", "Соты", "蜂巢", "狹谷" } },
+			{ 503.3, 970, 1, names = { "Watchers' Terrace", "Terrasse der Wächter", "Bancal de los Oteadores", "Terrasse des guetteurs", "감시자의 정원", "Terraço dos Vigilantes", "Терраса Стражей", "守望平台", "守衛工匠區" } },
+		},
+		tiles = {
+			{ 204151, 0, 0, 286.7, 153.3, 0, 1, 0, { 0.4625, 1, 0.7125, 1 } },
+			{ 204159, 286.7, 0, 533.3, 153.3, 0, 1, 0, { 0, 1, 0.7125, 1 } },
+			{ 204167, 820, 0, 533.3, 153.3, 0, 1, 0, { 0, 1, 0.7125, 1 } },
+			{ 204175, 1353.3, 0, 66.7, 153.3, 0, 1, 0, { 0, 0.125, 0.7125, 1 } },
+			{ 204152, 0, 153.3, 286.7, 533.3, 0, 1, 0, { 0.4625, 1, 0, 1 } },
+			{ 204160, 286.7, 153.3, 533.3, 533.3, 0, 1, 0, { 0, 1, 0, 1 } },
+			{ 204168, 820, 153.3, 533.3, 533.3, 0, 1, 0, { 0, 1, 0, 1 } },
+			{ 204176, 1353.3, 153.3, 66.7, 533.3, 0, 1, 0, { 0, 0.125, 0, 1 } },
+			{ 204153, 0, 686.7, 286.7, 533.3, 0, 1, 0, { 0.4625, 1, 0, 1 } },
+			{ 204161, 286.7, 686.7, 533.3, 533.3, 0, 1, 0, { 0, 1, 0, 1 } },
+			{ 204169, 820, 686.7, 533.3, 533.3, 0, 1, 0, { 0, 1, 0, 1 } },
+			{ 204177, 1353.3, 686.7, 66.7, 533.3, 0, 1, 0, { 0, 0.125, 0, 1 } },
+			{ 204154, 0, 1220, 286.7, 350, 0, 1, 0, { 0.4625, 1, 0, 0.6562 } },
+			{ 204162, 286.7, 1220, 533.3, 350, 0, 1, 0, { 0, 1, 0, 0.6562 } },
+			{ 204170, 820, 1220, 533.3, 350, 0, 1, 0, { 0, 1, 0, 0.6562 } },
+			{ 204178, 1353.3, 1220, 66.7, 350, 0, 1, 0, { 0, 0.125, 0, 0.6562 } },
+		},
+	},
+	["excavation-site-wetlands"] = {
+		map = 2998, width = 1100, height = 730, floors = 1, ordered = false,
+		north = -3500, west = -1430, left = 0, top = 0, slant = 0,
+		entrances = {  },
+		bosses = {
+		},
+		blanks = {
+		},
+		stretches = {
+			{ 686.7, 316.7, 1, names = { "Lost Marsh", "Verlorener Marsch", "Marjal Perdido", "Marisma Perdida", "Marais Perdu", "잃어버린 늪", "Charco Perdido", "Забытая топь", "失落沼泽", "迷失沼澤" } },
+			{ 420, 350, 1, names = { "Stalker's Thicket", "Pirscherdickicht", "Fronda del Acechador", "Zarzal del Acechador", "Fourré du Traqueur", "추적자의 숲", "Matagal do Espreitador", "Чаща ловчего", "潜伏者丛林", "潛獵者灌木林" } },
+			{ 420, 516.7, 1, names = { "Site of the Guardian", "Stätte des Wächters", "Lugar del Guardián", "Sitio del Guardián", "Site du Gardien", "수호자의 터", "Sítio do Guardião", "Место Хранителя", "守护者遗址", "守護者之地" } },
+			{ 186.7, 383.3, 1, names = { "Lost Dig Site", "Vergessene Ausgrabungsstätte", "Excavación Olvidada", "Sitio de Excavación Perdida", "Site de fouilles perdu", "잃어버린 발굴 현장", "Sítio de Escavação Perdido", "Забытые раскопки", "迷失挖掘场", "迷失挖掘場" } },
+		},
+		tiles = {
+			{ 7287260, 0, 0, 170, 233.3, 0, 1, 0, { 0.6812, 1, 0.5625, 1 } },
+			{ 7287262, 170, 0, 533.3, 233.3, 0, 1, 0, { 0, 1, 0.5625, 1 } },
+			{ 7287264, 703.3, 0, 396.7, 233.3, 0, 1, 0, { 0, 0.7437, 0.5625, 1 } },
+			{ 7287266, 0, 233.3, 170, 496.7, 0, 1, 0, { 0.6812, 1, 0, 0.9312 } },
+			{ 7287268, 170, 233.3, 533.3, 496.7, 0, 1, 0, { 0, 1, 0, 0.9312 } },
+			{ 7287270, 703.3, 233.3, 396.7, 496.7, 0, 1, 0, { 0, 0.7437, 0, 0.9312 } },
+		},
+	},
+	["ruins-of-lordaeron"] = {
+		map = 2999, width = 540, height = 600, floors = 1, ordered = false,
+		north = 1900, west = 500, left = 0, top = 0, slant = 0,
+		entrances = {  },
+		bosses = {
+		},
+		blanks = {
+		},
+		stretches = {
+			{ 383.3, 316.7, 1, names = { "King's Alley", "Königsgasse", "Callejón del Rey", "Allée du Roi", "왕의 골목", "Beco do Rei", "Королевский переулок", "国王小巷", "國王巷道" } },
+			{ 216.7, 350, 1, names = { "Lordaeron Graveyard", "Friedhof von Lordaeron", "Cementerio de Lordaeron", "Cimetière de Lordaeron", "로데론 무덤", "Cemitério de Lordaeron", "Лордеронское кладбище", "洛丹伦墓地", "羅德隆墳場" } },
+			{ 183.3, 450, 1, names = { "Lordamere Overlook", "Warte Lordamere", "Mirador de Lordamere", "Surplomb de Lordamere", "로다미어 전망대", "Mirante de Lordaeron", "Обзорная площадка озера Лордамер", "洛丹米尔瞰台", "洛丹米爾瞰臺" } },
+			{ 83.3, 250, 1, names = { "Market Street", "Marktstraße", "Calle del Mercado", "Rue du Marché", "시장 거리", "Rua do Mercado", "Рыночная улица", "市场街", "市場街" } },
+		},
+		tiles = {
+			{ 7255736, 0, 0, 500, 300, 0, 1, 0, { 0.0625, 1, 0.4375, 1 } },
+			{ 7255742, 500, 0, 40, 300, 0, 1, 0, { 0, 0.075, 0.4375, 1 } },
+			{ 7255754, 0, 300, 500, 300, 0, 1, 0, { 0.0625, 1, 0, 0.5625 } },
+			{ 7255760, 500, 300, 40, 300, 0, 1, 0, { 0, 0.075, 0, 0.5625 } },
+		},
+	},
+	["city-of-dalaran"] = {
+		map = 2959, width = 710, height = 670, floors = 1, ordered = false,
+		north = 520, west = 650, left = 0, top = 0, slant = 0,
+		entrances = {  },
+		bosses = {
+		},
+		blanks = {
+		},
+		stretches = {
+		},
+		tiles = {
+			{ 6982332, 0, 0, 116.7, 520, 0, 1, 0, { 0.7813, 1, 0.025, 1 } },
+			{ 6982328, 116.7, 0, 533.3, 520, 0, 1, 0, { 0, 1, 0.025, 1 } },
+			{ 6982395, 650, 0, 60, 520, 0, 1, 0, { 0, 0.1125, 0.025, 1 } },
+			{ 6982439, 0, 520, 116.7, 150, 0, 1, 0, { 0.7813, 1, 0, 0.2812 } },
+			{ 6982441, 116.7, 520, 533.3, 150, 0, 1, 0, { 0, 1, 0, 0.2812 } },
+			{ 6982489, 650, 520, 60, 150, 0, 1, 0, { 0, 0.1125, 0, 0.2812 } },
 		},
 	},
 }

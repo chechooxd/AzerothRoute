@@ -13,7 +13,7 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Floor plans of 24 dungeons and raids (all those under a roof but the newest ones) with zoom, their floors or wings apart, their entrances and bosses, and the part where you and the group members who run AzerothRoute are, from the dungeon panel, the Map tab of its page or `/ar dungeonmap`.
+- Floor plans of 30 dungeons and raids (all but The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and The Shaper's Terrace, which the game has no pictures of) with zoom, their floors or wings apart, their entrances and bosses, and the part where you and the group members who run AzerothRoute are, from the dungeon panel, the Map tab of its page or `/ar dungeonmap`.
 - A dungeon panel: inside a dungeon or raid it lists the bosses in order, which ones are down, what they drop, the upgrades for you, and your quests there with their progress. `/ar bosses` shows or hides it.
 - A large search box over the results in Lookup; every other section keeps it in the top bar.
 - Aura Studio: a switch to turn your auras on or off, actions grouped in the toolbar, and help on hover.
