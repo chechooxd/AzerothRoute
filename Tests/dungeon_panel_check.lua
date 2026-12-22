@@ -133,7 +133,7 @@ fire("PLAYER_ENTERING_WORLD", false, false)
 assert(DP.Frame().Plan:IsShown(), "the panel offers the plan of a dungeon that has one")
 DP.Frame().Plan:Click()
 local f, d = DM.Frame(), ns.DungeonFloors.deadmines
-assert(f and f:IsShown() and f:GetWidth() <= 720, "the plan opens")
+assert(f and f:IsShown(), "the plan opens")
 for i, t in ipairs(d.tiles) do
 	assert(f.tiles[i]:IsShown() and f.tiles[i]:GetTexture() == t[1], "picture " .. i)
 	assert(t[2] > -10 and t[3] > -10 and t[2] < d.width and t[3] < d.height, "picture " .. i .. " is on the plan")
@@ -157,10 +157,93 @@ assert(DP.IsDown("deadmines", rhahk) and table.concat(pinOf(644).psLines, " "):f
 -- World coordinates: the entrance, just inside the portal; you, only where the client says so.
 local x, y = DM.Place("deadmines", -16.4, -383.1)
 assert(math.abs(x - d.entrance[1]) < 0.2 and math.abs(y - d.entrance[2]) < 0.2, "a world position lands where the tool put it")
-assert(not f.You:IsShown(), "no position, no dot")
-C.GetPlayerUnitPosition = function() return -16.4, -383.1, nil, 36 end
-DM.Refresh()
-assert(f.You:IsShown(), "you, where the client gives a position")
+-- Where you are: the stretch the game's zone text names, or the one beside the last named, by its boss.
+local sub, sent, roster = nil, {}, {}
+C.GetZoneText = function() return "The Deadmines", sub end
+C_ChatInfo = C_ChatInfo or {}
+C_ChatInfo.SendAddonMessage = function(prefix, text, to) if prefix == "AZRMap" then sent[#sent + 1] = to .. " " .. text end return 0 end
+local function people()
+	local out = {}
+	for _, p in ipairs(f.people) do if p:IsShown() then out[#out + 1] = p.Label:GetText() end end
+	return table.concat(out, ",")
+end
+local function lit() local n = {} for i, t in ipairs(d.tiles) do if f.tiles[i]:GetVertexColor() == 1 then n[t[6]] = true end end return n end
+local function go(name) sub = name fire("ZONE_CHANGED_INDOORS") return DM.Stretch() end
+dead = false
+assert(go(nil) == 1 and people() == "You", "in by the portal: the first stretch, with you on it: " .. people())
+assert(lit()[1] and not lit()[2], "only that stretch is lit")
+assert(go("Sala del M\195\161stil") == 2, "a named room, in any language")
+assert(go("") == 1, "out of it with its boss up: back")
+go("Mast Room")
+C.GetNpcID, dead = function() return 643 end, true
+fire("PLAYER_TARGET_CHANGED")
+dead = false
+assert(go("") == 3 and lit()[3] and not lit()[1], "out of it with its boss down: on")
+fire("PLAYER_ENTERING_WORLD", false, true)
+assert(DM.Stretch() == 3, "a reload keeps the place")
+assert(go("Ironclad Cove") == 6, "the cove is the last")
+sub = nil
+fire("PLAYER_ENTERING_WORLD", false, false)
+assert(go(nil) == 1, "in again by the portal: the first stretch")
+
+-- The group: those who say theirs, and only them.
+assert(#sent == 0, "alone, nothing is sent")
+_G.IsInGroup = function(kind) return kind == nil and #roster > 0 end
+_G.IsInRaid = function() return false end
+local full = C.UnitFullName
+C.UnitFullName = function(u) if u == "player" then return full(u) end local n = roster[tonumber(u:match("^party(%d)$"))] return n, n end
+C.SenderIsMe = function() return false end
+C.SenderName = function(s) return s end
+roster = { "Ana", "Ben" }
+fire("GROUP_ROSTER_UPDATE")
+mock:RunTimers(5)
+assert(sent[#sent] == "PARTY 1|36|1", "the group hears your stretch: " .. tostring(sent[#sent]))
+fire("CHAT_MSG_ADDON", "AZRMap", "1|36|4", "PARTY", "Ana")
+fire("CHAT_MSG_ADDON", "AZRMap", "1|36|2", "PARTY", "Stranger")
+fire("CHAT_MSG_ADDON", "AZRMap", "1|36|99", "PARTY", "Ben")
+assert(people() == "You,Ana", "a member who said so is on the plan; a stranger and a wrong stretch are not: " .. people())
+assert(f.Note:GetText():find("Ben", 1, true) and not f.Note:GetText():find("Ana", 1, true), "the rest are named as unknown")
+ns.Set("party.share", false)
+local before = #sent
+fire("GROUP_ROSTER_UPDATE")
+mock:RunTimers(5)
+assert(#sent == before, "with sharing off nothing is sent")
+ns.Set("party.share", true)
+
+-- The mock keeps no anchors or sizes: these frames do, from here.
+local at, width = {}
+f.Plan.SetSize = function(_, w) width = w end
+f.Plan.GetWidth = function() return width end
+for _, w in ipairs({ f.Plan, f.people[1] }) do w.SetPoint = function(self, _, _, _, ox, oy) at[self] = { ox, oy } end end
+
+-- An exact spot, should the client give one.
+_G.UnitPosition = function() return -16.4, -383.1, 0, 36 end
+DM.Fit()
+local px, py = at[f.people[1]][1], at[f.people[1]][2]
+local k = f.Plan:GetWidth() / d.width
+assert(math.abs(px - d.entrance[1] * k) < 1 and math.abs(py + d.entrance[2] * k) < 1, "drawn where the client says")
+_G.UnitPosition = nil
+
+-- Zoom: on the pointer's spot, within its limits; a drag cannot lose the plan; back to all of it.
+local w0 = f.Plan:GetWidth()
+local function under(vx, vy)
+	local ox, oy = at[f.Plan][1], at[f.Plan][2]
+	local s = f.Plan:GetWidth() / d.width
+	return (vx - ox) / s, (vy + oy) / s
+end
+DM.Zoom(2)
+local ax, ay = under(300, 220)
+DM.Zoom(1.25, 300, 220)
+local bx, by = under(300, 220)
+assert(math.abs(ax - bx) < 0.01 and math.abs(ay - by) < 0.01, "what is under the pointer stays under it")
+for _ = 1, 20 do DM.Zoom(1.25, 0, 0) end
+assert(math.abs(f.Plan:GetWidth() / w0 - 5) < 0.01 and not f.In:IsEnabled(), "it stops at 500%")
+local ex, ey = under(0, 0)
+assert(ex >= -20 and ey >= -20, "the plan's edge stays in view")
+DM.Fit()
+assert(math.abs(f.Plan:GetWidth() - w0) < 0.01 and not f.Out:IsEnabled(), "back to the whole plan")
+DM.Me()
+assert(f.Plan:GetWidth() > w0 and f.Percent:GetText() == "200%", "on you, closer in")
 DP.Frame().Plan:Click()
 assert(not f:IsShown(), "a second click closes it")
 map = 230

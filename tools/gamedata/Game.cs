@@ -15,11 +15,14 @@ sealed class Game
     public string Product { get; }
     readonly DBCD.DBCD dbcd;
     readonly BuildInstance build;
+    readonly string wowDir;
+    readonly Dictionary<string, uint> fdids;
     readonly Dictionary<string, IDBCDStorage> tables = new(StringComparer.OrdinalIgnoreCase);
 
     public Game(string wowDir, string product, string cacheDir, string? hotfix)
     {
         Hotfix = hotfix;
+        this.wowDir = wowDir;
         if (hotfix != null) hotfixes = new DBCD.IO.HotfixReader(hotfix);
         Product = product;
         // TACTSharp (its CDN cache) and DBCD (DBDCache, EnumCache) keep their files under the working folder:
@@ -30,7 +33,7 @@ sealed class Game
         build.LoadLocal(wowDir, product);
         build.Load();
         Version = VersionOf(wowDir, product);
-        var fdids = Manifest(cacheDir);
+        fdids = Manifest(cacheDir);
         dbcd = new DBCD.DBCD(new Storage(build, fdids), new DBCD.Providers.GithubDBDProvider(true), new DBCD.Providers.GithubEnumProvider(true));
     }
 
@@ -43,6 +46,17 @@ sealed class Game
             tables[name] = t;
         }
         return t;
+    }
+
+    // The table as another language's client has it (`locale` as in "deDE"), without hotfixes.
+    public IDBCDStorage Table(string name, string locale)
+    {
+        var other = new BuildInstance();
+        other.Settings.Locale = Enum.Parse<RootInstance.LocaleFlags>(locale);
+        other.LoadLocal(wowDir, Product);
+        other.Load();
+        return new DBCD.DBCD(new Storage(other, fdids), new DBCD.Providers.GithubDBDProvider(true), new DBCD.Providers.GithubEnumProvider(true))
+            .Load(name, Version, Enum.Parse<Locale>(locale, true));
     }
 
     public byte[] File(uint fdid) => build.OpenFileByFDID(fdid);

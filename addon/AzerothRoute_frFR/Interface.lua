@@ -5333,8 +5333,15 @@ L["Inside a dungeon or raid: its bosses in order, which ones are down, what they
 
 -- UI/DungeonMap.lua
 L["Floor plan"] = "Plan"
-L["Put together from the game's minimap pictures. North is up."] = "Assemblé à partir des images de la minicarte du jeu. Le nord est en haut."
-L["The game has no picture of this part."] = "Le jeu n'a pas d'image de cette partie."
 L["There is no floor plan for this place yet. The Deadmines have one, on the Map tab of their page."] = "Ce lieu n'a pas encore de plan. Les Mortemines en ont un, dans l'onglet Carte de leur page."
 L["Show or hide the dungeon's floor plan"] = "Afficher ou masquer le plan du donjon"
 L["The cove with the ship"] = "La crique et son navire"
+L["You"] = "Vous"
+L["Zoom in"] = "Zoom avant"
+L["Zoom out"] = "Zoom arrière"
+L["Show the whole plan"] = "Voir tout le plan"
+L["Center on me"] = "Centrer sur moi"
+L["Wheel: zoom. Drag: move the plan."] = "Molette : zoom. Glisser : déplacer le plan."
+L["You appear here once you are inside."] = "Vous apparaîtrez ici une fois à l'intérieur."
+L["You: the lit part, approximate. Without AzerothRoute: %s"] = "Vous : la partie éclairée, approximatif. Sans AzerothRoute : %s"
+L["The lit part is where you are. The game gives no exact spot in here."] = "Vous êtes dans la partie éclairée. Le jeu ne donne pas le point exact ici."

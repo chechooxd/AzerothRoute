@@ -2,9 +2,11 @@
 -- client's minimap pictures (wowf 1.60.1.71542). Do not edit: run the tool again after a game update.
 -- Floor plans of dungeons, north up, in yards from the plan's top left corner (UI/DungeonMap.lua draws them):
 --   width, height; turn: the pictures' quarter turns, counterclockwise;
---   tiles = { { FileDataID, left, top, width, height }, ... }, the lowest floor first;
+--   tiles = { { FileDataID, left, top, width, height, stretch }, ... }, the lowest floor first;
 --   entrance = { x, y }; bosses = { [npc] = { x, y } };
 --   blanks: parts the game has no picture of, { left, top, width, height, text, npcs };
+--   stretches: the way through, in order, { x, y (where to draw who is in it), boss = the one it ends with,
+--     names = what the game calls the place, in every language; none where it has no name of its own };
 --   north, west: the building's world position; left, top: its place on the plan; slant: degrees the plan is off north.
 
 local ADDON, ns = ...
@@ -22,30 +24,38 @@ ns.DungeonFloors = {
 		blanks = {
 			{ 348, 4, 183.3, 144.4, text = "The cove with the ship", npcs = { 646, 647, 639, 645 } },
 		},
+		stretches = {
+			{ 87.4, 136.4 },
+			{ 193.4, 320.4, boss = 643, names = { "Mast Room", "Mastraum", "Sala del Mástil", "Salle du Mât", "목재 작업장", "Sala do Mastro", "Мачтовая мастерская", "船桅室" } },
+			{ 263.4, 276.4 },
+			{ 244.4, 208.4, boss = 1763, names = { "Goblin Foundry", "Goblin-Gießerei", "Fundición Goblin", "Fonderie des gobelins", "고블린 주물 공장", "Fundição dos Goblins", "Гоблинский цех", "地精锻造厂", "哥布林鍛造廠" } },
+			{ 313.4, 122.4 },
+			{ 373.4, 110.4, names = { "Ironclad Cove", "Ironcladbucht", "Cala del Acorazado", "Crique du cuirassé", "철갑 동굴", "Covil Encouraçado", "Потайная бухта", "铁甲湾", "鐵甲灣" } },
+		},
 		tiles = {
-			{ 211425, 270.3, 102.5, 64, 64 },
-			{ 211423, 245.7, 125.6, 64, 32 },
-			{ 211424, 257.1, 108.8, 32, 32 },
-			{ 211422, 228.8, 135.7, 32, 64 },
-			{ 211430, 153.6, 179.9, 128, 128 },
-			{ 211428, 219.6, 292.5, 64, 64 },
-			{ 211421, 130.9, 229.2, 32, 64 },
-			{ 211429, 188.2, 289.7, 64, 32 },
-			{ 211436, 77, 277.9, 128, 64 },
-			{ 211416, 125.2, 218.8, 64, 32 },
-			{ 211411, 175, 155.7, 32, 32 },
-			{ 211427, 206.2, 254.4, 64, 64 },
-			{ 211414, 54.3, 112, 64, 64 },
-			{ 211410, 116.1, 190, 64, 32 },
-			{ 211419, 74.9, 186.8, 64, 64 },
-			{ 211412, 148, 164.3, 32, 32 },
-			{ 211417, 12.5, 54.6, 64, 64 },
-			{ 211413, -6.2, 72.8, 32, 16 },
-			{ 211415, 54.2, 178.9, 32, 32 },
-			{ 211431, -4.9, 21.2, 64, 64 },
-			{ 211409, 42.3, 160.9, 32, 32 },
-			{ 211418, 14.3, 96.6, 64, 64 },
-			{ 211420, 35.2, 66.6, 16, 32 },
+			{ 211425, 270.3, 102.5, 64, 64, 5 },
+			{ 211423, 245.7, 125.6, 64, 32, 5 },
+			{ 211424, 257.1, 108.8, 32, 32, 5 },
+			{ 211422, 228.8, 135.7, 32, 64, 5 },
+			{ 211430, 153.6, 179.9, 128, 128, 4 },
+			{ 211428, 219.6, 292.5, 64, 64, 3 },
+			{ 211421, 130.9, 229.2, 32, 64, 1 },
+			{ 211429, 188.2, 289.7, 64, 32, 3 },
+			{ 211436, 77, 277.9, 128, 64, 2 },
+			{ 211416, 125.2, 218.8, 64, 32, 1 },
+			{ 211411, 175, 155.7, 32, 32, 1 },
+			{ 211427, 206.2, 254.4, 64, 64, 3 },
+			{ 211414, 54.3, 112, 64, 64, 1 },
+			{ 211410, 116.1, 190, 64, 32, 1 },
+			{ 211419, 74.9, 186.8, 64, 64, 1 },
+			{ 211412, 148, 164.3, 32, 32, 1 },
+			{ 211417, 12.5, 54.6, 64, 64, 1 },
+			{ 211413, -6.2, 72.8, 32, 16, 1 },
+			{ 211415, 54.2, 178.9, 32, 32, 1 },
+			{ 211431, -4.9, 21.2, 64, 64, 1 },
+			{ 211409, 42.3, 160.9, 32, 32, 1 },
+			{ 211418, 14.3, 96.6, 64, 64, 1 },
+			{ 211420, 35.2, 66.6, 16, 32, 1 },
 		},
 	},
 }
