@@ -783,3 +783,64 @@ function Kits.Build(classToken)
 		items = items,
 	}
 end
+
+-- Names the kits and templates give their auras: [English name] = query. Saved data keeps them in
+-- English, so a shared profile reads right in any language; the screen shows AuraLabel.
+local defaultNames
+function Kits.DefaultNames()
+	if defaultNames then return defaultNames end
+	defaultNames = {}
+	local AE = ns.AuraEngine
+	for class in pairs(CLASS_DISPLAY) do
+		for _, it in ipairs(Kits.Build(class).items) do
+			defaultNames[it.name] = defaultNames[it.name] or tostring(it.query)
+		end
+		for _, bucket in pairs(AE.GetTemplateCatalog(class).buckets) do
+			for _, it in ipairs(bucket) do
+				if it.name then defaultNames[it.name] = defaultNames[it.name] or tostring(it.query) end
+			end
+		end
+	end
+	return defaultNames
+end
+
+-- The kits' strips list what they hold in English; elsewhere one short name says it.
+local STRIPS = {
+	["Bleeds, Armor Break & CC"] = true, ["Curses & Damage Over Time"] = true,
+	["Judgements & Target Effects"] = true, ["Shadow DoTs & Target Effects"] = true,
+	["Shocks & Stormstrike"] = true, ["Stings, Marks & Traps"] = true,
+	["Target Bleeds & Debuffs"] = true, ["Target Bleeds & Nature DoTs"] = true,
+	["Target Burns, Chills & CC"] = true,
+}
+
+local LABELS = {
+	["Seal Echo Alert"] = true, ["Global Cooldown"] = true, ["Combo Points"] = true, ["Energy"] = true,
+	["Rage"] = true, ["Mana"] = true, ["Power"] = true, ["Shift Mana"] = true, ["Pet Focus"] = true,
+	["Pet Health"] = true, ["Main Hand Swing"] = true, ["Off Hand Swing"] = true, ["Melee Swing"] = true,
+	["Ranged Swing"] = true, ["Wand Swing"] = true, ["Wand / Melee"] = true,
+}
+
+local CLASS_PROCS = {}
+for token, display in pairs(CLASS_DISPLAY) do CLASS_PROCS[display .. " Procs"] = token end
+
+-- An aura's name in the client's language. The client names the spells; the kits' own labels come
+-- from AuraStudioText. A name the user or an import gave stays as it is.
+function Kits.AuraLabel(name, query)
+	local locale = GetLocale and GetLocale() or "enUS"
+	if locale == "enUS" or locale == "enGB" or type(name) ~= "string" then return name end
+	local SI, T = ns.AuraSpellIndex, ns.L_Aura
+	if Kits.DefaultNames()[name] then
+		if LABELS[name] then return T(name) end
+		if STRIPS[name] then return T("Effects on the target") end
+		if name:match("^Active .*[&,]") then return T("Buffs & procs") end
+		if CLASS_PROCS[name] then return T("%s Procs"):format(ns.UI.ClassName(CLASS_PROCS[name])) end
+		local id = tonumber(query)
+		local spell = id and SI.NameForID(id)
+		if spell then
+			if name:match(" Ready$") then return T("%s Ready"):format(spell) end
+			if name:match(" Stacks$") then return T("%s Stacks"):format(spell) end
+			return spell
+		end
+	end
+	return SI.LocalName(name) or name
+end

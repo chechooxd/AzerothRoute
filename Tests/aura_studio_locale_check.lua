@@ -1,4 +1,4 @@
--- Verifies that Aura Studio shows no English copy on a Spanish client (classes, specs, kit groups,
+-- Verifies that Aura Studio shows no English copy on a Spanish client (classes, specs, kit groups, aura names,
 -- trigger/display labels, pills), that a renamed kit group keeps the user's name, that saved data
 -- stays in English, and that its panels carry no pale wash over the theme's panel colour.
 local root = "addon"
@@ -8,6 +8,10 @@ mock.player.class = "PALADIN"
 _G.InCombatLockdown = function() return false end
 _G.UnitAffectingCombat = function() return false end
 _G.UnitClass = function() return "Paladín", "PALADIN", 2 end
+-- The client names spells in its own language; the mark shows a name came from it.
+local CLIENT = { [1311606] = "Choque Sagrado", [20554] = "Rabiar", [7384] = "Abrumar" }
+_G.C_Spell = _G.C_Spell or {}
+_G.C_Spell.GetSpellName = function(id) return CLIENT[id] or ("ES#" .. id) end
 
 do
 	local origCreateFrame = CreateFrame
@@ -127,6 +131,28 @@ for _, r in ipairs(v.TreeRows) do
 	end
 end
 assert(rows > 0, "the tree must show rows")
+-- Aura names: spells from the client, the kits' own labels from AuraStudioText, the user's untouched.
+local Kits = ns.AuraClassKits
+eq(Kits.AuraLabel("Holy Shock", "1311606"), "Choque Sagrado", "spell by id")
+eq(Kits.AuraLabel("Berserking", "20554"), "Rabiar", "racial outside the catalogue")
+eq(Kits.AuraLabel("Overpower Ready", "7384"), "Abrumar: listo", "ready alert")
+eq(Kits.AuraLabel("Paladin Procs", "437063; 20128"), "Procs: Paladín", "class procs")
+eq(Kits.AuraLabel("Global Cooldown", "29515"), "Reutilización global", "kit label")
+eq(Kits.AuraLabel("Mi aura", "1311606"), "Mi aura", "user name")
+eq(Kits.AuraLabel("Holy Shock (Copia)", "1311606"), "Holy Shock (Copia)", "user copy")
+do
+	local left = {}
+	for name, query in pairs(Kits.DefaultNames()) do
+		if Kits.AuraLabel(name, query) == name then left[#left + 1] = name .. " [" .. query .. "]" end
+	end
+	table.sort(left)
+	assert(#left == 0, "aura names left in English: " .. table.concat(left, " | "))
+end
+local shock
+for _, r in ipairs(v.TreeRows) do if r:IsShown() and r.Name:GetText() == "Choque Sagrado" then shock = r._itemID end end
+assert(shock, "the tree must show the client's spell name")
+eq(AE.GetItem(shock).name, "Holy Shock", "saved aura name")
+
 local g = AE.GetGroup("grp_kit_paladin_buffs"); g.name = "Mis cosas"; AE.SaveGroup(g); AS.Select(AS.SelectedID())
 assert(headers().grp_kit_paladin_buffs:find("Mis cosas", 1, true), "a renamed kit group keeps the user's name")
 

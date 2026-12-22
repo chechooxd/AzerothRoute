@@ -121,6 +121,19 @@ function SI.NameForID(spellID)
 	return row and row[2] or nil
 end
 
+-- The client's own name, in its language, for a spell the Forever catalogue names in English; else nil.
+function SI.LocalName(englishName)
+	if type(englishName) ~= "string" then return nil end
+	ensureGameHydrated()
+	local set = gameByName[englishName:lower()]
+	if not set then return nil end
+	local first
+	for id in pairs(set) do
+		if not first or id < first then first = id end
+	end
+	return first and SI.NameForID(first)
+end
+
 function SI.TextureFor(spellID)
 	local id = tonumber(spellID)
 	if not id or id <= 0 or isSecret(id) then return 134400 end

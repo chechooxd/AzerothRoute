@@ -248,6 +248,7 @@ local function specLabel(key)
 end
 
 local function groupLabel(g) return ns.AuraClassKits.GroupLabel(g) end
+local function auraLabel(name, query) return ns.AuraClassKits.AuraLabel(name, query) end
 
 local function stylePanelCard(f)
 	local bg = f:CreateTexture(nil, "BACKGROUND")
@@ -355,14 +356,14 @@ local function paintPreview(view, cur, res, innerW)
 		pBar:SetStatusBarColor(c[1] or 0.28, c[2] or 0.68, c[3] or 0.96, c[4] or 1)
 		pBar._icon:SetTexture(cur.customIcon or res.icon)
 		pBar._icon:SetShown(cur.showIcon)
-		pBar._name:SetText((cur.showName ~= false) and ((res.name and res.name ~= "") and res.name or cur.name) or "")
+		pBar._name:SetText((cur.showName ~= false) and auraLabel((res.name and res.name ~= "") and res.name or cur.name, cur.query) or "")
 		pBar._name:SetShown(cur.showName ~= false)
 		if pBar._dur then pBar._dur:SetShown(cur.showTimer ~= false) end
 	elseif cur.display == "text" then
 		pText:Show()
 		pText.Val:SetTextColor(c[1] or 1, c[2] or 1, c[3] or 1, 1)
 		local isLit = type(cur.textFormat) == "string" and cur.textFormat ~= "" and not cur.textFormat:find("%%[pns]")
-		pText.Val:SetText((isLit and cur.textFormat) or (cur.textFormat == "%n" and (res.name or cur.name)) or (cur.textFormat == "%s" and "3") or "12.4 (3)")
+		pText.Val:SetText((isLit and cur.textFormat) or (cur.textFormat == "%n" and auraLabel(res.name or cur.name, cur.query)) or (cur.textFormat == "%s" and "3") or "12.4 (3)")
 	elseif cur.display == "progresstexture" then
 		pProg:Show()
 		pProg.Tex:SetTexture(cur.customIcon or res.icon)
@@ -527,7 +528,7 @@ local function layoutActiveTab(view, cur, res, groups, activeGrp, ry, pad, inner
 				sr._spellName = hit.name
 				sr.Icon:SetTexture(hit.icon)
 				local tag = hit.isProc and " [Proc]" or (hit.cat and (" [" .. hit.cat .. "]") or "")
-				sr.Label:SetText(hit.name .. " (" .. hit.ranks .. ")" .. tag)
+				sr.Label:SetText(auraLabel(hit.name, hit.spellID) .. " (" .. hit.ranks .. ")" .. tag)
 				sr:ClearAllPoints(); sr:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); sr:SetWidth(innerW); sr:Show()
 				ry = ry + 24
 			end
@@ -796,7 +797,7 @@ local function layoutBrowserDrawer(view, padX, topY, w)
 			row._entry = entry
 			local res = SI and SI.Resolve and SI.Resolve(entry.query, false)
 			row.Icon:SetTexture((res and res.icon) or 134400)
-			row.Name:SetText(entry.name or entry.query)
+			row.Name:SetText(auraLabel(entry.name or entry.query, entry.query))
 			row.Meta:SetText(metaText(entry.display, entry.trigger))
 			row:ClearAllPoints(); row:SetPoint("TOPLEFT", tb, "TOPLEFT", 10, -cy); row:SetWidth(max(120, w - 20)); row:Show()
 			cy = cy + 26
@@ -930,7 +931,7 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 				row.SelBg:SetShown(sel); row.SelBar:SetShown(sel); row.Check:SetChecked(it.enabled)
 				local res = SI and SI.Resolve and SI.Resolve(it.query, it.exactID)
 				row.Icon:SetTexture(it.customIcon or (res and res.icon) or 134400)
-				row.Name:SetText(it.name ~= "" and it.name or L["New aura"])
+				row.Name:SetText(it.name ~= "" and auraLabel(it.name, it.query) or L["New aura"])
 				row.Meta:SetText(metaText(it.display, it.trigger))
 				row:Show(); ty = ty + 38
 			end

@@ -212,7 +212,7 @@ AE.SPEC_TEMPLATES = {
 		},
 		elemental = {
 			{ name = "Chain Lightning",    query = "Chain Lightning",    trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
-			{ name = "Elemental Mastery",  query = "Elemental Mastery",  trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "elemental" },
+			{ name = "Lightning Mastery",  query = "16166",              trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", specOnly = "elemental" },
 		},
 		enhancement = {
 			{ name = "Stormstrike",        query = "Stormstrike",        trigger = "cooldown", unit = "player", display = "icon", group = "grp_cooldowns", size = 38 },
@@ -255,7 +255,7 @@ AE.SPEC_TEMPLATES = {
 		general = {
 			{ name = "Demon Armor",        query = "Demon Armor",        trigger = "missing",  unit = "player", display = "icon", group = "grp_missing", glow = true },
 			{ name = "Corruption",         query = "Corruption",         trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 20, pandemic = 5, color = { 0.65, 0.30, 0.90, 1 } },
-			{ name = "Curse of Agony",     query = "Curse of Agony",     trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, pandemic = 6, color = { 0.85, 0.45, 0.90, 1 } },
+			{ name = "Curse of Agony",     query = "980",                trigger = "debuff",   unit = "target", display = "bar",  group = "grp_dots", onlyMine = true, width = 180, height = 18, pandemic = 6, color = { 0.85, 0.45, 0.90, 1 } },
 		},
 		procs = {
 			{ name = "Shadow Trance",      query = "17941",   trigger = "proc", unit = "player", display = "overlay", group = "grp_procs", overlayArt = "arc_shadow", overlayPos = "SIDES", color = { 0.72, 0.32, 0.95, 1 }, sound = true, soundKit = "raidwarning" },
@@ -550,6 +550,11 @@ function AE.NormalizeGroup(raw)
 		sortBy = sortBy,
 		pos = pos,
 	}
+end
+
+-- What the screen calls an aura: the name its spell resolved to, else its own, in the client's language.
+local function auraLabel(it, resolved)
+	return ns.AuraClassKits.AuraLabel(resolved and resolved.name or it.name, it.query)
 end
 
 function AE.NormalizeItem(raw)
@@ -881,7 +886,7 @@ function AE.DuplicateItem(id)
 	if not orig then return nil end
 	local clone = deepCopy(orig)
 	clone.id = nextID("aura")
-	clone.name = orig.name .. " (" .. (L["Copy"] or "Copy") .. ")"
+	clone.name = auraLabel(orig) .. " (" .. (L["Copy"] or "Copy") .. ")"
 	return AE.SaveItem(clone)
 end
 
@@ -1831,7 +1836,7 @@ local function bindSlotVisual(button, node, w, h, cont, host, isMulti)
 	if button.SetHideTooltipInCombat then pcall(button.SetHideTooltipInCombat, button, true) end
 
 	if not button._arVisual then
-		button._arVisual = createDisplayVisual(button, it, it.customIcon or node.resolved.icon, node.resolved.name or it.name)
+		button._arVisual = createDisplayVisual(button, it, it.customIcon or node.resolved.icon, auraLabel(it, node.resolved))
 		node._nativeVisuals = node._nativeVisuals or {}
 		node._nativeVisuals[#node._nativeVisuals + 1] = button._arVisual
 	else
@@ -1972,7 +1977,7 @@ local function buildAuraNode(node)
 				if cont.Show then cont:Show() end
 				node._container = cont
 				node._isMultiSlot = true
-				local pVis = createDisplayVisual(host, it, node.resolved.icon, node.resolved.name or it.name)
+				local pVis = createDisplayVisual(host, it, node.resolved.icon, auraLabel(it, node.resolved))
 				if pVis._icon and pVis._icon.SetDesaturated then pcall(pVis._icon.SetDesaturated, pVis._icon, true) end
 				if pVis._icon and pVis._icon.SetVertexColor then pVis._icon:SetVertexColor(0.75, 0.85, 1.0, 0.75) end
 				if pVis.Hide then pVis:Hide() end
@@ -2099,7 +2104,7 @@ local function buildAuraNode(node)
 
 				-- In "always" mode, keep a desaturated fallback icon behind native container
 				if it.mode == "always" then
-					local bgVis = createDisplayVisual(node.frame, it, node.resolved.icon, node.resolved.name or it.name)
+					local bgVis = createDisplayVisual(node.frame, it, node.resolved.icon, auraLabel(it, node.resolved))
 					if bgVis._icon and bgVis._icon.SetDesaturated then pcall(bgVis._icon.SetDesaturated, bgVis._icon, true) end
 					if bgVis._icon and bgVis._icon.SetVertexColor then bgVis._icon:SetVertexColor(0.55, 0.55, 0.6, 0.75) end
 					if bgVis.SetFrameLevel and cont.GetFrameLevel then
@@ -2116,7 +2121,7 @@ local function buildAuraNode(node)
 
 	-- Hybrid WA2-style Cooldown + Active Buff/Debuff overlay: base cooldown visual + elevated native AddAuraSlot
 	if it.trigger == "cooldown_aura" then
-		local vis = createDisplayVisual(host, it, node.resolved.icon, node.resolved.name or it.name)
+		local vis = createDisplayVisual(host, it, node.resolved.icon, auraLabel(it, node.resolved))
 		if vis.ClearAllPoints and vis.SetAllPoints then
 			vis:ClearAllPoints()
 			vis:SetAllPoints(host)
@@ -2178,7 +2183,7 @@ local function buildAuraNode(node)
 	if (it.trigger == "missing" or it.mode == "missing_or_expiring") and #node.resolved.ids > 0 then
 		clip = buildMissingGroupClip(node, host, w, h)
 	end
-	local vis = createDisplayVisual(clip or host, it, node.resolved.icon, node.resolved.name or it.name)
+	local vis = createDisplayVisual(clip or host, it, node.resolved.icon, auraLabel(it, node.resolved))
 	if vis.ClearAllPoints and vis.SetAllPoints then
 		vis:ClearAllPoints()
 		vis:SetAllPoints(host)
@@ -2878,7 +2883,7 @@ local function configurePreviewTooltip(node)
 		f:SetScript("OnEnter", function(self)
 			if inCombat() or not previewing then return end
 			local spellID = node.resolved and node.resolved.primaryID
-			local label = (node.resolved and node.resolved.name) or node.item.name
+			local label = auraLabel(node.item, node.resolved)
 			tip:SetOwner(self, "ANCHOR_TOP")
 			if spellID and tip.SetSpellByID then tip:SetSpellByID(spellID)
 			elseif tip.SetText then tip:SetText(label) end
@@ -3188,7 +3193,7 @@ local function rebuildAll()
 			if not gf then
 				local pt, rel, x, y = posForItem(it.id)
 				f:SetPoint(pt, UIParent, rel, x, y)
-				local itemID, itemName = it.id, it.name
+				local itemID, itemName = it.id, auraLabel(it)
 				registerAuraMover({
 					key = "aura_item_" .. itemID,
 					label = itemName or itemID,
