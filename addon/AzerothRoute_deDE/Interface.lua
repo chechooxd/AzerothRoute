@@ -5319,7 +5319,7 @@ L["Inside a dungeon or raid: its bosses in order, which ones are down, what they
 
 -- UI/DungeonMap.lua
 L["Floor plan"] = "Grundriss"
-L["There is no floor plan for this place yet. The Deadmines have one, on the Map tab of their page."] = "Für diesen Ort gibt es noch keinen Grundriss. Die Todesminen haben einen, auf ihrer Seite unter Karte."
+L["There is no floor plan for this place yet."] = "Für diesen Ort gibt es noch keinen Grundriss."
 L["Show or hide the dungeon's floor plan"] = "Grundriss des Dungeons ein- oder ausblenden"
 L["The cove with the ship"] = "Die Bucht mit dem Schiff"
 L["You"] = "Du"
@@ -5331,3 +5331,4 @@ L["Wheel: zoom. Drag: move the plan."] = "Mausrad: Zoom. Ziehen: Grundriss beweg
 L["You appear here once you are inside."] = "Du erscheinst hier, sobald du drinnen bist."
 L["You: the lit part, approximate. Without AzerothRoute: %s"] = "Du: der helle Teil, ungefähr. Ohne AzerothRoute: %s"
 L["The lit part is where you are. The game gives no exact spot in here."] = "Du bist im hellen Teil. Den genauen Punkt verrät das Spiel hier drinnen nicht."
+L["Floor %d of %d, from the bottom"] = "Ebene %d von %d, von unten"

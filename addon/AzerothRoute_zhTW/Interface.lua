@@ -5274,7 +5274,7 @@ L["Inside a dungeon or raid: its bosses in order, which ones are down, what they
 
 -- UI/DungeonMap.lua
 L["Floor plan"] = "平面圖"
-L["There is no floor plan for this place yet. The Deadmines have one, on the Map tab of their page."] = "這裡還沒有平面圖。死亡礦坑有一張，在其頁面的地圖標籤中。"
+L["There is no floor plan for this place yet."] = "這裡還沒有平面圖。"
 L["Show or hide the dungeon's floor plan"] = "顯示或隱藏地城平面圖"
 L["The cove with the ship"] = "停船的海灣"
 L["You"] = "你"
@@ -5286,3 +5286,4 @@ L["Wheel: zoom. Drag: move the plan."] = "滾輪：縮放。拖曳：移動平�
 L["You appear here once you are inside."] = "進入後你會顯示在這裡。"
 L["You: the lit part, approximate. Without AzerothRoute: %s"] = "你：明亮部分（大致）。未使用AzerothRoute：%s"
 L["The lit part is where you are. The game gives no exact spot in here."] = "你在明亮的部分。遊戲在這裡不提供精確位置。"
+L["Floor %d of %d, from the bottom"] = "第%d層，共%d層，由下往上"

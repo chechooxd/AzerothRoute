@@ -5274,7 +5274,7 @@ L["Inside a dungeon or raid: its bosses in order, which ones are down, what they
 
 -- UI/DungeonMap.lua
 L["Floor plan"] = "평면도"
-L["There is no floor plan for this place yet. The Deadmines have one, on the Map tab of their page."] = "이곳의 평면도는 아직 없습니다. 죽음의 폐광은 해당 페이지의 지도 탭에 있습니다."
+L["There is no floor plan for this place yet."] = "이곳의 평면도는 아직 없습니다."
 L["Show or hide the dungeon's floor plan"] = "던전 평면도 표시/숨기기"
 L["The cove with the ship"] = "배가 있는 만"
 L["You"] = "나"
@@ -5286,3 +5286,4 @@ L["Wheel: zoom. Drag: move the plan."] = "휠: 확대/축소. 끌기: 평면도 
 L["You appear here once you are inside."] = "안에 들어가면 여기에 표시됩니다."
 L["You: the lit part, approximate. Without AzerothRoute: %s"] = "나: 밝은 부분(대략). AzerothRoute 없음: %s"
 L["The lit part is where you are. The game gives no exact spot in here."] = "밝은 부분에 있습니다. 게임이 이 안에서는 정확한 위치를 알려 주지 않습니다."
+L["Floor %d of %d, from the bottom"] = "%d층 / %d층, 아래부터"

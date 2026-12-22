@@ -5264,7 +5264,7 @@ L["Inside a dungeon or raid: its bosses in order, which ones are down, what they
 
 -- UI/DungeonMap.lua
 L["Floor plan"] = "План"
-L["There is no floor plan for this place yet. The Deadmines have one, on the Map tab of their page."] = "Для этого места плана пока нет. Он есть у Мертвых копей, на вкладке карты на их странице."
+L["There is no floor plan for this place yet."] = "Для этого места плана пока нет."
 L["Show or hide the dungeon's floor plan"] = "Показать или скрыть план подземелья"
 L["The cove with the ship"] = "Бухта с кораблем"
 L["You"] = "Вы"
@@ -5276,3 +5276,4 @@ L["Wheel: zoom. Drag: move the plan."] = "Колесо: масштаб. Пере
 L["You appear here once you are inside."] = "Вы появитесь здесь, когда войдете внутрь."
 L["You: the lit part, approximate. Without AzerothRoute: %s"] = "Вы: освещенная часть, примерно. Без AzerothRoute: %s"
 L["The lit part is where you are. The game gives no exact spot in here."] = "Вы в освещенной части. Точного места игра здесь не сообщает."
+L["Floor %d of %d, from the bottom"] = "Уровень %d из %d, снизу"

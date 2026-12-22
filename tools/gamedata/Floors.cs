@@ -15,14 +15,19 @@ static class Floors
     const double Centre = 51200.0 / 3; // world 0 in a placement's coordinates
 
     // A boss's spot is set by hand (world coordinates), checked against the room it falls in.
-    sealed record Boss(int Npc, double North, double West);
+    sealed record Boss(int Npc, double North, double West, int Floor = 1);
     // A part the minimap has no picture of: its rooms, and the bosses in it.
     sealed record Blank(string Text, int[] Groups, int[] Npcs);
     // A stretch of the way, in order: its rooms, a room whose name the game shows there (-1: none of its own), the boss
     // whose death opens the next one, and where who is in it is drawn (the building's own coordinates).
     sealed record Stretch(int[] Groups, int NameOf, int Boss, (double X, double Y) Spot);
-    // Skip: rooms on the outer side of the portal.
-    sealed record Dungeon(int Map, string Key, int Building, int[] Skip, (double North, double West) Entrance, Boss[] Bosses, Blank[] Blanks, Stretch[] Stretches);
+    // Skip: rooms on the outer side of the portal. Ordered: the stretches follow one another, so an unnamed one is known
+    // by the named one beside it. Heights: where each floor above the first begins (a room's lowest point).
+    sealed record Dungeon(int Map, string Key, int Building, int[] Skip, (double North, double West) Entrance, Boss[] Bosses, Blank[] Blanks, Stretch[] Stretches,
+        bool Ordered = true, double[]? Heights = null, int EntranceFloor = 1)
+    {
+        public int FloorOf(double low) => 1 + (Heights?.Count(h => low >= h) ?? 0);
+    }
 
     static readonly Dungeon[] All =
     [
@@ -30,7 +35,18 @@ static class Floors
             [new(644, -192.2, -441.7), new(643, -289.6, -513.4), new(1763, -178, -578)],
             [new("The cove with the ship", [27, 29, 31, 33, 42, 43], [646, 647, 639, 645])],
             [new([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 35], -1, 0, (228, -32)), new([41], 41, 643, (122, 152)), new([18, 19, 20], -1, 0, (52, 108)),
-             new([21], 21, 1763, (71, 40)), new([13, 14, 15, 16], -1, 0, (2, -46)), new([17], 17, 0, (-58, -58))]),
+             new([21], 21, 1763, (71, 40)), new([13, 14, 15, 16], -1, 0, (2, -46)), new([17], 17, 0, (-40, -12))]),
+        // Three rings around a pit; the game names each ring and each great room.
+        new(109, "sunken-temple", 5742583, [], (-319.2, 99.9),
+            [new(8580, -468, 97), new(8443, -460, 276, 2), new(5709, -645, -10, 2), new(5722, -640, 120, 2), new(5719, -640, 70, 2),
+             new(5720, -505, 95, 2), new(5721, -425, 95, 2), new(5710, -440, -65, 2), new(5711, -475, -105, 2)],
+            [],
+            [new([93, 102, 104, 105, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121], -1, 0, (345, -120)),
+             new([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 27, 28, 29, 30], 3, 0, (530, -170)),
+             new([15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26], 15, 0, (530, -170)),
+             new([91], 91, 0, (465, -110)), new([101], 101, 0, (495, -120)),
+             new([0], 0, 0, (495, -290)), new([1], 1, 0, (680, 0)), new([2], 2, 0, (505, 60))],
+            Ordered: false, Heights: [-112, -80]),
     ];
 
     sealed record Group(float[] Lo, float[] Hi, uint File)
@@ -42,7 +58,7 @@ static class Floors
             return BitConverter.ToInt32(b, Chunks(b).First(c => c.Tag == "MOGP").At + 56);
         }
     }
-    sealed record Tile(int File, double Left, double Top, double W, double H, double Z, int Stretch);
+    sealed record Tile(int File, double Left, double Top, double W, double H, double Z, int Stretch, int Floor);
 
     static readonly string[] Locales = ["enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW"];
 
@@ -57,11 +73,12 @@ static class Floors
         lua.Append($"-- client's minimap pictures (wowf {game.Version}). Do not edit: run the tool again after a game update.\n");
         lua.Append("-- Floor plans of dungeons, north up, in yards from the plan's top left corner (UI/DungeonMap.lua draws them):\n");
         lua.Append("--   width, height; turn: the pictures' quarter turns, counterclockwise;\n");
-        lua.Append("--   tiles = { { FileDataID, left, top, width, height, stretch }, ... }, the lowest floor first;\n");
-        lua.Append("--   entrance = { x, y }; bosses = { [npc] = { x, y } };\n");
+        lua.Append("--   tiles = { { FileDataID, left, top, width, height, stretch (0: none), floor }, ... }, the lowest floor first;\n");
+        lua.Append("--   floors: how many, 1 the lowest; entrance = { x, y, floor }; bosses = { [npc] = { x, y, floor } };\n");
         lua.Append("--   blanks: parts the game has no picture of, { left, top, width, height, text, npcs };\n");
-        lua.Append("--   stretches: the way through, in order, { x, y (where to draw who is in it), boss = the one it ends with,\n");
+        lua.Append("--   stretches: the way through, in order, { x, y (where to draw who is in it), floor, boss = the one it ends with,\n");
         lua.Append("--     names = what the game calls the place, in every language; none where it has no name of its own };\n");
+        lua.Append("--   ordered: the stretches follow one another;\n");
         lua.Append("--   north, west: the building's world position; left, top: its place on the plan; slant: degrees the plan is off north.\n\n");
         lua.Append("local ADDON, ns = ...\n\nns.DungeonFloors = {\n");
         foreach (var d in All)
@@ -95,7 +112,7 @@ static class Floors
                 double w = BitConverter.ToUInt32(blp, 12) / 2.0, h = BitConverter.ToUInt32(blp, 16) / 2.0;
                 double x = groups[g].Lo[0] + t.Int("BlockX") * 128, y = groups[g].Lo[1] + t.Int("BlockY") * 128;
                 var b = Box(x, y, x + w, y + h);
-                tiles.Add(new(t.Int("FileDataID"), b.L, b.T, b.W, b.H, groups[g].Lo[2], Array.FindIndex(d.Stretches, s => s.Groups.Contains(g)) + 1));
+                tiles.Add(new(t.Int("FileDataID"), b.L, b.T, b.W, b.H, groups[g].Lo[2], Array.FindIndex(d.Stretches, s => s.Groups.Contains(g)) + 1, d.FloorOf(groups[g].Lo[2])));
                 rooms.Add(Box(groups[g].Lo[0], groups[g].Lo[1], groups[g].Hi[0], groups[g].Hi[1]));
             }
             if (tiles.Count == 0) { Console.WriteLine($"{d.Key}: no minimap pictures"); return 1; }
@@ -104,12 +121,12 @@ static class Floors
             var all = rooms.Concat(blanks.Select(b => b.Box)).ToList();
             double left = all.Min(r => r.L) - 4, top = all.Max(r => r.T) + 4;
             double width = all.Max(r => r.L + r.W) + 4 - left, height = top - all.Min(r => r.T - r.H) + 4;
-            string At(double north, double west) { var p = World(north, west); return $"{{ {N(p.E - left)}, {N(top - p.N)} }}"; }
+            string At(double north, double west, int floor) { var p = World(north, west); return $"{{ {N(p.E - left)}, {N(top - p.N)}, {floor} }}"; }
 
-            lua.Append($"\t[\"{d.Key}\"] = {{\n\t\tmap = {d.Map}, width = {N(width)}, height = {N(height)}, turn = {turn},\n");
+            lua.Append($"\t[\"{d.Key}\"] = {{\n\t\tmap = {d.Map}, width = {N(width)}, height = {N(height)}, turn = {turn}, floors = {1 + (d.Heights?.Length ?? 0)}, ordered = {(d.Ordered ? "true" : "false")},\n");
             lua.Append($"\t\tnorth = {N(Centre - pz)}, west = {N(Centre - px)}, left = {N(left)}, top = {N(top)}, slant = {N(slant)},\n");
-            lua.Append($"\t\tentrance = {At(d.Entrance.North, d.Entrance.West)},\n\t\tbosses = {{\n");
-            foreach (var b in d.Bosses) lua.Append($"\t\t\t[{b.Npc}] = {At(b.North, b.West)},\n");
+            lua.Append($"\t\tentrance = {At(d.Entrance.North, d.Entrance.West, d.EntranceFloor)},\n\t\tbosses = {{\n");
+            foreach (var b in d.Bosses) lua.Append($"\t\t\t[{b.Npc}] = {At(b.North, b.West, b.Floor)},\n");
             lua.Append("\t\t},\n\t\tblanks = {\n");
             foreach (var (b, r) in blanks)
                 lua.Append($"\t\t\t{{ {N(r.L - left)}, {N(top - r.T)}, {N(r.W)}, {N(r.H)}, text = \"{b.Text}\", npcs = {{ {string.Join(", ", b.Npcs)} }} }},\n");
@@ -117,7 +134,7 @@ static class Floors
             foreach (var s in d.Stretches)
             {
                 var p = Turned(s.Spot.X, s.Spot.Y);
-                lua.Append($"\t\t\t{{ {N(p.E - left)}, {N(top - p.N)}");
+                lua.Append($"\t\t\t{{ {N(p.E - left)}, {N(top - p.N)}, {d.FloorOf(groups[s.Groups[0]].Lo[2])}");
                 if (s.Boss != 0) lua.Append($", boss = {s.Boss}");
                 if (s.NameOf >= 0)
                 {
@@ -130,7 +147,7 @@ static class Floors
             }
             lua.Append("\t\t},\n\t\ttiles = {\n");
             foreach (var t in tiles.OrderBy(t => t.Z).ThenBy(t => t.File))
-                lua.Append($"\t\t\t{{ {t.File}, {N(t.Left - left)}, {N(top - t.Top)}, {N(t.W)}, {N(t.H)}, {t.Stretch} }},\n");
+                lua.Append($"\t\t\t{{ {t.File}, {N(t.Left - left)}, {N(top - t.Top)}, {N(t.W)}, {N(t.H)}, {t.Stretch}, {t.Floor} }},\n");
             lua.Append("\t\t},\n\t},\n");
             Console.WriteLine($"{d.Key}: {tiles.Count} pictures, {width:0}x{height:0} yd");
         }
@@ -183,6 +200,8 @@ static class Floors
                         if (BitConverter.ToInt32(b, p) == building)
                         {
                             var pos = Vec(b, p + 8);
+                            // A map that is one building puts it at zero, which is the middle of the world.
+                            if (pos[0] == 0 && pos[2] == 0) return (Centre, Centre, Vec(b, p + 20)[1]);
                             return (pos[0], pos[2], Vec(b, p + 20)[1]);
                         }
         throw new InvalidDataException($"building {building} is not on the map of WDT {wdt}");

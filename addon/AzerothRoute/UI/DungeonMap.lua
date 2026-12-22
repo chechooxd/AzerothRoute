@@ -3,6 +3,9 @@
 -- (Dungeons/Floors.lua says which and where; no art is shipped). Over it: the
 -- way in, the bosses whose spot is known (ticked once down, as the dungeon
 -- panel keeps them) and the parts the game has no picture of.
+-- A dungeon with floors shows one at a time, the others as a faint ground;
+-- the numbered buttons change it (a dot marks the one you are on) and it
+-- follows you when the game names a room of another floor.
 -- The wheel zooms on the pointer, a drag moves the plan, the title moves the
 -- window.
 --
@@ -19,6 +22,7 @@
 --   UI.DungeonMap.Open(key) / .Toggle(key) / .Refresh() / .Frame()
 --   UI.DungeonMap.Place(key, north, west) -> x, y in yards on the plan
 --   UI.DungeonMap.Zoom(factor [, vx, vy]) / .Fit()   -- vx, vy: the spot of the view that stays put
+--   UI.DungeonMap.SetFloor(n) / .Floor()   -- 1 is the lowest
 --   UI.DungeonMap.Stretch() -> the player's stretch, 1 up, or nil
 -- Opened from the dungeon panel, the Map tab of the dungeon's page and
 -- /ar dungeonmap. Its spot is kept in dungeons.mapPos.
@@ -37,6 +41,8 @@ local PAD, HEAD_H, FOOT_H = 10, 34, 30
 local MARGIN = 14       -- px kept free around the whole plan
 local MAX_ZOOM, STEP = 5, 1.25
 local DIM = 0.5         -- the stretches you are not on
+local GHOST = 0.16      -- the floors not shown
+local CARD_W = 180
 local ROW = 17
 local PREFIX = "AZRMap"
 -- Texture corners (UL, LL, UR, LR) for a picture turned counterclockwise.
@@ -46,10 +52,11 @@ local TURN = {
 	{ 1, 1, 1, 0, 0, 1, 0, 0 },
 	{ 0, 1, 1, 1, 0, 0, 1, 0 },
 }
-local LAYERS = { "BACKGROUND", "BORDER", "ARTWORK" }
+local LAYERS = { "BORDER", "ARTWORK" } -- the floor shown; the others are the ground under it
 
 local F
 local cur                -- the dungeon shown
+local level = 1          -- the floor shown
 local zoom, cx, cy = 1   -- times the size that fits; the yards at the middle of the view
 local moved = false      -- the player moved the plan: it no longer follows them
 local here, hereMap      -- the stretch the player is on
@@ -60,6 +67,7 @@ local function floors(key) return key and ns.DungeonFloors and ns.DungeonFloors[
 function DM.Has(key) return floors(key) ~= nil end
 function DM.Frame() return F end
 function DM.Stretch() return here end
+function DM.Floor() return level end
 
 function DM.Place(key, north, west)
 	local d = floors(key)
@@ -107,6 +115,8 @@ local function findStretch(key, d)
 		return at
 	end
 	if not lastNamed then return 1 end
+	-- Rooms round a middle: an unnamed one says no more than the last named.
+	if not d.ordered then return lastNamed end
 	-- Out of a named room: on past it once its boss is down, else back.
 	local boss = d.stretches[lastNamed].boss
 	local side = boss and bossDown(key, boss) and lastNamed + 1 or lastNamed - 1
@@ -180,6 +190,7 @@ local function readPlace()
 	end
 	if here ~= was then
 		if here then tell() end
+		if here and cur == key and not moved then level = d.stretches[here][3] end
 		if here and F and F:IsShown() and cur == key and zoom > 1 and not moved then DM.Me() end
 	end
 	DM.Refresh()
@@ -244,8 +255,18 @@ function DM.Me()
 	if not s then return end
 	if zoom == 1 then zoom = 2 end
 	moved = false
-	cx, cy = s[1], s[2]
+	cx, cy, level = s[1], s[2], s[3]
 	layout()
+	DM.Refresh()
+end
+
+function DM.SetFloor(n)
+	local d = floors(cur)
+	if not (F and d and n >= 1 and n <= d.floors) then return end
+	level = n
+	-- Looking elsewhere: it stays there until asked back (or all of it is shown again).
+	local s = here and d.map == hereMap and d.stretches[here]
+	moved = s and s[3] ~= n or false
 	DM.Refresh()
 end
 
@@ -355,10 +376,15 @@ local function drawPeople()
 	local d, k = floors(cur), scale()
 	local n, rows, unknown, exact = 0, {}, {}, false
 	local inside = here ~= nil and hereMap == d.map
+	local crowd = {} -- floor -> whether someone is on it, "me" for the player's
 	local function put(unit, name, stretch, me)
 		local x, y = exactSpot(unit, d)
-		local s = not x and stretch and d.stretches[stretch]
+		local s = stretch and d.stretches[stretch]
 		if not (x or s) then return false end
+		-- Their floor is their stretch's; without one, any.
+		local on = s and s[3] or level
+		crowd[on] = me and "me" or crowd[on] or "other"
+		if on ~= level then return true end
 		n = n + 1
 		local p = person(n)
 		local r, g, b = Theme.ClassColor(classOf(unit))
@@ -390,6 +416,14 @@ local function drawPeople()
 	end
 	for i = n + 1, #F.people do F.people[i]:Hide() end
 	F.Center:SetShown(inside)
+	F.Tools:SetWidth(inside and 154 or 128)
+	for i = 1, d.floors do
+		local b = F.floors[i]
+		if b then
+			b.Dot:SetShown(crowd[i] ~= nil)
+			W.Color(b.Dot, crowd[i] == "me" and "accent" or "text")
+		end
+	end
 	if not inside then
 		F.Note:SetText(L["You appear here once you are inside."])
 	elseif exact then
@@ -407,6 +441,7 @@ local function blank(i)
 	if b then return b end
 	b = CreateFrame("Frame", nil, F.Plan)
 	b:SetFrameLevel(F.Plan:GetFrameLevel() + 1)
+	b:SetWidth(CARD_W)
 	b.Edge = b:CreateTexture(nil, "BACKGROUND", nil, -2)
 	b.Edge:SetAllPoints(b)
 	b.Fill = b:CreateTexture(nil, "BACKGROUND", nil, -1)
@@ -429,22 +464,81 @@ end
 local function rest(pool, from) for i = from, #pool do pool[i]:Hide() end end
 
 local function drawTiles(d)
-	local n = #d.tiles
 	for i, t in ipairs(d.tiles) do
 		local tex = F.tiles[i]
 		if not tex then
 			tex = F.Plan:CreateTexture()
 			F.tiles[i] = tex
 		end
-		-- The higher floor over the lower one: 48 steps of draw order.
-		local step = n > 48 and floor((i - 1) * 48 / n) or i - 1
-		tex:SetDrawLayer(LAYERS[floor(step / 16) + 1], step % 16 - 8)
 		tex:SetTexture(t[1])
 		local c = TURN[d.turn]
 		tex:SetTexCoord(c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
 		tex:Show()
 	end
-	rest(F.tiles, n + 1)
+	rest(F.tiles, #d.tiles + 1)
+end
+
+-- The floor shown over the others, each from its lowest room up (32 and 16
+-- steps of draw order), lit where the player is.
+local function lightTiles(d, lit)
+	local count, at = {}, {}
+	for _, t in ipairs(d.tiles) do
+		local on = t[7] == level
+		count[on] = (count[on] or 0) + 1
+	end
+	for i, t in ipairs(d.tiles) do
+		local on, tex = t[7] == level, F.tiles[i]
+		at[on] = (at[on] or -1) + 1
+		local steps = on and 32 or 16
+		local step = count[on] > steps and floor(at[on] * steps / count[on]) or at[on]
+		tex:SetDrawLayer(on and LAYERS[floor(step / 16) + 1] or "BACKGROUND", step % 16 - 8)
+		local v = not on and GHOST or (not lit or t[6] == lit) and 1 or DIM
+		tex:SetVertexColor(v, v, v, 1)
+	end
+end
+
+-- The floors' buttons, the top one first, over the zoom.
+local function floorButton(i)
+	local b = F.floors[i]
+	if b then return b end
+	b = CreateFrame("Button", nil, F.Levels)
+	b:SetSize(30, 26)
+	b:SetPoint("BOTTOM", F.Levels, "BOTTOM", 0, 2 + (i - 1) * 26)
+	W.Hover(b)
+	b.On = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+	b.On:SetAllPoints(b)
+	b.On:SetColorTexture(0.24, 0.25, 0.33, 1)
+	b.Label = W.Text(b, "label", "text")
+	b.Label:SetPoint("CENTER", b, "CENTER", 0, 0)
+	b.Label:SetText(tostring(i))
+	b.Dot = W.Tex(b, "OVERLAY", "circle", "accent")
+	b.Dot:SetSize(6, 6)
+	b.Dot:SetPoint("TOPRIGHT", b, "TOPRIGHT", -3, -3)
+	b.Dot:Hide()
+	b:SetScript("OnClick", function() DM.SetFloor(i) end)
+	b:SetScript("OnEnter", function(self)
+		local lines = {}
+		for _, who in ipairs(ns.Dungeons.Bosses(cur)) do
+			local at = floors(cur).bosses[who.npc]
+			if at and at[3] == i then lines[#lines + 1] = who.name end
+		end
+		W.Tooltip(self, "ANCHOR_LEFT", format(L["Floor %d of %d, from the bottom"], i, floors(cur).floors), lines)
+	end)
+	b:SetScript("OnLeave", pinLeave)
+	F.floors[i] = b
+	return b
+end
+
+local function drawFloors(d)
+	F.Levels:SetShown(d.floors > 1)
+	F.Levels:SetHeight(d.floors * 26 + 4)
+	for i = 1, d.floors do
+		local b = floorButton(i)
+		b.On:SetShown(i == level)
+		W.Color(b.Label, i == level and "text" or "textMuted")
+		b:Show()
+	end
+	rest(F.floors, d.floors + 1)
 end
 
 function DM.Refresh()
@@ -452,12 +546,10 @@ function DM.Refresh()
 	if not (F and F:IsShown() and d) then return end
 	local k, isDown = scale(), UI.DungeonPanel.IsDown
 	local lit = hereMap == d.map and here or nil
-	for i, t in ipairs(d.tiles) do
-		local v = (not lit or t[6] == lit) and 1 or DIM
-		F.tiles[i]:SetVertexColor(v, v, v, 1)
-	end
+	lightTiles(d, lit)
+	drawFloors(d)
 	local n = 0
-	if d.entrance then
+	if d.entrance and d.entrance[3] == level then
 		n = 1
 		setPin(1, d.entrance, "icon-gate", "success", L["Entrance"])
 	end
@@ -465,7 +557,7 @@ function DM.Refresh()
 	for _, b in ipairs(ns.Dungeons.Bosses(cur)) do
 		if b.npc then boss[b.npc] = b end
 		local at = d.bosses[b.npc]
-		if at then
+		if at and at[3] == level then
 			n = n + 1
 			local down = isDown(cur, b)
 			setPin(n, at, down and "check" or "icon-kill", down and "success" or "danger", b.name, down,
@@ -476,8 +568,8 @@ function DM.Refresh()
 	for i, a in ipairs(d.blanks) do
 		local b = blank(i)
 		b:ClearAllPoints()
-		b:SetPoint("TOPLEFT", F.Plan, "TOPLEFT", a[1] * k, -a[2] * k)
-		b:SetSize(a[3] * k, a[4] * k)
+		-- As large as its text, at the lower left of the part it stands for.
+		b:SetPoint("BOTTOMLEFT", F.Plan, "TOPLEFT", a[1] * k, -(a[2] + a[4]) * k)
 		-- The last stretch leads into it.
 		local inIt = lit == #d.stretches
 		if inIt then b.Edge:SetColorTexture(Theme.Color("accent")) else b.Edge:SetColorTexture(0.25, 0.27, 0.34, 1) end
@@ -491,6 +583,7 @@ function DM.Refresh()
 			end
 		end
 		b.Text:SetText(table.concat(lines, "\n"))
+		b:SetHeight(20 + (b.Title:GetStringHeight() or 14) + 4 + (b.Text:GetStringHeight() or 14 * #lines))
 		b:Show()
 	end
 	rest(F.blanks, #d.blanks + 1)
@@ -563,13 +656,22 @@ local function build()
 	F.Center = W.IconButton(F.Tools, "icon-user", 26, L["Center on me"], DM.Me, 14)
 	F.Center:SetPoint("LEFT", F.FitBtn, "RIGHT", 0, 0)
 
+	F.Levels = CreateFrame("Frame", nil, F.View)
+	F.Levels:SetFrameLevel(F.View:GetFrameLevel() + 20)
+	F.Levels:SetWidth(34)
+	F.Levels:SetPoint("BOTTOMRIGHT", F.Tools, "TOPRIGHT", 0, 6)
+	F.Levels:EnableMouse(true)
+	F.Levels.Fill = F.Levels:CreateTexture(nil, "BACKGROUND")
+	F.Levels.Fill:SetAllPoints(F.Levels)
+	F.Levels.Fill:SetColorTexture(0.12, 0.12, 0.16, 1)
+
 	F.Hint = W.Text(F, "small", "textMuted")
 	F.Hint:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", -PAD - 2, 10)
 	F.Hint:SetText(L["Wheel: zoom. Drag: move the plan."])
 	F.Note = W.Text(F, "small", "textDim")
 	F.Note:SetPoint("BOTTOMLEFT", F, "BOTTOMLEFT", PAD + 2, 10)
 	F.Note:SetPoint("RIGHT", F.Hint, "LEFT", -12, 0)
-	F.tiles, F.pins, F.blanks, F.people = {}, {}, {}, {}
+	F.tiles, F.pins, F.blanks, F.people, F.floors = {}, {}, {}, {}, {}
 
 	local wait = 0
 	F:SetScript("OnUpdate", function(_, elapsed)
@@ -602,8 +704,11 @@ function DM.Open(key)
 	if cur ~= key then
 		zoom, moved = 1, false
 		cx, cy = d.width / 2, d.height / 2
+		level = d.entrance and d.entrance[3] or 1
 	end
 	cur = key
+	local at = select(2, UI.DungeonPanel.Locate()) == d.map and here
+	if at and not moved then level = d.stretches[at][3] end
 	local info = ns.Dungeons.Get(key)
 	F.Title:SetText(info and info.name or "")
 	drawTiles(d)
@@ -617,7 +722,7 @@ end
 function DM.Toggle(key)
 	if F and F:IsShown() and (key == nil or key == cur) then return F:Hide() end
 	if not DM.Open(key or UI.DungeonPanel.Locate()) then
-		ns.Print(L["There is no floor plan for this place yet. The Deadmines have one, on the Map tab of their page."])
+		ns.Print(L["There is no floor plan for this place yet."])
 	end
 end
 

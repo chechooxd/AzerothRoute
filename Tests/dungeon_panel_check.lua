@@ -244,6 +244,45 @@ DM.Fit()
 assert(math.abs(f.Plan:GetWidth() - w0) < 0.01 and not f.Out:IsEnabled(), "back to the whole plan")
 DM.Me()
 assert(f.Plan:GetWidth() > w0 and f.Percent:GetText() == "200%", "on you, closer in")
+
+-- Floors: one at a time with its own bosses, following you by the game's names; one-floor plans have no buttons.
+assert(not f.Levels:IsShown(), "the Deadmines have one floor")
+roster, map, sub = {}, nil, nil
+fire("PLAYER_ENTERING_WORLD", false, false)
+assert(DM.Open("sunken-temple"), "Sunken Temple has a plan, from outside too")
+local st = ns.DungeonFloors["sunken-temple"]
+assert(f.Levels:IsShown() and f.floors[3]:IsShown() and DM.Floor() == st.entrance[3], "its floors, from the entrance's")
+local function shownBosses()
+	local out = {}
+	for _, p in ipairs(f.pins) do if p:IsShown() then out[p.psTitle] = true end end
+	return out
+end
+assert(shownBosses()["Entrance"] and shownBosses()["Atal'alarion"] and not shownBosses()["Avatar of Hakkar"], "the lowest floor's own")
+f.floors[2]:Click()
+assert(DM.Floor() == 2 and shownBosses()["Avatar of Hakkar"] and not shownBosses()["Atal'alarion"] and not shownBosses()["Entrance"], "a click changes floor")
+for i, t in ipairs(st.tiles) do
+	assert(t[7] >= 1 and t[7] <= 3 and (f.tiles[i]:GetVertexColor() == 1) == (t[7] == 2), "only the floor shown is lit: " .. t[1])
+end
+for npc in pairs(st.bosses) do
+	local known = false
+	for _, b in ipairs(D.Bosses("sunken-temple")) do known = known or b.npc == npc end
+	assert(known, "boss " .. npc .. " is one of the temple's")
+end
+map, run = 109, { id = 109, entered = 20000 }
+fire("PLAYER_ENTERING_WORLD", false, false)
+assert(go("Sala de los Malditos") == 3 and DM.Floor() == 3 and people() == "You", "up to the ring the game names: " .. DM.Floor())
+assert(f.floors[3].Dot:IsShown() and not f.floors[1].Dot:IsShown(), "your floor is marked")
+assert(go("") == 3, "an unnamed stair says no more than the last room")
+f.floors[1]:Click()
+assert(DM.Floor() == 1 and people() == "", "looking at another floor, you are not on it")
+go("Lair of the Chosen")
+assert(DM.Floor() == 1 and f.floors[2].Dot:IsShown(), "it does not pull you back")
+DM.Me()
+assert(DM.Floor() == 2 and people() == "You", "until you ask for yourself")
+map = 36
+fire("PLAYER_ENTERING_WORLD", false, false)
+DM.Open("deadmines")
+assert(not f.Levels:IsShown() and DM.Floor() == 1, "back to a plan of one floor")
 DP.Frame().Plan:Click()
 assert(not f:IsShown(), "a second click closes it")
 map = 230
