@@ -28,6 +28,23 @@ local CLASS_DISPLAY = {
 	DRUID   = "Druid",
 }
 
+-- A kit group is saved under its English name; the screen shows it in the client's language.
+-- A group the user renamed keeps the user's name.
+local KIT_GROUP_NAMES = {
+	["Active Buffs"] = true, ["Target Debuffs"] = true, ["Primary Rotation"] = true,
+	["Resource & Timers"] = true, ["Utility & Racials"] = true, ["Class Procs"] = true,
+}
+function Kits.GroupLabel(g)
+	local name = g.name
+	if type(g.id) ~= "string" or g.id:sub(1, 8) ~= "grp_kit_" then return name end
+	if KIT_GROUP_NAMES[name] then return ns.L_Aura(name) end
+	local class = CLASS_DISPLAY[g.classOnly]
+	if class and name == class .. " Kit" then
+		return ns.L_Aura("%s Kit"):format(ns.UI.ClassName(g.classOnly))
+	end
+	return name
+end
+
 local function kitGroups(classToken)
 	local slug = classToken:lower()
 	local parentID = "grp_kit_" .. slug

@@ -54,10 +54,10 @@ local CFG = {
 		{ key = "swing",         label = LA("Swing timer") },
 	},
 	units = {
-		{ key = "player", label = "Player" },
-		{ key = "target", label = "Target" },
-		{ key = "focus",  label = "Focus" },
-		{ key = "pet",    label = "Pet" },
+		{ key = "player", label = LA("Player") },
+		{ key = "target", label = LA("Target") },
+		{ key = "focus",  label = LA("Focus") },
+		{ key = "pet",    label = LA("Pet") },
 	},
 	modes = {
 		{ key = "normal",              label = LA("Normal") },
@@ -66,10 +66,10 @@ local CFG = {
 	},
 	dispels = {
 		{ key = "",        label = LA("All") },
-		{ key = "Magic",   label = "Magic" },
-		{ key = "Curse",   label = "Curse" },
-		{ key = "Disease", label = "Disease" },
-		{ key = "Poison",  label = "Poison" },
+		{ key = "Magic",   label = LA("Magic") },
+		{ key = "Curse",   label = LA("Curse") },
+		{ key = "Disease", label = LA("Disease") },
+		{ key = "Poison",  label = LA("Poison") },
 	},
 	displays = {
 		{ key = "icon",            label = L["Icon"] },
@@ -91,17 +91,17 @@ local CFG = {
 		{ key = "%p (%s)", label = "%p (%s)" },
 	},
 	overlayPos = {
-		{ key = "TOP",    label = "TOP" },
-		{ key = "BOTTOM", label = "BOTTOM" },
-		{ key = "LEFT",   label = "LEFT" },
-		{ key = "RIGHT",  label = "RIGHT" },
-		{ key = "SIDES",  label = "SIDES" },
+		{ key = "TOP",    label = LA("Top") },
+		{ key = "BOTTOM", label = LA("Bottom") },
+		{ key = "LEFT",   label = LA("Left") },
+		{ key = "RIGHT",  label = LA("Right") },
+		{ key = "SIDES",  label = LA("Sides") },
 	},
 	pipPos = {
-		{ key = "BOTTOM", label = "BOTTOM" },
-		{ key = "TOP",    label = "TOP" },
-		{ key = "LEFT",   label = "LEFT" },
-		{ key = "RIGHT",  label = "RIGHT" },
+		{ key = "BOTTOM", label = LA("Bottom") },
+		{ key = "TOP",    label = LA("Top") },
+		{ key = "LEFT",   label = LA("Left") },
+		{ key = "RIGHT",  label = LA("Right") },
 	},
 	gateOps = {
 		{ key = "",   label = LA("Off") },
@@ -117,11 +117,11 @@ local CFG = {
 		{ key = "pvp",   label = LA("PvP") },
 	},
 	soundKits = {
-		{ key = "default",     label = "Default" },
-		{ key = "raidwarning", label = "Raid Warning" },
-		{ key = "readycheck",  label = "Ready Check" },
-		{ key = "alarm",       label = "Alarm" },
-		{ key = "ping",        label = "Ping" },
+		{ key = "default",     label = LA("Default") },
+		{ key = "raidwarning", label = LA("Raid Warning") },
+		{ key = "readycheck",  label = LA("Ready Check") },
+		{ key = "alarm",       label = LA("Alarm") },
+		{ key = "ping",        label = LA("Ping") },
 		{ key = "none",        label = LA("Off") },
 	},
 	grows = {
@@ -231,15 +231,29 @@ function AS.Select(id)
 	if S.builtView and safeVisible(S.builtView) then relayout() end
 end
 
+local function labelOf(list, key)
+	for _, e in ipairs(list) do
+		if e.key == key then return e.label end
+	end
+	return key
+end
+
+local function metaText(display, trigger)
+	return labelOf(CFG.displays, display or "icon") .. " · " .. labelOf(CFG.triggers, trigger or "buff")
+end
+
+local function specLabel(key)
+	if key == "beastmastery" then return LA("Beast Mastery") end
+	return LA(key:sub(1, 1):upper() .. key:sub(2))
+end
+
+local function groupLabel(g) return ns.AuraClassKits.GroupLabel(g) end
+
 local function stylePanelCard(f)
 	local bg = f:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetTexture(WHITE)
 	W.Painter(bg, function(t) t:SetVertexColor(Theme.Color("panel")) end)
-	local bd = f:CreateTexture(nil, "BORDER")
-	bd:SetAllPoints()
-	bd:SetTexture(WHITE)
-	bd:SetAlpha(0.10)
 	if CC and CC.Border then CC.Border(f, 0.25, 0.28, 0.35, 0.65, 1) end
 	return bg
 end
@@ -437,13 +451,13 @@ local function syncInspectorControls(view, cur, groups, activeGrp)
 	for _, g in ipairs(groups) do
 		local gb = view.GroupBtns[g.id]
 		if not gb then
-			gb = makePill(rp, g.name, function()
+			gb = makePill(rp, groupLabel(g), function()
 				local c2 = currentItem()
 				if c2 then c2.group = g.id; AE.SaveItem(c2); relayout() end
 			end)
 			view.GroupBtns[g.id] = gb
 		else
-			W.SetButtonText(gb, g.name)
+			W.SetButtonText(gb, groupLabel(g))
 		end
 		stylePill(gb, cur.group == g.id)
 	end
@@ -649,7 +663,7 @@ local function layoutActiveTab(view, cur, res, groups, activeGrp, ry, pad, inner
 		for _, sk in ipairs(specList) do
 			local sb = view.LoadSpecBtns[sk]
 			if not sb then
-				sb = makePill(rp, sk:sub(1, 1):upper() .. sk:sub(2), function()
+				sb = makePill(rp, specLabel(sk), function()
 					local c2 = currentItem(); if c2 then c2.specOnly = sk; AE.SaveItem(c2); relayout() end
 				end)
 				view.LoadSpecBtns[sk] = sb
@@ -703,7 +717,7 @@ local function layoutActiveTab(view, cur, res, groups, activeGrp, ry, pad, inner
 			ry = ry + 30
 			view.DeleteGroupAllBtn:Show(); view.DeleteGroupAllBtn:ClearAllPoints(); view.DeleteGroupAllBtn:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry)
 			ry = ry + 30
-			S.settingRenameBox = true; view.RenameGroupBox:SetText(activeGrp.name); S.settingRenameBox = false
+			S.settingRenameBox = true; view.RenameGroupBox:SetText(groupLabel(activeGrp)); S.settingRenameBox = false
 			view.RenameGroupBox:Show(); view.RenameGroupBox:ClearAllPoints(); view.RenameGroupBox:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.RenameGroupBox:SetWidth(max(100, innerW - 120))
 			view.RenameGroupBtn:Show(); view.RenameGroupBtn:ClearAllPoints(); view.RenameGroupBtn:SetPoint("LEFT", view.RenameGroupBox, "RIGHT", 6, 0)
 			ry = ry + 30
@@ -753,9 +767,9 @@ local function layoutBrowserDrawer(view, padX, topY, w)
 	local catLabels = {
 		general = LA("General"),
 		procs   = LA("Procs"),
-		spec1   = specs[1] and (specs[1]:sub(1, 1):upper() .. specs[1]:sub(2)) or "Spec 1",
-		spec2   = specs[2] and (specs[2]:sub(1, 1):upper() .. specs[2]:sub(2)) or "Spec 2",
-		spec3   = specs[3] and (specs[3]:sub(1, 1):upper() .. specs[3]:sub(2)) or "Spec 3",
+		spec1   = specs[1] and specLabel(specs[1]) or "Spec 1",
+		spec2   = specs[2] and specLabel(specs[2]) or "Spec 2",
+		spec3   = specs[3] and specLabel(specs[3]) or "Spec 3",
 	}
 	local kx = 10
 	for _, ck in ipairs(CFG.catKeys) do
@@ -783,7 +797,7 @@ local function layoutBrowserDrawer(view, padX, topY, w)
 			local res = SI and SI.Resolve and SI.Resolve(entry.query, false)
 			row.Icon:SetTexture((res and res.icon) or 134400)
 			row.Name:SetText(entry.name or entry.query)
-			row.Meta:SetText((entry.display or "icon") .. " · " .. (entry.trigger or "buff"))
+			row.Meta:SetText(metaText(entry.display, entry.trigger))
 			row:ClearAllPoints(); row:SetPoint("TOPLEFT", tb, "TOPLEFT", 10, -cy); row:SetWidth(max(120, w - 20)); row:Show()
 			cy = cy + 26
 		else
@@ -917,7 +931,7 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 				local res = SI and SI.Resolve and SI.Resolve(it.query, it.exactID)
 				row.Icon:SetTexture(it.customIcon or (res and res.icon) or 134400)
 				row.Name:SetText(it.name ~= "" and it.name or L["New aura"])
-				row.Meta:SetText((it.display or "icon") .. " · " .. it.trigger)
+				row.Meta:SetText(metaText(it.display, it.trigger))
 				row:Show(); ty = ty + 38
 			end
 		end
@@ -945,7 +959,7 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 
 			local xLeft = isChild and 16 or 8
 			local arrow = (gid ~= "") and (exp and "[-] " or "[+] ") or ""
-			local label = arrow .. (grpObj and grpObj.name or L["Standalone"]) .. " (" .. totalCnt .. ")"
+			local label = arrow .. (grpObj and groupLabel(grpObj) or L["Standalone"]) .. " (" .. totalCnt .. ")"
 			if otherCls and not isChild then
 				label = label .. " · " .. LA("Other class")
 			end
@@ -1088,7 +1102,7 @@ local function buildToolbarAndDrawers(view)
 		relayout()
 	end, { height = 28 })
 	view.BrowserBtn = W.Button(bar, LA("Templates"), function() S.browserOpen = not S.browserOpen; relayout() end, { height = 28 })
-	view.PreviewBtn = W.Button(bar, L["Preview"], function() AE.SetPreview(not AE.IsPreview()); relayout() end, { height = 28 })
+	view.PreviewBtn = W.Button(bar, LA("Preview"), function() AE.SetPreview(not AE.IsPreview()); relayout() end, { height = 28 })
 	view.MoveBtn = W.Button(bar, L["Move frames"], function() openAuraMovers(nil, false) end, { height = 28 })
 	view.ShareBtn = W.Button(bar, L["Import / Export"], function() S.shareOpen = not S.shareOpen; relayout() end, { height = 28 })
 
@@ -1155,7 +1169,7 @@ local function buildToolbarAndDrawers(view)
 	end, { height = 22, primary = true })
 	view.ClassBtns = {}
 	for _, cls in ipairs(CFG.classes) do
-		view.ClassBtns[cls] = makePill(tb, cls:sub(1, 1) .. cls:sub(2):lower(), function()
+		view.ClassBtns[cls] = makePill(tb, ns.UI.ClassName(cls), function()
 			S.browserClass = cls; S.browserCat = "procs"; relayout()
 		end)
 	end
@@ -1362,7 +1376,7 @@ local function buildInspectorWidgets(view, rp)
 
 	view.LoadClassHeader = makeHeader(rp, LA("Class")); view.LoadClassBtns = {}
 	view.LoadClassBtns[""] = makePill(rp, LA("Any"), function() local c = currentItem(); if c then c.classOnly = nil; c.specOnly = ""; AE.SaveItem(c); relayout() end end)
-	for _, cls in ipairs(CFG.classes) do view.LoadClassBtns[cls] = makePill(rp, cls:sub(1, 3), function() local c = currentItem(); if c then c.classOnly = cls; AE.SaveItem(c); relayout() end end) end
+	for _, cls in ipairs(CFG.classes) do view.LoadClassBtns[cls] = makePill(rp, ns.UI.ClassName(cls), function() local c = currentItem(); if c then c.classOnly = cls; AE.SaveItem(c); relayout() end end) end
 	view.LoadSpecHeader = makeHeader(rp, LA("Specialization")); view.LoadSpecBtns = {}
 	view.TalentHeader = makeHeader(rp, LA("Talent Spell ID"))
 	view.TalentIDBox = W.SearchBox(rp, "0", function(txt, typing) if not S.settingTalentIDBox and not typing then local c = currentItem(); if c then c.talentSpellID = tonumber(txt) or 0; AE.SaveItem(c); relayout() end end end)
@@ -1390,7 +1404,7 @@ local function buildInspectorWidgets(view, rp)
 	view.RenameGroupBox = W.SearchBox(rp, LA("Rename group"), function() end); view.RenameGroupBox:SetHeight(24)
 	view.RenameGroupBtn = W.Button(rp, LA("Rename group"), function()
 		local c = currentItem(); local grp = c and c.group ~= "" and AE.GetGroup(c.group); local txt = view.RenameGroupBox:GetText()
-		if grp and type(txt) == "string" and txt ~= "" then grp.name = txt; AE.SaveGroup(grp); relayout() end
+		if grp and type(txt) == "string" and txt ~= "" and txt ~= groupLabel(grp) then grp.name = txt; AE.SaveGroup(grp); relayout() end
 	end, { height = 24 })
 	view.DeleteGroupBtn = W.Button(rp, LA("Delete group"), function() local c = currentItem(); if c and c.group ~= "" then AE.DeleteGroup(c.group); relayout() end end, { height = 24 })
 	view.DeleteGroupAllBtn = W.Button(rp, LA("Delete group + auras"), function() local c = currentItem(); if c and c.group ~= "" then AE.DeleteGroup(c.group, true); S.selectedID = nil; currentItem(); relayout() end end, { height = 24, danger = true })

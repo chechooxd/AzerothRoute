@@ -1226,7 +1226,7 @@ local function ensureGroupFrame(g)
 
 	registerAuraMover({
 		key = "aura_grp_" .. gid,
-		label = g.name or gid,
+		label = ns.AuraClassKits.GroupLabel(g) or gid,
 		category = "auras",
 		frame = function() return groupFrames[gid] end,
 		size = function()
