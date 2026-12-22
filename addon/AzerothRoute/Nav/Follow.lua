@@ -222,6 +222,7 @@ function Follow.Reset(S)
 	S.marked = false -- S.dbl is the last path's until Follow.Mark
 	S.reached = 0 -- the furthest floor change come within REACH of, outdoors (blocked)
 	S.aimSeg = nil -- the corridor's last aim's segment (Step)
+	S.nearest = nil -- the fewest yards left on this path (Nav/Walk.lua)
 end
 
 -- Marks, into S.dbl (reused; true or false per point), the points where the

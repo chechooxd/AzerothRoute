@@ -747,6 +747,7 @@ local goalAngle = 0   -- bearing (or, without a facing, rotation) the turn moves
 local curBearing = 0  -- the eased bearing
 local turnVel = 0     -- its speed, radians a second
 local hasAngle = false
+local headless = false -- the facing is unknown: no dart (a bearing alone is no direction on screen)
 local byBearing = false -- goalAngle and curBearing are map bearings (the facing is known)
 
 -- One frame of the turn (TURN): the bearing `cur` and its speed `vel` after
@@ -817,7 +818,7 @@ local function skinStyle() return isSkin(style) end
 
 local function setRotation(a) dialRotate(D, a) end
 
-local function showArrow(on) dialShowArrow(D, on, look) end
+local function showArrow(on) dialShowArrow(D, on and not headless, look) end
 
 -- The distance's colour on the way: text, or the player's (nav.arrowDistColor).
 local function travelDistColor()
@@ -1040,6 +1041,13 @@ local function sample(elapsed)
 	end
 
 	setMode("travel")
+	-- Without a facing nothing says which way the screen looks: the distance
+	-- stays and the dart goes, instead of holding the last way it pointed.
+	if headless ~= (angle == nil) then
+		headless = angle == nil
+		if headless then hasAngle = false end
+		showArrow(true)
+	end
 	if angle then
 		local f = facing()
 		local bearing = f and wrap(angle + f) or angle
@@ -1105,7 +1113,8 @@ frame:SetScript("OnUpdate", ns.Safe(function(_, elapsed)
 	if mode == "travel" and hasAngle then
 		curBearing, turnVel = turnStep(curBearing, turnVel, goalAngle, elapsed, look.turnRate)
 		local f = byBearing and facing()
-		local shown = f and wrap(curBearing - f) or curBearing
+		-- (The facing lost since the last sample: the dart holds until that one hides it.)
+		local shown = not byBearing and curBearing or f and wrap(curBearing - f) or curAngle
 		if abs(wrap(shown - curAngle)) > 1e-4 then
 			curAngle = shown
 			setRotation(curAngle)

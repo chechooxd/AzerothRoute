@@ -159,8 +159,10 @@ function Compat.SenderIsMe(sender)
 	return Compat.SenderIsUnit(sender, "player")
 end
 
+-- Radians, counter-clockwise from north; nil where the client does not say or
+-- keeps it secret (a sum on a secret value raises an error).
 function Compat.GetPlayerFacing()
-	return GetPlayerFacing and GetPlayerFacing() or nil
+	return readable(GetPlayerFacing and GetPlayerFacing())
 end
 
 function Compat.GetZoneText()

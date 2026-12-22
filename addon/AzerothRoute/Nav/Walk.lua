@@ -147,7 +147,8 @@
 --     player's place on it plus their way to it (through the point in sight
 --     when the arrow aims at one); nil = straight at the goal.
 --     Allocation-free once the path is in. Strays more than STRAY yards off
---     the path ask for a new one, unless the aim is such a point in sight.
+--     the path ask for a new one, unless the aim is such a point in sight;
+--     so does moving AWAY yards further from the goal than the path had them.
 --   Walk.Progress(c, x, y) -> along, off | nil: at the last Aim for that goal,
 --     the yards along the path from its start to the player's place on it,
 --     and the yards between the player and that place
@@ -212,6 +213,7 @@ ns.RegisterDefaults("nav", { navRouting = true, routeStyle = "balanced" })
 local PACK = "AzerothRoute_Nav"
 local STRAY = 25            -- yards off the path: ask again
 local JOIN = 50             -- yards from a path's start: its first turn there, outdoors, is joining a road (Nav/Follow.lua)
+local AWAY = 25             -- yards more to go than the fewest on this path: the player is leaving its aim behind, ask again
 local ASK_EVERY = 2         -- seconds between asks for the same goal
 local ASK_FAR, ASK_FAR_EVERY = 2000, 10 -- yards left along the path past which a stray is asked again at most this often
 local GOAL_MOVED = 1        -- yards: the goal is another one
@@ -1184,7 +1186,11 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop)
 	-- whole walk again, and a mounted player cutting corners strayed every few seconds (a search every 4-5 s, ~1 MB of
 	-- garbage a second). A stray that long after the last ask still asks at once.
 	local every = lastLeft > ASK_FAR and ASK_FAR_EVERY or ASK_EVERY
-	if fstate.off > STRAY and not fstate.sighted and token == nil and not wanted and GetTime() - askedAt >= every then ask(P, pc, px, py) end
+	-- The follower may hold a point the player went round (a ledge, a bridge end): behind them, but in sight or
+	-- within STRAY, so the arrow pointed back at it for up to Follow.OPEN yards. The way left then only grows.
+	if not fstate.nearest or lastLeft < fstate.nearest then fstate.nearest = lastLeft end
+	local away = lastLeft > fstate.nearest + AWAY
+	if (away or (fstate.off > STRAY and not fstate.sighted)) and token == nil and not wanted and GetTime() - askedAt >= every then ask(P, pc, px, py) end
 	return pc, ax, ay, lastLeft
 end
 
