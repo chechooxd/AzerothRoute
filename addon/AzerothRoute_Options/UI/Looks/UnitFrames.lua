@@ -60,7 +60,7 @@ local function buildPreview(host)
 		local style = UFS.NormalizeStyle(ns.Get("unitFrames.style"))
 		local healthTextMode = UFS.NormalizeHealthText(ns.Get("unitFrames.healthText"))
 		local playerName, playerClass = samplePlayerIdentity()
-		local targetName = ns.Get("unitFrames.fullNames") and "Archmage Vargoth" or L["Target"]
+		local targetName = ns.Get("unitFrames.fullNames") and ns.Names.Or("npc", 240, "Marshal Dughan") or L["Target"]
 		UFS.ApplyStyle(pView, style, { mirrored = false })
 		UFS.ApplyStyle(tView, style, { mirrored = true })
 		UFS.ApplySample(pView, {
@@ -181,18 +181,19 @@ local function styleCardDrawer(styleId)
 
 		local function paintCard()
 			local r, g, b = Theme.Color("bg")
+			local name, class = samplePlayerIdentity()
 			bg:SetVertexColor(r * 0.7, g * 0.7, b * 0.7, 1)
 			UFS.ApplyStyle(view, styleId, { mirrored = false })
 			UFS.ApplySample(view, {
 				style = styleId,
-				name = "Garrus",
-				level = 1,
+				name = name,
+				level = 60,
 				hpPct = 75,
 				pwPct = 70,
 				powerText = "1800",
-				healthKey = "PALADIN",
+				healthKey = class,
 				powerKey = "mana",
-				classToken = "PALADIN",
+				classToken = class,
 			})
 		end
 		W.Painter(art, paintCard)

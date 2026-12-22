@@ -172,6 +172,21 @@ do
 	end
 	assert(texts(default) == ns.L["The game's own frames"], "its picture is not AzerothRoute's frame")
 	assert(texts(clean) == nil, "Forever Clean keeps its picture")
+	-- The samples are the player's own frame and a target named in the client's language.
+	local UFS = ns.UnitFrameSkin
+	local apply, samples = UFS.ApplySample, {}
+	UFS.ApplySample = function(view, sample) samples[#samples + 1] = sample return apply(view, sample) end
+	texts(clean)
+	local me = ns.Compat.UnitFullName("player")
+	assert(samples[1].name and me:find(samples[1].name, 1, true) and samples[1].level == 60,
+		"a card shows the player: " .. tostring(samples[1].name) .. " " .. tostring(samples[1].level))
+	samples = {}
+	ns.Set("unitFrames.fullNames", true)
+	for _, spec in ipairs(specs) do
+		if spec.key == "unitframes" and spec.preview then spec.preview(CreateFrame("Frame")) end
+	end
+	assert(samples[2].name == ns.Names.Npc(240), "the target's name is translated: " .. tostring(samples[2].name))
+	UFS.ApplySample = apply
 end
 
 assert(#mock.errors == 0, table.concat(mock.errors, " | "))
