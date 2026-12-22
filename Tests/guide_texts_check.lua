@@ -1,8 +1,9 @@
 -- Every guide text one language has, the others have too: Texts.lua, then what fills its gaps
--- (TextsFallback.lua, TextsExtra.lua). A translation keeps the names' tokens. LEFT holds the texts a
+-- (TextsFallback.lua, TextsExtra.lua). A translation only
+-- names what every guide with that text declares (else the token itself would show). LEFT holds the texts a
 -- language still shows in English: it may only go down.
 -- Run with luajit Tests/guide_texts_check.lua
-local LEFT = { ruRU = 3767, koKR = 4810, zhTW = 370 }
+local LEFT = { ruRU = 3767, koKR = 4810 }
 local LOCALES = { "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
 
 local function toc(locale)
@@ -30,11 +31,13 @@ local function pack(locale)
 	end
 	return out
 end
-local function tokens(s)
-	local out = {}
-	for token in s:gmatch("{%l+:%d+}") do out[#out + 1] = token end
-	table.sort(out)
-	return table.concat(out)
+-- The names each guide declares.
+local declared = {}
+local quiet = setmetatable({ RegisterGuide = function(def) if type(def) == "table" and def.id then declared[def.id] = def.names or {} end end },
+	{ __index = function() return function() end end })
+for _, addon in ipairs({ "AzerothRoute_Guides", "AzerothRoute_Guides_Alliance", "AzerothRoute_Guides_Horde" }) do
+	_G.AzerothRoute = quiet
+	assert(loadfile("addon/" .. addon .. "/Guides.lua"))(addon, {})
 end
 
 local packs, all = {}, { guides = {}, pack = {} }
@@ -51,14 +54,23 @@ local failed = 0
 for _, locale in ipairs(LOCALES) do
 	local p, left, example, known = packs[locale], {}, nil, {}
 	local function look(list, k)
-		known[k] = true
 		if not (list and list[k] or p.any[k]) then left[k] = true example = example or k end
 	end
-	for id, list in pairs(all.guides) do for k in pairs(list) do look(p.guides[id], k) end end
-	for k in pairs(all.pack) do look(p.pack, k) end
+	for id, list in pairs(all.guides) do 
+		for k in pairs(list) do
+			look(p.guides[id], k)
+			known[k] = known[k] or {}
+			known[k][#known[k] + 1] = id
+		end
+	end
+	for k in pairs(all.pack) do look(p.pack, k) known[k] = known[k] or {} end
 	for k, v in pairs(p.any) do
 		assert(known[k], locale .. ": no guide has the text: " .. k)
-		assert(tokens(k) == tokens(v), locale .. ": the names changed in: " .. v)
+		for token in v:gmatch("{(%l+:%d+)}") do
+			for _, id in ipairs(known[k]) do
+				assert(declared[id] and declared[id][token], locale .. ": " .. id .. " has no name for " .. token .. " in: " .. v)
+			end
+		end
 	end
 	local n = 0
 	for _ in pairs(left) do n = n + 1 end
