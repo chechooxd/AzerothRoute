@@ -3,7 +3,7 @@
 -- names what every guide with that text declares (else the token itself would show). LEFT holds the texts a
 -- language still shows in English: it may only go down.
 -- Run with luajit Tests/guide_texts_check.lua
-local LEFT = { ruRU = 3767, koKR = 4810 }
+local LEFT = { koKR = 4810 }
 local LOCALES = { "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
 
 local function toc(locale)
