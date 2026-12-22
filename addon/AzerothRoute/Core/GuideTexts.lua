@@ -39,7 +39,9 @@
 --   AzerothRoute.RegisterGuideTexts(locale, packId, { pack = {...}, guides = {
 --     [guideId] = {...} } })   -- a texts addon's one call; each table maps
 --     the English (with its tokens) to the translation. A fourth argument,
---     true, only fills what the pack's texts lack (AzerothRoute_esES)
+--     true, only fills what the pack's texts lack (AzerothRoute_esES).
+--     `any` = {...} holds texts for every guide of the pack, read where the
+--     guide has none of its own (TextsExtra.lua)
 
 local ADDON, ns = ...
 local L = ns.L
@@ -68,7 +70,10 @@ local function valid(s) return type(s) == "string" and s ~= "" end
 
 function ns.RegisterGuideTexts(loc, packId, t, fill)
 	if loc ~= locale or english or type(packId) ~= "string" or type(t) ~= "table" then return false end
-	local into = fill and texts[packId] or { pack = {}, guides = {} }
+	local into = fill and texts[packId] or { pack = {}, guides = {}, any = {} }
+	if type(t.any) == "table" then
+		for k, v in pairs(t.any) do if valid(k) and valid(v) and into.any[k] == nil then into.any[k] = v end end
+	end
 	if type(t.pack) == "table" then
 		for k, v in pairs(t.pack) do if valid(k) and valid(v) and into.pack[k] == nil then into.pack[k] = v end end
 	end
@@ -125,12 +130,12 @@ local function render(def, entry, en, live)
 	if english and entry.written[en] then return entry.written[en] end
 	local t = texts[def.pack]
 	local g = t and t.guides[def.id]
-	return fill(g and g[en] or en, entry.names, live)
+	return fill(g and g[en] or t and t.any[en] or en, entry.names, live)
 end
 
 function GuideTexts.PackText(packId, s)
 	local t = texts[packId]
-	return t and valid(s) and t.pack[s] or s
+	return t and valid(s) and (t.pack[s] or t.any[s]) or s
 end
 
 -- Every prose text of def as holder, key, English triples, in `fields`.

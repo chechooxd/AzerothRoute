@@ -35,3 +35,4 @@ Names.lua
 Subzones.lua
 Texts.lua
 TextsFallback.lua
+TextsExtra.lua
