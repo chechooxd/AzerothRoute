@@ -211,36 +211,16 @@ local function relayout()
 	v.psDirty = true
 end
 
--- Buttons that delete or replace auras act on a second click (W.Confirm), only on what the first one
--- was for: target(b) names it, and picking something else meanwhile cancels it (settle, on every
--- layout). needs(target), when given, says whether there is anything to lose; if not, one click does it.
+-- Buttons that delete or replace auras act on a second click, only on what the first one was for
+-- (W.ConfirmFor); every layout settles them.
 local guarded = {}
-local function settle(b)
-	if b.psArmed and b.armedFor ~= b.target(b) then
-		b.psArmed, b.armedFor = nil, nil
-		b.paintArmed(b, b.psConfirmText)
-	end
-end
+local settle = W.SettleConfirm
 local function confirmOn(b, target, fn, needs)
-	b.target = target
-	b.paintArmed = function(self, text)
-		W.SetButtonText(self, text)
-		if not self.psPrimary then W.Color(self.Label, (self.psArmed or self.psDanger) and "danger" or "buttonText") end
-	end
-	b.psSetText = function(self, text)
-		self.armedFor = self.psArmed and target(self) or nil
-		self.paintArmed(self, text)
-		-- The label's width changed: what sits beside it moves.
-		if S.builtView and safeVisible(S.builtView) then relayout() end
-	end
-	W.Confirm(b, b.Label:GetText() or "", function() fn(target(b)) end)
-	local confirm = b:GetScript("OnClick")
-	b:SetScript("OnClick", function(self, ...)
-		if needs and not needs(target(self)) then return fn(target(self)) end
-		return confirm(self, ...)
-	end)
 	guarded[#guarded + 1] = b
-	return b
+	-- The label's width changes: what sits beside it moves.
+	return W.ConfirmFor(b, target, fn, needs, function()
+		if S.builtView and safeVisible(S.builtView) then relayout() end
+	end)
 end
 
 local function tip(b, title, line)

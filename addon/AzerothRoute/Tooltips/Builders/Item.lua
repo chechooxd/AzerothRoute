@@ -1091,7 +1091,7 @@ local function brightened(text, value)
 end
 
 local function rateText(model)
-	local dpsLabel = strGlobal(DAMAGE_PER_SECOND, "Damage per Second")
+	local dpsLabel = strGlobal(DAMAGE_PER_SECOND, L["Damage per Second"])
 	local text = "|cff" .. SMALL_NUMBER .. model.weaponDps .. "|r " .. dpsLabel
 	if not model.weaponSpeed then return text end
 	local speedVal = type(formats.weaponSpeed) == "string" and unformat(model.weaponSpeed, formats.weaponSpeed) or nil
@@ -1230,7 +1230,7 @@ local function statsWidth(panel, model, styles)
 			row.use and markerIndent(panel, styles.effects) or 0, true))
 	end
 	local swapped = swapsDamage(model)
-	local dpsLabel = strGlobal(DAMAGE_PER_SECOND, "Damage per Second")
+	local dpsLabel = strGlobal(DAMAGE_PER_SECOND, L["Damage per Second"])
 	if model.weaponDps then
 		need = math.max(need, measureStyled(panel, swapped and leadDamage(model)
 			or valueLabel(model.weaponDps, dpsLabel), styles.dps))
@@ -1319,7 +1319,7 @@ local function drawStats(panel, model, styles, y)
 	local inner = panel.width - 2 * pad(panel)
 	local top = y
 	local swapped = swapsDamage(model)
-	local dpsLabel = strGlobal(DAMAGE_PER_SECOND, "Damage per Second")
+	local dpsLabel = strGlobal(DAMAGE_PER_SECOND, L["Damage per Second"])
 	if model.weaponDps then
 		y = drawRow(panel, {
 			left = swapped and leadDamage(model) or valueLabel(model.weaponDps, dpsLabel),

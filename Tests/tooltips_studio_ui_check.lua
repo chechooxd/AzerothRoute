@@ -172,6 +172,7 @@ TT.setElementSetting("title", "size", 24)
 TT.setElementSetting("title", "color", { 1, 0.5, 0.2 })
 assert(TT.elementSetting("title", "size") == 24, "element size edit did not persist")
 view.ResetPartBtn:GetScript("OnClick")(view.ResetPartBtn)
+view.ResetPartBtn:GetScript("OnClick")(view.ResetPartBtn) -- the second click confirms
 assert(TT.elementSetting("title", "size") == nil, "ResetPartBtn did not clear custom part size")
 
 -- Live ID lookup graceful handling on empty / invalid query

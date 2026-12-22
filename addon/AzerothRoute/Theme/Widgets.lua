@@ -905,6 +905,36 @@ function W.Confirm(b, text, fn)
 	return b
 end
 
+-- The same, held to what the first click was for: target(b) names it, and W.SettleConfirm(b), called when
+-- the page draws again, cancels it once that is something else. needs(target): is there anything to lose?
+-- If not, one click does it. changed(): the button's text (its width) changed.
+function W.ConfirmFor(b, target, fn, needs, changed)
+	b.psTarget = target
+	b.psPaintConfirm = function(self, text)
+		W.SetButtonText(self, text)
+		if not self.psPrimary then W.Color(self.Label, (self.psArmed or self.psDanger) and "danger" or "buttonText") end
+	end
+	b.psSetText = function(self, text)
+		self.psArmedFor = self.psArmed and target(self) or nil
+		self.psPaintConfirm(self, text)
+		if changed then changed() end
+	end
+	W.Confirm(b, b.Label:GetText() or "", function() fn(target(b)) end)
+	local confirm = b:GetScript("OnClick")
+	b:SetScript("OnClick", function(self, ...)
+		if needs and not needs(target(self)) then return fn(target(self)) end
+		return confirm(self, ...)
+	end)
+	return b
+end
+
+function W.SettleConfirm(b)
+	if b.psArmed and b.psArmedFor ~= b.psTarget(b) then
+		b.psArmed, b.psArmedFor = nil, nil
+		b.psPaintConfirm(b, b.psConfirmText)
+	end
+end
+
 -- A real CheckButton (manual goals).
 function W.Checkbox(parent, onClick)
 	local c = CreateFrame("CheckButton", nil, parent)

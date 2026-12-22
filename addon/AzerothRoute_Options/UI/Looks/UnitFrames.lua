@@ -200,6 +200,17 @@ local function styleCardDrawer(styleId)
 	end
 end
 
+-- The defaults' picture: every frame of AzerothRoute is off, so none of its looks.
+local function gameFramesDrawer(art)
+	local t = W.Text(art, "note", "textDim")
+	t:SetPoint("TOPLEFT", art, "TOPLEFT", 12, -8)
+	t:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", -12, 8)
+	t:SetJustifyH("CENTER")
+	t:SetJustifyV("MIDDLE")
+	t:SetWordWrap(true)
+	t:SetText(L["The game's own frames"])
+end
+
 local function mainOff()
 	return not ns.Get("unitFrames.mainEnabled")
 end
@@ -281,7 +292,8 @@ local specs = {
 			ns.UI.Options.PresetCards({
 				search = "unit frames preset default forever clean modern raid compact bars",
 				presets = {
-					{ value = "default", label = L["Default"], set = {}, draw = styleCardDrawer("forever") },
+					{ value = "default", label = L["Default"], set = {},
+						help = L["Turns AzerothRoute's frames off: the game shows its own."], draw = gameFramesDrawer },
 					{ value = "forever_clean", label = L["Forever Clean"],
 						help = L["Clean Forever-styled player, target, party and boss frames."],
 						set = {

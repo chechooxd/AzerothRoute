@@ -2525,7 +2525,7 @@ GF.Part(function(GF)
 			end
 			local done = #doneList
 			if done > 0 or first then
-				local l = addLine("done", "check", "success", string.format(L["%d done"], max(done, 1)), doneList, L["Done"], model.doneOpen)
+				local l = addLine("done", "check", "success", done > 1 and string.format(L["%d done"], done) or L["1 done"], doneList, L["Done"], model.doneOpen)
 				for i = 1, fold.n do fold.list[i].grow = nil end
 				if done == 0 then
 					-- The first goal to fold: the line grows in as its row shuts.

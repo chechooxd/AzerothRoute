@@ -316,10 +316,11 @@ local function buildToolbarAndPreview(view)
 			TS.SelectCategory(cKey)
 		end, { height = 26 })
 	end
-	view.ResetAllBtn = W.Button(bar, L["Reset all styles"], function()
+	-- Resets ask with a second click: what they put back can't be undone.
+	view.ResetAllBtn = W.ConfirmFor(W.Button(bar, L["Reset all styles"], nil, { height = 28 }), function() return "all" end, function()
 		if TT.resetStyles then TT.resetStyles() end
 		TS.Relayout()
-	end, { height = 28 })
+	end)
 
 	local lp = CreateFrame("Frame", nil, view)
 	styleCard(lp)
@@ -448,10 +449,10 @@ local function buildPartTab(rp, view)
 			TS.Relayout()
 		end,
 	})
-	view.ResetPartBtn = W.Button(rp, L["Reset this part"], function()
-		if TT.resetElement then TT.resetElement(partKey()) end
+	view.ResetPartBtn = W.ConfirmFor(W.Button(rp, L["Reset this part"], nil, { height = 24 }), partKey, function(part)
+		if TT.resetElement then TT.resetElement(part) end
 		TS.Relayout()
-	end, { height = 24 })
+	end)
 end
 
 local function buildStyleTab(rp, view)
@@ -499,10 +500,10 @@ local function buildStyleTab(rp, view)
 	s.MinWidth = W.Slider(rp, L["Minimum width"], "tooltips.minWidth", 180, 420, 10, intText)
 	s.Scale = W.Slider(rp, L["Tooltip scale"], "tooltips.tooltipScale", 0.6, 1.5, 0.05, percentText)
 	s.FontScale = W.Slider(rp, L["Font scale"], "tooltips.fontScale", 0.7, 1.4, 0.05, percentText)
-	view.ResetTypeBtn = W.Button(rp, L["Reset this type"], function()
-		if TT.resetTooltipStyles then TT.resetTooltipStyles(S.category) end
+	view.ResetTypeBtn = W.ConfirmFor(W.Button(rp, L["Reset this type"], nil, { height = 24 }), function() return S.category end, function(kind)
+		if TT.resetTooltipStyles then TT.resetTooltipStyles(kind) end
 		TS.Relayout()
-	end, { height = 24 })
+	end)
 end
 
 local function buildAzerothTab(rp, view)
@@ -725,6 +726,7 @@ function TS.Build(view)
 	buildBehaviorTab(rp, view)
 
 	view.Refresh = function()
+		for _, b in ipairs({ view.ResetAllBtn, view.ResetPartBtn, view.ResetTypeBtn }) do W.SettleConfirm(b) end
 		local win = O() and O().frame
 		local padX = (W.SHELL and W.SHELL.pad) or 32
 		local w = max(380, (win and win.BodyWidth) or 680)

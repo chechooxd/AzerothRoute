@@ -80,5 +80,99 @@ for _, r in ipairs(model.arAuction) do
 end
 assert(v.EnableBtn.Track, "the page's on/off is a switch, not one more tab")
 
+-- Resetting tooltip styles asks first ----------------------------------------
+do
+	local TT = ns.TT
+	local calls = {}
+	local all, part, kind = TT.resetStyles, TT.resetElement, TT.resetTooltipStyles
+	TT.resetStyles = function() calls[#calls + 1] = "all" end
+	TT.resetElement = function(k) calls[#calls + 1] = "part " .. k end
+	TT.resetTooltipStyles = function(k) calls[#calls + 1] = "type " .. k end
+	TS.SelectCategory("item")
+	TS.SelectPart("title")
+	v.Refresh()
+	for _, x in ipairs({ { v.ResetAllBtn, "all" }, { v.ResetPartBtn, "part title" }, { v.ResetTypeBtn, "type item" } }) do
+		local b, before = x[1], x[1].Label:GetText()
+		b:Click()
+		assert(#calls == 0, "one click resets nothing: " .. tostring(calls[1]))
+		assert(b.Label:GetText() == ns.L["Click again to confirm"], "the button asks: " .. tostring(b.Label:GetText()))
+		b:Click()
+		assert(#calls == 1 and calls[1] == x[2], "the second click resets: " .. tostring(calls[1]))
+		assert(b.Label:GetText() == before, "and the button reads as before")
+		calls = {}
+	end
+	v.ResetTypeBtn:Click()
+	TS.SelectCategory("unit")
+	v.ResetTypeBtn:Click()
+	assert(#calls == 0, "picking another type meanwhile cancels: " .. tostring(calls[1]))
+	mock:RunTimers(5)
+	TT.resetStyles, TT.resetElement, TT.resetTooltipStyles = all, part, kind
+end
+
+-- The samples speak the client's language ------------------------------------
+do
+	local Samples = ns.UI.TooltipSamples
+	local gear = Samples.model("item", 1)
+	assert(gear.name == ns.Names.Item(19019), "the game's own name: " .. gear.name)
+	assert(gear.primary[1].left == "+14 Agilidad" and gear.weaponSpeed == "Velocidad 1.90", "stats: " .. gear.primary[1].left)
+	assert(gear.equipEffects[1].left:find("300", 1, true) and not gear.equipEffects[1].left:find("Chance", 1, true), "effects")
+	local set = Samples.model("item", 3)
+	assert(set.id == 22425 and set.name == ns.Names.Item(22425), "the set piece has its own id")
+	-- No English left but proper names, in every language.
+	local PROPER = { Afrasiabi = 1, Jaina = 1, Uther = 1, Krakthok = 1, ["Gul'dan"] = 1, Rexxar = 1, ["Kel'Thuzad"] = 1,
+		["Silver Hand"] = 1, ["Knights of the Silver Hand"] = 1, Naxxramas = 1, Orgrimmar = 1, GearScore = 1, BiS = 1, PvP = 1, ["2 min"] = 1 }
+	local missing = {}
+	for _, text in ipairs(Samples.Untranslated()) do if not PROPER[text] then missing[#missing + 1] = text end end
+	assert(#missing == 0, "still English: " .. table.concat(missing, " | "))
+	for key, row in pairs(Samples.Words) do
+		local n = select(2, key:gsub("#", ""))
+		for _, loc in ipairs({ "deDE", "esES", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+			assert(row[loc] and row[loc] ~= "", loc .. " lacks " .. key)
+			assert(select(2, row[loc]:gsub("#", "")) == n, loc .. " loses a number in " .. key)
+			assert(select(2, row[loc]:gsub("%%s", "")) == select(2, key:gsub("%%s", "")), loc .. " loses a name in " .. key)
+		end
+	end
+end
+
+-- Small words ------------------------------------------------------------------
+for _, loc in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+	local f = assert(io.open(root .. "/AzerothRoute_" .. loc .. "/Interface.lua", "rb")); local src = f:read("*a"); f:close()
+	for _, key in ipairs({ "1 done", "Just now", "The game's own frames", "Turns AzerothRoute's frames off: the game shows its own." }) do
+		assert(src:find('L["' .. key .. '"] = "', 1, true), loc .. " lacks: " .. key)
+	end
+end
+assert(ns.L["1 done"] == "1 hecho")
+
+-- Unit frames: the default look is no AzerothRoute frame at all, and says so ----
+do
+	local cards
+	for _, spec in ipairs(specs) do
+		for _, c in ipairs(spec.key == "unitframes" and spec.controls or {}) do
+			if c.presets and c.presets[1].value == "default" then cards = c end
+		end
+	end
+	assert(cards, "the frame styles")
+	local default, clean = cards.presets[1], cards.presets[2]
+	ns.UI.Options.ApplyPreset(cards.presets, "default")
+	for _, k in ipairs({ "main", "party", "boss", "raid", "castBar" }) do
+		assert(not ns.Get("unitFrames." .. k .. "Enabled"), k .. " is off by default")
+	end
+	assert(ns.UI.Options.PresetSummary(default) == ns.L["Turns AzerothRoute's frames off: the game shows its own."], "its tip says so")
+	local function texts(p)
+		local art = CreateFrame("Frame")
+		local make, found = art.CreateFontString, nil
+		art.CreateFontString = function(self, ...)
+			local t = make(self, ...)
+			local set = t.SetText
+			t.SetText = function(me, text) found = text return set(me, text) end
+			return t
+		end
+		p.draw(art)
+		return found
+	end
+	assert(texts(default) == ns.L["The game's own frames"], "its picture is not AzerothRoute's frame")
+	assert(texts(clean) == nil, "Forever Clean keeps its picture")
+end
+
 assert(#mock.errors == 0, table.concat(mock.errors, " | "))
 print("looks_clarity_check: Chat dependents dimmed with a reason, Tooltips page in the client's language")
