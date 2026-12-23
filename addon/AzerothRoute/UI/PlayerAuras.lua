@@ -206,6 +206,9 @@ local function collectWeaponEnchants()
 	return list
 end
 
+-- { inv (16 main hand, 17 off hand, 18 ranged), remaining (seconds), charges, id, tex } of each timed one.
+PA.WeaponEnchants = collectWeaponEnchants
+
 local function showEnchantTooltip(btn)
 	if not (btn._enchantSlot and GameTooltip and GameTooltip.SetInventoryItem) then return end
 	GameTooltip:SetOwner(btn, "ANCHOR_BOTTOMLEFT")

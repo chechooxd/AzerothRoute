@@ -395,6 +395,16 @@ finishCooldowns(10.01)
 check(played[1] == 3175, "'ready' sounds when the cooldown ends")
 leaveCombat()
 
+-- One that began in a fight goes on counting after it, though nothing else on screen needs the addon's timer.
+ns.Set("auraStudio.items", { { id = "alone", query = "20271", trigger = "cooldown", display = "icon" } })
+enterCombat()
+cooldowns[JUDGEMENT] = { mock.now, 10 }
+mock:Fire("SPELL_UPDATE_COOLDOWN")
+leaveCombat()
+tick(4)
+check(node("alone")._visual._dur:GetText() == "6", "a cooldown begun in a fight counts on after it, not " .. tostring(node("alone")._visual._dur:GetText()))
+ns.Set("auraStudio.items", { { id = "snd_ready", query = "20271", trigger = "cooldown", display = "icon", showOnReady = true } })
+
 local decoded, shared = ns.AuraStrings.Decode((ns.AuraStrings.ExportItem("snd_ready")))
 check(decoded and shared.item.showOnReady == true, "a shared aura keeps when its cooldown shows")
 

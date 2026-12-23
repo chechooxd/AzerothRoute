@@ -257,6 +257,7 @@ end
 local VALID_TRIGGERS = {
 	buff = true, debuff = true, missing = true, cooldown = true, cooldown_aura = true, proc = true,
 	usable = true, available = true, item_cd = true, power = true, health = true, swing = true,
+	enchant = true, cast = true, totem = true,
 }
 local VALID_DISPLAYS = {
 	icon = true, bar = true, text = true, progresstexture = true, overlay = true,
@@ -407,6 +408,9 @@ local function sanitizeItem(raw)
 		out.missingQuery = raw.missingQuery
 		if raw.missingExactID == true then out.missingExactID = true end
 	end
+	if raw.interruptOnly == true then out.interruptOnly = true end
+	if tonumber(raw.totemSlot) and tonumber(raw.totemSlot) > 0 then out.totemSlot = tonumber(raw.totemSlot) end
+	if type(raw.marks) == "string" and raw.marks ~= "" then out.marks = raw.marks end
 	if raw.barElapsed == true then out.barElapsed = true end
 	if raw.barVertical == true then out.barVertical = true end
 	if raw.showOnCooldown == true then out.showOnCooldown = true end

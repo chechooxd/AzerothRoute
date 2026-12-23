@@ -397,6 +397,9 @@ local function applyShowOn(t, out)
 	out.showOnReady = t.genericShowOn == "showOnReady"
 end
 
+-- While it is there, while it is missing, or always.
+local MODES = { showOnMissing = "missing_or_expiring", showAlways = "always" }
+
 local function applyStatusTrigger(t, rawName, out, warnings)
 	local ev = tostring(t.event or "")
 	if ev == "Cooldown Progress (Spell)" or ev == "Cooldown Ready (Spell)" or ev == "Charges Changed" then
@@ -455,6 +458,18 @@ local function applyStatusTrigger(t, rawName, out, warnings)
 		local st = tonumber(t.swingType)
 		out.swingHand = (st == 1 and "off") or (st == 2 and "ranged") or "main"
 		out.query = rawName or "Swing"
+	elseif ev == "Weapon Enchant" then
+		out.trigger = "enchant"
+		out.swingHand = (t.weapon == "off" or t.weapon == "ranged") and t.weapon or "main"
+		out.mode = MODES[t.showOn]
+	elseif ev == "Totem" then
+		out.trigger = "totem"
+		out.totemSlot = t.use_totemType and floor(clamp(tonumber(t.totemType) or 0, 0, 4)) or 0
+		out.mode = t.use_inverse and "missing_or_expiring" or nil
+	elseif ev == "Cast" and not t.use_inverse then
+		out.trigger = "cast"
+		out.unit = mapUnit(t.unit, warnings)
+		out.interruptOnly = t.use_interruptible == true
 	elseif ev == "Stance/Form/Aura" then
 		out.trigger = "buff"
 		local formIdx = type(t.form) == "table" and tonumber(t.form.single) or 0
@@ -571,6 +586,7 @@ local function applySubRegionsAndActions(raw, rt, out, warnings)
 	local hasVisName, hasVisTimer, hasVisStacks, hasHiddenTimer = false, false, false, false
 	local sawSubtext = false
 	local visBorders = {}
+	local marks = {}
 
 	if type(raw.subRegions) == "table" then
 		for idx, sr in ipairs(raw.subRegions) do
@@ -588,6 +604,13 @@ local function applySubRegionsAndActions(raw, rt, out, warnings)
 					end
 					if tonumber(sr.glowThickness) and tonumber(sr.glowThickness) > 0 then
 						out.glowThickness = clamp(sr.glowThickness, 1, 8)
+					end
+				elseif sr.type == "subtick" and sr.tick_visible ~= false and type(sr.tick_placements) == "table" then
+					local mode = sr.tick_placement_mode or "AtValue"
+					for _, place in ipairs(sr.tick_placements) do
+						-- A health bar's marks count in percent here, not in health.
+						if mode == "AtPercent" then marks[#marks + 1] = tostring(place) .. "%"
+						elseif mode == "AtValue" and out.trigger ~= "health" then marks[#marks + 1] = tostring(place) end
 					end
 				elseif sr.type == "subborder" and sr.border_visible == true then
 					visBorders[#visBorders + 1] = {
@@ -616,6 +639,7 @@ local function applySubRegionsAndActions(raw, rt, out, warnings)
 		end
 	end
 
+	if #marks > 0 then out.marks = table.concat(marks, ", ") end
 	if #visBorders == 1 then
 		out.borderColor = visBorders[1].color
 	elseif #visBorders >= 2 then

@@ -16,6 +16,9 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 - Aura Studio: a cooldown aura shows always, only while the spell is on cooldown or only when it is ready.
 - Aura Studio: switches for the timer, the sweep, the stacks and the name; icons lower than wide; bars that fill up or stand upright; the power and the weapon to follow; a stack limit; the length of a multi-aura strip; and, for Cooldown + Aura, which aura to watch and on whom.
 - Aura Studio: the space between the auras of a group.
+- Aura Studio: three triggers for any class. *Weapon enchant* follows the oil, stone, poison or imbue of a weapon, or warns when it is missing or about to end; *Cast* shows what you, your target, your focus or your pet is casting, all of it or only what can be interrupted; *Totem* follows each of the four totems.
+- Aura Studio: marks on any bar, at the points you write (`0.4, 1.5, 30%`): seconds left on a timer, an amount on a power bar, a percentage on a health bar.
+- WeakAuras and EverAuras imports bring weapon enchants, casts, totems and the ticks of a bar.
 
 ### Changed
 - Aura Studio: the group of an aura is picked from a list, with each group's auras counted, the class kit's groups together and the empty ones last.
@@ -28,6 +31,8 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 - Aura Studio: sound alerts play, item cooldowns say how long is left, and long times read in minutes, hours and days (30m, not 1800).
 - Aura Studio: a rank you have not learned yet no longer counts as a spell you know.
 - Cast bars say the time left while the game hides it (in a fight).
+- Aura Studio: a cooldown that began in a fight goes on counting after it; its numbers could stop at the moment the fight ended.
+- Aura Studio: a swing bar can fill up as time passes, and a power or health bar of the target or focus hides when there is none.
 - WeakAuras import keeps whether a cooldown shows always, while it runs or once it is ready.
 
 ## [1.1.0] - 2026-12-22

@@ -17,7 +17,8 @@ local function SI() return ns.AuraSpellIndex end
 local function Art() return ns.AuraProcArt end
 local function Theme() return ns.Theme end
 
-AE.TRIGGERS = { "buff", "debuff", "missing", "cooldown", "cooldown_aura", "proc", "usable", "available", "item_cd", "power", "health", "swing" }
+AE.TRIGGERS = { "buff", "debuff", "missing", "cooldown", "cooldown_aura", "proc", "usable", "available", "item_cd", "power", "health", "swing",
+	"enchant", "cast", "totem" }
 AE.DISPLAYS = { "icon", "bar", "text", "progresstexture", "overlay" }
 AE.GROW_DIRS = { "RIGHT", "LEFT", "UP", "DOWN", "CENTER_H", "CENTER_V", "GRID", "STATIC" }
 AE.GLOW_STYLES = { "border", "pixel", "autocast", "proc" }
@@ -53,6 +54,12 @@ local COOLDOWN_TRIGGERS = { cooldown = true, cooldown_aura = true, available = t
 AE.COOLDOWN_TRIGGERS = COOLDOWN_TRIGGERS
 -- What these look for is a buff or debuff on someone.
 local AURA_TRIGGERS = { buff = true, debuff = true, missing = true }
+-- What the addon itself reads, time and all: a weapon's enchant, a cast, a totem.
+local TIMED_TRIGGERS = { enchant = true, cast = true, totem = true }
+-- What can be watched for its absence too (AE.NormalizeItem's mode).
+local MODE_TRIGGERS = { buff = true, debuff = true, missing = true, enchant = true, totem = true }
+AE.MODE_TRIGGERS = MODE_TRIGGERS
+AE.TOTEM_ICONS = { [0] = 136098, 135825, 136098, 135127, 136114 } -- any, fire, earth, water, air
 -- The global cooldown's own spell: 29515 on Forever, 61304 elsewhere.
 local GCD_SPELLS = { [29515] = true, [61304] = true }
 -- A cooldown this short is the global one every cast starts (or a wand's), not the spell's.
@@ -577,6 +584,28 @@ local function auraLabel(it, resolved)
 	return ns.AuraClassKits.AuraLabel(resolved and resolved.name or it.name, it.query)
 end
 
+local MAX_MARKS = 5
+-- The marks of a bar as written ("0.4, 1.5, 30%"): a number counts in the bar's own unit (seconds left, an
+-- amount of power, percent of health); with % it is a share of the bar.
+function AE.ParseMarks(text)
+	local marks = {}
+	if type(text) ~= "string" then return marks end
+	text = text:gsub("%f[%d]0,(%d)", "0.%1") -- "0,4", as many languages write it
+	for number, percent in text:gmatch("(%d*%.?%d+)%s*(%%?)") do
+		local value, share = floor(tonumber(number) * 100 + 0.5) / 100, percent == "%"
+		if #marks < MAX_MARKS and value > 0 and not (share and value >= 100) then
+			marks[#marks + 1] = { value = value, share = share }
+		end
+	end
+	return marks
+end
+
+local function marksText(text)
+	local out = AE.ParseMarks(text)
+	for i, m in ipairs(out) do out[i] = ("%g"):format(m.value) .. (m.share and "%" or "") end
+	return table.concat(out, ", ")
+end
+
 function AE.NormalizeItem(raw)
 	raw = type(raw) == "table" and raw or {}
 	local id = type(raw.id) == "string" and raw.id ~= "" and raw.id or nextID("aura")
@@ -586,7 +615,7 @@ function AE.NormalizeItem(raw)
 	local query = raw.query ~= nil and tostring(raw.query) or ""
 	local name = type(raw.name) == "string" and raw.name ~= "" and raw.name
 		or (query ~= "" and query or (L["New Aura"] or "New Aura"))
-	local mode = AURA_TRIGGERS[trig] and (raw.mode == "missing_or_expiring" or raw.mode == "always") and raw.mode or "normal"
+	local mode = MODE_TRIGGERS[trig] and (raw.mode == "missing_or_expiring" or raw.mode == "always") and raw.mode or "normal"
 	local glowStyle = type(raw.glowStyle) == "string" and VALID_GLOW[raw.glowStyle] and raw.glowStyle or "border"
 	local oPos = (raw.overlayPos == "TOP" or raw.overlayPos == "BOTTOM" or raw.overlayPos == "LEFT"
 		or raw.overlayPos == "RIGHT" or raw.overlayPos == "SIDES") and raw.overlayPos or "TOP"
@@ -636,7 +665,10 @@ function AE.NormalizeItem(raw)
 		borderColor = copyColor(raw.borderColor),
 		color = copyColor(raw.color),
 		bgColor = copyColor(raw.bgColor),
-		pandemic = clamp(raw.pandemic or 0, 0, 30),
+		interruptOnly = raw.interruptOnly == true,
+		totemSlot = floor(clamp(raw.totemSlot or 0, 0, 4)),
+		marks = marksText(raw.marks),
+		pandemic = clamp(raw.pandemic or 0, 0, trig == "enchant" and 600 or 30),
 		pandemicColor = copyColor(raw.pandemicColor, { 1, 0.25, 0.15, 1 }),
 		tenthsThreshold = clamp(raw.tenthsThreshold or 3, 0, 15),
 		glow = raw.glow == true,
@@ -712,6 +744,12 @@ end
 function AE.ResolveItem(it)
 	if it.trigger == "item_cd" and it.itemID > 0 then
 		return { ids = {}, idSet = {}, name = it.name, icon = ns.Compat.ItemIcon(it.itemID) or 134400 }
+	end
+	if TIMED_TRIGGERS[it.trigger] then
+		local icon = 135856 -- Counterspell's
+		if it.trigger == "totem" then icon = AE.TOTEM_ICONS[it.totemSlot]
+		elseif it.trigger == "enchant" then icon = AE.WeaponIcon(it.swingHand) end
+		return { ids = {}, idSet = {}, name = it.name, icon = icon }
 	end
 	local si = SI()
 	return si and si.Resolve(it.query ~= "" and it.query or it.name, it.exactID)
@@ -1177,6 +1215,7 @@ end
 local function soundOnShow(node)
 	local it = node.item
 	if not it.sound or previewing or not node._built or AURA_SOUND_TRIGGERS[it.trigger] then return end
+	if node._fixed ~= nil then return end -- a cast that may not be one to interrupt: only the client knows
 	local kit = AE.SOUND_KITS[it.soundKit]
 	if kit and kit > 0 and type(PlaySound) == "function" then pcall(PlaySound, kit, "Master") end
 end
@@ -1903,6 +1942,36 @@ local function passMouse(f, hover)
 	if f.EnableMouseMotion then pcall(f.EnableMouseMotion, f, hover and true or false) end
 end
 
+-- How long the resolved buff or debuff lasts, by the game's data; nil when unknown.
+function AE.AuraSeconds(resolved)
+	local si = SI()
+	if not (si and resolved and si.MetaFor) then return nil end
+	local meta = si.MetaFor((si.HighestKnownID and si.HighestKnownID(resolved)) or resolved.primaryID)
+	return meta and tonumber(meta.dur) and tonumber(meta.dur) > 0 and tonumber(meta.dur) or nil
+end
+
+-- A length to show an aura's marks against while nothing runs.
+function AE.PreviewSeconds(it, resolved)
+	local most = 0
+	for _, m in ipairs(AE.ParseMarks(it.marks)) do
+		if not m.share then most = max(most, m.value) end
+	end
+	if it.trigger == "health" then return 100 end
+	if it.trigger == "power" then return it.powerType == 4 and 5 or max(100, most * 1.5) end
+	return AE.AuraSeconds(resolved) or max(3, most * 2)
+end
+
+-- total: the bar's whole length in the unit its marks count in; it may be secret. elapsed: the bar fills up
+-- as time passes, so what is left is counted from its other end.
+local function placeMarks(vis, node, total, elapsed)
+	local it = node.item
+	if it.display ~= "bar" or not (vis and vis._bar) then return end
+	node._marks = node._marks or AE.ParseMarks(it.marks)
+	if #node._marks == 0 and not vis._hasMarks then return end
+	vis._hasMarks = true
+	CC().PlaceMarks(vis._bar, node._marks, total, it.barVertical, it.barReverse ~= (elapsed == true))
+end
+
 local function bindSlotVisual(button, node, w, h, cont, host, isMulti)
 	local it = node.item
 	if button.ClearAllPoints then button:ClearAllPoints() end
@@ -1933,6 +2002,7 @@ local function bindSlotVisual(button, node, w, h, cont, host, isMulti)
 		local td = en and en.StatusBarTimerDirection
 		local dir = it.barElapsed and (td and td.ElapsedTime or 0) or (td and td.RemainingTime or 1)
 		pcall(button.SetDurationBar, button, vis._bar, { direction = dir })
+		placeMarks(vis, node, AE.AuraSeconds(node.resolved), it.barElapsed)
 	end
 	if vis._count and it.showStacks ~= false and button.SetApplicationCount then pcall(button.SetApplicationCount, button, vis._count, nil) end
 	if vis._name and it.showName ~= false and button.SetSpellName then pcall(button.SetSpellName, button, vis._name) end
@@ -1963,6 +2033,10 @@ local function bindSlotVisual(button, node, w, h, cont, host, isMulti)
 	elseif CC() and CC().Glow then
 		CC().Glow.Hide(button)
 	end
+end
+
+local function watchesMissingAura(it)
+	return it.trigger == "missing" or (AURA_TRIGGERS[it.trigger] and it.mode == "missing_or_expiring") or false
 end
 
 -- Build Forever-safe missing-buff clipper using AddAuraGroup + DisableUntrustedLayoutScriptsTemplate (zero SetParent)
@@ -2263,7 +2337,7 @@ local function buildAuraNode(node)
 
 	-- Fallback & specialized triggers (missing, cooldown, proc, usable, available, item_cd, power, health, swing)
 	local clip = nil
-	if (it.trigger == "missing" or it.mode == "missing_or_expiring") and #node.resolved.ids > 0 then
+	if watchesMissingAura(it) and #node.resolved.ids > 0 then
 		clip = buildMissingGroupClip(node, host, w, h)
 	end
 	local vis = createDisplayVisual(clip or host, it, node.resolved.icon, auraLabel(it, node.resolved))
@@ -2385,6 +2459,8 @@ local function updateSwingNode(node)
 			if vis._bar.SetMinMaxValues then vis._bar:SetMinMaxValues(0, 1) end
 			if vis._bar.SetValue then vis._bar:SetValue(0.65) end
 		end
+		node._marksFor = nil
+		placeMarks(vis, node, AE.PreviewSeconds(it), it.barElapsed)
 		if vis._dur and vis._dur.SetText and it.showTimer ~= false then
 			vis._dur:SetText("1.6")
 		end
@@ -2396,7 +2472,11 @@ local function updateSwingNode(node)
 	local rem = max(0, d.expirationTime - now)
 	if vis._bar then
 		if vis._bar.SetMinMaxValues then pcall(vis._bar.SetMinMaxValues, vis._bar, 0, d.duration) end
-		if vis._bar.SetValue then pcall(vis._bar.SetValue, vis._bar, rem) end
+		if vis._bar.SetValue then pcall(vis._bar.SetValue, vis._bar, it.barElapsed and (d.duration - rem) or rem) end
+		if node._marksFor ~= d.duration then
+			node._marksFor = d.duration
+			placeMarks(vis, node, d.duration, it.barElapsed)
+		end
 	end
 	if vis._dur and vis._dur.SetText and it.showTimer ~= false then
 		vis._dur:SetText(string.format("%.1f", rem))
@@ -2445,6 +2525,7 @@ end
 --   _cdObj      the duration object while they cannot
 --   _cdBusy     it cannot be used yet: a cooldown of its own, not the global one
 --   _cdCharges  the charges left of a spell that has them (may be secret)
+-- A weapon's enchant, a cast and a totem (readTimed) keep theirs in the same fields: _cdBusy says it is there.
 ---------------------------------------------------------------------------
 
 local function now() return GetTime and GetTime() or 0 end
@@ -2553,7 +2634,9 @@ local function watchCooldown(node)
 		cooldownWatchers[id] = watcher
 	end
 	if state then
-		pcall(watcher.SetCooldown, watcher, state.startTime, state.duration)
+		local warns = node.item.mode == "missing_or_expiring" and node._canMiss and not node._expiring
+		local warnBefore = warns and node.item.pandemic or 0
+		pcall(watcher.SetCooldown, watcher, state.startTime, max(0.01, state.duration - warnBefore))
 	else
 		pcall(watcher.SetCooldownFromDurationObject, watcher, durObj, true)
 	end
@@ -2575,6 +2658,127 @@ local function readCooldown(node, fromEvent)
 	watchCooldown(node)
 end
 
+local WEAPON_SLOTS = { main = 16, off = 17, ranged = 18 }
+
+function AE.WeaponIcon(hand)
+	return readable((pcallCall(GetInventoryItemTexture, "player", WEAPON_SLOTS[hand] or 16))) or 132349
+end
+
+-- A shield, a held book or an empty hand has no enchant to miss.
+local function holdsWeapon(slot)
+	local id = readable((pcallCall(GetInventoryItemID, "player", slot)))
+	if type(id) ~= "number" then return false end
+	local ok, _, _, _, _, _, class = pcall(C_Item and C_Item.GetItemInfoInstant, id)
+	return not ok or class == nil or class == 2
+end
+
+-- The client tells what is left of an enchant, not how long it was: that is what was left when it was seen
+-- to come, or the usual length that fits.
+local enchantSeen = {}
+local function enchantLength(hand, left)
+	local seen, ends = enchantSeen[hand], now() + left
+	if not (seen and seen.ends and abs(seen.ends - ends) < 3) then
+		local total = ceil(left)
+		for _, usual in ipairs(seen and {} or { 600, 1800, 3600 }) do
+			if left <= usual then total = usual break end
+		end
+		seen = { ends = ends, total = total }
+		enchantSeen[hand] = seen
+	end
+	return seen.total
+end
+
+local readTimedBy = {}
+
+function readTimedBy.enchant(node)
+	local hand = node.item.swingHand
+	local slot = WEAPON_SLOTS[hand]
+	node._canMiss = holdsWeapon(slot)
+	node._liveIcon = AE.WeaponIcon(hand)
+	for _, e in ipairs(ns.PlayerAuras and ns.PlayerAuras.WeaponEnchants() or {}) do
+		if e.inv == slot then
+			local total = enchantLength(hand, e.remaining)
+			node._cdBusy = true
+			setCooldownTimes(node, now() + e.remaining - total, total)
+			if type(e.charges) == "number" and e.charges > 0 then node._cdCharges = e.charges end
+			if e.tex then node._liveIcon = e.tex end
+			return
+		end
+	end
+	if node._canMiss then enchantSeen[hand] = {} end
+end
+
+function readTimedBy.totem(node, ended)
+	node._canMiss = true
+	if ended then return end
+	local wanted = node.item.totemSlot
+	for slot = max(1, wanted), wanted > 0 and wanted or 4 do
+		local ok, _, name, start, duration, icon = pcall(GetTotemInfo, slot)
+		if ok then
+			local from, length = readable(start), readable(duration)
+			if type(from) == "number" and type(length) == "number" then
+				node._cdBusy = setCooldownTimes(node, from, length)
+			else
+				node._cdObj = pcallCall(GetTotemDuration, slot)
+				node._cdBusy = node._cdObj ~= nil
+			end
+			if node._cdBusy then
+				node._liveName, node._liveIcon = name, icon
+				return
+			end
+		end
+	end
+end
+
+function readTimedBy.cast(node, ended)
+	if ended then return end
+	local unit = node.item.unit
+	local timer = UnitCastingDuration
+	local ok, name, _, icon, starts, ends, _, _, fixed = pcall(UnitCastingInfo, unit)
+	if not ok or name == nil then
+		timer = UnitChannelDuration
+		ok, name, _, icon, starts, ends, _, fixed = pcall(UnitChannelInfo, unit)
+		if not ok or name == nil then return end
+	end
+	if node.item.interruptOnly then
+		if readable((pcallCall(UnitCanAttack, "player", unit))) == false then return end
+		if isSecret(fixed) then node._fixed = fixed
+		elseif fixed == true then return end
+	end
+	local from, to = readable(starts), readable(ends)
+	if type(from) == "number" and type(to) == "number" then
+		node._cdBusy = setCooldownTimes(node, from / 1000, (to - from) / 1000)
+	else
+		node._cdObj = pcallCall(timer, unit)
+		node._cdBusy = true
+	end
+	node._liveName, node._liveIcon = name, icon
+end
+
+-- What a weapon's enchant, a cast or a totem says of itself, in a cooldown's fields and these:
+--   _canMiss   its absence means something (a weapon is held)
+--   _expiring  it ends within the seconds its aura warns before
+--   _liveName, _liveIcon   its own (may be secret)
+--   _fixed     whether the cast cannot be interrupted, when only the client may know
+-- ended: its time is over or an event said so, though the client may still name it.
+local function readTimed(node, ended)
+	node._cdState, node._cdObj, node._cdBusy, node._cdCharges, node._cdRecharging = nil, nil, false, nil, nil
+	node._canMiss, node._expiring, node._liveName, node._liveIcon, node._fixed = false, false, nil, nil, nil
+	readTimedBy[node.item.trigger](node, ended)
+	local state, it = node._cdState, node.item
+	node._canMiss = node._canMiss and it.mode ~= "normal"
+	if state and it.mode == "missing_or_expiring" and it.pandemic > 0 then
+		node._expiring = state.expirationTime - now() <= it.pandemic + 0.05
+	end
+	watchCooldown(node)
+end
+
+local function timedShown(node)
+	local mode = node.item.mode
+	if mode == "normal" then return node._cdBusy end
+	return node._canMiss and (mode == "always" or not node._cdBusy or node._expiring)
+end
+
 -- The font string that says the time left, if this aura shows it.
 local function timerText(vis, it)
 	if it.showTimer == false or not (vis._dur and vis._dur.SetText) then return nil end
@@ -2585,6 +2789,17 @@ end
 local function stopTimerText(node)
 	if node._cdText and CC() then CC().UnbindDurationText(node._cdText) end
 	node._cdText = nil
+end
+
+-- What a text aura says when it has no time to tell: its name, for one that shows without a time.
+local function timelessText(node)
+	local it = node.item
+	if previewing then return "8" end
+	if it.display ~= "text" or it.textFormat:find("%%n") then return "" end
+	if TIMED_TRIGGERS[it.trigger] or it.trigger == "available" or it.trigger == "usable" or it.showOnReady then
+		return auraLabel(it, node.resolved) or ""
+	end
+	return ""
 end
 
 -- What runs on readable numbers is written by the addon, tick by tick.
@@ -2610,6 +2825,7 @@ local function drawCooldown(node)
 		stopTimerText(node)
 		if cd and cd.SetCooldown then pcall(cd.SetCooldown, cd, state.startTime, state.duration) end
 		tickCooldown(node)
+		placeMarks(vis, node, state.duration, it.barElapsed)
 	else
 		if durObj then
 			if cd and cd.SetCooldownFromDurationObject then pcall(cd.SetCooldownFromDurationObject, cd, durObj, true) end
@@ -2623,14 +2839,17 @@ local function drawCooldown(node)
 		else
 			stopTimerText(node)
 			if cd and cd.Clear then pcall(cd.Clear, cd) end
-			if fs then fs:SetText(previewing and "8" or "") end
+			if fs then fs:SetText(timelessText(node)) end
 		end
 		if bar then
 			if durObj and (node._cdBusy or node._cdRecharging or not C_Spell.GetSpellCooldown) then
 				cc.SetTimerDuration(bar, durObj, not it.barElapsed, false)
+				placeMarks(vis, node, pcallCall(durObj.GetTotalDuration, durObj), it.barElapsed)
 			else
+				local empty = it.showOnCooldown or (TIMED_TRIGGERS[it.trigger] and it.mode ~= "missing_or_expiring")
 				pcall(bar.SetMinMaxValues, bar, 0, 1)
-				pcall(bar.SetValue, bar, it.showOnCooldown and (previewing and 0.65 or 0) or 1)
+				pcall(bar.SetValue, bar, empty and (previewing and 0.65 or 0) or 1)
+				placeMarks(vis, node, previewing and AE.PreviewSeconds(it, node.resolved) or nil, it.barElapsed)
 			end
 		end
 	end
@@ -2640,6 +2859,35 @@ local function drawCooldown(node)
 	end
 	if node._cdCharges and vis._count and it.showStacks ~= false and vis._count.SetFormattedText then
 		pcall(vis._count.SetFormattedText, vis._count, "%d", node._cdCharges)
+	end
+end
+
+-- The name, icon and charges of what is there, gray for what is missed. A cast that only the client knows to
+-- be interruptible is drawn, and the client hides it if it is not.
+local function paintTimed(node)
+	local vis, it = node._visual, node.item
+	if not vis then return end
+	local missed = it.mode == "always" and not node._cdBusy and not previewing
+	if vis._icon then
+		if not it.customIcon then
+			local icon = node.resolved.icon
+			if node._liveIcon ~= nil then icon = node._liveIcon end
+			pcall(vis._icon.SetTexture, vis._icon, icon)
+		end
+		if it.desaturateInactive ~= false then pcall(vis._icon.SetDesaturated, vis._icon, missed) end
+	end
+	if vis._name and it.showName ~= false and (it.display == "bar" or it.textFormat:find("%%n")) then
+		local name = auraLabel(it, node.resolved)
+		if node._liveName ~= nil then name = node._liveName end
+		pcall(vis._name.SetText, vis._name, name)
+	end
+	if vis._count and node._cdCharges == nil then vis._count:SetText("") end
+	if it.interruptOnly then
+		if node._fixed ~= nil and not previewing then
+			CC().SetAlphaFromBool(vis, node._fixed, 0, 1)
+		else
+			vis:SetAlpha(1)
+		end
 	end
 end
 
@@ -2879,6 +3127,7 @@ local function updateItemGatesAndPips(node)
 			local isCombo = (it.trigger == "power" and it.powerType == 4)
 			pcall(vis._bar.SetMinMaxValues, vis._bar, 0, isCombo and 5 or 100)
 			pcall(vis._bar.SetValue, vis._bar, isCombo and 3 or 72)
+			placeMarks(vis, node, AE.PreviewSeconds(it))
 			if vis._dur and vis._dur.SetText and it.showTimer ~= false then
 				vis._dur:SetText(isCombo and "3" or "72")
 			end
@@ -2899,6 +3148,7 @@ local function updateItemGatesAndPips(node)
 			end
 			local mx = UnitPowerMax and UnitPowerMax(u, pt)
 			if mx == nil and pt == 4 then mx = 5 end
+			placeMarks(vis, node, mx)
 
 			if cur ~= nil and mx ~= nil then
 				if cc and cc.SetBarMinMax then
@@ -2928,6 +3178,7 @@ local function updateItemGatesAndPips(node)
 			local u = it.unit or "player"
 			local cur = UnitHealth and UnitHealth(u)
 			local mx = UnitHealthMax and UnitHealthMax(u)
+			placeMarks(vis, node, 100) -- percent
 			if cur ~= nil and mx ~= nil then
 				if cc and cc.SetBarMinMax then
 					cc.SetBarMinMax(vis._bar, 0, mx)
@@ -2993,10 +3244,12 @@ local function nodeVisible(node)
 		return cooldownShown(node)
 	elseif it.trigger == "usable" or it.trigger == "available" then
 		return isUsableReady(node)
-	elseif it.trigger == "missing" or it.mode == "missing_or_expiring" then
+	elseif TIMED_TRIGGERS[it.trigger] then
+		return timedShown(node)
+	elseif watchesMissingAura(it) then
 		return isMissingActiveOOC(node)
-	elseif (it.trigger == "power" or it.trigger == "health") and it.unit == "pet" then
-		if type(UnitExists) == "function" and readable(UnitExists("pet")) ~= true then
+	elseif (it.trigger == "power" or it.trigger == "health") and it.unit ~= "player" then
+		if type(UnitExists) == "function" and readable(UnitExists(it.unit)) ~= true then
 			return false
 		end
 	end
@@ -3025,6 +3278,9 @@ local function showNode(node)
 	local trigger = node.item.trigger
 	if trigger == "swing" then
 		updateSwingNode(node)
+	elseif TIMED_TRIGGERS[trigger] then
+		drawCooldown(node)
+		paintTimed(node)
 	else
 		if COOLDOWN_TRIGGERS[trigger] then drawCooldown(node) end
 		-- Its other half, the active aura, is the client's to show: only the cooldown comes and goes.
@@ -3035,7 +3291,8 @@ local function showNode(node)
 end
 
 local function updateFallbackVisibility(node)
-	if COOLDOWN_TRIGGERS[node.item.trigger] then readCooldown(node) end
+	if COOLDOWN_TRIGGERS[node.item.trigger] then readCooldown(node)
+	elseif TIMED_TRIGGERS[node.item.trigger] then readTimed(node) end
 	showNode(node)
 end
 
@@ -3183,6 +3440,8 @@ local function layoutGroups()
 	end
 end
 
+local syncRuntimeDriver
+
 local function refreshVisibility()
 	for _, id in ipairs(nodeOrder) do
 		local nd = nodes[id]
@@ -3203,6 +3462,8 @@ local function refreshVisibility()
 	end
 	layoutDirty = true
 	layoutGroups()
+	-- What ran on the client's own timer in a fight runs on the addon's once its numbers can be read.
+	syncRuntimeDriver()
 end
 
 local function teardownNodes()
@@ -3246,19 +3507,22 @@ local function teardownNodes()
 	end
 end
 
-local syncRuntimeDriver
 local swingElapsed, slowElapsed = 0, 0
 
 function onCooldownEnd(node)
 	local wasBusy = node._cdBusy
-	node._cdBusy = false -- what the next reading falls back on if the client will not say
-	readCooldown(node)
-	if wasBusy and not node._cdBusy then
-		local it = node.item
-		-- One that is always on screen has no other moment to sound than this one.
-		if it.trigger ~= "available" and it.trigger ~= "usable" and not it.showOnCooldown and not it.showOnReady
-			and node.frame:IsShown() then soundOnShow(node) end
+	local it = node.item
+	local always
+	if TIMED_TRIGGERS[it.trigger] then
+		readTimed(node, node._cdObj ~= nil)
+		always = it.mode == "always"
+	else
+		node._cdBusy = false -- what the next reading falls back on if the client will not say
+		readCooldown(node)
+		always = it.trigger ~= "available" and it.trigger ~= "usable" and not it.showOnCooldown and not it.showOnReady
 	end
+	-- One that is always on screen has no other moment to sound than this one.
+	if wasBusy and not node._cdBusy and always and node.frame:IsShown() then soundOnShow(node) end
 	showNode(node)
 	layoutGroups()
 	syncRuntimeDriver()
@@ -3308,7 +3572,8 @@ function syncRuntimeDriver()
 	for _, id in ipairs(nodeOrder) do
 		local nd = nodes[id]
 		local it = nd and nd.item
-		if it and ((it.trigger == "swing" and isSwingActive(nd)) or nd._cdState ~= nil
+		if it and ((it.trigger == "swing" and isSwingActive(nd))
+			or (nd._cdState ~= nil and (nd.frame:IsShown() or not TIMED_TRIGGERS[it.trigger]))
 			or it.trigger == "power" or it.trigger == "health"
 			or it.powerGate ~= "" or it.healthGate ~= "" or it.castSignal or it.rangeCheck) then
 			needTimer = true
@@ -3455,6 +3720,31 @@ end
 local function isItemCooldown(nd) return nd.item.trigger == "item_cd" end
 local function isSpellCooldown(nd) return COOLDOWN_TRIGGERS[nd.item.trigger] and nd.item.trigger ~= "item_cd" end
 local function isProcAware(nd) return nd.item.trigger == "proc" or isSpellCooldown(nd) end
+local function isEnchant(nd) return nd.item.trigger == "enchant" end
+local function isTotem(nd) return nd.item.trigger == "totem" end
+local function isUnitBar(nd) return (nd.item.trigger == "power" or nd.item.trigger == "health") and nd.item.unit ~= "player" end
+
+-- false: the cast goes on or another began. true: it is over, though the client may still name it.
+local CAST_EVENTS = {
+	UNIT_SPELLCAST_START = false, UNIT_SPELLCAST_DELAYED = false, UNIT_SPELLCAST_FAILED = false,
+	UNIT_SPELLCAST_CHANNEL_START = false, UNIT_SPELLCAST_CHANNEL_UPDATE = false,
+	UNIT_SPELLCAST_INTERRUPTIBLE = false, UNIT_SPELLCAST_NOT_INTERRUPTIBLE = false,
+	UNIT_SPELLCAST_STOP = true, UNIT_SPELLCAST_INTERRUPTED = true, UNIT_SPELLCAST_CHANNEL_STOP = true,
+}
+local function updateCasts(unit, ended)
+	updateNodes(function(nd) return nd.item.trigger == "cast" and nd.item.unit == unit end, function(nd)
+		readTimed(nd, ended)
+		showNode(nd)
+	end)
+	syncRuntimeDriver()
+end
+-- Another cast may have taken the place of the one that ended.
+local function castReplaced(unit, endedID)
+	local ok, _, _, _, _, _, _, castID = pcall(UnitCastingInfo, unit)
+	castID, endedID = readable(castID), readable(endedID)
+	return ok and castID ~= nil and endedID ~= nil and castID ~= endedID
+end
+
 local function updateFromCooldownEvent(nd)
 	readCooldown(nd, true)
 	showNode(nd)
@@ -3515,6 +3805,20 @@ local function onEvent(event, arg1, arg2)
 				updateSwingNode(nd)
 			end
 		end
+		updateNodes(isEnchant, updateFallbackVisibility)
+		syncRuntimeDriver()
+	elseif event == "WEAPON_ENCHANT_CHANGED" or event == "PLAYER_EQUIPMENT_CHANGED"
+		or (event == "UNIT_INVENTORY_CHANGED" and arg1 == "player") then
+		updateNodes(isEnchant, updateFallbackVisibility)
+		syncRuntimeDriver()
+	elseif event == "PLAYER_TOTEM_UPDATE" then
+		updateNodes(isTotem, updateFallbackVisibility)
+		syncRuntimeDriver()
+	elseif CAST_EVENTS[event] ~= nil then
+		local unit = readable(arg1)
+		if unit == "player" or unit == "target" or unit == "focus" or unit == "pet" then
+			updateCasts(unit, CAST_EVENTS[event] and not castReplaced(unit, arg2))
+		end
 	elseif event == "SPELL_ACTIVATION_OVERLAY_GLOW_SHOW" then
 		local id = readable(arg1)
 		if type(id) == "number" then
@@ -3536,9 +3840,13 @@ local function onEvent(event, arg1, arg2)
 	elseif event == "BAG_UPDATE_COOLDOWN" then
 		updateNodes(isItemCooldown, updateFallbackVisibility)
 		syncRuntimeDriver()
-	elseif event == "SPELL_UPDATE_USABLE" or event == "PLAYER_TARGET_CHANGED" then
+	elseif event == "SPELL_UPDATE_USABLE" or event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" then
 		-- Cooldowns did not change here, and isOnGCD cannot be trusted: what was read of them stands.
 		updateNodes(isSpellCooldown, showNode)
+		if event ~= "SPELL_UPDATE_USABLE" then
+			updateNodes(isUnitBar, showNode)
+			updateCasts(event == "PLAYER_TARGET_CHANGED" and "target" or "focus")
+		end
 	elseif event == "CURRENT_SPELL_CAST_CHANGED" then
 		for _, id in ipairs(nodeOrder) do
 			local nd = nodes[id]
@@ -3556,7 +3864,7 @@ local function onEvent(event, arg1, arg2)
 	elseif event == "UNIT_AURA" and arg1 == "player" then
 		for _, id in ipairs(nodeOrder) do
 			local nd = nodes[id]
-			if nd and (nd.item.trigger == "missing" or nd.item.mode == "missing_or_expiring" or nd.item.display == "overlay") and not nd._container then
+			if nd and (watchesMissingAura(nd.item) or nd.item.display == "overlay") and not nd._container then
 				updateFallbackVisibility(nd)
 			end
 		end
@@ -3581,10 +3889,12 @@ if ns.RegisterEvent then
 		"SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE",
 		"SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "SPELL_UPDATE_USABLE",
 		"BAG_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "UNIT_AURA",
-		"UNIT_POWER_UPDATE", "UNIT_DISPLAYPOWER", "UNIT_HEALTH",
+		"UNIT_POWER_UPDATE", "UNIT_DISPLAYPOWER", "UNIT_HEALTH", "PLAYER_FOCUS_CHANGED",
+		"WEAPON_ENCHANT_CHANGED", "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_TOTEM_UPDATE",
 	}) do
 		ns.RegisterEvent(ev, onEvent)
 	end
+	for ev in pairs(CAST_EVENTS) do ns.RegisterEvent(ev, onEvent) end
 end
 
 local th = Theme()

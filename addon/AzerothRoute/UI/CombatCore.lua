@@ -216,6 +216,64 @@ function CC.SetBarValue(bar, val, smooth)
 	return pcall(bar.SetValue, bar, val)
 end
 
+-- Marks on a bar: a thin line at each of the given points, which are { value, share = value is a percentage of
+-- the bar }. A line hangs from the end of the fill of an unseen gauge over the bar, so the client places it
+-- also where the bar's length is secret. total: the bar's length in the marks' unit, nil when unknown (only
+-- shares are drawn then). reverse: they count from the right, or from the top.
+function CC.PlaceMarks(bar, marks, total, vertical, reverse)
+	local lines = bar._arMarks
+	if not lines then
+		lines = {}
+		bar._arMarks = lines
+	end
+	local known = CC.Readable(total)
+	for i = 1, math.max(#marks, #lines) do
+		local mark, m = marks[i], lines[i]
+		local drawn = mark ~= nil and (mark.share or (total ~= nil and not (known and mark.value >= known)))
+		if drawn and not m then
+			local gauge = CreateFrame("StatusBar", nil, bar)
+			gauge:SetAllPoints(bar)
+			gauge:SetStatusBarTexture(CC.Media("white"))
+			gauge:SetAlpha(0)
+			local holder = CreateFrame("Frame", nil, bar)
+			holder:SetAllPoints(bar)
+			holder:SetFrameLevel(bar:GetFrameLevel() + 1)
+			local edge = holder:CreateTexture(nil, "ARTWORK", nil, 1)
+			edge:SetColorTexture(0, 0, 0, 0.7)
+			local line = holder:CreateTexture(nil, "ARTWORK", nil, 2)
+			line:SetColorTexture(1, 1, 1, 0.95)
+			edge:SetPoint("TOPLEFT", line, "TOPLEFT", -1, 1)
+			edge:SetPoint("BOTTOMRIGHT", line, "BOTTOMRIGHT", 1, -1)
+			m = { gauge = gauge, line = line, edge = edge }
+			lines[i] = m
+		end
+		if m then
+			m.line:SetShown(drawn)
+			m.edge:SetShown(drawn)
+		end
+		if drawn then
+			local gauge, line = m.gauge, m.line
+			gauge:SetOrientation(vertical and "VERTICAL" or "HORIZONTAL")
+			gauge:SetReverseFill(reverse == true)
+			CC.SetBarMinMax(gauge, 0, mark.share and 100 or total)
+			CC.SetBarValue(gauge, mark.value)
+			local fill = gauge:GetStatusBarTexture()
+			line:ClearAllPoints()
+			if vertical then
+				local side = reverse and "BOTTOM" or "TOP"
+				line:SetHeight(2)
+				line:SetPoint("LEFT", fill, side .. "LEFT")
+				line:SetPoint("RIGHT", fill, side .. "RIGHT")
+			else
+				local side = reverse and "LEFT" or "RIGHT"
+				line:SetWidth(2)
+				line:SetPoint("TOP", fill, "TOP" .. side)
+				line:SetPoint("BOTTOM", fill, "BOTTOM" .. side)
+			end
+		end
+	end
+end
+
 function CC.SetTimerDuration(bar, durObj, isRemaining, smooth)
 	if not (bar and bar.SetTimerDuration) or durObj == nil then return false end
 	local en = rawget(_G, "Enum")
