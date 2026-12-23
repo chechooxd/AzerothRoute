@@ -51,6 +51,8 @@ for _, k in ipairs(AE.TRIGGERS) do VALID_TRIGGERS[k] = true end
 -- What these show is a time until something can be used again.
 local COOLDOWN_TRIGGERS = { cooldown = true, cooldown_aura = true, available = true, usable = true, item_cd = true }
 AE.COOLDOWN_TRIGGERS = COOLDOWN_TRIGGERS
+-- What these look for is a buff or debuff on someone.
+local AURA_TRIGGERS = { buff = true, debuff = true, missing = true }
 -- The global cooldown's own spell: 29515 on Forever, 61304 elsewhere.
 local GCD_SPELLS = { [29515] = true, [61304] = true }
 -- A cooldown this short is the global one every cast starts (or a wand's), not the spell's.
@@ -584,7 +586,7 @@ function AE.NormalizeItem(raw)
 	local query = raw.query ~= nil and tostring(raw.query) or ""
 	local name = type(raw.name) == "string" and raw.name ~= "" and raw.name
 		or (query ~= "" and query or (L["New Aura"] or "New Aura"))
-	local mode = (raw.mode == "missing_or_expiring" or raw.mode == "always") and raw.mode or "normal"
+	local mode = AURA_TRIGGERS[trig] and (raw.mode == "missing_or_expiring" or raw.mode == "always") and raw.mode or "normal"
 	local glowStyle = type(raw.glowStyle) == "string" and VALID_GLOW[raw.glowStyle] and raw.glowStyle or "border"
 	local oPos = (raw.overlayPos == "TOP" or raw.overlayPos == "BOTTOM" or raw.overlayPos == "LEFT"
 		or raw.overlayPos == "RIGHT" or raw.overlayPos == "SIDES") and raw.overlayPos or "TOP"
@@ -704,6 +706,16 @@ function AE.NormalizeItem(raw)
 		pipPos = pPos,
 	}
 	return out
+end
+
+-- The spells an aura is about, with the name and icon it shows: an item has its own.
+function AE.ResolveItem(it)
+	if it.trigger == "item_cd" and it.itemID > 0 then
+		return { ids = {}, idSet = {}, name = it.name, icon = ns.Compat.ItemIcon(it.itemID) or 134400 }
+	end
+	local si = SI()
+	return si and si.Resolve(it.query ~= "" and it.query or it.name, it.exactID)
+		or { ids = {}, idSet = {}, name = it.name, icon = 134400 }
 end
 
 function AE.GetGroups()
@@ -928,6 +940,14 @@ function AE.ToggleItem(id, on)
 	return AE.SaveItem(it)
 end
 
+-- A ready-made aura of a group the player deleted brings the group back: without it, it would be on its own.
+local function restoreDefaultGroup(id)
+	if id == "" or AE.GetGroup(id) then return end
+	for _, g in ipairs(AE.DEFAULT_GROUPS) do
+		if g.id == id then AE.SaveGroup(deepCopy(g)) return end
+	end
+end
+
 local function appendTemplates(list, replaceExisting)
 	if not ns.Set then return 0 end
 	local items = replaceExisting and {} or AE.GetItems()
@@ -941,6 +961,7 @@ local function appendTemplates(list, replaceExisting)
 		if not existing[sig] then
 			local row = AE.NormalizeItem(tpl)
 			row.id = nextID("tpl")
+			restoreDefaultGroup(row.group)
 			items[#items + 1] = row
 			existing[sig] = true
 			added = added + 1
@@ -987,6 +1008,7 @@ function AE.AddTemplateAura(templateEntry)
 	if type(templateEntry) ~= "table" then return nil end
 	local row = AE.NormalizeItem(deepCopy(templateEntry))
 	row.id = nextID("tpl")
+	restoreDefaultGroup(row.group)
 	return AE.SaveItem(row)
 end
 
@@ -3334,12 +3356,10 @@ local function rebuildAll()
 		if not validGroup[id] then gf:Hide() end
 	end
 
-	local si = SI()
 	local builtList = {}
 	for _, it in ipairs(AE.GetItems()) do
 		if it.enabled and (not it.classOnly or it.classOnly == curCls) then
-			local resolved = si and si.Resolve(it.query ~= "" and it.query or it.name, it.exactID)
-				or { ids = {}, idSet = {}, name = it.name, icon = 134400 }
+			local resolved = AE.ResolveItem(it)
 			local group = validGroup[it.group]
 			local gf = group and groupFrames[it.group] or nil
 			local parent = gf or UIParent

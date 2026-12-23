@@ -64,6 +64,25 @@ local CFG = {
 		{ key = "missing_or_expiring", label = LA("Missing / Expiring") },
 		{ key = "always",              label = LA("Always") },
 	},
+	cdShows = {
+		{ key = "always",   label = LA("Always") },
+		{ key = "cooldown", label = LA("On cooldown") },
+		{ key = "ready",    label = LA("When ready") },
+	},
+	-- The client names its own powers and weapon slots.
+	powerTypes = {
+		{ key = -1, label = LA("Current") },
+		{ key = 0,  label = rawget(_G, "MANA") or "Mana" },
+		{ key = 1,  label = rawget(_G, "RAGE") or "Rage" },
+		{ key = 2,  label = rawget(_G, "FOCUS") or "Focus" },
+		{ key = 3,  label = rawget(_G, "ENERGY") or "Energy" },
+		{ key = 4,  label = rawget(_G, "COMBO_POINTS") or "Combo Points" },
+	},
+	swingHands = {
+		{ key = "main",   label = rawget(_G, "INVTYPE_WEAPONMAINHAND") or "Main Hand" },
+		{ key = "off",    label = rawget(_G, "INVTYPE_WEAPONOFFHAND") or "Off Hand" },
+		{ key = "ranged", label = rawget(_G, "INVTYPE_RANGED") or "Ranged" },
+	},
 	dispels = {
 		{ key = "",        label = LA("All") },
 		{ key = "Magic",   label = LA("Magic") },
@@ -267,6 +286,73 @@ end
 local function groupLabel(g) return ns.AuraClassKits.GroupLabel(g) end
 local function auraLabel(name, query) return ns.AuraClassKits.AuraLabel(name, query) end
 
+-- The groups an aura of this character can go in: not the ones that only hold other groups, nor another
+-- class's. With each parent's label.
+local function openGroups(groups)
+	local cls, byID, holds = playerClass(), {}, {}
+	for _, g in ipairs(groups) do
+		byID[g.id] = g
+		if g.parent ~= "" and g.parent ~= g.id then holds[g.parent] = true end
+	end
+	local out = {}
+	for _, g in ipairs(groups) do
+		if not holds[g.id] and (not g.classOnly or g.classOnly == cls) then
+			out[#out + 1] = { group = g, parent = byID[g.parent] }
+		end
+	end
+	return out
+end
+
+-- A new aura goes with the selected one, or in the first group that takes it. Not where each aura has a
+-- place of its own (free groups): it would land on top of another.
+local function groupForNew()
+	local cur, list = currentItem(), {}
+	for _, e in ipairs(openGroups(AE.GetGroups())) do
+		if e.group.grow ~= "STATIC" then
+			if cur and cur.group == e.group.id then return e.group.id end
+			list[#list + 1] = e.group.id
+		end
+	end
+	return list[1] or ""
+end
+
+-- The list of groups under the group's box: on its own, then the groups with auras (a kit's under the kit's
+-- name), then the empty ones.
+local function groupChoices(cur, onPick)
+	local count = {}
+	for _, it in ipairs(AE.GetItems()) do count[it.group] = (count[it.group] or 0) + 1 end
+	local function choice(id, label, indent)
+		return {
+			text = (indent and "    " or "") .. label .. " (" .. (count[id] or 0) .. ")",
+			checked = cur.group == id,
+			onClick = function() onPick(id) end,
+		}
+	end
+	local out, kits, empty = { choice("", L["Standalone"]) }, {}, {}
+	for _, e in ipairs(openGroups(AE.GetGroups())) do
+		local g = e.group
+		if e.parent then
+			local kit = kits[e.parent.id]
+			if not kit then
+				kit = { parent = e.parent }
+				kits[e.parent.id], kits[#kits + 1] = kit, kit
+			end
+			kit[#kit + 1] = choice(g.id, groupLabel(g), true)
+		else
+			local list = (count[g.id] or cur.group == g.id) and out or empty
+			list[#list + 1] = choice(g.id, groupLabel(g))
+		end
+	end
+	for _, kit in ipairs(kits) do
+		out[#out + 1] = { separator = true }
+		out[#out + 1] = { text = groupLabel(kit.parent), disabled = true }
+		for _, c in ipairs(kit) do out[#out + 1] = c end
+	end
+	if #empty > 0 then out[#out + 1] = { separator = true } end
+	for _, c in ipairs(empty) do out[#out + 1] = c end
+	return out
+end
+
 local function stylePanelCard(f)
 	local bg = f:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
@@ -284,6 +370,28 @@ local function stylePill(b, active)
 	if not b then return end
 	b.psPrimary = active and true or false
 	W.RepaintButton(b)
+end
+
+-- A box that opens a list under it: the settings' dropdown, on its own.
+local function makePick(parent, choices)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetHeight(28)
+	b.Label = W.Text(b, "label", "text")
+	b.Label:SetJustifyH("LEFT")
+	b.Label:SetWordWrap(false)
+	b.Label:SetPoint("LEFT", b, "LEFT", 10, 0)
+	b.Label:SetPoint("RIGHT", b, "RIGHT", -26, 0)
+	b.Arrow = b:CreateTexture(nil, "ARTWORK")
+	b.Arrow:SetTexture(Theme.Media("chevron-down"))
+	b.Arrow:SetSize(12, 12)
+	b.Arrow:SetPoint("RIGHT", b, "RIGHT", -9, 0)
+	W.Color(b.Arrow, "textDim")
+	Theme.Skin(b, "dropdown")
+	b:SetScript("OnClick", function(self)
+		if W.MenuShown(self) then return W.HideMenu() end
+		W.ShowMenu(self, choices(), { minWidth = self:GetWidth(), current = true })
+	end)
+	return b
 end
 
 local function makeStepper(parent, labelText, onDelta)
@@ -446,12 +554,24 @@ local function paintPreview(view, cur, res, innerW)
 	end
 end
 
-local function syncInspectorControls(view, cur, groups, activeGrp)
-	local rp = view.RightPanel
+-- "Cooldown + Aura" asks the same of its aura half as a buff does of itself.
+local function auraField(it, field)
+	if it.trigger ~= "cooldown_aura" then return field end
+	return field == "unit" and "auraUnit" or field == "onlyMine" and "auraOnlyMine" or field
+end
+
+local function cdShowOf(it)
+	return it.showOnCooldown and "cooldown" or it.showOnReady and "ready" or "always"
+end
+
+local function syncInspectorControls(view, cur, activeGrp)
 	for _, sp2 in ipairs(CFG.triggers) do stylePill(view.TriggerBtns[sp2.key], cur.trigger == sp2.key) end
-	for _, sp2 in ipairs(CFG.units) do stylePill(view.UnitBtns[sp2.key], cur.unit == sp2.key) end
+	for _, sp2 in ipairs(CFG.units) do stylePill(view.UnitBtns[sp2.key], cur[auraField(cur, "unit")] == sp2.key) end
 	for _, sp2 in ipairs(CFG.displays) do stylePill(view.DisplayBtns[sp2.key], cur.display == sp2.key) end
 	for _, sp2 in ipairs(CFG.modes) do stylePill(view.ModeBtns[sp2.key], cur.mode == sp2.key) end
+	for _, sp2 in ipairs(CFG.cdShows) do stylePill(view.CdShowBtns[sp2.key], cdShowOf(cur) == sp2.key) end
+	for _, sp2 in ipairs(CFG.powerTypes) do stylePill(view.PowerTypeBtns[sp2.key], cur.powerType == sp2.key) end
+	for _, sp2 in ipairs(CFG.swingHands) do stylePill(view.SwingBtns[sp2.key], cur.swingHand == sp2.key) end
 	for _, sp2 in ipairs(CFG.dispels) do stylePill(view.DispelBtns[sp2.key], (cur.dispelType or "") == sp2.key) end
 	for _, sp2 in ipairs(CFG.glowStyles) do stylePill(view.GlowStyleBtns[sp2.key], cur.glowStyle == sp2.key) end
 	for _, sp2 in ipairs(CFG.textFormats) do stylePill(view.TextFormatBtns[sp2.key], cur.textFormat == sp2.key) end
@@ -466,39 +586,32 @@ local function syncInspectorControls(view, cur, groups, activeGrp)
 	for _, sp2 in ipairs(CFG.instances) do stylePill(view.InstanceBtns[sp2.key], (cur.instanceOnly or "") == sp2.key) end
 	for _, sp2 in ipairs(CFG.soundKits) do stylePill(view.SoundKitBtns[sp2.key], (cur.soundKit or "default") == sp2.key) end
 
-	for _, g in ipairs(groups) do
-		local gb = view.GroupBtns[g.id]
-		if not gb then
-			gb = makePill(rp, groupLabel(g), function()
-				local c2 = currentItem()
-				if c2 then c2.group = g.id; AE.SaveItem(c2); relayout() end
-			end)
-			view.GroupBtns[g.id] = gb
-		else
-			W.SetButtonText(gb, groupLabel(g))
-		end
-		stylePill(gb, cur.group == g.id)
+	local groupText = L["Standalone"]
+	if activeGrp then
+		local parent = activeGrp.parent ~= "" and AE.GetGroup(activeGrp.parent)
+		groupText = (parent and (groupLabel(parent) .. " · ") or "") .. groupLabel(activeGrp)
 	end
-	if not view.GroupBtns[""] then
-		view.GroupBtns[""] = makePill(rp, L["Standalone"], function()
-			local c2 = currentItem()
-			if c2 then c2.group = ""; AE.SaveItem(c2); relayout() end
-		end)
-	end
-	stylePill(view.GroupBtns[""], cur.group == "")
+	view.GroupPick.Label:SetText(groupText)
 
 	for _, sp2 in ipairs(CFG.grows) do
 		stylePill(view.GrowBtns[sp2.key], activeGrp and activeGrp.grow == sp2.key or false)
 	end
 
 	view.ExactIDCheck:SetChecked(cur.exactID)
-	view.OnlyMineCheck:SetChecked(cur.onlyMine)
+	view.OnlyMineCheck:SetChecked(cur[auraField(cur, "onlyMine")])
+	view.WatchDebuffCheck:SetChecked(cur.auraDebuff)
 	view.StealableCheck:SetChecked(cur.stealable)
 	view.BossOnlyCheck:SetChecked(cur.bossOnly)
 	view.MultiSlotCheck:SetChecked(cur.multiSlot == true)
 	view.QueuedCheck:SetChecked(cur.queuedCheck == true)
 	view.ShowIconCheck:SetChecked(cur.showIcon)
 	view.BarReverseCheck:SetChecked(cur.barReverse)
+	view.BarElapsedCheck:SetChecked(cur.barElapsed)
+	view.BarVerticalCheck:SetChecked(cur.barVertical)
+	view.ShowNameCheck:SetChecked(cur.showName)
+	view.ShowTimerCheck:SetChecked(cur.showTimer)
+	view.ShowSwipeCheck:SetChecked(cur.showSwipe)
+	view.ShowStacksCheck:SetChecked(cur.showStacks)
 	view.GlowCheck:SetChecked(cur.glow)
 	view.OverlayPulseCheck:SetChecked(cur.overlayPulse)
 	view.OverlayTimerCheck:SetChecked(cur.overlayTimer)
@@ -512,9 +625,12 @@ local function syncInspectorControls(view, cur, groups, activeGrp)
 	view.WidthRow.Val:SetText(tostring(cur.width))
 	view.HeightRow.Val:SetText(tostring(cur.height))
 	view.SizeRow.Val:SetText(tostring(cur.size))
+	view.IconHeightRow.Val:SetText(tostring(cur.iconHeight > 0 and cur.iconHeight or cur.size))
 	view.PanRow.Val:SetText(tostring(cur.pandemic) .. "s")
 	view.TenthsRow.Val:SetText(tostring(cur.tenthsThreshold) .. "s")
 	view.MinStacksRow.Val:SetText(tostring(cur.minStacks or 0))
+	view.MaxStacksRow.Val:SetText(cur.maxStacks > 0 and tostring(cur.maxStacks) or LA("Off"))
+	view.MaxSlotsRow.Val:SetText(tostring(cur.maxSlots))
 	view.FontSizeRow.Val:SetText(tostring(cur.fontSize or 14))
 	view.OverlayArtVal:SetText(tostring(cur.overlayArt or "arc_flame"))
 	view.OverlayScaleRow.Val:SetText(string.format("%.1fx", cur.overlayScale or 1))
@@ -525,230 +641,188 @@ local function syncInspectorControls(view, cur, groups, activeGrp)
 	view.HealthPctRow.Val:SetText(tostring(cur.healthThreshold or 35) .. "%")
 	view.StanceRow.Val:SetText(cur.stanceOnly > 0 and tostring(cur.stanceOnly) or LA("Off"))
 	view.GridColsRow.Val:SetText(tostring(activeGrp and activeGrp.gridCols or 4))
+	view.SpacingRow.Val:SetText(tostring(activeGrp and activeGrp.spacing or 6))
 end
 
-local function layoutActiveTab(view, cur, res, groups, activeGrp, ry, pad, innerW, rightW)
+-- What each trigger can be told; the tabs offer no more than that.
+local AURA_TRIGGERS = { buff = true, debuff = true, missing = true }
+local UNIT_TRIGGERS = { buff = true, debuff = true, missing = true, health = true, power = true, cooldown_aura = true }
+local CD_SHOW_TRIGGERS = { cooldown = true, cooldown_aura = true, item_cd = true }
+local EXPIRY_TRIGGERS = { buff = true, debuff = true, missing = true, cooldown_aura = true }
+local SPELL_TRIGGERS = { buff = true, debuff = true, missing = true, cooldown = true, cooldown_aura = true, proc = true, usable = true, available = true }
+local TIMELESS_TRIGGERS = { power = true, health = true } -- a value, always on screen: nothing to sound at
+
+local function layoutActiveTab(view, cur, res, activeGrp, ry, pad, innerW, rightW)
 	local rp = view.RightPanel
-	local tab = S.activeTab
+	local tab, trigger = S.activeTab, cur.trigger
+
+	-- One control on the next line; width false: its own.
+	local function put(ctrl, step, width)
+		ctrl:Show()
+		ctrl:ClearAllPoints()
+		ctrl:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry)
+		if width ~= false then ctrl:SetWidth(width or innerW) end
+		ry = ry + step
+	end
+	local function putRows(step, ...)
+		for i = 1, select("#", ...) do put((select(i, ...)), step) end
+	end
+	-- A heading and its pills, wrapped.
+	local function putPills(header, btns, list)
+		if header then put(header, 16, false) end
+		local keys = {}
+		for _, e in ipairs(list) do btns[e.key]:Show(); keys[#keys + 1] = e.key end
+		ry = layoutPills(rp, btns, keys, pad, ry, rightW - pad)
+	end
+	local function putBox(header, box, flag, value, width)
+		put(header, 16, false)
+		S[flag] = true; box:SetText(tostring(value)); S[flag] = false
+		put(box, 30, width or min(180, innerW))
+	end
 
 	if tab == "trigger" then
-		view.SpellBox:Show(); view.SpellBox:ClearAllPoints(); view.SpellBox:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.SpellBox:SetWidth(innerW)
-		S.settingSpellBox = true
-		view.SpellBox:SetText(S.showSuggestions and S.searchFilter or (cur.query or ""))
-		S.settingSpellBox = false
-		ry = ry + 34
+		if trigger == "item_cd" then
+			putBox(view.ItemIDHeader, view.ItemIDBox, "settingItemIDBox", cur.itemID)
+			put(view.ResolvedText, 18)
+			view.ResolvedText:SetText(cur.itemID > 0 and ns.Compat.GetItemName(cur.itemID) or "")
+		else
+			S.settingSpellBox = true
+			view.SpellBox:SetText(S.showSuggestions and S.searchFilter or (cur.query or ""))
+			S.settingSpellBox = false
+			put(view.SpellBox, 34)
 
-		local suggs = (S.showSuggestions and SI and SI.SearchKnown) and SI.SearchKnown(S.searchFilter, 6, S.browserClass or playerClass()) or {}
-		for i = 1, 6 do
-			local sr, hit = view.SuggestRows[i], suggs[i]
-			if hit then
-				sr._spellName = hit.name
-				sr.Icon:SetTexture(hit.icon)
-				local tag = hit.isProc and " [Proc]" or (hit.cat and (" [" .. hit.cat .. "]") or "")
-				sr.Label:SetText(auraLabel(hit.name, hit.spellID) .. " (" .. hit.ranks .. ")" .. tag)
-				sr:ClearAllPoints(); sr:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); sr:SetWidth(innerW); sr:Show()
-				ry = ry + 24
+			local suggs = (S.showSuggestions and SI and SI.SearchKnown) and SI.SearchKnown(S.searchFilter, 6, S.browserClass or playerClass()) or {}
+			for i = 1, 6 do
+				local sr, hit = view.SuggestRows[i], suggs[i]
+				if hit then
+					sr._spellName = hit.name
+					sr.Icon:SetTexture(hit.icon)
+					local tag = hit.isProc and " [Proc]" or (hit.cat and (" [" .. hit.cat .. "]") or "")
+					sr.Label:SetText(auraLabel(hit.name, hit.spellID) .. " (" .. hit.ranks .. ")" .. tag)
+					put(sr, 24)
+				end
+			end
+			if #suggs > 0 then ry = ry + 6 end
+			if SPELL_TRIGGERS[trigger] then
+				view.ResolvedText:SetText((#res.ids > 0) and (tostring(#res.ids) .. " IDs: " .. table.concat(res.ids, ", ")) or L["Type a spell name or Spell ID"])
+				put(view.ResolvedText, 18)
+				put(view.ExactIDRow, 26)
 			end
 		end
-		if #suggs > 0 then ry = ry + 6 end
 
-		view.ResolvedText:Show(); view.ResolvedText:ClearAllPoints(); view.ResolvedText:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.ResolvedText:SetWidth(innerW)
-		view.ResolvedText:SetText((#res.ids > 0) and (tostring(#res.ids) .. " IDs: " .. table.concat(res.ids, ", ")) or L["Type a spell name or Spell ID"])
-		ry = ry + 18
-
-		view.ExactIDRow:Show(); view.ExactIDRow:ClearAllPoints(); view.ExactIDRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.ExactIDRow:SetWidth(innerW); ry = ry + 26
-		view.TriggerHeader:Show(); view.TriggerHeader:ClearAllPoints(); view.TriggerHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		local tKeys = {}
-		for _, sp2 in ipairs(CFG.triggers) do view.TriggerBtns[sp2.key]:Show(); tKeys[#tKeys + 1] = sp2.key end
-		ry = layoutPills(rp, view.TriggerBtns, tKeys, pad, ry, rightW - pad)
-
-		if cur.trigger == "buff" or cur.trigger == "debuff" or cur.trigger == "missing" or cur.trigger == "health" then
-			view.UnitHeader:Show(); view.UnitHeader:ClearAllPoints(); view.UnitHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-			local uKeys = {}
-			for _, sp2 in ipairs(CFG.units) do view.UnitBtns[sp2.key]:Show(); uKeys[#uKeys + 1] = sp2.key end
-			ry = layoutPills(rp, view.UnitBtns, uKeys, pad, ry, rightW - pad)
+		putPills(view.TriggerHeader, view.TriggerBtns, CFG.triggers)
+		if CD_SHOW_TRIGGERS[trigger] then putPills(view.CdShowHeader, view.CdShowBtns, CFG.cdShows) end
+		if trigger == "power" then putPills(view.PowerTypeHeader, view.PowerTypeBtns, CFG.powerTypes) end
+		if trigger == "swing" then putPills(view.SwingHeader, view.SwingBtns, CFG.swingHands) end
+		if trigger == "cooldown_aura" then
+			putBox(view.WatchHeader, view.WatchBox, "settingWatchBox", cur.auraQuery ~= "" and cur.auraQuery or cur.query, innerW)
+			put(view.WatchDebuffRow, 26)
 		end
-
-		view.ModeHeader:Show(); view.ModeHeader:ClearAllPoints(); view.ModeHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		local mKeys = {}
-		for _, sp2 in ipairs(CFG.modes) do view.ModeBtns[sp2.key]:Show(); mKeys[#mKeys + 1] = sp2.key end
-		ry = layoutPills(rp, view.ModeBtns, mKeys, pad, ry, rightW - pad)
-
-		if cur.trigger == "item_cd" then
-			view.ItemIDHeader:Show(); view.ItemIDHeader:ClearAllPoints(); view.ItemIDHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-			S.settingItemIDBox = true; view.ItemIDBox:SetText(tostring(cur.itemID or 0)); S.settingItemIDBox = false
-			view.ItemIDBox:Show(); view.ItemIDBox:ClearAllPoints(); view.ItemIDBox:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.ItemIDBox:SetWidth(min(180, innerW)); ry = ry + 30
+		if UNIT_TRIGGERS[trigger] then putPills(view.UnitHeader, view.UnitBtns, CFG.units) end
+		if AURA_TRIGGERS[trigger] then putPills(view.ModeHeader, view.ModeBtns, CFG.modes) end
+		if EXPIRY_TRIGGERS[trigger] then put(view.OnlyMineRow, 24) end
+		if trigger == "buff" or trigger == "debuff" then
+			putPills(view.DispelHeader, view.DispelBtns, CFG.dispels)
+			putRows(26, view.StealableRow, view.BossOnlyRow, view.MinStacksRow, view.MaxStacksRow, view.MultiSlotRow)
+			if cur.multiSlot then put(view.MaxSlotsRow, 26) end
 		end
-		view.OnlyMineRow:Show(); view.OnlyMineRow:ClearAllPoints(); view.OnlyMineRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.OnlyMineRow:SetWidth(innerW); ry = ry + 24
-
-		if cur.trigger == "buff" or cur.trigger == "debuff" then
-			view.DispelHeader:Show(); view.DispelHeader:ClearAllPoints(); view.DispelHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-			local dKeys = {}
-			for _, sp2 in ipairs(CFG.dispels) do view.DispelBtns[sp2.key]:Show(); dKeys[#dKeys + 1] = sp2.key end
-			ry = layoutPills(rp, view.DispelBtns, dKeys, pad, ry, rightW - pad)
-			for _, row in ipairs({ view.StealableRow, view.BossOnlyRow, view.MinStacksRow, view.MultiSlotRow }) do
-				row:Show(); row:ClearAllPoints(); row:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); row:SetWidth(innerW); ry = ry + 26
-			end
-		end
-		if cur.trigger == "cooldown" or cur.trigger == "cooldown_aura" then
-			view.QueuedRow:Show(); view.QueuedRow:ClearAllPoints(); view.QueuedRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.QueuedRow:SetWidth(innerW); ry = ry + 26
-		end
+		if trigger == "cooldown" or trigger == "cooldown_aura" then put(view.QueuedRow, 26) end
 
 	elseif tab == "display" then
-		view.DisplayHeader:Show(); view.DisplayHeader:ClearAllPoints(); view.DisplayHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		local dKeys = {}
-		for _, sp2 in ipairs(CFG.displays) do view.DisplayBtns[sp2.key]:Show(); dKeys[#dKeys + 1] = sp2.key end
-		ry = layoutPills(rp, view.DisplayBtns, dKeys, pad, ry, rightW - pad)
+		putPills(view.DisplayHeader, view.DisplayBtns, CFG.displays)
 
 		if cur.display == "bar" then
-			for _, row in ipairs({ view.WidthRow, view.HeightRow, view.ShowIconRow, view.BarReverseRow }) do
-				row:Show(); row:ClearAllPoints(); row:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); row:SetWidth(innerW); ry = ry + 26
-			end
+			putRows(26, view.WidthRow, view.HeightRow, view.ShowIconRow, view.ShowNameRow, view.ShowTimerRow, view.ShowStacksRow,
+				view.BarReverseRow, view.BarElapsedRow, view.BarVerticalRow)
 		elseif cur.display == "text" then
-			view.TextFmtHeader:Show(); view.TextFmtHeader:ClearAllPoints(); view.TextFmtHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-			local fKeys = {}
-			for _, sp2 in ipairs(CFG.textFormats) do view.TextFormatBtns[sp2.key]:Show(); fKeys[#fKeys + 1] = sp2.key end
-			ry = layoutPills(rp, view.TextFormatBtns, fKeys, pad, ry, rightW - pad)
-			view.FontSizeRow:Show(); view.FontSizeRow:ClearAllPoints(); view.FontSizeRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.FontSizeRow:SetWidth(innerW); ry = ry + 28
+			putPills(view.TextFmtHeader, view.TextFormatBtns, CFG.textFormats)
+			put(view.FontSizeRow, 28)
 		elseif cur.display == "overlay" then
-			view.OverlayArtRow:Show(); view.OverlayArtRow:ClearAllPoints(); view.OverlayArtRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.OverlayArtRow:SetWidth(innerW); ry = ry + 28
-			view.OverlayPosHeader:Show(); view.OverlayPosHeader:ClearAllPoints(); view.OverlayPosHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-			local opKeys = {}
-			for _, sp2 in ipairs(CFG.overlayPos) do view.OverlayPosBtns[sp2.key]:Show(); opKeys[#opKeys + 1] = sp2.key end
-			ry = layoutPills(rp, view.OverlayPosBtns, opKeys, pad, ry, rightW - pad)
-			view.OverlayScaleRow:Show(); view.OverlayScaleRow:ClearAllPoints(); view.OverlayScaleRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.OverlayScaleRow:SetWidth(innerW); ry = ry + 28
-			view.OverlayRotateBtn:Show(); view.OverlayRotateBtn:ClearAllPoints(); view.OverlayRotateBtn:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 28
-			view.OverlayPulseRow:Show(); view.OverlayPulseRow:ClearAllPoints(); view.OverlayPulseRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.OverlayPulseRow:SetWidth(innerW); ry = ry + 24
-			view.OverlayTimerRow:Show(); view.OverlayTimerRow:ClearAllPoints(); view.OverlayTimerRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.OverlayTimerRow:SetWidth(innerW); ry = ry + 26
-			view.PipStyleRow:Show(); view.PipStyleRow:ClearAllPoints(); view.PipStyleRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.PipStyleRow:SetWidth(innerW); ry = ry + 28
-			view.PipCountRow:Show(); view.PipCountRow:ClearAllPoints(); view.PipCountRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.PipCountRow:SetWidth(innerW); ry = ry + 28
-			view.PipPosHeader:Show(); view.PipPosHeader:ClearAllPoints(); view.PipPosHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-			local ppKeys = {}
-			for _, sp2 in ipairs(CFG.pipPos) do view.PipPosBtns[sp2.key]:Show(); ppKeys[#ppKeys + 1] = sp2.key end
-			ry = layoutPills(rp, view.PipPosBtns, ppKeys, pad, ry, rightW - pad)
-			view.TestStacksBtn:Show(); view.TestStacksBtn:ClearAllPoints(); view.TestStacksBtn:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 30
+			put(view.OverlayArtRow, 28)
+			putPills(view.OverlayPosHeader, view.OverlayPosBtns, CFG.overlayPos)
+			put(view.OverlayScaleRow, 28)
+			put(view.OverlayRotateBtn, 28, false)
+			put(view.OverlayPulseRow, 24)
+			put(view.OverlayTimerRow, 26)
+			put(view.PipStyleRow, 28)
+			put(view.PipCountRow, 28)
+			putPills(view.PipPosHeader, view.PipPosBtns, CFG.pipPos)
+			put(view.TestStacksBtn, 30, false)
 		else
-			view.SizeRow:Show(); view.SizeRow:ClearAllPoints(); view.SizeRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.SizeRow:SetWidth(innerW); ry = ry + 28
+			put(view.SizeRow, 28)
+			if cur.display == "icon" then put(view.IconHeightRow, 28) end
+			putRows(26, view.ShowTimerRow, view.ShowSwipeRow, view.ShowStacksRow)
 		end
 
-		for _, row in ipairs({ view.PanRow, view.TenthsRow }) do
-			row:Show(); row:ClearAllPoints(); row:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); row:SetWidth(innerW); ry = ry + 28
-		end
-		view.ColorHeader:Show(); view.ColorHeader:ClearAllPoints(); view.ColorHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
+		if EXPIRY_TRIGGERS[trigger] then put(view.PanRow, 28) end
+		if not TIMELESS_TRIGGERS[trigger] then put(view.TenthsRow, 28) end
+		put(view.ColorHeader, 16, false)
 		for i, sb in ipairs(view.SwatchBtns) do
 			sb:Show(); sb:ClearAllPoints(); sb:SetPoint("TOPLEFT", rp, "TOPLEFT", pad + (i - 1) * 26, -ry)
 		end
-		view.PickerBtn:Show(); view.PickerBtn:ClearAllPoints(); view.PickerBtn:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -(ry + 26)); ry = ry + 54
-		view.GlowRow:Show(); view.GlowRow:ClearAllPoints(); view.GlowRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.GlowRow:SetWidth(innerW); ry = ry + 24
-		view.GlowStyleHeader:Show(); view.GlowStyleHeader:ClearAllPoints(); view.GlowStyleHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		local gsKeys = {}
-		for _, sp2 in ipairs(CFG.glowStyles) do view.GlowStyleBtns[sp2.key]:Show(); gsKeys[#gsKeys + 1] = sp2.key end
-		ry = layoutPills(rp, view.GlowStyleBtns, gsKeys, pad, ry, rightW - pad)
+		ry = ry + 26
+		put(view.PickerBtn, 28, false)
+		put(view.GlowRow, 24)
+		putPills(view.GlowStyleHeader, view.GlowStyleBtns, CFG.glowStyles)
 
 	elseif tab == "conditions" then
-		for _, row in ipairs({ view.RangeRow, view.DesatRow }) do
-			row:Show(); row:ClearAllPoints(); row:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); row:SetWidth(innerW); ry = ry + 26
+		if AE.COOLDOWN_TRIGGERS[trigger] or trigger == "proc" or trigger == "missing" then
+			if trigger ~= "item_cd" then put(view.RangeRow, 26) end
+			put(view.DesatRow, 26)
 		end
-		view.PowerGateHeader:Show(); view.PowerGateHeader:ClearAllPoints(); view.PowerGateHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		local pgKeys = {}
-		for _, sp2 in ipairs(CFG.gateOps) do view.PowerGateBtns[sp2.key]:Show(); pgKeys[#pgKeys + 1] = sp2.key end
-		ry = layoutPills(rp, view.PowerGateBtns, pgKeys, pad, ry, rightW - pad)
-		view.PowerPctRow:Show(); view.PowerPctRow:ClearAllPoints(); view.PowerPctRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.PowerPctRow:SetWidth(innerW); ry = ry + 28
-		view.HealthGateHeader:Show(); view.HealthGateHeader:ClearAllPoints(); view.HealthGateHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		local hgKeys = {}
-		for _, sp2 in ipairs(CFG.gateOps) do view.HealthGateBtns[sp2.key]:Show(); hgKeys[#hgKeys + 1] = sp2.key end
-		ry = layoutPills(rp, view.HealthGateBtns, hgKeys, pad, ry, rightW - pad)
-		view.HealthPctRow:Show(); view.HealthPctRow:ClearAllPoints(); view.HealthPctRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.HealthPctRow:SetWidth(innerW); ry = ry + 28
+		putPills(view.PowerGateHeader, view.PowerGateBtns, CFG.gateOps)
+		put(view.PowerPctRow, 28)
+		putPills(view.HealthGateHeader, view.HealthGateBtns, CFG.gateOps)
+		put(view.HealthPctRow, 28)
 
 	elseif tab == "load" then
-		view.LoadClassHeader:Show(); view.LoadClassHeader:ClearAllPoints(); view.LoadClassHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		local lcKeys = { "" }
-		view.LoadClassBtns[""]:Show()
-		for _, cls in ipairs(CFG.classes) do view.LoadClassBtns[cls]:Show(); lcKeys[#lcKeys + 1] = cls end
-		ry = layoutPills(rp, view.LoadClassBtns, lcKeys, pad, ry, rightW - pad)
+		local classes = { { key = "" } }
+		for _, cls in ipairs(CFG.classes) do classes[#classes + 1] = { key = cls } end
+		putPills(view.LoadClassHeader, view.LoadClassBtns, classes)
 
-		local targetCls = cur.classOnly or playerClass()
-		local specList = (AE.CLASS_SPECS and AE.CLASS_SPECS[targetCls]) or {}
-		view.LoadSpecHeader:Show(); view.LoadSpecHeader:ClearAllPoints(); view.LoadSpecHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		for _, b in pairs(view.LoadSpecBtns) do b:Hide() end
-		local lsKeys = { "" }
+		local specs = { { key = "" } }
 		if not view.LoadSpecBtns[""] then
 			view.LoadSpecBtns[""] = makePill(rp, LA("Any"), function()
 				local c2 = currentItem(); if c2 then c2.specOnly = ""; AE.SaveItem(c2); relayout() end
 			end)
 		end
-		view.LoadSpecBtns[""]:Show(); stylePill(view.LoadSpecBtns[""], (cur.specOnly or "") == "")
-		for _, sk in ipairs(specList) do
-			local sb = view.LoadSpecBtns[sk]
-			if not sb then
-				sb = makePill(rp, specLabel(sk), function()
+		stylePill(view.LoadSpecBtns[""], (cur.specOnly or "") == "")
+		for _, sk in ipairs((AE.CLASS_SPECS and AE.CLASS_SPECS[cur.classOnly or playerClass()]) or {}) do
+			if not view.LoadSpecBtns[sk] then
+				view.LoadSpecBtns[sk] = makePill(rp, specLabel(sk), function()
 					local c2 = currentItem(); if c2 then c2.specOnly = sk; AE.SaveItem(c2); relayout() end
 				end)
-				view.LoadSpecBtns[sk] = sb
 			end
-			sb:Show(); stylePill(sb, cur.specOnly == sk)
-			lsKeys[#lsKeys + 1] = sk
+			stylePill(view.LoadSpecBtns[sk], cur.specOnly == sk)
+			specs[#specs + 1] = { key = sk }
 		end
-		ry = layoutPills(rp, view.LoadSpecBtns, lsKeys, pad, ry, rightW - pad)
+		putPills(view.LoadSpecHeader, view.LoadSpecBtns, specs)
 
-		view.TalentHeader:Show(); view.TalentHeader:ClearAllPoints(); view.TalentHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		S.settingTalentIDBox = true; view.TalentIDBox:SetText(tostring(cur.talentSpellID or 0)); S.settingTalentIDBox = false
-		view.TalentIDBox:Show(); view.TalentIDBox:ClearAllPoints(); view.TalentIDBox:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.TalentIDBox:SetWidth(min(180, innerW)); ry = ry + 30
-		view.KnownHeader:Show(); view.KnownHeader:ClearAllPoints(); view.KnownHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		S.settingKnownIDBox = true; view.KnownIDBox:SetText(tostring(cur.knownSpellID or 0)); S.settingKnownIDBox = false
-		view.KnownIDBox:Show(); view.KnownIDBox:ClearAllPoints(); view.KnownIDBox:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.KnownIDBox:SetWidth(min(180, innerW)); ry = ry + 30
-		view.InstanceHeader:Show(); view.InstanceHeader:ClearAllPoints(); view.InstanceHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		local iKeys = {}
-		for _, sp2 in ipairs(CFG.instances) do view.InstanceBtns[sp2.key]:Show(); iKeys[#iKeys + 1] = sp2.key end
-		ry = layoutPills(rp, view.InstanceBtns, iKeys, pad, ry, rightW - pad)
-		for _, row in ipairs({ view.StanceRow, view.CombatOnlyRow, view.OocOnlyRow }) do
-			row:Show(); row:ClearAllPoints(); row:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); row:SetWidth(innerW); ry = ry + 26
-		end
+		putBox(view.TalentHeader, view.TalentIDBox, "settingTalentIDBox", cur.talentSpellID or 0)
+		putBox(view.KnownHeader, view.KnownIDBox, "settingKnownIDBox", cur.knownSpellID or 0)
+		putPills(view.InstanceHeader, view.InstanceBtns, CFG.instances)
+		putRows(26, view.StanceRow, view.CombatOnlyRow, view.OocOnlyRow)
 
 	elseif tab == "actions" then
-		view.SoundRow:Show(); view.SoundRow:ClearAllPoints(); view.SoundRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.SoundRow:SetWidth(innerW); ry = ry + 24
-		view.SoundKitHeader:Show(); view.SoundKitHeader:ClearAllPoints(); view.SoundKitHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		local skKeys = {}
-		for _, sp2 in ipairs(CFG.soundKits) do view.SoundKitBtns[sp2.key]:Show(); skKeys[#skKeys + 1] = sp2.key end
-		ry = layoutPills(rp, view.SoundKitBtns, skKeys, pad, ry, rightW - pad)
-		view.TestSoundBtn:Show(); view.TestSoundBtn:ClearAllPoints(); view.TestSoundBtn:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 30
-
-		view.GroupHeader:Show(); view.GroupHeader:ClearAllPoints(); view.GroupHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-		local hasChildren = {}
-		for _, g in ipairs(groups) do
-			if g.parent and g.parent ~= "" then hasChildren[g.parent] = true end
+		if not TIMELESS_TRIGGERS[trigger] then
+			put(view.SoundRow, 24)
+			putPills(view.SoundKitHeader, view.SoundKitBtns, CFG.soundKits)
+			put(view.TestSoundBtn, 30, false)
 		end
-		local curCls = playerClass()
-		local gKeys = {}
-		for _, g in ipairs(groups) do
-			local allow = (not hasChildren[g.id] and (not g.classOnly or g.classOnly == curCls)) or (cur.group == g.id)
-			if allow then
-				view.GroupBtns[g.id]:Show(); gKeys[#gKeys + 1] = g.id
-			end
-		end
-		view.GroupBtns[""]:Show(); gKeys[#gKeys + 1] = ""
-		ry = layoutPills(rp, view.GroupBtns, gKeys, pad, ry, rightW - pad)
 
-		view.NewGroupBtn:Show(); view.NewGroupBtn:ClearAllPoints(); view.NewGroupBtn:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry)
+		put(view.GroupHeader, 16, false)
+		put(view.GroupPick, 34, min(320, innerW))
+		put(view.NewGroupBtn, 30, false)
 		if activeGrp then
 			view.DeleteGroupBtn:Show(); view.DeleteGroupBtn:ClearAllPoints(); view.DeleteGroupBtn:SetPoint("LEFT", view.NewGroupBtn, "RIGHT", 6, 0)
-			ry = ry + 30
-			view.DeleteGroupAllBtn:Show(); view.DeleteGroupAllBtn:ClearAllPoints(); view.DeleteGroupAllBtn:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry)
-			ry = ry + 30
+			put(view.DeleteGroupAllBtn, 30, false)
 			S.settingRenameBox = true; view.RenameGroupBox:SetText(groupLabel(activeGrp)); S.settingRenameBox = false
-			view.RenameGroupBox:Show(); view.RenameGroupBox:ClearAllPoints(); view.RenameGroupBox:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.RenameGroupBox:SetWidth(max(100, innerW - 120))
+			put(view.RenameGroupBox, 30, max(100, innerW - 120))
 			view.RenameGroupBtn:Show(); view.RenameGroupBtn:ClearAllPoints(); view.RenameGroupBtn:SetPoint("LEFT", view.RenameGroupBox, "RIGHT", 6, 0)
-			ry = ry + 30
-			view.CollapseGroupRow:Show(); view.CollapseGroupRow:ClearAllPoints(); view.CollapseGroupRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.CollapseGroupRow:SetWidth(innerW); ry = ry + 26
-			view.GrowHeader:Show(); view.GrowHeader:ClearAllPoints(); view.GrowHeader:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); ry = ry + 16
-			local grKeys = {}
-			for _, sp2 in ipairs(CFG.grows) do view.GrowBtns[sp2.key]:Show(); grKeys[#grKeys + 1] = sp2.key end
-			ry = layoutPills(rp, view.GrowBtns, grKeys, pad, ry, rightW - pad)
-			if activeGrp.grow == "GRID" then
-				view.GridColsRow:Show(); view.GridColsRow:ClearAllPoints(); view.GridColsRow:SetPoint("TOPLEFT", rp, "TOPLEFT", pad, -ry); view.GridColsRow:SetWidth(innerW); ry = ry + 28
-			end
-		else
-			ry = ry + 30
+			put(view.CollapseGroupRow, 26)
+			if activeGrp.grow ~= "STATIC" then put(view.SpacingRow, 28) end
+			putPills(view.GrowHeader, view.GrowBtns, CFG.grows)
+			if activeGrp.grow == "GRID" then put(view.GridColsRow, 28) end
 		end
 	end
 
@@ -949,8 +1023,7 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 				row:ClearAllPoints(); row:SetPoint("TOPLEFT", lp, "TOPLEFT", indentX, -ty); row:SetWidth(leftW - indentX - 6)
 				local sel = cur and cur.id == it.id
 				row.SelBg:SetShown(sel); row.SelBar:SetShown(sel); row.Check:SetChecked(it.enabled)
-				local res = SI and SI.Resolve and SI.Resolve(it.query, it.exactID)
-				row.Icon:SetTexture(it.customIcon or (res and res.icon) or 134400)
+				row.Icon:SetTexture(it.customIcon or AE.ResolveItem(it).icon or 134400)
 				row.Name:SetText(it.name ~= "" and auraLabel(it.name, it.query) or L["New aura"])
 				row.Meta:SetText(metaText(it.display, it.trigger))
 				row:Show(); ty = ty + 38
@@ -1119,12 +1192,11 @@ local function buildToolbarAndDrawers(view)
 	view.EnableBtn = W.Switch(bar, AE.IsEnabled, function(on) AE.SetEnabled(on); relayout() end, L["Enable Aura Studio"])
 	tip(view.EnableBtn, L["Enable Aura Studio"], LA("Turns every aura you made here on or off."))
 	view.NewBtn = W.Button(bar, L["+ New aura"], function()
-		local groups = AE.GetGroups()
 		local created = AE.SaveItem({
 			name = L["New aura"], query = "", trigger = "buff", unit = "player", display = "icon",
-			group = groups[1] and groups[1].id or "", color = { 0.28, 0.68, 0.96, 1 },
+			group = groupForNew(), color = { 0.28, 0.68, 0.96, 1 },
 		})
-		if created then S.selectedID = created.id; S.showSuggestions = false; S.activeTab = "trigger"; relayout() end
+		if created then S.activeTab = "trigger"; AS.Select(created.id); relayout() end
 	end, { height = 28, primary = true })
 	view.BrowserBtn = W.Button(bar, LA("Templates"), function() S.browserOpen = not S.browserOpen; relayout() end, { height = 28 })
 	view.PreviewBtn = W.Button(bar, LA("Preview"), function() AE.SetPreview(not AE.IsPreview()); relayout() end, { height = 28 })
@@ -1274,6 +1346,22 @@ local function buildPreviewWidgets(view, rightPanel)
 end
 
 local function buildInspectorWidgets(view, rp)
+	-- A control's change to the selected aura, saved and shown.
+	local function edit(change)
+		return function(...)
+			local c = currentItem()
+			if c then change(c, ...); AE.SaveItem(c); relayout() end
+		end
+	end
+	local function toggleRow(label, field)
+		return makeCheckRow(rp, label, edit(function(c) c[field] = not c[field] end))
+	end
+	local function pills(list, change)
+		local btns = {}
+		for _, e in ipairs(list) do btns[e.key] = makePill(rp, e.label, edit(function(c) change(c, e.key) end)) end
+		return btns
+	end
+
 	view.TabBtns = {}
 	for _, td in ipairs(CFG.tabs) do view.TabBtns[td.key] = makePill(rp, td.label, function() AS.SelectTab(td.key) end) end
 
@@ -1319,10 +1407,10 @@ local function buildInspectorWidgets(view, rp)
 	view.TriggerHeader = makeHeader(rp, L["Trigger"]); view.TriggerBtns = {}
 	for _, sp2 in ipairs(CFG.triggers) do view.TriggerBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c then c.trigger = sp2.key; AE.SaveItem(c); relayout() end end) end
 	view.UnitHeader = makeHeader(rp, L["Unit"]); view.UnitBtns = {}
-	for _, sp2 in ipairs(CFG.units) do view.UnitBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c then c.unit = sp2.key; AE.SaveItem(c); relayout() end end) end
+	for _, sp2 in ipairs(CFG.units) do view.UnitBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c then c[auraField(c, "unit")] = sp2.key; AE.SaveItem(c); relayout() end end) end
 	view.ModeHeader = makeHeader(rp, LA("Trigger mode")); view.ModeBtns = {}
 	for _, sp2 in ipairs(CFG.modes) do view.ModeBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c then c.mode = sp2.key; AE.SaveItem(c); relayout() end end) end
-	view.OnlyMineCheck, view.OnlyMineRow = makeCheckRow(rp, L["Only mine"], function() local c = currentItem(); if c then c.onlyMine = not c.onlyMine; AE.SaveItem(c); relayout() end end)
+	view.OnlyMineCheck, view.OnlyMineRow = makeCheckRow(rp, L["Only mine"], function() local c = currentItem(); if c then local k = auraField(c, "onlyMine"); c[k] = not c[k]; AE.SaveItem(c); relayout() end end)
 	view.DispelHeader = makeHeader(rp, LA("Dispel type")); view.DispelBtns = {}
 	for _, sp2 in ipairs(CFG.dispels) do view.DispelBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c then c.dispelType = sp2.key; AE.SaveItem(c); relayout() end end) end
 	view.StealableCheck, view.StealableRow = makeCheckRow(rp, LA("Stealable"), function() local c = currentItem(); if c then c.stealable = not c.stealable; AE.SaveItem(c); relayout() end end)
@@ -1330,9 +1418,30 @@ local function buildInspectorWidgets(view, rp)
 	view.MinStacksRow = makeStepper(rp, LA("Min stacks"), function(d) local c = currentItem(); if c then c.minStacks = max(0, min(20, (c.minStacks or 0) + d)); AE.SaveItem(c); relayout() end end)
 	view.MultiSlotCheck, view.MultiSlotRow = makeCheckRow(rp, LA("Multi-aura strip"), function() local c = currentItem(); if c then c.multiSlot = not c.multiSlot; if c.multiSlot and (c.maxSlots or 1) < 2 then c.maxSlots = 6 end; AE.SaveItem(c); relayout() end end)
 	view.QueuedCheck, view.QueuedRow = makeCheckRow(rp, LA("Queued highlight"), function() local c = currentItem(); if c then c.queuedCheck = not c.queuedCheck; AE.SaveItem(c); relayout() end end)
+	view.MaxStacksRow = makeStepper(rp, LA("Max stacks"), edit(function(c, d) c.maxStacks = max(0, min(20, c.maxStacks + d)) end))
+	view.MaxSlotsRow = makeStepper(rp, LA("Auras in the strip"), edit(function(c, d) c.maxSlots = max(2, min(12, c.maxSlots + d)) end))
+	view.CdShowHeader = makeHeader(rp, LA("When it shows"))
+	view.CdShowBtns = pills(CFG.cdShows, function(c, key) c.showOnCooldown, c.showOnReady = key == "cooldown", key == "ready" end)
+	view.PowerTypeHeader = makeHeader(rp, LA("Power type"))
+	view.PowerTypeBtns = pills(CFG.powerTypes, function(c, key) c.powerType = key end)
+	view.SwingHeader = makeHeader(rp, LA("Weapon"))
+	view.SwingBtns = pills(CFG.swingHands, function(c, key) c.swingHand = key end)
+
+	-- What is typed is taken on Enter, or when the box is left.
+	local setItem = edit(function(c, text)
+		c.itemID = tonumber(text) or 0
+		c.name = ns.Compat.GetItemName(c.itemID) or c.name
+	end)
 	view.ItemIDHeader = makeHeader(rp, LA("Item ID"))
-	view.ItemIDBox = W.SearchBox(rp, "5512", function(txt, typing) if not S.settingItemIDBox and not typing then local c = currentItem(); if c then c.itemID = tonumber(txt) or 0; AE.SaveItem(c); relayout() end end end)
+	view.ItemIDBox = W.SearchBox(rp, "5512", function(txt, typing) if not S.settingItemIDBox and not typing then setItem(txt) end end)
 	view.ItemIDBox:SetHeight(24)
+	view.ItemIDBox:SetScript("OnEnterPressed", function(self) local txt = self:GetText(); self:ClearFocus(); setItem(txt) end)
+	local setWatched = edit(function(c, text) c.auraQuery = text or "" end)
+	view.WatchHeader = makeHeader(rp, LA("Aura to watch"))
+	view.WatchBox = W.SearchBox(rp, L["Search spell name or Spell ID..."], function(txt, typing) if not S.settingWatchBox and not typing then setWatched(txt) end end)
+	view.WatchBox:SetHeight(24)
+	view.WatchBox:SetScript("OnEnterPressed", function(self) local txt = self:GetText(); self:ClearFocus(); setWatched(txt) end)
+	view.WatchDebuffCheck, view.WatchDebuffRow = toggleRow(LA("It is a debuff"), "auraDebuff")
 
 	-- Display controls
 	view.DisplayHeader = makeHeader(rp, L["Display"]); view.DisplayBtns = {}
@@ -1345,6 +1454,17 @@ local function buildInspectorWidgets(view, rp)
 	view.HeightMinusBtn, view.HeightPlusBtn = view.HeightRow.Minus, view.HeightRow.Plus
 	view.ShowIconCheck, view.ShowIconRow = makeCheckRow(rp, L["Show icon"], function() local c = currentItem(); if c then c.showIcon = not c.showIcon; AE.SaveItem(c); relayout() end end)
 	view.BarReverseCheck, view.BarReverseRow = makeCheckRow(rp, LA("Reverse fill"), function() local c = currentItem(); if c then c.barReverse = not c.barReverse; AE.SaveItem(c); relayout() end end)
+	view.BarElapsedCheck, view.BarElapsedRow = toggleRow(LA("Fill up as time passes"), "barElapsed")
+	view.BarVerticalCheck, view.BarVerticalRow = toggleRow(LA("Vertical bar"), "barVertical")
+	view.ShowNameCheck, view.ShowNameRow = toggleRow(LA("Show name"), "showName")
+	view.ShowTimerCheck, view.ShowTimerRow = toggleRow(LA("Show timer"), "showTimer")
+	view.ShowSwipeCheck, view.ShowSwipeRow = toggleRow(LA("Show sweep"), "showSwipe")
+	view.ShowStacksCheck, view.ShowStacksRow = toggleRow(LA("Show stacks"), "showStacks")
+	-- 0: as high as wide.
+	view.IconHeightRow = makeStepper(rp, L["Height"], edit(function(c, d)
+		local h = max(8, min(200, (c.iconHeight > 0 and c.iconHeight or c.size) + d * 4))
+		c.iconHeight = h ~= c.size and h or 0
+	end))
 	view.PanRow = makeStepper(rp, L["Pandemic alert"], function(d) local c = currentItem(); if c then c.pandemic = max(0, min(30, (c.pandemic or 0) + d)); AE.SaveItem(c); relayout() end end)
 	view.TenthsRow = makeStepper(rp, LA("Tenths under"), function(d) local c = currentItem(); if c then c.tenthsThreshold = max(0, min(15, (c.tenthsThreshold or 3) + d)); AE.SaveItem(c); relayout() end end)
 
@@ -1421,7 +1541,9 @@ local function buildInspectorWidgets(view, rp)
 	view.SoundKitHeader = makeHeader(rp, LA("Sound preset")); view.SoundKitBtns = {}
 	for _, sp2 in ipairs(CFG.soundKits) do view.SoundKitBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c then c.soundKit = sp2.key; c.sound = (sp2.key ~= "none"); AE.SaveItem(c); relayout() end end) end
 	view.TestSoundBtn = W.Button(rp, LA("Preview sound"), function() local c = currentItem(); if c and AE.PreviewSound then AE.PreviewSound(c.soundKit or "default") end end, { height = 22 })
-	view.GroupHeader = makeHeader(rp, L["Group"]); view.GroupBtns = {}
+	view.GroupHeader = makeHeader(rp, L["Group"])
+	view.GroupPick = makePick(rp, function() return groupChoices(currentItem(), edit(function(c, id) c.group = id end)) end)
+	tip(view.GroupPick, L["Group"], LA("Auras in a group are placed side by side and move together."))
 	view.NewGroupBtn = W.Button(rp, L["+ New group"], function()
 		local groups = AE.GetGroups()
 		local g = AE.SaveGroup({ name = L["Group"] .. " " .. (#groups + 1), grow = "RIGHT", spacing = 6 })
@@ -1442,6 +1564,11 @@ local function buildInspectorWidgets(view, rp)
 	view.CollapseGroupCheck, view.CollapseGroupRow = makeCheckRow(rp, LA("Collapse empty"), function() local c = currentItem(); local grp = c and c.group ~= "" and AE.GetGroup(c.group); if grp then grp.collapse = not grp.collapse; AE.SaveGroup(grp); relayout() end end)
 	view.GrowHeader = makeHeader(rp, L["Growth"]); view.GrowBtns = {}
 	for _, sp2 in ipairs(CFG.grows) do view.GrowBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c and c.group ~= "" then local grp = AE.GetGroup(c.group); if grp then grp.grow = sp2.key; AE.SaveGroup(grp); relayout() end end end) end
+	view.SpacingRow = makeStepper(rp, L["Spacing"], function(d)
+		local c = currentItem()
+		local grp = c and AE.GetGroup(c.group)
+		if grp then grp.spacing = max(0, min(48, grp.spacing + d)); AE.SaveGroup(grp); relayout() end
+	end)
 	view.GridColsRow = makeStepper(rp, LA("Grid columns"), function(d) local c = currentItem(); local grp = c and c.group ~= "" and AE.GetGroup(c.group); if grp then grp.gridCols = max(1, min(12, (grp.gridCols or 4) + d)); AE.SaveGroup(grp); relayout() end end)
 	view.DupBtn = W.Button(rp, L["Duplicate"], function() local c = currentItem(); local copy = c and AE.DuplicateItem(c.id); if copy then S.selectedID = copy.id; relayout() end end, { height = 26 })
 	view.DelBtn = W.Button(rp, L["Delete"], nil, { height = 26 })
@@ -1479,6 +1606,9 @@ function AS.Build(view)
 		view.SpellBox, view.ResolvedText, view.ExactIDRow, view.TriggerHeader, view.UnitHeader,
 		view.ModeHeader, view.OnlyMineRow, view.DispelHeader, view.StealableRow, view.BossOnlyRow,
 		view.MinStacksRow, view.MultiSlotRow, view.QueuedRow, view.ItemIDHeader, view.ItemIDBox,
+		view.MaxStacksRow, view.MaxSlotsRow, view.CdShowHeader, view.PowerTypeHeader, view.SwingHeader,
+		view.WatchHeader, view.WatchBox, view.WatchDebuffRow, view.IconHeightRow, view.BarElapsedRow, view.BarVerticalRow,
+		view.ShowNameRow, view.ShowTimerRow, view.ShowSwipeRow, view.ShowStacksRow, view.GroupPick, view.SpacingRow,
 		view.DisplayHeader, view.SizeRow, view.WidthRow, view.HeightRow, view.ShowIconRow,
 		view.BarReverseRow, view.PanRow, view.TenthsRow, view.ColorHeader, view.PickerBtn,
 		view.GlowRow, view.GlowStyleHeader, view.TextFmtHeader, view.FontSizeRow,
@@ -1499,7 +1629,7 @@ function AS.Build(view)
 		view.TabBtns, view.TriggerBtns, view.UnitBtns, view.ModeBtns, view.DispelBtns,
 		view.DisplayBtns, view.GlowStyleBtns, view.TextFormatBtns, view.OverlayPosBtns, view.PipPosBtns,
 		view.PowerGateBtns, view.HealthGateBtns, view.LoadClassBtns, view.LoadSpecBtns,
-		view.InstanceBtns, view.SoundKitBtns, view.GroupBtns, view.GrowBtns,
+		view.InstanceBtns, view.SoundKitBtns, view.GrowBtns, view.CdShowBtns, view.PowerTypeBtns, view.SwingBtns,
 	}
 
 	view.Refresh = function()
@@ -1560,17 +1690,17 @@ function AS.Build(view)
 		if not cur then
 			paintPreview(view, nil, nil, innerW)
 		else
-			local res = SI and SI.Resolve and SI.Resolve(cur.query, cur.exactID) or { ids = {}, name = cur.name, icon = 134400 }
+			local res = AE.ResolveItem(cur)
 			local activeGrp = cur.group ~= "" and AE.GetGroup(cur.group) or nil
 			paintPreview(view, cur, res, innerW)
-			syncInspectorControls(view, cur, groups, activeGrp)
+			syncInspectorControls(view, cur, activeGrp)
 
 			local tabKeys = {}
 			for _, td in ipairs(CFG.tabs) do
 				local tbBtn = view.TabBtns[td.key]; tbBtn:Show(); stylePill(tbBtn, S.activeTab == td.key); tabKeys[#tabKeys + 1] = td.key
 			end
 			ry = layoutPills(rightPanel, view.TabBtns, tabKeys, pad, ry, rightW - pad)
-			ry = layoutActiveTab(view, cur, res, groups, activeGrp, ry, pad, innerW, rightW)
+			ry = layoutActiveTab(view, cur, res, activeGrp, ry, pad, innerW, rightW)
 
 			ry = ry + 6
 			local fx = pad

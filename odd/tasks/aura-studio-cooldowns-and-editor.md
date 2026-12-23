@@ -17,7 +17,7 @@
 
 - [x] T1 (S1, S2) duration text binding + cooldown reader and drawing + end-of-cooldown watcher + layout in combat; inline.
 - [x] T2 (S3, S6) sounds, item cooldowns, number format, known ranks; inline.
-- [ ] T3 (S3, S4, S5) editor: group list, cooldown show option, per-trigger options, new aura and template groups, texts; inline.
+- [x] T3 (S3, S4, S5) editor: group list, cooldown show option, per-trigger options, new aura and template groups, texts; inline.
 
 ## Log
 
@@ -25,3 +25,4 @@
 - L2 (2026-12-23): causes found by reading the code against EverAuras and FlareUI: `isCooldownActive` answered "no" when `isActive` was true and the length secret (combat); `CC.BindDurationText` passed arguments to `CreateDurationTextBinding`, which takes none; the sweep was drawn as a buff's; nothing woke the aura when a cooldown ended; `layoutGroups` never ran in combat; `AddAuraSound` got a table the client does not accept.
 - L3 (2026-12-23): sound files behind the sound kits, from the client's `SoundKitEntry` table (`tools/gamedata -- dump`): 8959 -> 567397, 8960 -> 567409, 12889 -> 567458, 3175 -> 567416.
 - L4 (2026-12-23): T1 and T2 done in one commit (they share the cooldown reader). RED: `Tests/aura_cooldown_check.lua` failed on every rule before the change; GREEN after it, suite 66/66. The mocks of `combat_core_check`, `unit_frames_check` and `aura_studio_engine_check` had the wrong shape of `CreateDurationTextBinding` and `AddAuraSound`, which hid the defects: they now follow the client.
+- L5 (2026-12-23): T3 done. RED: `Tests/aura_studio_ui_check.lua` failed on the group list; GREEN after it, suite 66/66. Checked with a copy of the user's saved auras (103 auras, 29 groups, 15 of them empty): the list shows the paladin kit's groups under the kit's name and the empty ones last, and "+ New aura" lands in the kit's rotation group. Judgement in a fight can only be confirmed in the client.

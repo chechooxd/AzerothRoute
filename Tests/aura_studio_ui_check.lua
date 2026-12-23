@@ -108,6 +108,12 @@ _G.C_Spell = {
 	GetSpellTexture = function(id) return 135000 + (tonumber(id) or 0) end,
 }
 
+-- What the client's items look like.
+_G.C_Item = {
+	GetItemIconByID = function(id) return id == 5512 and 135230 or nil end,
+	GetItemNameByID = function(id) return id == 5512 and "Healthstone" or nil end,
+}
+
 local function loadPack(name, namespace)
 	local function loadManifest(path)
 		local file = assert(io.open(path, "rb"))
@@ -255,7 +261,25 @@ v.CombatOnlyCheck:Click("LeftButton")
 v.GlowCheck:Click("LeftButton")
 v.SoundCheck:Click("LeftButton")
 v.SwatchBtns[2]:Click("LeftButton")
-v.GroupBtns.grp_dots:Click("LeftButton")
+-- The group comes from a list: the opened menu's items, by the text they show.
+local function openGroupList()
+	local W, items = ns.Widgets, nil
+	local show, shown = W.ShowMenu, W.MenuShown
+	W.MenuShown = function() return false end
+	W.ShowMenu = function(anchor, list) assert(anchor == v.GroupPick, "the list opens under the group's box"); items = list end
+	v.GroupPick:Click("LeftButton")
+	W.ShowMenu, W.MenuShown = show, shown
+	local byText = {}
+	for i, it in ipairs(assert(items, "the group's box must open a list")) do
+		it.at = i
+		if it.text then byText[(it.text:gsub("^%s+", ""):gsub("%s+%(%d+%)$", ""))] = it end
+	end
+	return items, byText
+end
+AS.SelectTab("actions")
+assert(v.GroupPick:IsShown() and rawget(v, "GroupBtns") == nil, "the group is one box, not a button per group")
+local _, groupsByName = openGroupList()
+groupsByName[ns.L["Debuffs / DoTs"]].onClick()
 v.GrowBtns.UP:Click("LeftButton")
 
 item = AE.GetItem(selID)
@@ -265,7 +289,8 @@ assert(item.onlyMine == true, "OnlyMineCheck must persist")
 assert(item.combatOnly == true, "CombatOnlyCheck must persist")
 assert(item.glow == true, "GlowCheck must persist")
 assert(item.sound == true, "SoundCheck must persist")
-assert(item.group == "grp_dots", "GroupBtns.grp_dots must assign group")
+assert(item.group == "grp_dots", "picking a group in the list must assign it")
+assert(v.GroupPick.Label:GetText() == ns.L["Debuffs / DoTs"], "the box says the aura's group")
 local grp = AE.GetGroup("grp_dots")
 assert(grp and grp.grow == "UP", "GrowBtns.UP must update group growth direction")
 
@@ -291,6 +316,141 @@ do
 	local r2, g2, b2 = curBG:GetVertexColor()
 	assert(math.abs(r2 - ar) < 0.02 and math.abs(g2 - ag) < 0.02 and math.abs(b2 - ab) < 0.02,
 		"OnMouseDown/Up must preserve psPrimary fill")
+end
+
+-- 4c. The list: standalone first, the current one ticked, a kit's groups under the kit's name, other classes' left
+-- out, and the empty ones last
+do
+	AE.SaveGroups({
+		{ id = "grp_empty", name = "Old import" },
+		{ id = "grp_kit_paladin", name = "Paladin kit", classOnly = "PALADIN" },
+		{ id = "grp_kit_paladin_x", name = "Seals", parent = "grp_kit_paladin", classOnly = "PALADIN" },
+	})
+	local items, byName = openGroupList()
+	assert(items[1].text == ns.L["Standalone"] or items[1].text:find(ns.L["Standalone"], 1, true), "standalone comes first")
+	assert(byName[ns.L["Debuffs / DoTs"]].checked and not items[1].checked, "the aura's group is ticked")
+	assert(byName["Debuffs / DoTs"].text:find("%(%d+%)$"), "each group says how many auras it has")
+	assert(not byName["Paladin kit"] and not byName.Seals, "another class's groups are not offered")
+	local kitGroups, header = 0, nil
+	for _, it in ipairs(items) do
+		if it.disabled then header = it end
+		if header and it.text and it.text:match("^%s") then kitGroups = kitGroups + 1 end
+	end
+	assert(header and not header.onClick and kitGroups >= 2, "a kit's groups stand under the kit's name, which is no choice")
+	assert(byName["Old import"].at > byName[ns.L["Debuffs / DoTs"]].at and byName["Old import"].at > header.at, "groups without auras come last")
+	items[1].onClick()
+	assert(AE.GetItem(selID).group == "" and v.GroupPick.Label:GetText() == ns.L["Standalone"], "an aura can leave its group")
+	byName[ns.L["Debuffs / DoTs"]].onClick()
+	AE.DeleteGroup("grp_empty"); AE.DeleteGroup("grp_kit_paladin", true)
+end
+
+-- 4d. Each trigger offers what it understands, and it reaches the aura
+do
+	AS.Select(selID)
+	AS.SelectTab("trigger")
+	local function pick(trigger) v.TriggerBtns[trigger]:Click("LeftButton") return AE.GetItem(selID) end
+	pick("cooldown")
+	assert(v.CdShowBtns.always:IsShown() and not v.ModeBtns.normal:IsShown() and not v.OnlyMineRow:IsShown() and not v.UnitBtns.player:IsShown(),
+		"a cooldown says when it shows, and has no aura options")
+	assert(v.CdShowBtns.always.psPrimary, "a cooldown shows always until told otherwise")
+	v.CdShowBtns.ready:Click("LeftButton")
+	item = AE.GetItem(selID)
+	assert(item.showOnReady and not item.showOnCooldown and v.CdShowBtns.ready.psPrimary, "'ready' must persist")
+	v.CdShowBtns.cooldown:Click("LeftButton")
+	item = AE.GetItem(selID)
+	assert(item.showOnCooldown and not item.showOnReady, "'on cooldown' must replace 'ready'")
+	v.CdShowBtns.always:Click("LeftButton")
+	item = AE.GetItem(selID)
+	assert(not item.showOnCooldown and not item.showOnReady, "'always' must clear both")
+
+	pick("cooldown_aura")
+	assert(v.WatchBox:IsShown() and v.UnitBtns.target:IsShown() and v.OnlyMineRow:IsShown(), "cooldown + aura asks which aura, on whom and whose")
+	v.UnitBtns.target:Click("LeftButton")
+	v.OnlyMineCheck:Click("LeftButton")
+	v.WatchDebuffCheck:Click("LeftButton")
+	v.WatchBox:SetText("133")
+	v.WatchBox:GetScript("OnEnterPressed")(v.WatchBox)
+	item = AE.GetItem(selID)
+	assert(item.auraUnit == "target" and item.auraOnlyMine and item.auraDebuff and item.auraQuery == "133", "the aura half must persist")
+
+	pick("power")
+	v.PowerTypeBtns[3]:Click("LeftButton")
+	assert(AE.GetItem(selID).powerType == 3 and v.UnitBtns.target:IsShown(), "power says which one, and whose")
+	pick("swing")
+	v.SwingBtns.off:Click("LeftButton")
+	assert(AE.GetItem(selID).swingHand == "off", "a swing timer says which weapon")
+
+	pick("item_cd")
+	assert(v.ItemIDBox:IsShown() and not v.SpellBox:IsShown() and v.CdShowBtns.always:IsShown(), "an item is told by its ID, not by a spell")
+	v.ItemIDBox:SetText("5512")
+	v.ItemIDBox:GetScript("OnEnterPressed")(v.ItemIDBox)
+	item = AE.GetItem(selID)
+	assert(item.itemID == 5512 and item.name == "Healthstone", "the item gives the aura its name")
+	AS.SelectTab("display")
+	v.DisplayBtns.icon:Click("LeftButton")
+	assert(v.PreviewBox.IconFrame._tex:GetTexture() == 135230, "and its icon")
+
+	-- the parts of an icon and of a bar
+	for _, part in ipairs({ "ShowTimer", "ShowSwipe", "ShowStacks" }) do
+		local field = part:sub(1, 1):lower() .. part:sub(2)
+		assert(v[part .. "Row"]:IsShown() and AE.GetItem(selID)[field], part .. " starts on")
+		v[part .. "Check"]:Click("LeftButton")
+		assert(AE.GetItem(selID)[field] == false, part .. " must switch off")
+		v[part .. "Check"]:Click("LeftButton")
+	end
+	local height = v.IconHeightRow
+	height.Minus:Click("LeftButton")
+	item = AE.GetItem(selID)
+	assert(item.iconHeight == item.size - 4 and not v.PanRow:IsShown(), "an icon can be lower than wide; the expiry alert is only for auras")
+	height.Plus:Click("LeftButton")
+	assert(AE.GetItem(selID).iconHeight == 0, "back to its width it is square again")
+	v.DisplayBtns.bar:Click("LeftButton")
+	assert(v.ShowNameRow:IsShown() and v.BarElapsedRow:IsShown() and v.BarVerticalRow:IsShown() and not v.ShowSwipeRow:IsShown(), "a bar has a name, a way to fill and no sweep")
+	v.BarElapsedCheck:Click("LeftButton"); v.BarVerticalCheck:Click("LeftButton"); v.ShowNameCheck:Click("LeftButton")
+	item = AE.GetItem(selID)
+	assert(item.barElapsed and item.barVertical and item.showName == false, "the bar's options must persist")
+
+	AS.SelectTab("trigger")
+	pick("debuff")
+	assert(v.ModeBtns.normal:IsShown() and v.OnlyMineRow:IsShown() and not v.CdShowBtns.always:IsShown() and not v.WatchBox:IsShown(), "a debuff has its own options back")
+	v.MaxStacksRow.Plus:Click("LeftButton")
+	v.MultiSlotCheck:Click("LeftButton")
+	v.MaxSlotsRow.Plus:Click("LeftButton")
+	item = AE.GetItem(selID)
+	assert(item.maxStacks == 1 and item.multiSlot and item.maxSlots == 7, "stack limit and strip length must persist")
+	v.MultiSlotCheck:Click("LeftButton")
+	assert(not v.MaxSlotsRow:IsShown(), "the strip's length is only for a strip")
+	v.UnitBtns.target:Click("LeftButton")
+end
+
+-- 4e. A new aura is on screen and in the list: with the selected one if its group is this class's
+do
+	AE.SaveGroup({ id = "grp_first", name = "First", classOnly = "WARRIOR" })
+	local before = AE.GetItem(selID).group
+	v.NewBtn:Click("LeftButton")
+	local fresh = AE.GetItem(AS.SelectedID())
+	assert(fresh.id ~= selID and fresh.group == before, "a new aura joins the selected one's group")
+	local listed = false
+	for _, row in ipairs(v.TreeRows) do listed = listed or (row:IsShown() and row._itemID == fresh.id) end
+	assert(listed, "a new aura must be in the list on the left")
+	AE.DeleteItem(fresh.id)
+
+	local kitGroup
+	for _, g in ipairs(AE.GetGroups()) do if g.parent ~= "" and g.grow == "STATIC" then kitGroup = g break end end
+	local other = AE.SaveItem({ name = "Warrior's", query = "133", group = "grp_first" })
+	AS.Select(other.id)
+	v.NewBtn:Click("LeftButton")
+	fresh = AE.GetItem(AS.SelectedID())
+	local g = fresh.group ~= "" and AE.GetGroup(fresh.group)
+	assert(fresh.group ~= "grp_first" and (not g or not g.classOnly or g.classOnly == "MAGE"), "a new aura never lands in another class's group")
+	AE.DeleteItem(fresh.id); AE.DeleteItem(other.id); AE.DeleteGroup("grp_first")
+
+	-- A template brings back its group.
+	AE.DeleteGroup("grp_missing")
+	local tpl = AE.AddTemplateAura({ name = "Fireball", query = "133", trigger = "missing", group = "grp_missing" })
+	assert(AE.GetGroup("grp_missing") and AE.GetItem(tpl.id).group == "grp_missing", "a template must bring its group back")
+	AE.DeleteItem(tpl.id)
+	AS.Select(selID)
 end
 
 -- 5. Duplicate & Delete

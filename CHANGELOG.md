@@ -12,6 +12,16 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Aura Studio: a cooldown aura shows always, only while the spell is on cooldown or only when it is ready.
+- Aura Studio: switches for the timer, the sweep, the stacks and the name; icons lower than wide; bars that fill up or stand upright; the power and the weapon to follow; a stack limit; the length of a multi-aura strip; and, for Cooldown + Aura, which aura to watch and on whom.
+- Aura Studio: the space between the auras of a group.
+
+### Changed
+- Aura Studio: the group of an aura is picked from a list, with each group's auras counted, the class kit's groups together and the empty ones last.
+- Aura Studio: each trigger shows only the options it uses, and an item cooldown takes its name and icon from the item.
+- Aura Studio: a new aura joins the group of the selected one, never another class's; a ready-made aura brings its group back if you had deleted it.
+
 ### Fixed
 - Aura Studio: an aura that follows a cooldown shows its sweep, its seconds and the gray icon during a fight, and lights up again when the spell is ready. The global cooldown no longer counts as the spell's.
 - Aura Studio: auras that appear or hide with a cooldown, a proc or a swing do so in the middle of a fight and take their place in their group.
