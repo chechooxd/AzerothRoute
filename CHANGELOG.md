@@ -12,6 +12,8 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
 ### Added
 - Aura Studio: a cooldown aura shows always, only while the spell is on cooldown or only when it is ready.
 - Aura Studio: switches for the timer, the sweep, the stacks and the name; icons lower than wide; bars that fill up or stand upright; the power and the weapon to follow; a stack limit; the length of a multi-aura strip; and, for Cooldown + Aura, which aura to watch and on whom.

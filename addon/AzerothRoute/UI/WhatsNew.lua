@@ -224,8 +224,25 @@ end
 -- theme's colours when shown), and the setting it is about when it has one
 -- (`setting`, a settings key: the note opens the settings on it).
 -- AzerothRoute's own release notes.
--- The newest release says 1.1.0 (from VERSION); older ones keep their number.
+-- The newest release says 1.2.0 (from VERSION); older ones keep their number.
 local NOTES = {
+	{
+		version = "1.2.0",
+		notes = {
+			{ glyph = "bolt", color = "accent", head = L["Weapon enchants, casts and totems"], setting = "auraStudio.enabled", text = function()
+				return L["New Aura Studio triggers for any class: the oil, poison or imbue on your weapons, what you, your target or your focus are casting, and each totem."]
+			end },
+			{ glyph = "sliders", color = "accent", head = L["Marks on the aura bars"], setting = "auraStudio.enabled", text = function()
+				return L["Write 0.4, 1.5 or 30% and the bar shows where to act: seconds left, an amount of your resource or a share of health."]
+			end },
+			{ glyph = "palette", color = "accent", head = L["Ready-made auras and a tidier list"], setting = "auraStudio.enabled", text = function()
+				return L["A set for all classes and more for each one. Search your auras, move them inside their group and delete the empty groups."]
+			end },
+			{ glyph = "check", color = "success", head = L["Auras that keep counting in a fight"], text = function()
+				return L["Cooldowns show their sweep and their seconds during a fight and after it, and the sound alerts play."]
+			end },
+		},
+	},
 	{
 		version = "1.1.0",
 		notes = {

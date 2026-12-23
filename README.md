@@ -41,15 +41,16 @@ minimap button settings carry over on the first login.
   `DamageMeterSessionWindow` frames (dark backdrop, clean header, satin bars, bar borders, and
   active skin accents) with live preview (`/ar options meters`).
 - **Settings > Game interface > Aura Studio:** opt-in Forever `16001` secret-safe aura tracker
-  (`/ar auras`) with 12 triggers (`buff`, `debuff`, `missing`, `cooldown`, `cooldown_aura`, `proc`,
-  `usable`, `available`, `item_cd`, `power`, `health`, `swing`), 5 displays (Icons, Progress Bars,
+  (`/ar auras`) with 15 triggers (`buff`, `debuff`, `missing`, `cooldown`, `cooldown_aura`, `proc`,
+  `usable`, `available`, `item_cd`, `power`, `health`, `swing`, `enchant`, `cast`, `totem`), marks on any bar, 5 displays (Icons, Progress Bars,
   Dynamic Text, Progress Textures, and floating Proc Overlays with stack pips), 9 **Adaptive Class
   Kits** generated from live Forever DB2 data with class-scoped hierarchical groups, Pandemic
   ColorCurves with tenths breakpoints, `AddAuraGroup` native missing-buff clipping, `castSignal`
   stack tracking, resource/health/range gates, 4 animated glow styles, load conditions, dynamic
   collapse/`GRID` groups, `!AR1:` sharing, WeakAuras / EverAuras / ForeverAuras (`!WA:2!` and
   legacy `!`) best-effort import (never executing custom Lua), Movers category filter, 10 locales,
-  and a Forever Template Browser covering all 9 classes across general, procs, and all 27 specs.
+  and a Forever Template Browser covering all 9 classes across general, procs, and all 27 specs,
+  plus a set that suits every class.
 - **Dungeon panel** (`/ar bosses`) inside dungeons and raids: bosses in order, what is down, loot, upgrades and
   quest progress; and **floor plans** (`/ar dungeonmap`) of 30 of them, drawn from the client's own minimap pictures,
   with zoom, floors, boss spots and the area you and group members who run AzerothRoute are in.
