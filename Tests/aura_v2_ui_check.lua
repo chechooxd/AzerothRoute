@@ -119,6 +119,23 @@ v.CatBtns.procs:Click("LeftButton")
 assert(v.TemplateRows[1]:IsShown() and v.TemplateRows[1].AddBtn, "SHAMAN procs must list template rows")
 local cntBefore = #AE.GetItems()
 v.TemplateRows[1].AddBtn:Click("LeftButton")
+do
+	-- What suits every class: with its own icon, and loaded whole.
+	local had = #AE.GetItems()
+	v.CatBtns.common:Click("LeftButton")
+	local shown = 0
+	for _, row in ipairs(v.TemplateRows) do
+		if row:IsShown() then
+			shown = shown + 1
+			assert(row.Icon:GetTexture() ~= 134400, "a ready-made aura has an icon: " .. row.Name:GetText())
+		end
+	end
+	assert(shown == #AE.COMMON_TEMPLATES and shown > 0, "every common aura has its row: " .. shown)
+	v.LoadSetBtn:Click("LeftButton")
+	assert(#AE.GetItems() == had + shown, "and all are added")
+	ns.Set("auraStudio.items", { unpack(AE.GetItems(), 1, had) })
+	v.CatBtns.procs:Click("LeftButton")
+end
 assert(#AE.GetItems() == cntBefore + 1, "+ Add must add single template aura")
 v.CatBtns.spec2:Click("LeftButton")
 v.LoadSetBtn:Click("LeftButton")

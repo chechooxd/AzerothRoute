@@ -18,11 +18,14 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 - Aura Studio: the space between the auras of a group.
 - Aura Studio: three triggers for any class. *Weapon enchant* follows the oil, stone, poison or imbue of a weapon, or warns when it is missing or about to end; *Cast* shows what you, your target, your focus or your pet is casting, all of it or only what can be interrupted; *Totem* follows each of the four totems.
 - Aura Studio: marks on any bar, at the points you write (`0.4, 1.5, 30%`): seconds left on a timer, an amount on a power bar, a percentage on a health bar.
+- Aura Studio: a search box over your auras, arrows that move an aura inside its group (or steppers for its place in a free group), and a button that deletes the groups without auras.
+- Aura Studio: ready-made auras for *All classes* (casts of your target, focus and yourself, health bars, swing, missing weapon enchants) and more for each class: rage and energy marked at what your abilities cost, health marked at 20% for those who finish off, poisons, the four totems, pet health.
 - WeakAuras and EverAuras imports bring weapon enchants, casts, totems and the ticks of a bar.
 
 ### Changed
 - Aura Studio: the group of an aura is picked from a list, with each group's auras counted, the class kit's groups together and the empty ones last.
 - Aura Studio: each trigger shows only the options it uses, and an item cooldown takes its name and icon from the item.
+- Aura Studio: what you type in a box is kept when you leave it without pressing Enter; Escape discards it.
 - Aura Studio: a new aura joins the group of the selected one, never another class's; a ready-made aura brings its group back if you had deleted it.
 
 ### Fixed

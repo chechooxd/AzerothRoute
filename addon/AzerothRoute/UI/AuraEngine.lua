@@ -59,6 +59,8 @@ local TIMED_TRIGGERS = { enchant = true, cast = true, totem = true }
 -- What can be watched for its absence too (AE.NormalizeItem's mode).
 local MODE_TRIGGERS = { buff = true, debuff = true, missing = true, enchant = true, totem = true }
 AE.MODE_TRIGGERS = MODE_TRIGGERS
+-- Renew; Innervate, Bloodrage, Mend Pet, Adrenaline Rush and Eviscerate.
+local HEALTH_ICON, POWER_ICONS = 135953, { [-1] = 136048, [0] = 136048, 132277, 132179, 136206, 132292 }
 AE.TOTEM_ICONS = { [0] = 136098, 135825, 136098, 135127, 136114 } -- any, fire, earth, water, air
 -- The global cooldown's own spell: 29515 on Forever, 61304 elsewhere.
 local GCD_SPELLS = { [29515] = true, [61304] = true }
@@ -327,6 +329,126 @@ AE.SPEC_TEMPLATES = {
 		},
 	},
 }
+
+-- Ready-made auras that follow no spell: a resource, a life, a swing, a cast, an enchant or a totem. Those of
+-- the "common" bucket suit every class; a class's own are only for that class, with the marks its abilities ask for.
+AE.TEMPLATE_GROUPS = {
+	{ id = "grp_bars", name = L["Bars"], grow = "DOWN", spacing = 3, gridCols = 4, collapse = true, sortBy = "none", pos = { "CENTER", "CENTER", 0, -200 } },
+}
+do
+	local function bar(name, trigger, color, opts)
+		local t = { name = name, query = "", trigger = trigger, unit = "player", display = "bar", group = "grp_bars",
+			width = 200, height = 16, color = color }
+		for k, v in pairs(opts or {}) do t[k] = v end
+		return t
+	end
+	local function power(name, powerType, color, marks, stances)
+		return bar(name, "power", color, { powerType = powerType, marks = marks, stances = stances })
+	end
+	local function swing(name, hand, marks)
+		return bar(name, "swing", hand == "off" and { 0.18, 0.72, 0.85, 1 } or { 0.25, 0.92, 0.42, 1 }, { swingHand = hand, height = 8, showName = false, marks = marks })
+	end
+	local function cast(name, unit, color, interruptOnly)
+		return bar(name, "cast", color, { unit = unit, height = 20, interruptOnly = interruptOnly })
+	end
+	local function health(name, unit, color, marks, opts)
+		local t = bar(name, "health", color, opts)
+		t.unit, t.marks = unit, marks
+		return t
+	end
+	-- Shown when the weapon has none, and in its last minute.
+	local function enchant(name, hand)
+		return { name = name, query = "", trigger = "enchant", unit = "player", display = "icon", group = "grp_missing", swingHand = hand,
+			mode = "missing_or_expiring", pandemic = 60, glow = true }
+	end
+	local function totem(name, slot, color)
+		return { name = name, query = "", trigger = "totem", unit = "player", display = "icon", group = "grp_buffs", totemSlot = slot, borderColor = color }
+	end
+
+	local MANA, RAGE, ENERGY, FOCUS = { 0.16, 0.50, 0.96, 1 }, { 0.88, 0.22, 0.22, 1 }, { 0.98, 0.84, 0.20, 1 }, { 0.95, 0.58, 0.18, 1 }
+	local FOE, FRIEND = { 0.80, 0.26, 0.24, 1 }, { 0.30, 0.80, 0.40, 1 }
+	local function mana() return power("Mana", 0, MANA) end
+	local function myCast() return cast("My Cast", "player", { 0.35, 0.70, 1.00, 1 }) end
+	local function targetCast() return cast("Target Cast", "target", { 0.95, 0.65, 0.20, 1 }, true) end
+	-- Execute, Hammer of Wrath and Early Demise ask for a target under 20 %.
+	local function targetHealth() return health("Target Health", "target", FOE, "20%") end
+	local function petHealth() return health("Pet Health", "pet", FRIEND, "35%", { height = 10 }) end
+
+	AE.COMMON_TEMPLATES = {
+		targetCast(),
+		cast("Focus Cast", "focus", { 0.72, 0.45, 0.95, 1 }, true),
+		myCast(),
+		targetHealth(),
+		health("My Health", "player", FRIEND, "35%", { combatOnly = true }),
+		swing("Main Hand Swing", "main"),
+		enchant("Main Hand Enchant", "main"),
+		enchant("Off Hand Enchant", "off"),
+	}
+
+	-- The marks are what the abilities cost (rage: Heroic Strike, Mortal Strike; energy: Eviscerate, Sinister Strike
+	-- or Claw, Backstab or Shred) or the time they take (Slam) or leave (changing seal before the swing).
+	local OWN = {
+		WARRIOR = {
+			general = { power("Rage", 1, RAGE, "15, 30"), targetHealth() },
+			arms = { swing("Main Hand Swing", "main", "1.5") },
+			fury = { swing("Main Hand Swing", "main"), swing("Off Hand Swing", "off") },
+			protection = { swing("Main Hand Swing", "main") },
+		},
+		PALADIN = {
+			general = { mana(), targetHealth() },
+			holy = { myCast() },
+			protection = { swing("Main Hand Swing", "main") },
+			retribution = { swing("Main Hand Swing", "main", "0.4") },
+		},
+		HUNTER = {
+			general = { mana(), swing("Ranged Swing", "ranged"), petHealth(), bar("Pet Focus", "power", FOCUS, { unit = "pet", powerType = 2, height = 10 }) },
+			survival = { swing("Main Hand Swing", "main") },
+		},
+		ROGUE = {
+			general = { power("Energy", 3, ENERGY, "35, 45, 60"), enchant("Main Hand Poison", "main"), enchant("Off Hand Poison", "off") },
+			combat = { swing("Main Hand Swing", "main"), swing("Off Hand Swing", "off") },
+		},
+		PRIEST = {
+			general = { mana(), targetHealth(), swing("Wand Swing", "ranged") },
+			discipline = { myCast() },
+			holy = { myCast() },
+			shadow = { targetCast() },
+		},
+		SHAMAN = {
+			general = {
+				totem("Fire Totem", 1, { 0.95, 0.42, 0.16, 1 }), totem("Earth Totem", 2, { 0.62, 0.45, 0.25, 1 }),
+				totem("Water Totem", 3, { 0.25, 0.60, 0.95, 1 }), totem("Air Totem", 4, { 0.75, 0.88, 0.95, 1 }),
+				enchant("Main Hand Enchant", "main"),
+			},
+			elemental = { mana(), targetCast() },
+			enhancement = { enchant("Off Hand Enchant", "off"), swing("Main Hand Swing", "main"), swing("Off Hand Swing", "off") },
+			restoration = { mana(), myCast() },
+		},
+		MAGE = {
+			general = { mana(), myCast(), targetCast(), swing("Wand Swing", "ranged") },
+		},
+		WARLOCK = {
+			general = { mana(), myCast(), petHealth(), swing("Wand Swing", "ranged") },
+			affliction = { targetCast() },
+		},
+		DRUID = {
+			general = { mana() },
+			balance = { myCast() },
+			feral = { power("Energy", 3, ENERGY, "35, 45, 60", "cat"), power("Rage", 1, RAGE, "15", "bear") },
+			restoration = { myCast() },
+		},
+	}
+	for cls, buckets in pairs(OWN) do
+		for key, list in pairs(buckets) do
+			local bucket = AE.SPEC_TEMPLATES[cls][key]
+			for _, tpl in ipairs(list) do
+				tpl.classOnly = cls
+				bucket[#bucket + 1] = tpl
+			end
+		end
+	end
+	for _, buckets in pairs(AE.SPEC_TEMPLATES) do buckets.common = AE.COMMON_TEMPLATES end
+end
 
 -- Preserve v1 AE.CLASS_TEMPLATES compatibility (>= 4 curated starter auras per class)
 AE.CLASS_TEMPLATES = {}
@@ -752,8 +874,14 @@ function AE.ResolveItem(it)
 		return { ids = {}, idSet = {}, name = it.name, icon = icon }
 	end
 	local si = SI()
-	return si and si.Resolve(it.query ~= "" and it.query or it.name, it.exactID)
-		or { ids = {}, idSet = {}, name = it.name, icon = 134400 }
+	local resolved = si and si.Resolve(it.query ~= "" and it.query or it.name, it.exactID)
+	local icon = it.trigger == "swing" and AE.WeaponIcon(it.swingHand) or it.trigger == "health" and HEALTH_ICON
+		or it.trigger == "power" and POWER_ICONS[it.powerType]
+	-- A bar named after what it measures, not after a spell, still has an icon.
+	if icon and not (resolved and resolved.icon and resolved.icon ~= 134400) then
+		return { ids = {}, idSet = {}, name = it.name, icon = icon }
+	end
+	return resolved or { ids = {}, idSet = {}, name = it.name, icon = 134400 }
 end
 
 function AE.GetGroups()
@@ -971,6 +1099,62 @@ function AE.DeleteItem(id)
 	return removed
 end
 
+-- One place earlier (-1) or later (1) in its group. A group ordered by name keeps the order it had on screen,
+-- and is no longer ordered by name.
+function AE.MoveItem(id, delta)
+	local it = AE.GetItem(id)
+	if not (ns.Set and it) then return false end
+	local items, places, members = AE.GetItems(), {}, {}
+	for i, other in ipairs(items) do
+		if other.group == it.group then
+			places[#places + 1] = i
+			members[#members + 1] = other
+		end
+	end
+	local group = AE.GetGroup(it.group)
+	local byName = group and group.sortBy == "name"
+	if byName then table.sort(members, function(a, b) return a.name < b.name end) end
+	local at
+	for i, other in ipairs(members) do if other.id == id then at = i end end
+	local to = at + delta
+	if not members[to] then return false end
+	members[at], members[to] = members[to], members[at]
+	for i, place in ipairs(places) do items[place] = members[i] end
+	if byName then
+		group.sortBy = "none"
+		AE.SaveGroup(group)
+	end
+	ns.Set("auraStudio.items", items)
+	return true
+end
+
+-- The groups with no aura in them nor in the groups they hold.
+function AE.EmptyGroups()
+	local saved = ns.Get and ns.Get("auraStudio.groups")
+	if type(saved) ~= "table" or #saved == 0 then return {}, {} end
+	local groups, parent, used = AE.GetGroups(), {}, {}
+	for _, g in ipairs(groups) do parent[g.id] = g.parent end
+	for _, it in ipairs(AE.GetItems()) do
+		local id = it.group
+		while id and id ~= "" and not used[id] do
+			used[id] = true
+			id = parent[id]
+		end
+	end
+	local empty, kept = {}, {}
+	for _, g in ipairs(groups) do
+		local list = used[g.id] and kept or empty
+		list[#list + 1] = g
+	end
+	return empty, kept
+end
+
+function AE.DeleteEmptyGroups()
+	local empty, kept = AE.EmptyGroups()
+	if #empty > 0 and ns.Set then ns.Set("auraStudio.groups", kept) end
+	return #empty
+end
+
 function AE.ToggleItem(id, on)
 	local it = AE.GetItem(id)
 	if not it then return nil end
@@ -981,27 +1165,38 @@ end
 -- A ready-made aura of a group the player deleted brings the group back: without it, it would be on its own.
 local function restoreDefaultGroup(id)
 	if id == "" or AE.GetGroup(id) then return end
-	for _, g in ipairs(AE.DEFAULT_GROUPS) do
-		if g.id == id then AE.SaveGroup(deepCopy(g)) return end
+	for _, list in ipairs({ AE.DEFAULT_GROUPS, AE.TEMPLATE_GROUPS }) do
+		for _, g in ipairs(list) do
+			if g.id == id then AE.SaveGroup(deepCopy(g)) return end
+		end
 	end
+end
+
+-- What tells a ready-made aura from another: its spell, or what it measures when it follows none.
+local MEASURING_TRIGGERS = { enchant = true, cast = true, totem = true, power = true, health = true, swing = true }
+local function templateKey(it)
+	local key = it.trigger .. ":" .. it.query
+	if not MEASURING_TRIGGERS[it.trigger] then return key end
+	return table.concat({ key, it.unit, it.swingHand, it.totemSlot, it.powerType }, ":")
 end
 
 local function appendTemplates(list, replaceExisting)
 	if not ns.Set then return 0 end
 	local items = replaceExisting and {} or AE.GetItems()
 	local existing = {}
+	-- One for every class stands for the same one of any class.
 	for _, it in ipairs(items) do
-		existing[(it.trigger or "") .. ":" .. tostring(it.query or "")] = true
+		existing[templateKey(it) .. (MEASURING_TRIGGERS[it.trigger] and it.classOnly or "")] = true
 	end
 	local added = 0
 	for _, tpl in ipairs(list or {}) do
-		local sig = (tpl.trigger or "") .. ":" .. tostring(tpl.query or "")
-		if not existing[sig] then
-			local row = AE.NormalizeItem(tpl)
+		local row = AE.NormalizeItem(tpl)
+		local key = templateKey(row)
+		if not (existing[key] or existing[key .. (row.classOnly or playerClass())]) then
 			row.id = nextID("tpl")
 			restoreDefaultGroup(row.group)
 			items[#items + 1] = row
-			existing[sig] = true
+			existing[key .. (MEASURING_TRIGGERS[row.trigger] and row.classOnly or "")] = true
 			added = added + 1
 		end
 	end

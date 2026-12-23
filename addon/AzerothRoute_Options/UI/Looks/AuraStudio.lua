@@ -52,6 +52,16 @@ local CFG = {
 		{ key = "power",         label = LA("Power") },
 		{ key = "health",        label = LA("Health") },
 		{ key = "swing",         label = LA("Swing timer") },
+		{ key = "enchant",       label = LA("Weapon enchant") },
+		{ key = "cast",          label = LA("Cast") },
+		{ key = "totem",         label = LA("Totem") },
+	},
+	totems = {
+		{ key = 0, label = LA("Any") },
+		{ key = 1, label = LA("Fire") },
+		{ key = 2, label = LA("Earth") },
+		{ key = 3, label = LA("Water") },
+		{ key = 4, label = LA("Air") },
 	},
 	units = {
 		{ key = "player", label = LA("Player") },
@@ -153,7 +163,7 @@ local CFG = {
 		{ key = "GRID",     label = LA("Grid") },
 		{ key = "STATIC",   label = LA("Free / Static") },
 	},
-	catKeys = { "general", "procs", "spec1", "spec2", "spec3" },
+	catKeys = { "common", "general", "procs", "spec1", "spec2", "spec3" },
 }
 
 local S = {
@@ -173,6 +183,7 @@ local S = {
 	browserCat = "procs",
 	testStackPreview = nil,
 	treeExpanded = {},
+	listFilter = "",
 }
 
 local function safeVisible(f)
@@ -483,6 +494,8 @@ local function paintPreview(view, cur, res, innerW)
 		pBar._icon:SetShown(cur.showIcon)
 		pBar._name:SetText((cur.showName ~= false) and auraLabel((res.name and res.name ~= "") and res.name or cur.name, cur.query) or "")
 		pBar._name:SetShown(cur.showName ~= false)
+		pBar:SetReverseFill(cur.barReverse)
+		CC.PlaceMarks(pBar, AE.ParseMarks(cur.marks), AE.PreviewSeconds(cur, res), false, cur.barReverse ~= cur.barElapsed)
 		if pBar._dur then pBar._dur:SetShown(cur.showTimer ~= false) end
 	elseif cur.display == "text" then
 		pText:Show()
@@ -572,6 +585,7 @@ local function syncInspectorControls(view, cur, activeGrp)
 	for _, sp2 in ipairs(CFG.cdShows) do stylePill(view.CdShowBtns[sp2.key], cdShowOf(cur) == sp2.key) end
 	for _, sp2 in ipairs(CFG.powerTypes) do stylePill(view.PowerTypeBtns[sp2.key], cur.powerType == sp2.key) end
 	for _, sp2 in ipairs(CFG.swingHands) do stylePill(view.SwingBtns[sp2.key], cur.swingHand == sp2.key) end
+	for _, sp2 in ipairs(CFG.totems) do stylePill(view.TotemBtns[sp2.key], cur.totemSlot == sp2.key) end
 	for _, sp2 in ipairs(CFG.dispels) do stylePill(view.DispelBtns[sp2.key], (cur.dispelType or "") == sp2.key) end
 	for _, sp2 in ipairs(CFG.glowStyles) do stylePill(view.GlowStyleBtns[sp2.key], cur.glowStyle == sp2.key) end
 	for _, sp2 in ipairs(CFG.textFormats) do stylePill(view.TextFormatBtns[sp2.key], cur.textFormat == sp2.key) end
@@ -608,6 +622,7 @@ local function syncInspectorControls(view, cur, activeGrp)
 	view.BarReverseCheck:SetChecked(cur.barReverse)
 	view.BarElapsedCheck:SetChecked(cur.barElapsed)
 	view.BarVerticalCheck:SetChecked(cur.barVertical)
+	view.InterruptCheck:SetChecked(cur.interruptOnly)
 	view.ShowNameCheck:SetChecked(cur.showName)
 	view.ShowTimerCheck:SetChecked(cur.showTimer)
 	view.ShowSwipeCheck:SetChecked(cur.showSwipe)
@@ -627,6 +642,9 @@ local function syncInspectorControls(view, cur, activeGrp)
 	view.SizeRow.Val:SetText(tostring(cur.size))
 	view.IconHeightRow.Val:SetText(tostring(cur.iconHeight > 0 and cur.iconHeight or cur.size))
 	view.PanRow.Val:SetText(tostring(cur.pandemic) .. "s")
+	view.WarnRow.Val:SetText(cur.pandemic >= 60 and ("%gm"):format(cur.pandemic / 60) or cur.pandemic .. "s")
+	view.OffsetXRow.Val:SetText(tostring(cur.offsetX))
+	view.OffsetYRow.Val:SetText(tostring(cur.offsetY))
 	view.TenthsRow.Val:SetText(tostring(cur.tenthsThreshold) .. "s")
 	view.MinStacksRow.Val:SetText(tostring(cur.minStacks or 0))
 	view.MaxStacksRow.Val:SetText(cur.maxStacks > 0 and tostring(cur.maxStacks) or LA("Off"))
@@ -645,12 +663,25 @@ local function syncInspectorControls(view, cur, activeGrp)
 end
 
 -- What each trigger can be told; the tabs offer no more than that.
-local AURA_TRIGGERS = { buff = true, debuff = true, missing = true }
-local UNIT_TRIGGERS = { buff = true, debuff = true, missing = true, health = true, power = true, cooldown_aura = true }
+local UNIT_TRIGGERS = { buff = true, debuff = true, missing = true, health = true, power = true, cooldown_aura = true, cast = true }
+-- They look for no spell: what is typed is their name.
+local NAMED_TRIGGERS = { enchant = true, cast = true, totem = true }
 local CD_SHOW_TRIGGERS = { cooldown = true, cooldown_aura = true, item_cd = true }
 local EXPIRY_TRIGGERS = { buff = true, debuff = true, missing = true, cooldown_aura = true }
 local SPELL_TRIGGERS = { buff = true, debuff = true, missing = true, cooldown = true, cooldown_aura = true, proc = true, usable = true, available = true }
 local TIMELESS_TRIGGERS = { power = true, health = true } -- a value, always on screen: nothing to sound at
+-- Their bar measures nothing to mark: they are there or not.
+local UNMEASURED_TRIGGERS = { missing = true, proc = true, usable = true, available = true }
+
+-- How the marks of an aura's bar are written.
+local function marksHint(cur, res)
+	if cur.trigger == "power" then return LA("Write amounts, or % of the bar: 35, 60, 50%") end
+	if cur.trigger == "health" then return LA("Write percentages of health: 20, 35") end
+	if (cur.trigger == "buff" or cur.trigger == "debuff") and not AE.AuraSeconds(res) then
+		return LA("The game doesn't say how long this lasts: only marks in % show.")
+	end
+	return LA("Write seconds left, or % of the bar: 0.4, 1.5, 30%")
+end
 
 local function layoutActiveTab(view, cur, res, activeGrp, ry, pad, innerW, rightW)
 	local rp = view.RightPanel
@@ -677,6 +708,7 @@ local function layoutActiveTab(view, cur, res, activeGrp, ry, pad, innerW, right
 	local function putBox(header, box, flag, value, width)
 		put(header, 16, false)
 		S[flag] = true; box:SetText(tostring(value)); S[flag] = false
+		box._aura, box._saved = cur.id, box:GetText()
 		put(box, 30, width or min(180, innerW))
 	end
 
@@ -685,6 +717,8 @@ local function layoutActiveTab(view, cur, res, activeGrp, ry, pad, innerW, right
 			putBox(view.ItemIDHeader, view.ItemIDBox, "settingItemIDBox", cur.itemID)
 			put(view.ResolvedText, 18)
 			view.ResolvedText:SetText(cur.itemID > 0 and ns.Compat.GetItemName(cur.itemID) or "")
+		elseif NAMED_TRIGGERS[trigger] then
+			putBox(view.NameHeader, view.NameBox, "settingNameBox", auraLabel(cur.name, cur.query), innerW)
 		else
 			S.settingSpellBox = true
 			view.SpellBox:SetText(S.showSuggestions and S.searchFilter or (cur.query or ""))
@@ -713,13 +747,16 @@ local function layoutActiveTab(view, cur, res, activeGrp, ry, pad, innerW, right
 		putPills(view.TriggerHeader, view.TriggerBtns, CFG.triggers)
 		if CD_SHOW_TRIGGERS[trigger] then putPills(view.CdShowHeader, view.CdShowBtns, CFG.cdShows) end
 		if trigger == "power" then putPills(view.PowerTypeHeader, view.PowerTypeBtns, CFG.powerTypes) end
-		if trigger == "swing" then putPills(view.SwingHeader, view.SwingBtns, CFG.swingHands) end
+		if trigger == "swing" or trigger == "enchant" then putPills(view.SwingHeader, view.SwingBtns, CFG.swingHands) end
+		if trigger == "totem" then putPills(view.TotemHeader, view.TotemBtns, CFG.totems) end
 		if trigger == "cooldown_aura" then
 			putBox(view.WatchHeader, view.WatchBox, "settingWatchBox", cur.auraQuery ~= "" and cur.auraQuery or cur.query, innerW)
 			put(view.WatchDebuffRow, 26)
 		end
 		if UNIT_TRIGGERS[trigger] then putPills(view.UnitHeader, view.UnitBtns, CFG.units) end
-		if AURA_TRIGGERS[trigger] then putPills(view.ModeHeader, view.ModeBtns, CFG.modes) end
+		if trigger == "cast" then put(view.InterruptRow, 26) end
+		if AE.MODE_TRIGGERS[trigger] then putPills(view.ModeHeader, view.ModeBtns, CFG.modes) end
+		if NAMED_TRIGGERS[trigger] and cur.mode == "missing_or_expiring" then put(view.WarnRow, 28) end
 		if EXPIRY_TRIGGERS[trigger] then put(view.OnlyMineRow, 24) end
 		if trigger == "buff" or trigger == "debuff" then
 			putPills(view.DispelHeader, view.DispelBtns, CFG.dispels)
@@ -733,7 +770,14 @@ local function layoutActiveTab(view, cur, res, activeGrp, ry, pad, innerW, right
 
 		if cur.display == "bar" then
 			putRows(26, view.WidthRow, view.HeightRow, view.ShowIconRow, view.ShowNameRow, view.ShowTimerRow, view.ShowStacksRow,
-				view.BarReverseRow, view.BarElapsedRow, view.BarVerticalRow)
+				view.BarReverseRow)
+			if not TIMELESS_TRIGGERS[trigger] then put(view.BarElapsedRow, 26) end
+			put(view.BarVerticalRow, 28)
+			if not UNMEASURED_TRIGGERS[trigger] then
+				putBox(view.MarksHeader, view.MarksBox, "settingMarksBox", cur.marks)
+				view.MarksHint:SetText(marksHint(cur, res))
+				put(view.MarksHint, 34)
+			end
 		elseif cur.display == "text" then
 			putPills(view.TextFmtHeader, view.TextFormatBtns, CFG.textFormats)
 			put(view.FontSizeRow, 28)
@@ -823,10 +867,17 @@ local function layoutActiveTab(view, cur, res, activeGrp, ry, pad, innerW, right
 			if activeGrp.grow ~= "STATIC" then put(view.SpacingRow, 28) end
 			putPills(view.GrowHeader, view.GrowBtns, CFG.grows)
 			if activeGrp.grow == "GRID" then put(view.GridColsRow, 28) end
+			if activeGrp.grow == "STATIC" then putRows(28, view.OffsetXRow, view.OffsetYRow) end
 		end
 	end
 
 	return ry
+end
+
+-- The template bucket of a category pill: "spec2" is the class's second specialisation.
+local function bucketKey(specs)
+	local n = tonumber(S.browserCat:match("^spec(%d)$"))
+	return n and (specs[n] or "general") or S.browserCat
 end
 
 local function layoutBrowserDrawer(view, padX, topY, w)
@@ -857,6 +908,7 @@ local function layoutBrowserDrawer(view, padX, topY, w)
 	local catalog = AE.GetTemplateCatalog and AE.GetTemplateCatalog(S.browserClass) or { specs = {}, buckets = {} }
 	local specs = catalog.specs or {}
 	local catLabels = {
+		common  = LA("All classes"),
 		general = LA("General"),
 		procs   = LA("Procs"),
 		spec1   = specs[1] and specLabel(specs[1]) or "Spec 1",
@@ -877,17 +929,12 @@ local function layoutBrowserDrawer(view, padX, topY, w)
 	view.LoadSetBtn:SetPoint("TOPRIGHT", tb, "TOPRIGHT", -10, -cy)
 	cy = cy + 32
 
-	local activeKey = S.browserCat
-	if S.browserCat == "spec1" then activeKey = specs[1] or "general"
-	elseif S.browserCat == "spec2" then activeKey = specs[2] or "general"
-	elseif S.browserCat == "spec3" then activeKey = specs[3] or "general" end
-	local entries = (catalog.buckets and catalog.buckets[activeKey]) or {}
+	local entries = (catalog.buckets and catalog.buckets[bucketKey(specs)]) or {}
 	for i = 1, 8 do
 		local row, entry = view.TemplateRows[i], entries[i]
 		if entry then
 			row._entry = entry
-			local res = SI and SI.Resolve and SI.Resolve(entry.query, false)
-			row.Icon:SetTexture((res and res.icon) or 134400)
+			row.Icon:SetTexture(AE.ResolveItem(AE.NormalizeItem(entry)).icon or 134400)
 			row.Name:SetText(auraLabel(entry.name or entry.query, entry.query))
 			row.Meta:SetText(metaText(entry.display, entry.trigger))
 			row:ClearAllPoints(); row:SetPoint("TOPLEFT", tb, "TOPLEFT", 10, -cy); row:SetWidth(max(120, w - 20)); row:Show()
@@ -965,11 +1012,28 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 		r.Meta = W.Text(r, "small", "textMuted"); r.Meta:SetJustifyH("LEFT"); if r.Meta.SetWordWrap then r.Meta:SetWordWrap(false) end
 		r.Meta:SetPoint("TOPLEFT", r.Name, "BOTTOMLEFT", 0, -2); r.Meta:SetPoint("TOPRIGHT", r.Name, "BOTTOMRIGHT", 0, -2)
 		r:SetScript("OnClick", function() if r._itemID then AS.Select(r._itemID) end end)
+		local function mover(icon, delta, title)
+			local b = W.IconButton(r, icon, 18, title, function() if AE.MoveItem(r._itemID, delta) then relayout() end end)
+			b:Hide()
+			return b
+		end
+		r.Down = mover("chevron-down", 1, LA("Later in its group"))
+		r.Up = mover("chevron-up", -1, LA("Earlier in its group"))
+		r.Down:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+		r.Up:SetPoint("RIGHT", r.Down, "LEFT", -2, 0)
 		view.TreeRows[idx] = r
 		return r
 	end
 
 	local ty, hIdx, rIdx = 10, 0, 0
+	local wanted = #items > 0 and ns.Search.Fold(S.listFilter) or ""
+	view.ListBox:SetShown(#items > 0)
+	view.ListNone:Hide()
+	view.EmptyGroupsBtn:Hide()
+	if #items > 0 then
+		view.ListBox:ClearAllPoints(); view.ListBox:SetPoint("TOPLEFT", lp, "TOPLEFT", 8, -10); view.ListBox:SetWidth(leftW - 16)
+		ty = 46
+	end
 	if #items == 0 then
 		emptyPanel:Show(); emptyPanel:ClearAllPoints(); emptyPanel:SetPoint("TOPLEFT", lp, "TOPLEFT", 10, -14); emptyPanel:SetWidth(leftW - 20)
 		emptyPanel.Text:ClearAllPoints(); emptyPanel.Text:SetPoint("TOPLEFT", emptyPanel, "TOPLEFT", 6, 0); emptyPanel.Text:SetPoint("TOPRIGHT", emptyPanel, "TOPRIGHT", -6, 0)
@@ -991,9 +1055,25 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 				childGroups[g.parent][#childGroups[g.parent] + 1] = g
 			end
 		end
+		-- What is typed is looked for in the aura's name and its group's.
+		local function isWanted(it)
+			if wanted == "" then return true end
+			local g = groupByID[it.group]
+			local text = it.name .. " " .. auraLabel(it.name, it.query) .. " " .. (g and groupLabel(g) or "")
+			return ns.Search.Fold(text):find(wanted:sub(2), 1, true) ~= nil
+		end
+		local found = 0
 		for _, it in ipairs(items) do
-			local bucket = byGroup[it.group] or byGroup[""]
-			bucket[#bucket + 1] = it
+			if isWanted(it) then
+				local bucket = byGroup[it.group] or byGroup[""]
+				bucket[#bucket + 1] = it
+				found = found + 1
+			end
+		end
+		if found == 0 then
+			view.ListNone:ClearAllPoints(); view.ListNone:SetPoint("TOPLEFT", lp, "TOPLEFT", 12, -ty); view.ListNone:SetWidth(leftW - 24)
+			view.ListNone:Show()
+			ty = ty + 24
 		end
 
 		local function countSubtree(gid, seen)
@@ -1008,15 +1088,15 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 		end
 
 		local function defaultExpanded(gid, grpObj, isChild, hasKids)
-			if gid == "" then return true end
+			if gid == "" or wanted ~= "" then return true end
 			if S.treeExpanded[gid] ~= nil then return S.treeExpanded[gid] end
 			if grpObj and grpObj.classOnly and grpObj.classOnly ~= curCls then return false end
 			if isChild then return (cur ~= nil and cur.group == gid) end
 			return true
 		end
 
-		local function renderRowList(list, indentX)
-			for _, it in ipairs(list) do
+		local function renderRowList(list, indentX, movable)
+			for i, it in ipairs(list) do
 				rIdx = rIdx + 1
 				local row = getRow(rIdx)
 				row._itemID = it.id
@@ -1026,6 +1106,9 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 				row.Icon:SetTexture(it.customIcon or AE.ResolveItem(it).icon or 134400)
 				row.Name:SetText(it.name ~= "" and auraLabel(it.name, it.query) or L["New aura"])
 				row.Meta:SetText(metaText(it.display, it.trigger))
+				local moves = sel and movable and #list > 1
+				row.Up:SetShown(moves and i > 1); row.Down:SetShown(moves and i < #list)
+				row.Name:SetPoint("TOPRIGHT", row, "TOPRIGHT", moves and -46 or -6, -4)
 				row:Show(); ty = ty + 38
 			end
 		end
@@ -1068,7 +1151,8 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 			ty = ty + 23
 
 			if exp then
-				renderRowList(byGroup[gid] or {}, isChild and 16 or 6)
+				if grpObj and grpObj.sortBy == "name" then table.sort(byGroup[gid], function(a, b) return a.name < b.name end) end
+				renderRowList(byGroup[gid] or {}, isChild and 16 or 6, grpObj and grpObj.grow ~= "STATIC" and wanted == "")
 				for _, cg in ipairs(kids) do
 					renderGroup(cg.id, cg, true, depth + 1, visited)
 				end
@@ -1090,6 +1174,15 @@ local function layoutLeftTree(view, groups, items, cur, leftW, topY, padX)
 		for _, g in ipairs(primaryRoots) do renderGroup(g.id, g, false, 0) end
 		if #byGroup[""] > 0 then renderGroup("", nil, false, 0) end
 		for _, g in ipairs(otherRoots) do renderGroup(g.id, g, false, 0) end
+
+		local empty = #AE.EmptyGroups()
+		if empty > 0 and wanted == "" then
+			local b, label = view.EmptyGroupsBtn, LA("Delete empty groups") .. " (" .. empty .. ")"
+			b.psConfirmText = label
+			if not b.psArmed then W.SetButtonText(b, label) end
+			b:ClearAllPoints(); b:SetPoint("TOPLEFT", lp, "TOPLEFT", 8, -ty - 4); b:Show()
+			ty = ty + 34
+		end
 	end
 
 	local leftH = max(240, ty + 8)
@@ -1277,12 +1370,7 @@ local function buildToolbarAndDrawers(view)
 	end
 	view.LoadSetBtn = W.Button(tb, LA("Load full set"), function()
 		local cat = AE.GetTemplateCatalog and AE.GetTemplateCatalog(S.browserClass)
-		local specs = cat and cat.specs or {}
-		local realKey = S.browserCat
-		if S.browserCat == "spec1" then realKey = specs[1] or "general"
-		elseif S.browserCat == "spec2" then realKey = specs[2] or "general"
-		elseif S.browserCat == "spec3" then realKey = specs[3] or "general" end
-		AE.LoadSpecTemplate(S.browserClass, realKey, false)
+		AE.LoadSpecTemplate(S.browserClass, bucketKey(cat and cat.specs or {}), false)
 		local _, list = currentItem()
 		if #list > 0 then S.selectedID = list[#list].id end
 		relayout()
@@ -1404,8 +1492,13 @@ local function buildInspectorWidgets(view, rp)
 	view.ExactIDCheck, view.ExactIDRow = makeCheckRow(rp, L["Exact Spell ID only"], function()
 		local cur = currentItem(); if cur then cur.exactID = not cur.exactID; AE.SaveItem(cur); relayout() end
 	end)
-	view.TriggerHeader = makeHeader(rp, L["Trigger"]); view.TriggerBtns = {}
-	for _, sp2 in ipairs(CFG.triggers) do view.TriggerBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c then c.trigger = sp2.key; AE.SaveItem(c); relayout() end end) end
+	view.TriggerHeader = makeHeader(rp, L["Trigger"])
+	view.TriggerBtns = pills(CFG.triggers, function(c, key)
+		-- One that was not named yet takes the name of what it now follows.
+		local unnamed = c.name == L["New aura"] or (NAMED_TRIGGERS[c.trigger] and c.name == labelOf(CFG.triggers, c.trigger))
+		c.trigger = key
+		if NAMED_TRIGGERS[key] and unnamed then c.name = labelOf(CFG.triggers, key) end
+	end)
 	view.UnitHeader = makeHeader(rp, L["Unit"]); view.UnitBtns = {}
 	for _, sp2 in ipairs(CFG.units) do view.UnitBtns[sp2.key] = makePill(rp, sp2.label, function() local c = currentItem(); if c then c[auraField(c, "unit")] = sp2.key; AE.SaveItem(c); relayout() end end) end
 	view.ModeHeader = makeHeader(rp, LA("Trigger mode")); view.ModeBtns = {}
@@ -1426,21 +1519,52 @@ local function buildInspectorWidgets(view, rp)
 	view.PowerTypeBtns = pills(CFG.powerTypes, function(c, key) c.powerType = key end)
 	view.SwingHeader = makeHeader(rp, LA("Weapon"))
 	view.SwingBtns = pills(CFG.swingHands, function(c, key) c.swingHand = key end)
+	view.TotemHeader = makeHeader(rp, LA("Totem"))
+	view.TotemBtns = pills(CFG.totems, function(c, key) c.totemSlot = key end)
+	view.InterruptCheck, view.InterruptRow = toggleRow(LA("Only what I can interrupt"), "interruptOnly")
+	-- An enchant lasts for minutes, a totem for seconds.
+	view.WarnRow = makeStepper(rp, LA("Warn before the end"), edit(function(c, d)
+		c.pandemic = max(0, c.pandemic + d * (c.trigger == "enchant" and 30 or 1))
+	end))
 
 	-- What is typed is taken on Enter, or when the box is left.
-	local setItem = edit(function(c, text)
+	local function textBox(flag, hint, change)
+		local box
+		-- By then another aura may be selected: it goes to the one it was typed for.
+		local function take(text, entered)
+			local c = box._aura and AE.GetItem(box._aura)
+			if not c or (text == box._saved and not entered) then return false end
+			box._saved = text
+			change(c, text)
+			AE.SaveItem(c)
+			return true
+		end
+		box = W.SearchBox(rp, hint, function(text, typing) if not S[flag] and not typing then take(text); relayout() end end)
+		box:SetHeight(24)
+		box:SetScript("OnEnterPressed", function(self) take(self:GetText(), true); self:ClearFocus(); relayout() end)
+		box:SetScript("OnEscapePressed", function(self) self._saved = self:GetText(); self:ClearFocus(); relayout() end)
+		-- A box also loses the focus when a layout hides it, so the next one waits for that to end.
+		box:HookScript("OnEditFocusLost", function(self) if take(self:GetText()) then ns.After(0, relayout) end end)
+		return box
+	end
+	view.NameHeader = makeHeader(rp, LA("Name"))
+	view.NameBox = textBox("settingNameBox", LA("Name"), function(c, text)
+		-- The box shows the name in the client's language; a ready-made one stays saved in English.
+		if text ~= "" and text ~= auraLabel(c.name, c.query) then c.name = text end
+	end)
+	view.MarksHeader = makeHeader(rp, LA("Marks on the bar"))
+	view.MarksBox = textBox("settingMarksBox", "0.4, 1.5, 30%", function(c, text) c.marks = text end)
+	view.MarksHint = W.Text(rp, "small", "textMuted")
+	view.MarksHint:SetJustifyH("LEFT")
+	view.MarksHint:SetWordWrap(true)
+
+	view.ItemIDHeader = makeHeader(rp, LA("Item ID"))
+	view.ItemIDBox = textBox("settingItemIDBox", "5512", function(c, text)
 		c.itemID = tonumber(text) or 0
 		c.name = ns.Compat.GetItemName(c.itemID) or c.name
 	end)
-	view.ItemIDHeader = makeHeader(rp, LA("Item ID"))
-	view.ItemIDBox = W.SearchBox(rp, "5512", function(txt, typing) if not S.settingItemIDBox and not typing then setItem(txt) end end)
-	view.ItemIDBox:SetHeight(24)
-	view.ItemIDBox:SetScript("OnEnterPressed", function(self) local txt = self:GetText(); self:ClearFocus(); setItem(txt) end)
-	local setWatched = edit(function(c, text) c.auraQuery = text or "" end)
 	view.WatchHeader = makeHeader(rp, LA("Aura to watch"))
-	view.WatchBox = W.SearchBox(rp, L["Search spell name or Spell ID..."], function(txt, typing) if not S.settingWatchBox and not typing then setWatched(txt) end end)
-	view.WatchBox:SetHeight(24)
-	view.WatchBox:SetScript("OnEnterPressed", function(self) local txt = self:GetText(); self:ClearFocus(); setWatched(txt) end)
+	view.WatchBox = textBox("settingWatchBox", L["Search spell name or Spell ID..."], function(c, text) c.auraQuery = text end)
 	view.WatchDebuffCheck, view.WatchDebuffRow = toggleRow(LA("It is a debuff"), "auraDebuff")
 
 	-- Display controls
@@ -1569,6 +1693,9 @@ local function buildInspectorWidgets(view, rp)
 		local grp = c and AE.GetGroup(c.group)
 		if grp then grp.spacing = max(0, min(48, grp.spacing + d)); AE.SaveGroup(grp); relayout() end
 	end)
+	-- Where a free group puts it, counted from the group's middle.
+	view.OffsetXRow = makeStepper(rp, LA("Horizontal offset"), edit(function(c, d) c.offsetX = c.offsetX + d * 2 end))
+	view.OffsetYRow = makeStepper(rp, LA("Vertical offset"), edit(function(c, d) c.offsetY = c.offsetY + d * 2 end))
 	view.GridColsRow = makeStepper(rp, LA("Grid columns"), function(d) local c = currentItem(); local grp = c and c.group ~= "" and AE.GetGroup(c.group); if grp then grp.gridCols = max(1, min(12, (grp.gridCols or 4) + d)); AE.SaveGroup(grp); relayout() end end)
 	view.DupBtn = W.Button(rp, L["Duplicate"], function() local c = currentItem(); local copy = c and AE.DuplicateItem(c.id); if copy then S.selectedID = copy.id; relayout() end end, { height = 26 })
 	view.DelBtn = W.Button(rp, L["Delete"], nil, { height = 26 })
@@ -1596,6 +1723,14 @@ function AS.Build(view)
 	local emptyPanel = CreateFrame("Frame", nil, leftPanel)
 	emptyPanel.Text = W.Text(emptyPanel, "small", "textMuted"); emptyPanel.Text:SetText(L["No auras configured yet. Create one or load your class starter pack."]); emptyPanel.Text:SetJustifyH("CENTER")
 	emptyPanel.LoadBtn = W.Button(emptyPanel, LA("Load Adaptive Class Kit"), function() loadKit(playerClass()) end, { height = 28, primary = true })
+	view.ListBox = W.SearchBox(leftPanel, LA("Search your auras..."), function(text)
+		if S.listFilter ~= text then S.listFilter = text; relayout() end
+	end)
+	view.ListBox:SetHeight(26)
+	view.ListNone = W.Text(leftPanel, "small", "textMuted"); view.ListNone:SetText(LA("No aura with that name.")); view.ListNone:SetJustifyH("LEFT")
+	view.EmptyGroupsBtn = W.Button(leftPanel, LA("Delete empty groups"), nil, { height = 24, ghost = true })
+	confirmOn(view.EmptyGroupsBtn, function() return #AE.EmptyGroups() end, function() AE.DeleteEmptyGroups(); relayout() end)
+	tip(view.EmptyGroupsBtn, LA("Delete empty groups"), LA("Deletes the groups without auras. Your auras are not touched."))
 	view.EmptyPanel = emptyPanel; view.TreeHeaderBtns = {}; view.TreeHeaders = {}; view.TreeHeaderDelBtns = {}; view.TreeRows = {}
 
 	local rightPanel = CreateFrame("Frame", nil, view); stylePanelCard(rightPanel); view.RightPanel = rightPanel
@@ -1607,6 +1742,8 @@ function AS.Build(view)
 		view.ModeHeader, view.OnlyMineRow, view.DispelHeader, view.StealableRow, view.BossOnlyRow,
 		view.MinStacksRow, view.MultiSlotRow, view.QueuedRow, view.ItemIDHeader, view.ItemIDBox,
 		view.MaxStacksRow, view.MaxSlotsRow, view.CdShowHeader, view.PowerTypeHeader, view.SwingHeader,
+		view.TotemHeader, view.InterruptRow, view.WarnRow, view.NameHeader, view.NameBox, view.MarksHeader, view.MarksBox,
+		view.MarksHint, view.OffsetXRow, view.OffsetYRow,
 		view.WatchHeader, view.WatchBox, view.WatchDebuffRow, view.IconHeightRow, view.BarElapsedRow, view.BarVerticalRow,
 		view.ShowNameRow, view.ShowTimerRow, view.ShowSwipeRow, view.ShowStacksRow, view.GroupPick, view.SpacingRow,
 		view.DisplayHeader, view.SizeRow, view.WidthRow, view.HeightRow, view.ShowIconRow,
@@ -1630,6 +1767,7 @@ function AS.Build(view)
 		view.DisplayBtns, view.GlowStyleBtns, view.TextFormatBtns, view.OverlayPosBtns, view.PipPosBtns,
 		view.PowerGateBtns, view.HealthGateBtns, view.LoadClassBtns, view.LoadSpecBtns,
 		view.InstanceBtns, view.SoundKitBtns, view.GrowBtns, view.CdShowBtns, view.PowerTypeBtns, view.SwingBtns,
+		view.TotemBtns,
 	}
 
 	view.Refresh = function()

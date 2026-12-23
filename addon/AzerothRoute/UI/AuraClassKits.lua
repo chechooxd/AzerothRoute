@@ -818,6 +818,9 @@ local LABELS = {
 	["Rage"] = true, ["Mana"] = true, ["Power"] = true, ["Shift Mana"] = true, ["Pet Focus"] = true,
 	["Pet Health"] = true, ["Main Hand Swing"] = true, ["Off Hand Swing"] = true, ["Melee Swing"] = true,
 	["Ranged Swing"] = true, ["Wand Swing"] = true, ["Wand / Melee"] = true,
+	["Target Cast"] = true, ["Focus Cast"] = true, ["My Cast"] = true, ["Target Health"] = true, ["My Health"] = true,
+	["Main Hand Enchant"] = true, ["Off Hand Enchant"] = true, ["Main Hand Poison"] = true, ["Off Hand Poison"] = true,
+	["Fire Totem"] = true, ["Earth Totem"] = true, ["Water Totem"] = true, ["Air Totem"] = true,
 }
 
 local CLASS_PROCS = {}

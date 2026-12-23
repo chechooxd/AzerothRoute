@@ -256,6 +256,60 @@ for cls, buckets in pairs(AE.SPEC_TEMPLATES) do
 	end
 end
 
+-- 2b. Ready-made auras for everyone, and of the newer triggers and marks for every class
+do
+	local NEW = { enchant = true, cast = true, totem = true, swing = true, power = true, health = true }
+	for cls, buckets in pairs(AE.SPEC_TEMPLATES) do
+		assert(buckets.common == AE.COMMON_TEMPLATES, cls .. " offers what suits every class")
+		local own = 0
+		for key, bucket in pairs(buckets) do
+			assert(#bucket <= 8, cls .. ":" .. key .. " has more entries than the browser has rows")
+			for _, tpl in ipairs(bucket) do
+				local it = AE.NormalizeItem(tpl)
+				assert(it.trigger == tpl.trigger and (not tpl.unit or it.unit == tpl.unit) and (not tpl.marks or it.marks == tpl.marks),
+					"a ready-made aura must be saved as it is written: " .. cls .. ":" .. key .. ":" .. tpl.name)
+				if key ~= "common" and NEW[tpl.trigger] then own = own + 1 end
+			end
+		end
+		assert(own >= 2, cls .. " must have ready-made auras of its own resources, swings, casts, enchants or totems: " .. own)
+	end
+
+	local function load(cls, key, replace)
+		local n = AE.LoadSpecTemplate(cls, key, replace)
+		return n, AE.GetItems()
+	end
+	local n, items = load("MAGE", "common", true)
+	assert(n == #AE.COMMON_TEMPLATES and #items == n, "each of the common ones is an aura of its own: " .. n)
+	assert(load("ROGUE", "common") == 0, "and loading them again adds none")
+	local seen = {}
+	for _, it in ipairs(items) do
+		seen[it.trigger .. ":" .. (it.trigger == "enchant" and it.swingHand or it.unit)] = it
+		assert(AE.GetGroup(it.group), "its group must exist: " .. it.group)
+	end
+	assert(seen["cast:target"].interruptOnly and seen["cast:focus"] and seen["cast:player"], "casts of the target, the focus and mine")
+	assert(seen["enchant:main"].mode == "missing_or_expiring" and seen["enchant:off"], "both weapons without their enchant")
+	assert(seen["health:target"].marks == "20%", "and the target's health with its mark")
+
+	n, items = load("SHAMAN", "general", true)
+	local slots = 0
+	for _, it in ipairs(items) do if it.trigger == "totem" then slots = slots + it.totemSlot end end
+	assert(slots == 10, "a shaman's four totems, one of each")
+	for cls, want in pairs({ ROGUE = "35, 45, 60", WARRIOR = "15, 30" }) do
+		n, items = load(cls, "general", true)
+		local marks
+		for _, it in ipairs(items) do if it.trigger == "power" then marks = it.marks end end
+		assert(marks == want, cls .. "'s resource is marked where its abilities cost: " .. tostring(marks))
+	end
+	ns.Set("auraStudio.groups", {})
+end
+
+-- 2c. What measures a resource, a life or a swing has an icon, though it follows no spell
+for _, raw in ipairs({ { trigger = "power", powerType = 1 }, { trigger = "power", powerType = 3 }, { trigger = "power", powerType = 4 },
+	{ trigger = "health" }, { trigger = "swing" } }) do
+	raw.name = "Zzz"
+	assert(AE.ResolveItem(AE.NormalizeItem(raw)).icon ~= 134400, raw.trigger .. " must have an icon")
+end
+
 -- 3. All 5 displays, 10 triggers, castSignal, overlay + SIDES + pips, StartStackTest, GRID, load conditions
 AE.SaveGroup({ id = "grp_grid", name = "Grid Group", grow = "GRID", gridCols = 2, spacing = 4, collapse = true })
 ns.Set("auraStudio.items", {

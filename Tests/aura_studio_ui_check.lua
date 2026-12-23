@@ -453,6 +453,131 @@ do
 	AS.Select(selID)
 end
 
+-- 4f. Weapon enchants, casts and totems, and the marks on a bar
+do
+	local function enter(box, text) box:SetText(text); box:GetScript("OnEnterPressed")(box) end
+	v.NewBtn:Click("LeftButton")
+	local id = AS.SelectedID()
+	local function pick(trigger) AS.SelectTab("trigger"); v.TriggerBtns[trigger]:Click("LeftButton") return AE.GetItem(id) end
+	item = pick("enchant")
+	assert(item.trigger == "enchant" and item.name == ns.L_Aura("Weapon enchant"), "a new aura takes its trigger's name, not " .. item.name)
+	assert(v.NameBox:IsShown() and not v.SpellBox:IsShown() and v.SwingBtns.off:IsShown() and v.ModeBtns.always:IsShown() and not v.UnitBtns.player:IsShown(),
+		"an enchant asks for a name, a weapon and when to show")
+	assert(not v.WarnRow:IsShown(), "a warning before the end is only for what is missing")
+	v.SwingBtns.off:Click("LeftButton"); v.ModeBtns.missing_or_expiring:Click("LeftButton")
+	v.WarnRow.Plus:Click("LeftButton"); v.WarnRow.Plus:Click("LeftButton")
+	item = AE.GetItem(id)
+	assert(item.swingHand == "off" and item.mode == "missing_or_expiring" and item.pandemic == 60, "weapon, mode and warning must persist: " .. item.pandemic)
+	enter(v.NameBox, "Poison!")
+	assert(AE.GetItem(id).name == "Poison!", "its name is what the box says")
+
+	pick("cast")
+	assert(v.UnitBtns.focus:IsShown() and v.InterruptRow:IsShown() and not v.ModeBtns.normal:IsShown() and not v.SwingBtns.off:IsShown(), "a cast asks whose")
+	v.UnitBtns.focus:Click("LeftButton"); v.InterruptCheck:Click("LeftButton")
+	item = AE.GetItem(id)
+	assert(item.unit == "focus" and item.interruptOnly and item.name == "Poison!", "whose cast, and which, must persist")
+
+	pick("totem")
+	v.TotemBtns[2]:Click("LeftButton")
+	assert(AE.GetItem(id).totemSlot == 2 and v.ModeBtns.always:IsShown() and not v.InterruptRow:IsShown(), "a totem says which")
+
+	AS.SelectTab("display")
+	assert(not v.MarksBox:IsShown(), "marks are for bars")
+	v.DisplayBtns.bar:Click("LeftButton")
+	assert(v.MarksBox:IsShown() and v.MarksHint:IsShown(), "a bar takes marks")
+	enter(v.MarksBox, "0,4 ; 30 %")
+	assert(AE.GetItem(id).marks == "0.4, 30%" and v.MarksBox:GetText() == "0.4, 30%", "the box shows what was understood")
+	local lines = 0
+	for _, m in ipairs(v.PreviewBox.Bar._arMarks or {}) do lines = lines + (m.line:IsShown() and 1 or 0) end
+	assert(lines == 2, "and the preview draws them")
+	-- Typed and left without Enter: it is kept, on the aura it was typed for. Escape takes it back.
+	v.MarksBox:SetText("1.5")
+	local leave = v.MarksBox:GetScript("OnEditFocusLost")
+	AS.Select(selID)
+	v.MarksBox._aura, v.MarksBox._saved = id, "0.4, 30%"
+	v.MarksBox:SetText("1.5"); leave(v.MarksBox)
+	assert(AE.GetItem(id).marks == "1.5" and AE.GetItem(selID).marks == "", "what is typed is kept when the box is left, on its aura")
+	AS.Select(id)
+	v.MarksBox:SetText("9"); v.MarksBox:GetScript("OnEscapePressed")(v.MarksBox); leave(v.MarksBox)
+	assert(AE.GetItem(id).marks == "1.5" and v.MarksBox:GetText() == "1.5", "Escape changes nothing")
+	local timed = v.MarksHint:GetText()
+	pick("power"); AS.SelectTab("display")
+	assert(v.MarksBox:IsShown() and v.MarksHint:GetText() ~= timed and not v.BarElapsedRow:IsShown(), "power counts in its own unit, and no time passes on it")
+	pick("proc"); AS.SelectTab("display")
+	assert(not v.MarksBox:IsShown(), "a proc measures nothing")
+	AE.DeleteItem(id)
+	AS.Select(selID)
+end
+
+-- 4g. The list: found by name, moved inside its group, and the empty groups gone
+do
+	local function rows()
+		local out = {}
+		for _, r in ipairs(v.TreeRows) do if r:IsShown() then out[#out + 1] = r end end
+		return out
+	end
+	AE.SaveGroup({ id = "grp_list", name = "Lista", grow = "RIGHT" })
+	local ids = AE.SaveItems({
+		{ id = "l1", name = "Álamo", query = "", trigger = "enchant", group = "grp_list" },
+		{ id = "l2", name = "Beta", query = "", trigger = "enchant", group = "grp_list" },
+		{ id = "l3", name = "Gamma", query = "", trigger = "enchant", group = "grp_list" },
+	})
+	AS.Select("l2")
+	local all = #rows()
+	v.ListBox:SetText("alamo")
+	v.ListBox:GetScript("OnTextChanged")(v.ListBox, true)
+	local found = rows()
+	assert(#found == 1 and found[1]._itemID == "l1", "an aura is found by its name, whatever its accents: " .. #found)
+	v.ListBox:SetText("lista"); v.ListBox:GetScript("OnTextChanged")(v.ListBox, true)
+	assert(#rows() == 3, "a group's name finds its auras")
+	v.ListBox:SetText("zzz"); v.ListBox:GetScript("OnTextChanged")(v.ListBox, true)
+	assert(#rows() == 0 and v.ListNone:IsShown(), "and it says when there is none")
+	v.ListBox:SetText(""); v.ListBox:GetScript("OnTextChanged")(v.ListBox, true)
+	assert(#rows() == all and not v.ListNone:IsShown(), "an empty box shows them all")
+
+	local function order()
+		local out = {}
+		for _, it in ipairs(AE.GetItems()) do if it.group == "grp_list" then out[#out + 1] = it.id end end
+		return table.concat(out, " ")
+	end
+	local function selectedRow() for _, r in ipairs(rows()) do if r._itemID == AS.SelectedID() then return r end end end
+	local r = selectedRow()
+	assert(r.Up:IsShown() and r.Down:IsShown(), "the selected aura can go up and down its group")
+	r.Up:Click("LeftButton")
+	assert(order() == "l2 l1 l3" and not selectedRow().Up:IsShown(), "up it goes; the first can go no further")
+	selectedRow().Down:Click("LeftButton"); selectedRow().Down:Click("LeftButton")
+	assert(order() == "l1 l3 l2" and not selectedRow().Down:IsShown(), "and down: " .. order())
+	local g = AE.GetGroup("grp_list"); g.sortBy = "name"; AE.SaveGroup(g)
+	AS.Select("l2")
+	local names = {}
+	for _, row in ipairs(rows()) do if AE.GetItem(row._itemID).group == "grp_list" then names[#names + 1] = row._itemID end end
+	assert(names[1] == "l2" and names[2] == "l3" and names[3] == "l1", "the list follows the order on screen: " .. table.concat(names, " "))
+	assert(AE.MoveItem("l2", 1) and AE.GetGroup("grp_list").sortBy == "none", "moving one ends an order by name")
+
+	AS.SelectTab("actions")
+	assert(not v.OffsetXRow:IsShown(), "a row places its auras by itself")
+	v.GrowBtns.STATIC:Click("LeftButton")
+	assert(v.OffsetXRow:IsShown() and not selectedRow().Up:IsShown(), "in a free group each aura has its place")
+	v.OffsetXRow.Plus:Click("LeftButton"); v.OffsetYRow.Minus:Click("LeftButton")
+	assert(AE.GetItem("l2").offsetX == 2 and AE.GetItem("l2").offsetY == -2, "moved step by step")
+
+	AE.SaveGroup({ id = "grp_void", name = "Void" }); AE.SaveGroup({ id = "grp_void_child", name = "Void child", parent = "grp_void" })
+	AE.SaveGroup({ id = "grp_parent", name = "Parent" })
+	g = AE.GetGroup("grp_list"); g.parent = "grp_parent"; AE.SaveGroup(g)
+	AS.Select("l1")
+	local before, empty = #AE.GetItems(), #AE.EmptyGroups()
+	assert(empty >= 2 and v.EmptyGroupsBtn:IsShown() and v.EmptyGroupsBtn.Label:GetText():find("(" .. empty .. ")", 1, true), "the button says how many groups are empty")
+	v.EmptyGroupsBtn:Click("LeftButton")
+	assert(AE.GetGroup("grp_void"), "one click deletes nothing")
+	v.EmptyGroupsBtn:Click("LeftButton")
+	assert(not AE.GetGroup("grp_void") and not AE.GetGroup("grp_void_child"), "the second one deletes the empty groups")
+	assert(AE.GetGroup("grp_parent") and AE.GetGroup("grp_list") and #AE.GetItems() == before, "a group that holds a group with auras stays, and every aura")
+	assert(#AE.EmptyGroups() == 0 and not v.EmptyGroupsBtn:IsShown(), "with none left the button goes")
+	AE.DeleteGroup("grp_parent", true)
+	AE.SaveGroups(AE.DEFAULT_GROUPS)
+	AS.Select(selID)
+end
+
 -- 5. Duplicate & Delete
 local beforeDup = #AE.GetItems()
 v.DupBtn:Click("LeftButton")
