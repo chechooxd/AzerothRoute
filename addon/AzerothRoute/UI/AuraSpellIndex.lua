@@ -12,6 +12,7 @@ local function CC() return ns.CombatCore end
 local bookByName = {}     -- [lowerName] = { [spellID] = true }
 local bookNames = {}      -- [lowerName] = canonicalName
 local bookIDToName = {}   -- [spellID] = canonicalName
+local bookFuture = {}     -- [spellID] = true: a rank the book shows before it is learned
 local gameByName = {}     -- [lowerName] = { [spellID] = true }
 local gameNames = {}      -- [lowerName] = canonicalName
 local gameIDToName = {}   -- [spellID] = canonicalName
@@ -196,7 +197,7 @@ local function isSpellPassive(spellID)
 	return false
 end
 
-local function addBookSpell(spellID, rawName)
+local function addBookSpell(spellID, rawName, isFuture)
 	if not spellID or spellID <= 0 or isSecret(spellID) then return end
 	if isSpellPassive(spellID) then return end
 	local name = (not isSecret(rawName) and type(rawName) == "string" and rawName ~= "") and rawName or SI.NameForID(spellID)
@@ -206,6 +207,7 @@ local function addBookSpell(spellID, rawName)
 	bookByName[lk][spellID] = true
 	bookNames[lk] = bookNames[lk] or canon
 	bookIDToName[spellID] = canon
+	bookFuture[spellID] = isFuture and true or nil
 end
 
 local function directKnown(id)
@@ -224,7 +226,7 @@ local function directKnown(id)
 		local ok, res = pcall(C_SpellBook.IsSpellKnown, id)
 		if ok and not isSecret(res) and res == true then return true end
 	end
-	if C_SpellBook and type(C_SpellBook.IsSpellInSpellBook) == "function" then
+	if not bookFuture[id] and C_SpellBook and type(C_SpellBook.IsSpellInSpellBook) == "function" then
 		local ok, res = pcall(C_SpellBook.IsSpellInSpellBook, id)
 		if ok and not isSecret(res) and res == true then return true end
 	end
@@ -237,6 +239,7 @@ function SI.RefreshSpellbook(silent)
 	bookByName = {}
 	bookNames = {}
 	bookIDToName = {}
+	bookFuture = {}
 
 	if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookSkillLineInfo and C_SpellBook.GetSpellBookItemInfo then
 		local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
@@ -254,7 +257,8 @@ function SI.RefreshSpellbook(silent)
 							or itemType == Enum.SpellBookItemType.Spell
 							or itemType == Enum.SpellBookItemType.FutureSpell
 						if isSpell then
-							addBookSpell(item.spellID, item.name)
+							addBookSpell(item.spellID, item.name, itemType ~= nil and Enum and Enum.SpellBookItemType
+								and itemType == Enum.SpellBookItemType.FutureSpell)
 						end
 					end
 				end
@@ -287,7 +291,7 @@ function SI.RefreshSpellbook(silent)
 					local stype, sid = GetSpellBookItemInfo(slot, "spell")
 					if (stype == "SPELL" or stype == "FUTURESPELL") and sid then
 						local sname = type(GetSpellBookItemName) == "function" and GetSpellBookItemName(slot, "spell") or nil
-						addBookSpell(sid, sname)
+						addBookSpell(sid, sname, stype == "FUTURESPELL")
 					end
 				end
 			end
@@ -515,8 +519,8 @@ function SI.IsSpellKnownAnyRank(spellID, exactOnly)
 
 	local name = SI.NameForID(id)
 	local lk = name and cleanKey(name)
-	if lk and bookByName[lk] and next(bookByName[lk]) ~= nil then
-		return true
+	for bookID in pairs(lk and bookByName[lk] or {}) do
+		if not bookFuture[bookID] then return true end
 	end
 
 	local res = SI.Resolve(id, false)
@@ -534,7 +538,7 @@ function SI.HighestKnownID(resolved)
 	if type(ids) == "table" and #ids > 0 then
 		for i = #ids, 1, -1 do
 			local rid = ids[i]
-			if directKnown(rid) or bookIDToName[rid] ~= nil then
+			if directKnown(rid) or (bookIDToName[rid] ~= nil and not bookFuture[rid]) then
 				return rid
 			end
 		end

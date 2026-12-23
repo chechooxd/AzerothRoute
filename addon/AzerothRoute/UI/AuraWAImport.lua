@@ -391,13 +391,17 @@ local function applyAuraTrigger(t, out, warnings)
 	out.exactID = (t.use_exact_spellName == true) or ex
 end
 
+-- When a cooldown shows: always, while it runs, or once it is ready.
+local function applyShowOn(t, out)
+	out.showOnCooldown = t.genericShowOn == "showOnCooldown"
+	out.showOnReady = t.genericShowOn == "showOnReady"
+end
+
 local function applyStatusTrigger(t, rawName, out, warnings)
 	local ev = tostring(t.event or "")
 	if ev == "Cooldown Progress (Spell)" or ev == "Cooldown Ready (Spell)" or ev == "Charges Changed" then
-		out.trigger = (ev == "Cooldown Ready (Spell)" or t.genericShowOn == "showOnReady") and "available" or "cooldown"
-		if out.trigger == "cooldown" and t.genericShowOn == "showOnCooldown" then
-			out.showOnCooldown = true
-		end
+		out.trigger = ev == "Cooldown Ready (Spell)" and "available" or "cooldown"
+		if out.trigger == "cooldown" then applyShowOn(t, out) end
 		local q, isNum = extractSpellQuery(t.spellName)
 		out.query = q or ""
 		out.exactID = (t.use_exact_spellName == true) or isNum
@@ -408,6 +412,8 @@ local function applyStatusTrigger(t, rawName, out, warnings)
 		out.showOnCooldown = (t.genericShowOn ~= "showAlways")
 	elseif ev == "Cooldown Progress (Item)" or ev == "Cooldown Ready (Item)" then
 		out.trigger = "item_cd"
+		applyShowOn(t, out)
+		if ev == "Cooldown Ready (Item)" then out.showOnCooldown, out.showOnReady = false, true end
 		local itemNum = tonumber(t.itemName) or tonumber(t.itemId) or 0
 		out.itemID = floor(max(0, itemNum))
 		out.query = tostring(t.itemName or t.itemId or "")
@@ -524,6 +530,7 @@ local function applyTriggers(raw, out, warnings)
 				out.auraDebuff = prevDebuff
 				out.trigger = "cooldown_aura"
 				out.unit = "player"
+				if ev == "Cooldown Progress (Spell)" then applyShowOn(st, out) end
 				if q and q ~= "" then
 					out.query = q
 					out.exactID = (st.use_exact_spellName == true)

@@ -29,6 +29,14 @@ AE.SOUND_KITS = {
 	ping = 3175,
 	none = 0,
 }
+-- The files those kits play (the client's SoundKitEntry table): an aura's own sound takes a file, not a kit.
+AE.SOUND_FILES = {
+	default = 567397,
+	raidwarning = 567397,
+	readycheck = 567409,
+	alarm = 567458,
+	ping = 567416,
+}
 
 AE.DEFAULT_GROUPS = {
 	{ id = "grp_buffs",     name = L["Buffs"],          grow = "RIGHT",    spacing = 6, gridCols = 4, collapse = true, sortBy = "none", pos = { "CENTER", "CENTER", 0, 120 } },
@@ -40,6 +48,13 @@ AE.DEFAULT_GROUPS = {
 
 local VALID_TRIGGERS = {}
 for _, k in ipairs(AE.TRIGGERS) do VALID_TRIGGERS[k] = true end
+-- What these show is a time until something can be used again.
+local COOLDOWN_TRIGGERS = { cooldown = true, cooldown_aura = true, available = true, usable = true, item_cd = true }
+AE.COOLDOWN_TRIGGERS = COOLDOWN_TRIGGERS
+-- The global cooldown's own spell: 29515 on Forever, 61304 elsewhere.
+local GCD_SPELLS = { [29515] = true, [61304] = true }
+-- A cooldown this short is the global one every cast starts (or a wand's), not the spell's.
+local GCD_MAX = 2
 local VALID_DISPLAYS = {}
 for _, k in ipairs(AE.DISPLAYS) do VALID_DISPLAYS[k] = true end
 local VALID_GROW = {}
@@ -343,6 +358,9 @@ local runtimeTimer = nil
 local stackTestCounts = {}
 local castBaselines = {}
 local swingData = {}
+local cooldownWatchers = {} -- by aura: see watchCooldown
+local layoutList = {}       -- the groups as of the last rebuild
+local layoutDirty = true    -- an aura came or went since the groups were laid out
 
 local function isSecret(v)
 	local cc = CC()
@@ -669,6 +687,7 @@ function AE.NormalizeItem(raw)
 		barElapsed = raw.barElapsed == true,
 		barVertical = raw.barVertical == true,
 		showOnCooldown = raw.showOnCooldown == true,
+		showOnReady = raw.showOnReady == true and raw.showOnCooldown ~= true,
 		iconZoom = clamp(raw.iconZoom or 0, 0, 0.5),
 		glowBorder = raw.glowBorder == true,
 		maxStacks = floor(clamp(raw.maxStacks or 0, 0, 20)),
@@ -1024,8 +1043,6 @@ function AE.LoadClassKit(classToken, replaceExisting)
 				keptGroups[#keptGroups + 1] = g
 			end
 		end
-		ns.Set("auraStudio.groups", keptGroups)
-
 		local itemPrefix = "kit_" .. slug .. "_"
 		local keptItems = {}
 		for _, it in ipairs(AE.GetItems()) do
@@ -1036,7 +1053,9 @@ function AE.LoadClassKit(classToken, replaceExisting)
 				keptItems[#keptItems + 1] = it
 			end
 		end
+		-- The auras first: without their groups they would show on their own for a moment.
 		ns.Set("auraStudio.items", keptItems)
+		ns.Set("auraStudio.groups", keptGroups)
 	end
 
 	AE.SaveGroups(kit.groups)
@@ -1101,28 +1120,43 @@ local function filterForItem(it)
 	return it.onlyMine and "HELPFUL|PLAYER" or "HELPFUL"
 end
 
+-- A buff's sound is the client's to play, since the addon may not know in a fight that it came: one
+-- registration per spell. The rest play when their aura shows (soundOnShow).
+local AURA_SOUND_TRIGGERS = { buff = "Added", debuff = "Added", missing = "Removed" }
+
 local function registerSounds(nodeList)
 	clearSounds()
-	if not (C_UnitAuras and C_UnitAuras.AddAuraSound) then return end
-	local triggerType = Enum and Enum.AuraSoundTriggerType and Enum.AuraSoundTriggerType.OnAuraApplied or 0
+	local add = C_UnitAuras and C_UnitAuras.AddAuraSound
+	local en = rawget(_G, "Enum")
+	local when = en and en.UnitAuraSoundTrigger
+	if not (type(add) == "function" and when) then return end
 	for _, nd in ipairs(nodeList) do
 		local it = nd.item
-		local kitID = AE.SOUND_KITS[it.soundKit or "default"]
-		local idSet = buildSpellIDSet(nd.resolved)
-		if it.sound and it.soundKit ~= "none" and kitID and kitID > 0
-			and (it.trigger == "buff" or it.trigger == "debuff" or it.trigger == "proc")
-			and idSet then
-			local ok, handle = pcall(C_UnitAuras.AddAuraSound, triggerType, {
-				unit = it.unit,
-				filter = filterForItem(it),
-				soundKitID = kitID,
-				candidateFilters = { includeSpellIDs = idSet },
-			})
-			if ok and handle and not isSecret(handle) then
-				soundHandles[#soundHandles + 1] = handle
+		local file = it.sound and AE.SOUND_FILES[it.soundKit]
+		local trigger = AURA_SOUND_TRIGGERS[it.mode == "missing_or_expiring" and "missing" or it.trigger]
+		trigger = trigger and when[trigger]
+		if file and trigger ~= nil and nd.loadable then
+			for _, sid in ipairs(nd.resolved.ids or {}) do
+				local ok, handle = pcall(add, trigger, {
+					unitToken = it.unit, spellID = sid, soundFileID = file,
+					outputChannel = "Master", throttleSeconds = 0.5,
+				})
+				if ok and isSecret(handle) then
+					-- One that cannot be kept could never be taken back.
+					pcall(C_UnitAuras.RemoveAuraSound, handle)
+				elseif ok and type(handle) == "number" then
+					soundHandles[#soundHandles + 1] = handle
+				end
 			end
 		end
 	end
+end
+
+local function soundOnShow(node)
+	local it = node.item
+	if not it.sound or previewing or not node._built or AURA_SOUND_TRIGGERS[it.trigger] then return end
+	local kit = AE.SOUND_KITS[it.soundKit]
+	if kit and kit > 0 and type(PlaySound) == "function" then pcall(PlaySound, kit, "Master") end
 end
 
 local function buildCandidateFilters(it, resolved)
@@ -1710,10 +1744,10 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 		if isLiteralTextFormat(it.textFormat) then
 			if durFS.SetText then durFS:SetText(it.textFormat) end
 		else
-			if nameFS.SetText and labelText and it.textFormat:find("%%n") then
-				nameFS:SetText(labelText)
-			end
-			if durFS.SetText and it.trigger ~= "buff" and it.trigger ~= "debuff" then
+			local named = labelText and it.textFormat:find("%%n")
+			if nameFS.SetText and named then nameFS:SetText(labelText) end
+			-- Without a time to say, a text aura says its name.
+			if durFS.SetText and not named and it.trigger ~= "buff" and it.trigger ~= "debuff" then
 				durFS:SetText(labelText or "")
 			end
 		end
@@ -1735,7 +1769,8 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 
 		local cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
 		if cd.SetAllPoints then cd:SetAllPoints(icon) end
-		if cd.SetReverse then cd:SetReverse(true) end
+		-- A buff's sweep covers the icon as it runs out; a cooldown's uncovers it, as on an action button.
+		if cd.SetReverse then cd:SetReverse(not COOLDOWN_TRIGGERS[it.trigger]) end
 		if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
 		cd.noCooldownCount = true
 		f._cd = cd
@@ -1804,7 +1839,7 @@ local function createDisplayVisual(parent, it, texPath, labelText)
 
 	local cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
 	if cd.SetAllPoints then cd:SetAllPoints(icon) end
-	if cd.SetReverse then cd:SetReverse(true) end
+	if cd.SetReverse then cd:SetReverse(not COOLDOWN_TRIGGERS[it.trigger]) end
 	if cd.SetDrawEdge then cd:SetDrawEdge(false) end
 	if cd.SetDrawBling then cd:SetDrawBling(false) end
 	if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
@@ -2178,14 +2213,12 @@ local function buildAuraNode(node)
 				local activeTint = it.activeBorderColor or (it.auraDebuff and { 0.30, 0.90, 1.00, 1 } or { 1.00, 0.85, 0.20, 1 })
 				local ovItem = {}
 				for k, v in pairs(it) do ovItem[k] = v end
+				ovItem.trigger = it.auraDebuff and "debuff" or "buff"
 				ovItem.borderColor = copyColor(activeTint)
 				ovItem.innerBorderColor = { 0, 0, 0, 1 }
 				ovItem.glow = true
 				ovItem.glowStyle = "border"
 				ovItem.glowColor = copyColor(activeTint)
-				ovItem.showSwipe = true
-				ovItem.showTimer = true
-				ovItem.showStacks = true
 				ovItem.customIcon = nil
 				node._nativeVisuals = node._nativeVisuals or {}
 				local ovNode = { item = ovItem, resolved = auraRes, _nativeVisuals = node._nativeVisuals }
@@ -2349,14 +2382,22 @@ local function updateSwingNode(node)
 end
 
 local function resolveCooldownSpellID(node)
-	local rawID = tonumber(node.item.query)
-	local id
-	if not node.item.exactID and SI() and SI().HighestKnownID and node.resolved then
-		id = SI().HighestKnownID(node.resolved) or node.resolved.primaryID or rawID
-	else
-		id = (node.resolved and node.resolved.primaryID) or rawID
+	local id = node._cdSpellID
+	if not id then
+		local rawID = tonumber(node.item.query)
+		if not node.item.exactID and SI() and SI().HighestKnownID and node.resolved then
+			id = SI().HighestKnownID(node.resolved) or node.resolved.primaryID or rawID
+		else
+			id = (node.resolved and node.resolved.primaryID) or rawID
+		end
+		if not id then return nil end
+		node._cdSpellID = id
 	end
-	if not id then return nil end
+	if not node.item.exactID and C_Spell then
+		-- A spell that has taken this one's place (a talent, a proc) brings its own cooldown.
+		local override = readable((pcallCall(C_Spell.GetOverrideSpell, id)))
+		if type(override) == "number" and override > 0 then id = override end
+	end
 	if (id == 29515 or id == 61304) and C_Spell and C_Spell.GetSpellCooldown then
 		local ok, info = pcall(C_Spell.GetSpellCooldown, id)
 		if not ok or info == nil then
@@ -2375,158 +2416,222 @@ local function isProcActive(node)
 	return false
 end
 
-local function isCooldownActive(node)
-	local spellID = resolveCooldownSpellID(node)
-	if not spellID then
-		node._cdState = nil
-		return false
+---------------------------------------------------------------------------
+-- Cooldowns. In a fight their start and length are secret: only whether one runs can be read, and the time
+-- left is the client's duration object, which the client draws. A node keeps what its last reading said:
+--   _cdState    { startTime, duration, expirationTime } while the numbers can be read
+--   _cdObj      the duration object while they cannot
+--   _cdBusy     it cannot be used yet: a cooldown of its own, not the global one
+--   _cdCharges  the charges left of a spell that has them (may be secret)
+---------------------------------------------------------------------------
+
+local function now() return GetTime and GetTime() or 0 end
+
+local function setCooldownTimes(node, start, duration)
+	if duration > 0 and start + duration > now() then
+		node._cdState = { startTime = start, duration = duration, expirationTime = start + duration }
+		return true
 	end
-	if C_Spell and C_Spell.GetSpellCooldown then
-		local ok, info = pcall(C_Spell.GetSpellCooldown, spellID)
-		if ok and type(info) == "table" then
-			local act = readable(info.isActive)
-			if act == false then
-				node._cdState = nil
-				return false
-			end
-			local dur = readable(info.duration)
-			local start = readable(info.startTime)
-			if type(dur) == "number" then
-				if dur <= 0 then
-					node._cdState = nil
-					return false
-				end
-				local exp = (type(start) == "number" and start > 0) and (start + dur) or 0
-				local now = GetTime and GetTime() or 0
-				if exp > now then
-					node._cdState = { startTime = start, duration = dur, expirationTime = exp }
-					return true
-				end
-				node._cdState = nil
-				return false
-			end
-			-- Secret cooldown fallback: defer bar/swipe driving to engine DurationObject
-			if act == nil and info.duration ~= nil then
-				node._cdState = nil
-				return true
-			end
-		end
-	end
-	node._cdState = nil
 	return false
 end
 
-local function formatRemaining(rem, tenthsThreshold)
-	if rem >= 3600 then
-		return string.format("%dh", ceil(rem / 3600))
-	elseif rem >= 60 then
-		return string.format("%dm", ceil(rem / 60))
-	elseif rem < (tenthsThreshold or 3) then
-		return string.format("%.1f", rem)
+local function durationIsZero(durObj) return durObj:IsZero() end
+
+-- The numbers are secret and a cooldown runs: the spell's own, or only the global one?
+local function isOwnCooldown(info, durObj, fromEvent, before)
+	local ok, zero = pcall(durationIsZero, durObj)
+	zero = readable(zero)
+	if ok and type(zero) == "boolean" then return not zero end
+	-- isOnGCD is only right while the game reports cooldowns (SPELL_UPDATE_COOLDOWN).
+	if fromEvent or before == nil then return readable(info.isOnGCD) ~= true end
+	return before
+end
+
+local function readSpellCooldown(node, spellID, fromEvent, before)
+	local isGCD = GCD_SPELLS[spellID] == true
+	local info = pcallCall(C_Spell.GetSpellCooldown, spellID)
+	if type(info) ~= "table" then
+		node._cdObj = pcallCall(C_Spell.GetSpellCooldownDuration, spellID, not isGCD)
+		return
+	end
+	local active = readable(info.isActive)
+	local start, duration = readable(info.startTime), readable(info.duration)
+	if type(start) == "number" and type(duration) == "number" then
+		if active ~= false and (isGCD or duration > GCD_MAX) then
+			node._cdBusy = setCooldownTimes(node, start, duration)
+		end
+	elseif active ~= false then
+		node._cdObj = pcallCall(C_Spell.GetSpellCooldownDuration, spellID, not isGCD)
+		node._cdBusy = isGCD or isOwnCooldown(info, node._cdObj, fromEvent, before)
+	end
+	-- Its cooldown waits for something to end (Stealth, a held Presence of Mind).
+	if readable(info.isEnabled) == false then node._cdBusy = true end
+end
+
+-- A spell with charges left can be used; the next charge's time still shows.
+local function readSpellCharges(node, spellID)
+	local info = pcallCall(C_Spell.GetSpellCharges, spellID)
+	if type(info) ~= "table" then return end
+	local most = readable(info.maxCharges)
+	if type(most) == "number" and most <= 1 then return end
+	node._cdCharges = info.currentCharges
+	if node._cdBusy then return end
+	local start, duration = readable(info.cooldownStartTime), readable(info.cooldownDuration)
+	if type(start) == "number" and type(duration) == "number" then
+		setCooldownTimes(node, start, duration)
+	elseif readable(info.isActive) == true then
+		node._cdObj = pcallCall(C_Spell.GetSpellChargeDuration, spellID, true)
+		node._cdRecharging = node._cdObj ~= nil
+	end
+end
+
+local function readItemCooldown(node)
+	local id = node.item.itemID
+	if id <= 0 then return end
+	for _, fn in ipairs({
+		C_Container and C_Container.GetItemCooldown or false,
+		C_Item and C_Item.GetItemCooldown or false,
+		rawget(_G, "GetItemCooldown") or false,
+	}) do
+		local start, duration = pcallCall(fn, id)
+		start, duration = readable(start), readable(duration)
+		if type(start) == "number" and type(duration) == "number" then
+			node._cdBusy = duration > GCD_MAX and setCooldownTimes(node, start, duration)
+			return
+		end
+	end
+end
+
+-- The game sends no event when a cooldown ends: an unseen sweep that lasts as long tells. Shown at no
+-- opacity: a hidden one may never finish.
+local onCooldownEnd
+local function watchCooldown(node)
+	local watcher = cooldownWatchers[node.id]
+	local state, durObj = node._cdState, node._cdObj
+	if not (node._cdBusy and (state or durObj)) then
+		if watcher and watcher.Clear then watcher:Clear() end
+		return
+	end
+	if not watcher then
+		local id = node.id
+		watcher = CreateFrame("Cooldown", nil, UIParent, "CooldownFrameTemplate")
+		watcher:SetSize(1, 1)
+		watcher:SetPoint("CENTER")
+		watcher:SetAlpha(0)
+		watcher:SetDrawSwipe(false)
+		watcher:SetDrawEdge(false)
+		watcher:SetDrawBling(false)
+		watcher:SetHideCountdownNumbers(true)
+		watcher:EnableMouse(false)
+		watcher.noCooldownCount = true
+		watcher:SetScript("OnCooldownDone", function()
+			if nodes[id] then onCooldownEnd(nodes[id]) end
+		end)
+		watcher:Show()
+		cooldownWatchers[id] = watcher
+	end
+	if state then
+		pcall(watcher.SetCooldown, watcher, state.startTime, state.duration)
 	else
-		return string.format("%d", ceil(rem))
+		pcall(watcher.SetCooldownFromDurationObject, watcher, durObj, true)
 	end
 end
 
-local function unbindCooldownDuration(node)
-	if node._cdDurBinding and CC() and CC().UnbindDurationText then
-		CC().UnbindDurationText(node._cdDurBinding)
+-- fromEvent: called while the game reports cooldowns.
+local function readCooldown(node, fromEvent)
+	local before = node._cdBusy
+	node._cdState, node._cdObj, node._cdBusy, node._cdCharges, node._cdRecharging = nil, nil, false, nil, nil
+	if node.item.trigger == "item_cd" then
+		readItemCooldown(node)
+	else
+		local spellID = C_Spell and resolveCooldownSpellID(node)
+		if spellID then
+			readSpellCooldown(node, spellID, fromEvent, before)
+			readSpellCharges(node, spellID)
+		end
 	end
-	node._cdDurBinding = nil
-	node._cdLastDurObj = nil
+	watchCooldown(node)
 end
 
-local function updateCooldownNode(node)
-	local vis = node._visual
+-- The font string that says the time left, if this aura shows it.
+local function timerText(vis, it)
+	if it.showTimer == false or not (vis._dur and vis._dur.SetText) then return nil end
+	if it.display == "text" and not it.textFormat:find("%%p") then return nil end
+	return vis._dur
+end
+
+local function stopTimerText(node)
+	if node._cdText and CC() then CC().UnbindDurationText(node._cdText) end
+	node._cdText = nil
+end
+
+-- What runs on readable numbers is written by the addon, tick by tick.
+local function tickCooldown(node)
+	local state, vis, it = node._cdState, node._visual, node.item
+	if not (state and vis) then return end
+	local left = max(0, state.expirationTime - now())
+	if vis._bar then
+		pcall(vis._bar.SetMinMaxValues, vis._bar, 0, state.duration)
+		pcall(vis._bar.SetValue, vis._bar, it.barElapsed and (state.duration - left) or left)
+	end
+	local fs = timerText(vis, it)
+	if fs then fs:SetText(left > 0 and CC().FormatTimeLeft(left, it.tenthsThreshold) or "") end
+end
+
+local function drawCooldown(node)
+	local vis, it, cc = node._visual, node.item, CC()
 	if not vis then return end
-	local it = node.item
-	local cc = CC()
-
-	if it.trigger == "item_cd" and it.itemID > 0 then
-		local start, dur = nil, nil
-		if C_Item and C_Item.GetItemCooldown then
-			local ok, s, d = pcall(C_Item.GetItemCooldown, it.itemID)
-			if ok then start, dur = readable(s), readable(d) end
-		elseif type(GetItemCooldown) == "function" then
-			local ok, s, d = pcall(GetItemCooldown, it.itemID)
-			if ok then start, dur = readable(s), readable(d) end
-		end
-		if vis._cd and vis._cd.SetCooldown and type(start) == "number" and type(dur) == "number" and dur > 0 then
-			pcall(vis._cd.SetCooldown, vis._cd, start, dur)
-		elseif vis._cd and vis._cd.Clear then
-			pcall(vis._cd.Clear, vis._cd)
-		end
-		return
-	end
-
-	local spellID = resolveCooldownSpellID(node)
-	if not spellID then return end
-
-	if (it.trigger == "cooldown" or it.trigger == "cooldown_aura") and previewing and vis._bar then
-		if vis._bar.SetMinMaxValues then vis._bar:SetMinMaxValues(0, 1) end
-		if vis._bar.SetValue then vis._bar:SetValue(it.showOnCooldown and 0.65 or 1) end
-		return
-	end
-
-	local onRealCD = false
-	if it.trigger == "cooldown" or it.trigger == "cooldown_aura" or it.trigger == "available" or it.trigger == "usable" then
-		local hasReadableCDAPI = (C_Spell and C_Spell.GetSpellCooldown ~= nil)
-		local cdActive = (it.trigger == "cooldown" or it.trigger == "cooldown_aura") and isCooldownActive(node) or false
-		local d = node._cdState
-		if d and d.duration > 0 then
-			unbindCooldownDuration(node)
-			local now = GetTime and GetTime() or 0
-			local rem = max(0, d.expirationTime - now)
-			onRealCD = (d.duration > 1.55) or (it.showOnCooldown == true)
-			if vis._cd and vis._cd.SetCooldown then
-				pcall(vis._cd.SetCooldown, vis._cd, d.startTime, d.duration)
-			end
-			if vis._bar then
-				if vis._bar.SetMinMaxValues then pcall(vis._bar.SetMinMaxValues, vis._bar, 0, d.duration) end
-				if vis._bar.SetValue then
-					pcall(vis._bar.SetValue, vis._bar, it.barElapsed and (d.duration - rem) or rem)
-				end
-			end
-			if vis._dur and vis._dur.SetText and it.showTimer ~= false then
-				if onRealCD and rem > 0 then
-					vis._dur:SetText(formatRemaining(rem, it.tenthsThreshold))
-				else
-					vis._dur:SetText("")
-				end
-			end
-		elseif (cdActive or not hasReadableCDAPI) and C_Spell and C_Spell.GetSpellCooldownDuration then
-			local ok, durObj = pcall(C_Spell.GetSpellCooldownDuration, spellID)
-			if ok and durObj then
-				onRealCD = cdActive
-				if vis._cd and vis._cd.SetCooldownFromDurationObject then
-					pcall(vis._cd.SetCooldownFromDurationObject, vis._cd, durObj)
-				end
-				if vis._bar and vis._bar.SetTimerDuration then
-					local en = rawget(_G, "Enum")
-					local interp = en and en.StatusBarInterpolation and en.StatusBarInterpolation.Immediate or 0
-					local td = en and en.StatusBarTimerDirection
-					local dir = it.barElapsed and (td and td.ElapsedTime or 0) or (td and td.RemainingTime or 1)
-					pcall(vis._bar.SetTimerDuration, vis._bar, durObj, interp, dir)
-				end
-				if vis._dur and it.showTimer ~= false and cc and cc.BindDurationText and node._cdLastDurObj ~= durObj then
-					unbindCooldownDuration(node)
-					node._cdDurBinding = cc.BindDurationText(vis._dur, durObj, { decimals = 1 })
-					node._cdLastDurObj = durObj
+	local cd, bar, fs = it.showSwipe ~= false and vis._cd or nil, vis._bar, timerText(vis, it)
+	local state, durObj = node._cdState, node._cdObj
+	local ownNumbers = false -- the sweep's own numbers, where the client binds no text
+	if state then
+		stopTimerText(node)
+		if cd and cd.SetCooldown then pcall(cd.SetCooldown, cd, state.startTime, state.duration) end
+		tickCooldown(node)
+	else
+		if durObj then
+			if cd and cd.SetCooldownFromDurationObject then pcall(cd.SetCooldownFromDurationObject, cd, durObj, true) end
+			if fs then
+				node._cdText = cc.BindDurationText(fs, durObj, { formatter = cc.CreateTimerFormatter(it.tenthsThreshold, true) })
+				if not node._cdText then
+					fs:SetText("")
+					ownNumbers = true
 				end
 			end
 		else
-			unbindCooldownDuration(node)
-			if vis._cd and vis._cd.Clear then pcall(vis._cd.Clear, vis._cd) end
-			if vis._dur and vis._dur.SetText then vis._dur:SetText("") end
-			if it.showOnCooldown and vis._bar and vis._bar.SetValue then
-				vis._bar:SetValue(0)
+			stopTimerText(node)
+			if cd and cd.Clear then pcall(cd.Clear, cd) end
+			if fs then fs:SetText(previewing and "8" or "") end
+		end
+		if bar then
+			if durObj and (node._cdBusy or node._cdRecharging or not C_Spell.GetSpellCooldown) then
+				cc.SetTimerDuration(bar, durObj, not it.barElapsed, false)
+			else
+				pcall(bar.SetMinMaxValues, bar, 0, 1)
+				pcall(bar.SetValue, bar, it.showOnCooldown and (previewing and 0.65 or 0) or 1)
 			end
 		end
 	end
+	if cd and cd.SetHideCountdownNumbers and (node._cdNumbers or false) ~= ownNumbers then
+		node._cdNumbers = ownNumbers
+		cd:SetHideCountdownNumbers(not ownNumbers)
+	end
+	if node._cdCharges and vis._count and it.showStacks ~= false and vis._count.SetFormattedText then
+		pcall(vis._count.SetFormattedText, vis._count, "%d", node._cdCharges)
+	end
+end
 
-	-- Non-secret usability / OOM + secret-safe range tint + queued / proc glow
+-- The icon's state: gray and dark while it cannot be used, blue without mana, red out of range; a glow while
+-- it is queued or lit by a proc.
+local function paintUsability(node)
+	local vis, it, cc = node._visual, node.item, CC()
+	if not vis then return end
+	local spellID = it.trigger ~= "item_cd" and resolveCooldownSpellID(node) or nil
+	if not spellID and it.trigger ~= "item_cd" then return end
+	local busy = node._cdBusy == true
+
 	local usableVal, oomVal
-	if C_Spell and C_Spell.IsSpellUsable then
+	if spellID and C_Spell and C_Spell.IsSpellUsable then
 		local okU, rawU, rawOOM = pcall(C_Spell.IsSpellUsable, spellID)
 		if okU then
 			usableVal = readable(rawU)
@@ -2535,52 +2640,41 @@ local function updateCooldownNode(node)
 	end
 
 	if vis._icon and vis._icon.SetDesaturated and it.desaturateInactive ~= false then
-		local shouldDesat = onRealCD or (usableVal == false and oomVal ~= true)
-		pcall(vis._icon.SetDesaturated, vis._icon, shouldDesat)
+		pcall(vis._icon.SetDesaturated, vis._icon, busy or (usableVal == false and oomVal ~= true))
 	end
 
 	if vis._icon and vis._icon.SetVertexColor then
-		local baseTint = it.color or { 1, 1, 1, 1 }
+		local tint = it.color or { 1, 1, 1, 1 }
 		if oomVal == true then
-			baseTint = { 0.38, 0.52, 1.0, 1 }
-		elseif onRealCD then
-			baseTint = { 0.62, 0.62, 0.68, 1 }
+			tint = { 0.38, 0.52, 1.0, 1 }
+		elseif busy then
+			tint = { 0.62, 0.62, 0.68, 1 }
 		end
-
-		if it.rangeCheck and C_Spell and C_Spell.IsSpellInRange then
-			local rangeUnit = (it.unit and it.unit ~= "player") and it.unit or "target"
-			local okR, inRange = pcall(C_Spell.IsSpellInRange, spellID, rangeUnit)
-			if okR and inRange ~= nil then
-				if cc and cc.SetVertexColorFromBool then
-					cc.SetVertexColorFromBool(vis._icon, inRange, baseTint, { 0.95, 0.25, 0.25, 1 })
-				elseif readable(inRange) == false then
-					vis._icon:SetVertexColor(0.95, 0.25, 0.25, 1)
-				else
-					vis._icon:SetVertexColor(baseTint[1] or 1, baseTint[2] or 1, baseTint[3] or 1, baseTint[4] or 1)
-				end
-			else
-				vis._icon:SetVertexColor(baseTint[1] or 1, baseTint[2] or 1, baseTint[3] or 1, baseTint[4] or 1)
-			end
+		local inRange
+		if it.rangeCheck and spellID and C_Spell and C_Spell.IsSpellInRange then
+			local ok, r = pcall(C_Spell.IsSpellInRange, spellID, it.unit ~= "player" and it.unit or "target")
+			if ok then inRange = r end
+		end
+		if type(inRange) ~= "nil" and cc and cc.SetVertexColorFromBool then
+			cc.SetVertexColorFromBool(vis._icon, inRange, tint, { 0.95, 0.25, 0.25, 1 })
 		else
-			vis._icon:SetVertexColor(baseTint[1] or 1, baseTint[2] or 1, baseTint[3] or 1, baseTint[4] or 1)
+			vis._icon:SetVertexColor(tint[1] or 1, tint[2] or 1, tint[3] or 1, tint[4] or 1)
 		end
 	end
 
+	if it.glow or not (cc and cc.Glow) then return end
 	local queued = false
-	if it.queuedCheck and type(IsCurrentSpell) == "function" then
+	if it.queuedCheck and spellID and type(IsCurrentSpell) == "function" then
 		local okQ, q = pcall(IsCurrentSpell, spellID)
 		queued = okQ and readable(q) == true or false
 	end
-	local procLit = (it.trigger == "cooldown" or it.trigger == "cooldown_aura" or it.trigger == "usable" or it.trigger == "available") and isProcActive(node) or false
-	if not it.glow and cc and cc.Glow then
-		local w, h = itemDimensions(it)
-		if queued then
-			cc.Glow.Show(vis, { style = "border", color = { 1.0, 0.88, 0.22, 0.95 }, width = w, height = h })
-		elseif procLit then
-			cc.Glow.Show(vis, { style = "proc", color = it.glowColor or { 1.0, 0.82, 0.20, 0.9 }, width = w, height = h })
-		else
-			cc.Glow.Hide(vis)
-		end
+	local w, h = itemDimensions(it)
+	if queued then
+		cc.Glow.Show(vis, { style = "border", color = { 1.0, 0.88, 0.22, 0.95 }, width = w, height = h })
+	elseif COOLDOWN_TRIGGERS[it.trigger] and isProcActive(node) then
+		cc.Glow.Show(vis, { style = "proc", color = it.glowColor or { 1.0, 0.82, 0.20, 0.9 }, width = w, height = h })
+	else
+		cc.Glow.Hide(vis)
 	end
 end
 
@@ -2675,7 +2769,8 @@ local function matchesStances(it)
 	return true
 end
 
-local function passesLoadConditions(it)
+-- The conditions that last: class, talents, race, known spells.
+local function isLoadable(it)
 	if not it.enabled then return false end
 	if it.classOnly and it.classOnly ~= playerClass() then return false end
 	if it.specOnly and it.specOnly ~= "" and it.specOnly ~= AE.DetectPlayerSpec() then return false end
@@ -2683,6 +2778,12 @@ local function passesLoadConditions(it)
 	if it.talentSpellID and it.talentSpellID > 0 and not isPlayerSpellKnown(it.talentSpellID, false) then return false end
 	if it.knownSpellID and it.knownSpellID > 0 and not isPlayerSpellKnown(it.knownSpellID, it.exactKnown) then return false end
 	if it.notKnownSpellID and it.notKnownSpellID > 0 and isPlayerSpellKnown(it.notKnownSpellID, it.exactKnown) then return false end
+	return true
+end
+
+local function passesLoadConditions(node)
+	local it = node.item
+	if not node.loadable then return false end
 	if it.combatOnly and not inCombat() then return false end
 	if it.outOfCombatOnly and inCombat() then return false end
 	if not matchesStances(it) then return false end
@@ -2707,14 +2808,7 @@ local function isUsableReady(node)
 		local ok, usable = pcall(C_Spell.IsSpellUsable, spellID)
 		if ok and readable(usable) == false then return false end
 	end
-	if node.item.trigger == "available" and C_Spell and C_Spell.GetSpellCooldown then
-		local ok, info = pcall(C_Spell.GetSpellCooldown, spellID)
-		if ok and type(info) == "table" then
-			local dur = readable(info.duration)
-			if type(dur) == "number" and dur > 1.55 then return false end
-		end
-	end
-	return true
+	return not (node.item.trigger == "available" and node._cdBusy)
 end
 
 local function isMissingActiveOOC(node)
@@ -2852,9 +2946,18 @@ local function updateItemGatesAndPips(node)
 	end
 end
 
+-- Whether a cooldown is in the state its aura is made to show.
+local function cooldownShown(node)
+	local it = node.item
+	if previewing then return true end
+	if it.showOnCooldown then return node._cdBusy == true end
+	if it.showOnReady then return not node._cdBusy end
+	return true
+end
+
 local function nodeVisible(node)
 	local it = node.item
-	if not passesLoadConditions(it) then return false end
+	if not passesLoadConditions(node) then return false end
 	if previewing then return true end
 	if (it.trigger == "buff" or it.trigger == "debuff") and not node._container then
 		return false
@@ -2864,8 +2967,8 @@ local function nodeVisible(node)
 		return isProcActive(node)
 	elseif it.trigger == "swing" then
 		return isSwingActive(node)
-	elseif it.trigger == "cooldown" and it.showOnCooldown then
-		return isCooldownActive(node)
+	elseif it.trigger == "cooldown" or it.trigger == "item_cd" then
+		return cooldownShown(node)
 	elseif it.trigger == "usable" or it.trigger == "available" then
 		return isUsableReady(node)
 	elseif it.trigger == "missing" or it.mode == "missing_or_expiring" then
@@ -2878,21 +2981,40 @@ local function nodeVisible(node)
 	return true
 end
 
-local function updateFallbackVisibility(node)
-	if not node.frame then return end
+-- In a fight the client moves, shows and hides only what is not protected.
+local function canChange(frame)
+	return not (InCombatLockdown and InCombatLockdown()) or not (frame.IsProtected and frame:IsProtected())
+end
+
+-- Shows or hides a node by what was last read of it, and draws what it says.
+local function showNode(node)
+	local frame = node.frame
+	if not frame then return end
 	if node._previewVis and node._previewVis.SetShown then
 		node._previewVis:SetShown(previewing)
 	end
 	local vis = nodeVisible(node)
-	if vis then node.frame:Show() else node.frame:Hide() end
-	if vis then
-		if node.item.trigger == "swing" then
-			updateSwingNode(node)
-		else
-			updateCooldownNode(node)
-		end
-		updateItemGatesAndPips(node)
+	if vis ~= frame:IsShown() and canChange(frame) then
+		frame:SetShown(vis)
+		layoutDirty = true
+		if vis then soundOnShow(node) end
 	end
+	if not vis then return end
+	local trigger = node.item.trigger
+	if trigger == "swing" then
+		updateSwingNode(node)
+	else
+		if COOLDOWN_TRIGGERS[trigger] then drawCooldown(node) end
+		-- Its other half, the active aura, is the client's to show: only the cooldown comes and goes.
+		if trigger == "cooldown_aura" and node._visual then node._visual:SetShown(cooldownShown(node)) end
+		paintUsability(node)
+	end
+	updateItemGatesAndPips(node)
+end
+
+local function updateFallbackVisibility(node)
+	if COOLDOWN_TRIGGERS[node.item.trigger] then readCooldown(node) end
+	showNode(node)
 end
 
 local function hidePreviewTooltip(frame)
@@ -2926,39 +3048,36 @@ local function configurePreviewTooltip(node)
 	passMouse(f, previewing)
 end
 
+-- Gives every aura its place in its group. In a fight too: auras come and go there.
 local function layoutGroups()
-	if inCombat() then return end
-	local groups = AE.GetGroups()
+	if not layoutDirty then return end
+	layoutDirty = false
 	local byGroup = {}
-	for _, g in ipairs(groups) do byGroup[g.id] = {} end
+	for _, g in ipairs(layoutList) do byGroup[g.id] = {} end
 
 	for _, id in ipairs(nodeOrder) do
 		local nd = nodes[id]
 		if nd and nd.frame then
-			configurePreviewTooltip(nd)
-			local gID = nd.item.group
-			local include = byGroup[gID] ~= nil
-			if include and groups then
-				local grpObj = AE.GetGroup(gID)
-				if grpObj and grpObj.grow ~= "STATIC" and grpObj.collapse and not previewing and not nd.frame:IsShown() then
-					include = false
-				end
+			local g = nd.group
+			if not canChange(nd.frame) then
+				layoutDirty = true -- when the fight ends
+			elseif not g then
+				local pt, rel, x, y = posForItem(nd.item.id)
+				nd.frame:ClearAllPoints()
+				nd.frame:SetPoint(pt, UIParent, rel, x, y)
+			elseif g.grow ~= "STATIC" and g.collapse and not previewing and not nd.frame:IsShown() then
+				-- Without a point of its own it could not be drawn if it had to show before its turn here.
+				if not nd.placed then nd.frame:SetPoint("CENTER", groupFrames[g.id], "CENTER", 0, 0) end
+			else
+				byGroup[g.id][#byGroup[g.id] + 1] = nd
 			end
-			if include then
-				byGroup[gID][#byGroup[gID] + 1] = nd
-			elseif not byGroup[gID] then
-				if not inCombat() then
-					local pt, rel, x, y = posForItem(nd.item.id)
-					nd.frame:ClearAllPoints()
-					nd.frame:SetPoint(pt, UIParent, rel, x, y)
-				end
-			end
+			nd.placed = true
 		end
 	end
 
-	for _, g in ipairs(groups) do
+	for _, g in ipairs(layoutList) do
 		local gf = groupFrames[g.id]
-		local list = byGroup[g.id] or {}
+		local list = byGroup[g.id]
 		if g.sortBy == "name" then
 			table.sort(list, function(a, b) return (a.item.name or "") < (b.item.name or "") end)
 		end
@@ -2978,7 +3097,7 @@ local function layoutGroups()
 				maxW = max(maxW, effW)
 				maxH = max(maxH, h)
 			end
-			if gf.SetSize then
+			if gf.SetSize and canChange(gf) then
 				if g.grow == "STATIC" then
 					gf:SetSize(1, 1)
 				elseif g.grow == "GRID" then
@@ -3055,10 +3174,12 @@ local function refreshVisibility()
 			if nd._missingClip and nd._missingClip.SetClipsChildren then
 				pcall(nd._missingClip.SetClipsChildren, nd._missingClip, not previewing)
 			end
+			nd.loadable = isLoadable(nd.item)
 			updateFallbackVisibility(nd)
-			configurePreviewTooltip(nd)
+			if previewing or nd.frame._arTipBound then configurePreviewTooltip(nd) end
 		end
 	end
+	layoutDirty = true
 	layoutGroups()
 end
 
@@ -3067,7 +3188,8 @@ local function teardownNodes()
 	for _, id in ipairs(nodeOrder) do
 		local nd = nodes[id]
 		if nd then
-			unbindCooldownDuration(nd)
+			stopTimerText(nd)
+			if cooldownWatchers[id] and cooldownWatchers[id].Clear then cooldownWatchers[id]:Clear() end
 			if nd._stackGate then nd._stackGate:Hide() end
 			if nd._stackGateLE then nd._stackGateLE:Hide() end
 			if nd._container then
@@ -3102,13 +3224,69 @@ local function teardownNodes()
 	end
 end
 
-local function syncRuntimeDriver()
+local syncRuntimeDriver
+local swingElapsed, slowElapsed = 0, 0
+
+function onCooldownEnd(node)
+	local wasBusy = node._cdBusy
+	node._cdBusy = false -- what the next reading falls back on if the client will not say
+	readCooldown(node)
+	if wasBusy and not node._cdBusy then
+		local it = node.item
+		-- One that is always on screen has no other moment to sound than this one.
+		if it.trigger ~= "available" and it.trigger ~= "usable" and not it.showOnCooldown and not it.showOnReady
+			and node.frame:IsShown() then soundOnShow(node) end
+	end
+	showNode(node)
+	layoutGroups()
+	syncRuntimeDriver()
+end
+
+local function onRuntimeTick(_, dt)
+	dt = dt or 0.02
+	swingElapsed = swingElapsed + dt
+	slowElapsed = slowElapsed + dt
+	local slow = slowElapsed >= 0.12
+	if swingElapsed >= 0.02 then
+		swingElapsed = 0
+		local ended = false
+		for _, id in ipairs(nodeOrder) do
+			local nd = nodes[id]
+			if nd and nd.item.trigger == "swing" then
+				local was = nd.frame:IsShown()
+				if was or nodeVisible(nd) then showNode(nd) end
+				ended = ended or (was and not nd.frame:IsShown())
+			elseif nd and nd._cdState then
+				if now() >= nd._cdState.expirationTime then
+					onCooldownEnd(nd)
+				elseif nd.frame:IsShown() and (slow or (nd._visual and nd._visual._bar)) then
+					tickCooldown(nd)
+				end
+			end
+		end
+		if ended then
+			layoutGroups()
+			syncRuntimeDriver()
+		end
+	end
+	if slow then
+		slowElapsed = 0
+		for _, id in ipairs(nodeOrder) do
+			local nd = nodes[id]
+			if nd and nd.frame and nd.frame:IsShown() then
+				updateItemGatesAndPips(nd)
+				if nd.item.rangeCheck then paintUsability(nd) end
+			end
+		end
+	end
+end
+
+function syncRuntimeDriver()
 	local needTimer = false
 	for _, id in ipairs(nodeOrder) do
 		local nd = nodes[id]
 		local it = nd and nd.item
-		if it and ((it.trigger == "swing" and isSwingActive(nd))
-			or ((it.trigger == "cooldown" or it.trigger == "cooldown_aura") and nd._cdState ~= nil)
+		if it and ((it.trigger == "swing" and isSwingActive(nd)) or nd._cdState ~= nil
 			or it.trigger == "power" or it.trigger == "health"
 			or it.powerGate ~= "" or it.healthGate ~= "" or it.castSignal or it.rangeCheck) then
 			needTimer = true
@@ -3120,65 +3298,9 @@ local function syncRuntimeDriver()
 		return
 	end
 	if not runtimeTimer then runtimeTimer = CreateFrame("Frame") end
-	local swingElapsed, slowElapsed = 0, 0
-	runtimeTimer:SetScript("OnUpdate", function(_, dt)
-		dt = dt or 0.02
-		swingElapsed = swingElapsed + dt
-		slowElapsed = slowElapsed + dt
-		if swingElapsed >= 0.02 then
-			swingElapsed = 0
-			local anyFastActive, expiredChange = false, false
-			for _, id in ipairs(nodeOrder) do
-				local nd = nodes[id]
-				if nd and nd.item.trigger == "swing" then
-					if nodeVisible(nd) then
-						anyFastActive = true
-						if nd.frame and not nd.frame:IsShown() then nd.frame:Show() end
-						updateSwingNode(nd)
-					elseif nd.frame and nd.frame:IsShown() then
-						nd.frame:Hide()
-						expiredChange = true
-					end
-				elseif nd and nd.item.trigger == "cooldown" and nd.item.showOnCooldown and nd._cdState then
-					local now = GetTime and GetTime() or 0
-					if previewing or now < nd._cdState.expirationTime then
-						anyFastActive = true
-						if nd.frame and not nd.frame:IsShown() then nd.frame:Show() end
-						updateCooldownNode(nd)
-					else
-						nd._cdState = nil
-						if nd._visual and nd._visual._bar and nd._visual._bar.SetValue then nd._visual._bar:SetValue(0) end
-						if not previewing and nd.frame and nd.frame:IsShown() then
-							nd.frame:Hide()
-							expiredChange = true
-						end
-					end
-				end
-			end
-			if expiredChange and not anyFastActive then
-				syncRuntimeDriver()
-			end
-		end
-		if slowElapsed >= 0.12 then
-			slowElapsed = 0
-			local cdExpired = false
-			for _, id in ipairs(nodeOrder) do
-				local nd = nodes[id]
-				if nd and nd.frame and nd.frame:IsShown() then
-					updateItemGatesAndPips(nd)
-					local it = nd.item
-					if it.rangeCheck then
-						updateCooldownNode(nd)
-					elseif (it.trigger == "cooldown" or it.trigger == "cooldown_aura") and not it.showOnCooldown and nd._cdState then
-						local hadCD = nd._cdState ~= nil
-						updateCooldownNode(nd)
-						if hadCD and nd._cdState == nil then cdExpired = true end
-					end
-				end
-			end
-			if cdExpired then syncRuntimeDriver() end
-		end
-	end)
+	if runtimeTimer:GetScript("OnUpdate") ~= onRuntimeTick then
+		runtimeTimer:SetScript("OnUpdate", onRuntimeTick)
+	end
 	runtimeTimer:Show()
 end
 
@@ -3197,9 +3319,10 @@ local function rebuildAll()
 
 	local curCls = playerClass()
 	local groups = AE.GetGroups()
+	layoutList, layoutDirty = groups, true
 	local validGroup = {}
 	for _, g in ipairs(groups) do
-		validGroup[g.id] = true
+		validGroup[g.id] = g
 		local gf = ensureGroupFrame(g)
 		if g.classOnly and g.classOnly ~= curCls then
 			gf:Hide()
@@ -3217,7 +3340,8 @@ local function rebuildAll()
 		if it.enabled and (not it.classOnly or it.classOnly == curCls) then
 			local resolved = si and si.Resolve(it.query ~= "" and it.query or it.name, it.exactID)
 				or { ids = {}, idSet = {}, name = it.name, icon = 134400 }
-			local gf = it.group ~= "" and groupFrames[it.group] or nil
+			local group = validGroup[it.group]
+			local gf = group and groupFrames[it.group] or nil
 			local parent = gf or UIParent
 			local f = CreateFrame("Frame", nil, parent)
 			if f.SetFrameLevel and parent.GetFrameLevel then
@@ -3259,23 +3383,24 @@ local function rebuildAll()
 							nd.frame:SetPoint(p, UIParent, rp, px, py)
 						end
 					end,
+					-- On screen, and on its own: one in a group moves with it.
 					enabled = function()
-						local cur = AE.GetItem(itemID)
-						return isEnabled() and cur ~= nil and cur.enabled
-							and (not cur.classOnly or cur.classOnly == playerClass())
-							and nodes[itemID] ~= nil
+						local nd = nodes[itemID]
+						return isEnabled() and nd ~= nil and nd.group == nil
 					end,
 					keys = { "auraStudio.pos." .. itemID },
 					settings = "auraStudio.enabled",
 				})
 			end
 
-			local node = { id = it.id, item = it, resolved = resolved, frame = f }
+			local node = { id = it.id, item = it, resolved = resolved, frame = f, group = group, loadable = isLoadable(it) }
 			nodes[it.id] = node
 			nodeOrder[#nodeOrder + 1] = it.id
 			builtList[#builtList + 1] = node
 			buildAuraNode(node)
 			updateFallbackVisibility(node)
+			configurePreviewTooltip(node)
+			node._built = true
 		end
 	end
 
@@ -3297,6 +3422,22 @@ function AE.SetPreview(on)
 	previewing = on and true or false
 	refreshVisibility()
 	return true
+end
+
+local function updateNodes(which, update)
+	for _, id in ipairs(nodeOrder) do
+		local nd = nodes[id]
+		if nd and which(nd) then update(nd) end
+	end
+	layoutGroups()
+end
+
+local function isItemCooldown(nd) return nd.item.trigger == "item_cd" end
+local function isSpellCooldown(nd) return COOLDOWN_TRIGGERS[nd.item.trigger] and nd.item.trigger ~= "item_cd" end
+local function isProcAware(nd) return nd.item.trigger == "proc" or isSpellCooldown(nd) end
+local function updateFromCooldownEvent(nd)
+	readCooldown(nd, true)
+	showNode(nd)
 end
 
 local function onEvent(event, arg1, arg2)
@@ -3358,31 +3499,31 @@ local function onEvent(event, arg1, arg2)
 		local id = readable(arg1)
 		if type(id) == "number" then
 			activeProcs[floor(id)] = true
-			refreshVisibility()
+			updateNodes(isProcAware, showNode)
 		end
 	elseif event == "SPELL_ACTIVATION_OVERLAY_GLOW_HIDE" then
 		local id = readable(arg1)
 		if type(id) == "number" then
 			activeProcs[floor(id)] = nil
-			refreshVisibility()
+			updateNodes(isProcAware, showNode)
 		end
-	elseif event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_CHARGES"
-		or event == "SPELL_UPDATE_USABLE" or event == "PLAYER_TARGET_CHANGED"
-		or event == "BAG_UPDATE_COOLDOWN" then
-		for _, id in ipairs(nodeOrder) do
-			local nd = nodes[id]
-			if nd and (nd.item.trigger == "cooldown" or nd.item.trigger == "cooldown_aura"
-				or nd.item.trigger == "available" or nd.item.trigger == "usable" or nd.item.trigger == "item_cd") then
-				updateFallbackVisibility(nd)
-			end
-		end
+	elseif event == "SPELL_UPDATE_COOLDOWN" then
+		updateNodes(isSpellCooldown, updateFromCooldownEvent)
 		syncRuntimeDriver()
-		layoutGroups()
+	elseif event == "SPELL_UPDATE_CHARGES" then
+		updateNodes(isSpellCooldown, updateFallbackVisibility)
+		syncRuntimeDriver()
+	elseif event == "BAG_UPDATE_COOLDOWN" then
+		updateNodes(isItemCooldown, updateFallbackVisibility)
+		syncRuntimeDriver()
+	elseif event == "SPELL_UPDATE_USABLE" or event == "PLAYER_TARGET_CHANGED" then
+		-- Cooldowns did not change here, and isOnGCD cannot be trusted: what was read of them stands.
+		updateNodes(isSpellCooldown, showNode)
 	elseif event == "CURRENT_SPELL_CAST_CHANGED" then
 		for _, id in ipairs(nodeOrder) do
 			local nd = nodes[id]
 			if nd and nd.item.queuedCheck and nd.frame and nd.frame:IsShown() then
-				updateCooldownNode(nd)
+				paintUsability(nd)
 			end
 		end
 	elseif event == "UNIT_DISPLAYPOWER" and arg1 == "player" then
@@ -3430,7 +3571,10 @@ local th = Theme()
 if th and th.OnChanged then
 	th.OnChanged(function()
 		for _, node in pairs(nodes) do
-			if node._visual then styleDisplayVisual(node._visual, node.item) end
+			if node._visual then
+				styleDisplayVisual(node._visual, node.item)
+				if node.frame:IsShown() then paintUsability(node) end
+			end
 			for _, visual in ipairs(node._nativeVisuals or {}) do styleDisplayVisual(visual, node.item) end
 		end
 	end, true)
@@ -3452,6 +3596,7 @@ if ns.RegisterCommand then
 end
 
 AE._itemFrame = function(id) return nodes[id] and nodes[id].frame or nil end
+AE._node = function(id) return nodes[id] end
 AE._groupFrame = function(id) return groupFrames[id] end
 AE._rebuildAll = rebuildAll
 AE._readCastSignal = readCastSignalStacks

@@ -5,7 +5,7 @@ local Theme = ns.Theme
 local CC = {}
 ns.CombatCore = CC
 
-local floor, max, min, abs, sqrt = math.floor, math.max, math.min, math.abs, math.sqrt
+local floor, ceil, max, min, abs, sqrt = math.floor, math.ceil, math.max, math.min, math.abs, math.sqrt
 local pairs, ipairs, type, pcall = pairs, ipairs, type, pcall
 
 local function bitOr(a, b)
@@ -241,30 +241,85 @@ function CC.CreateCountdownFormatter(decimals)
 		local roundDown = en and en.NumericRuleFormatRounding and en.NumericRuleFormatRounding.Down or 2
 		pcall(fmt.SetBreakpoints, fmt, {
 			{ threshold = 0, step = 10 ^ (-floor(decimals)), rounding = roundDown, format = "%." .. floor(decimals) .. "f" },
-			{ threshold = 10, step = 1, rounding = roundDown, format = "%.0f" },
+			{ threshold = 10, step = 1, rounding = roundDown, format = "%d" },
 		})
 	end
 	return fmt
 end
 
-function CC.BindDurationText(fs, durObj, opts)
-	if not (fs and durObj ~= nil) then return nil end
+-- Time left as people read it: tenths under so many seconds, whole seconds, then minutes, hours and days.
+-- up: seconds round up, as on an action button; a buff's round down, as in the game's buff frame.
+local timerFormatters = {}
+
+function CC.CreateTimerFormatter(tenths, up)
+	tenths = max(0, tonumber(tenths) or 0)
+	local key = tenths .. (up and "up" or "down")
+	if timerFormatters[key] then return timerFormatters[key] end
+	local fmt = CC.CreateCountdownFormatter(0)
+	if not (fmt and fmt.SetBreakpoints) then return fmt end
+	local en = rawget(_G, "Enum")
+	local rounding = en and en.NumericRuleFormatRounding
+	local roundUp = rounding and rounding.Up or 1
+	local roundDown = rounding and rounding.Down or 2
+	local rules = {}
+	if tenths > 0 then
+		rules[1] = { threshold = 0, step = 0.1, rounding = roundDown, format = "%.1f" }
+	end
+	rules[#rules + 1] = { threshold = tenths, step = 1, rounding = up and roundUp or roundDown, format = "%d" }
+	rules[#rules + 1] = { threshold = 90.5, format = "%dm", components = { { div = 60, step = 1, rounding = roundUp } } }
+	rules[#rules + 1] = { threshold = 5400.5, format = "%dh", components = { { div = 3600, step = 1, rounding = roundUp } } }
+	rules[#rules + 1] = { threshold = 129600.5, format = "%dd", components = { { div = 86400, step = 1, rounding = roundUp } } }
+	if not pcall(fmt.SetBreakpoints, fmt, rules) then return nil end
+	timerFormatters[key] = fmt
+	return fmt
+end
+
+-- The same reading of a time the addon can read, rounding up.
+function CC.FormatTimeLeft(seconds, tenths)
+	if seconds < (tonumber(tenths) or 0) then return ("%.1f"):format(seconds) end
+	if seconds < 90.5 then return ("%d"):format(ceil(seconds)) end
+	if seconds < 5400.5 then return ("%dm"):format(ceil(seconds / 60)) end
+	if seconds < 129600.5 then return ("%dh"):format(ceil(seconds / 3600)) end
+	return ("%dd"):format(ceil(seconds / 86400))
+end
+
+-- One binding per font string, made once and used again: the client keeps every one it makes.
+local durationBindings = setmetatable({}, { __mode = "k" })
+
+local function durationBinding(fs)
+	if durationBindings[fs] then return durationBindings[fs] end
 	local du = rawget(_G, "C_DurationUtil")
 	if not (du and type(du.CreateDurationTextBinding) == "function") then return nil end
+	-- It takes no arguments: everything is set on the binding it gives.
+	local ok, binding = pcall(du.CreateDurationTextBinding)
+	if not ok or binding == nil then return nil end
+	if not pcall(function() binding:SetFontString(fs) end) then return nil end
+	pcall(function() binding:SetZeroDurationText("") end)
+	durationBindings[fs] = binding
+	return binding
+end
+
+-- The client itself writes a duration object's time left on a font string, also when it is secret.
+-- opts: interval, and decimals or a formatter (CC.CreateTimerFormatter). Gives the binding, or nil where
+-- the client has none.
+function CC.BindDurationText(fs, durObj, opts)
+	if not (fs and durObj ~= nil and rawget(_G, "C_DurationUtil")) then return nil end
+	local binding = durationBinding(fs)
+	if not binding then return nil end
 	opts = opts or {}
-	local interval = opts.interval or 0.05
 	local formatter = opts.formatter or CC.CreateCountdownFormatter(opts.decimals or 1)
-	local ok, handle = pcall(du.CreateDurationTextBinding, fs, durObj, interval, formatter)
-	if ok and handle ~= nil then return handle end
+	if formatter then pcall(function() binding:SetFormatter(formatter) end) end
+	-- Without an interval, and until enabled, it writes once and stops.
+	pcall(function() binding:SetUpdateInterval(opts.interval or 0.05) end)
+	if pcall(function() binding:SetDuration(durObj); binding:Enable() end) then return binding end
 	return nil
 end
 
-function CC.UnbindDurationText(handle)
-	if type(handle) ~= "table" then return end
-	if type(handle.Unbind) == "function" then
-		pcall(handle.Unbind, handle)
-	elseif type(handle.Cancel) == "function" then
-		pcall(handle.Cancel, handle)
+-- Stops the writing; the font string keeps what it last said.
+function CC.UnbindDurationText(binding)
+	if binding == nil then return end
+	if not pcall(function() binding:SetEnabled(false) end) then
+		pcall(function() binding:Disable() end)
 	end
 end
 
@@ -1140,16 +1195,7 @@ function CC.AttachPulseAnimation(frame, minAlpha, maxAlpha, dur)
 end
 
 function CC.CreatePandemicDurationOptions(baseColor, pandemicSec, pandemicColor, tenthsThreshold)
-	local fmt = CC.CreateCountdownFormatter(0)
-	local tenths = tonumber(tenthsThreshold) or 3
-	if fmt and fmt.SetBreakpoints then
-		local en = rawget(_G, "Enum")
-		local roundDown = en and en.NumericRuleFormatRounding and en.NumericRuleFormatRounding.Down or 2
-		pcall(fmt.SetBreakpoints, fmt, {
-			{ threshold = 0, step = 0.1, rounding = roundDown, format = "%.1f" },
-			{ threshold = tenths, step = 1, rounding = roundDown, format = "%.0f" },
-		})
-	end
+	local fmt = CC.CreateTimerFormatter(tonumber(tenthsThreshold) or 3)
 
 	local curve
 	local pan = tonumber(pandemicSec) or 0

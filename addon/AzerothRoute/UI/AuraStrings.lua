@@ -410,6 +410,7 @@ local function sanitizeItem(raw)
 	if raw.barElapsed == true then out.barElapsed = true end
 	if raw.barVertical == true then out.barVertical = true end
 	if raw.showOnCooldown == true then out.showOnCooldown = true end
+	if raw.showOnReady == true then out.showOnReady = true end
 	if tonumber(raw.iconZoom) and tonumber(raw.iconZoom) > 0 then out.iconZoom = tonumber(raw.iconZoom) end
 	if raw.glowBorder == true then out.glowBorder = true end
 	if tonumber(raw.knownSpellID) and tonumber(raw.knownSpellID) > 0 then

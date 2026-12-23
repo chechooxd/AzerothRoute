@@ -314,7 +314,7 @@ local eaGroupStr = encodeWA2({
 			barColor = { 0.4, 0.6, 1, 1 },
 			backgroundColor = { 0.1, 0.1, 0.2, 0.8 },
 			triggers = {
-				{ trigger = { type = "status", event = "Cooldown Progress (Spell)", spellName = "Arcane Power" } },
+				{ trigger = { type = "status", event = "Cooldown Progress (Spell)", spellName = "Arcane Power", genericShowOn = "showOnCooldown" } },
 			},
 		},
 		{
@@ -363,7 +363,7 @@ local eaGroupStr = encodeWA2({
 			width = 38,
 			height = 38,
 			triggers = {
-				{ trigger = { type = "status", event = "Cooldown Progress (Item)", itemName = 5512 } },
+				{ trigger = { type = "status", event = "Cooldown Progress (Item)", itemName = 5512, genericShowOn = "showOnReady" } },
 			},
 		},
 		{
@@ -404,7 +404,7 @@ end
 
 local cdBar = assert(byName["Arcane Power CD"])
 assert(cdBar.display == "bar" and cdBar.trigger == "cooldown" and cdBar.width == 220 and cdBar.height == 24
-	and cdBar.barElapsed == true and cdBar.barReverse == false,
+	and cdBar.barElapsed == true and cdBar.barReverse == false and cdBar.showOnCooldown == true and cdBar.showOnReady == false,
 	"aurabar + Cooldown Progress (Spell) with inverse=true must set barElapsed without reversing bar anchors")
 assert(cdBar.color and math.abs(cdBar.color[3] - 1) < 0.01 and cdBar.bgColor and math.abs(cdBar.bgColor[4] - 0.8) < 0.01,
 	"barColor and backgroundColor must map")
@@ -420,7 +420,7 @@ assert(hpPT.display == "progresstexture" and hpPT.trigger == "health" and hpPT.u
 	"Health trigger and progresstexture display must map")
 
 local itemCD = assert(byName["Healthstone CD"])
-assert(itemCD.display == "icon" and itemCD.trigger == "item_cd" and itemCD.itemID == 5512,
+assert(itemCD.display == "icon" and itemCD.trigger == "item_cd" and itemCD.itemID == 5512 and itemCD.showOnReady == true,
 	"Cooldown Progress (Item) must map to item_cd + itemID")
 
 local usable = assert(byName["Fireball Usable"])

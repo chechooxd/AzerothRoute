@@ -1329,8 +1329,13 @@ do
 	_G.UnitCastingDuration = function(u) return u == "player" and fakeDurObj or nil end
 	_G.C_DurationUtil = {
 		CreateDurationTextBinding = function()
-			bindCount = bindCount + 1
-			return { Unbind = function() unbindCount = unbindCount + 1 end }
+			return {
+				SetFontString = function() end, SetFormatter = function() end, SetUpdateInterval = function() end,
+				SetZeroDurationText = function() end,
+				SetDuration = function(_, d) assert(d == fakeDurObj, "the cast's own duration object") end,
+				Enable = function() bindCount = bindCount + 1 end,
+				SetEnabled = function(_, on) if not on then unbindCount = unbindCount + 1 end end,
+			}
 		end,
 	}
 	castInfo = { "Flash of Light", "Flash of Light", 135907, secret, secret, false, nil, false }

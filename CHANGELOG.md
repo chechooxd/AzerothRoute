@@ -12,6 +12,14 @@ To release: bump `VERSION`, add its entry here, commit, and tag `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+- Aura Studio: an aura that follows a cooldown shows its sweep, its seconds and the gray icon during a fight, and lights up again when the spell is ready. The global cooldown no longer counts as the spell's.
+- Aura Studio: auras that appear or hide with a cooldown, a proc or a swing do so in the middle of a fight and take their place in their group.
+- Aura Studio: sound alerts play, item cooldowns say how long is left, and long times read in minutes, hours and days (30m, not 1800).
+- Aura Studio: a rank you have not learned yet no longer counts as a spell you know.
+- Cast bars say the time left while the game hides it (in a fight).
+- WeakAuras import keeps whether a cooldown shows always, while it runs or once it is ready.
+
 ## [1.1.0] - 2026-12-22
 
 ### Added

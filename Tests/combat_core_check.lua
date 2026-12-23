@@ -75,14 +75,22 @@ _G.C_StringUtil = {
 	end,
 }
 _G.C_DurationUtil = {
-	CreateDurationTextBinding = function(fs, durObj, interval, formatter)
-		local handle = {
-			fs = fs, durObj = durObj, interval = interval, formatter = formatter,
-			unbound = false,
-			Unbind = function(self) self.unbound = true end,
+	-- As in the client: no arguments; the binding is set up call by call and is userdata.
+	CreateDurationTextBinding = function(...)
+		assert(select("#", ...) == 0, "CreateDurationTextBinding takes no arguments")
+		local state = { enabled = false }
+		local binding = newproxy(true)
+		getmetatable(binding).__index = {
+			SetFontString = function(_, fs) state.fs = fs end,
+			SetFormatter = function(_, formatter) state.formatter = formatter end,
+			SetZeroDurationText = function(_, text) state.zero = text end,
+			SetUpdateInterval = function(_, interval) state.interval = interval end,
+			SetDuration = function(_, durObj) state.durObj = durObj end,
+			SetEnabled = function(_, on) state.enabled = on end,
+			Enable = function() state.enabled = true end,
 		}
-		textBindings[#textBindings + 1] = handle
-		return handle
+		textBindings[#textBindings + 1] = state
+		return binding
 	end,
 }
 
@@ -224,11 +232,16 @@ assert(timerArgs[1] == fakeDur and timerArgs[3] == Enum.StatusBarTimerDirection.
 
 local fs = holderFrame:CreateFontString()
 local handle = assert(CC.BindDurationText(fs, fakeDur, { interval = 0.05, decimals = 1 }), "BindDurationText returns handle")
-assert(#textBindings == 1 and textBindings[1].interval == 0.05 and textBindings[1].formatter
-	and textBindings[1].formatter._breakpoints and textBindings[1].formatter._breakpoints[1].format == "%.1f",
-	"BindDurationText passes interval and formatter")
+local bound = textBindings[1]
+assert(#textBindings == 1 and bound.fs == fs and bound.durObj == fakeDur and bound.enabled and bound.interval == 0.05
+	and bound.formatter and bound.formatter._breakpoints[1].format == "%.1f",
+	"BindDurationText sets the font string, duration, interval and formatter, and turns the binding on")
 CC.UnbindDurationText(handle)
-assert(handle.unbound == true, "UnbindDurationText calls Unbind")
+assert(bound.enabled == false, "UnbindDurationText turns the binding off")
+local again = { GetRemainingDuration = function() return 3 end }
+assert(CC.BindDurationText(fs, again, { interval = 0.05, decimals = 1 }) == handle and #textBindings == 1
+	and bound.durObj == again and bound.enabled, "a font string keeps its one binding for the next duration")
+CC.UnbindDurationText(handle)
 
 local savedDurUtil = _G.C_DurationUtil
 _G.C_DurationUtil = nil

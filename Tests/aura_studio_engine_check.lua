@@ -23,7 +23,7 @@ _G.Enum = {
 	StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 },
 	SpellBookSpellBank = { Player = 0 },
 	SpellBookItemType = { Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 },
-	UnitAuraSoundTrigger = { AuraApplied = 0 },
+	UnitAuraSoundTrigger = { Added = 0, Removed = 1, ApplicationsIncreased = 2 },
 	CustomAuraButtonDispelTypeTextureStyle = { Border = 1, PreserveAsset = 2 },
 	AuraContainerSortMethod = { Index = 0, ExpirationOnly = 1 },
 	AuraContainerSortDirection = { Normal = 0, Reverse = 1 },
@@ -403,11 +403,13 @@ assert(dotSlot.button._boundBar and dotSlot.button._boundNameFS and dotSlot.butt
 	"debuff bar slot must bind StatusBar via SetDurationBar alongside spell name and duration text")
 
 -- Sound registration + secret sound handle guard
-local soundEntry = select(2, next(addedSounds))
-assert(soundEntry and soundEntry.opts and soundEntry.opts.candidateFilters
-	and type(soundEntry.opts.candidateFilters.includeSpellIDs) == "table"
-	and soundEntry.opts.candidateFilters.includeSpellIDs[1459] == true,
-	"sound=true aura must register C_UnitAuras.AddAuraSound with set-keyed includeSpellIDs")
+local soundBySpell = {}
+for _, entry in pairs(addedSounds) do soundBySpell[entry.opts.spellID] = entry end
+for _, sid in ipairs({ 1459, 10157 }) do
+	local entry = soundBySpell[sid]
+	assert(entry and entry.trigger == Enum.UnitAuraSoundTrigger.Added and entry.opts.unitToken == "player"
+		and entry.opts.soundFileID == 567397, "sound=true aura must register one AddAuraSound per rank, with a sound file")
+end
 nextSoundSecret = true
 AE.SaveItem({
 	id = "t_secret_sound", enabled = true, group = "grp_buffs",
